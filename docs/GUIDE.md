@@ -102,6 +102,8 @@ Un assistant IA est le programme, utilisé depuis une invite de commandes, qui f
 | OpenCode | `npm install -g opencode-ai` | voir sa documentation |
 | Antigravity (`agy`) | voir sa documentation | depuis l'application |
 
+Modèle et effort : sans choix de votre part, une tâche qui agit part sur le modèle le plus capable (opus) avec un effort élevé (`high`, `xhigh` pour la conception, le débogage et l'architecture) ; sonnet seulement quand un contrôle automatique vérifie le résultat, haiku pour les relevés et tris. Une ligne `effort: low|medium|high|xhigh|max` dans l'en-tête d'une tâche, ou `effort_defaut` / `effort_conception` dans `[economie]`, l'ajuste ; `modele:` garde la priorité. L'agent persévère avant de vous rendre la main : il ne s'arrête que sur un envoi, une dépense, une décision de fond ou un secret absent, et liste les pistes essayées dans sa fiche.
+
 À savoir : un assistant IA absent apparaît « indisponible », avec la raison, dans le choix du « Moteur » d'une tâche. Son chemin ou ses arguments se règlent dans `config.toml`, section `[harnais.<nom>]` (modèle : `config.exemple.toml`).
 
 À savoir : Node.js est requis pour les installations par `npm` ; l'application propose l'installation (écran Accueil) et ne se connecte jamais à votre place.
@@ -342,6 +344,7 @@ Le vault est votre **second cerveau** : des notes ordinaires (fichiers Markdown)
 | Tâche « En attente du poste » | Une épreuve lourde a réservé le poste | Attendre (le rang dans la file s'affiche sur la tâche et dans le bandeau), ou « Libérer » dans le bandeau « Poste réservé » |
 | « Une mise à jour est disponible » ne s'applique pas | Agent au travail, ou fichier de GoldenBrain modifié | Réessayer après la séance de travail ; `git status` dans le dossier |
 | Bandeau « Redémarrer » | GoldenBrain mis à jour, mais tourne encore sur l'ancienne version | Cliquer « Redémarrer » |
+| Un agent travaille depuis le dossier personnel au lieu de celui de son projet | Sans dépôt déclaré, le tour part dans `Projets/<projet>/` du vault ; un `dossier` posé dans `[harnais.<nom>]` l'emporte ; une conversation déjà commencée reprend là où elle est née | Retirer `dossier` de `config.toml`, ou déclarer `depot:` dans le `contexte.md` du projet |
 | Un agent Claude Code ne voit pas ses serveurs MCP (navigateur…) | Par défaut, aucun serveur MCP par séance de travail (économie de mémoire) | `mcp: heritage` dans l'en-tête de la note de la tâche, ou `[harnais.claude] mcp = "heritage"` dans `config.toml` |
 | « Connexion perdue… » | GoldenBrain redémarré ou arrêté | Attendre quelques secondes ; sinon relancer |
 

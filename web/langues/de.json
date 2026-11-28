@@ -2190,6 +2190,7 @@
  "serveur.codespace.geste_inconnu": "Unbekannte Aktion: {geste}",
  "serveur.codespace.projet_sans": "Das Projekt dieser Aufgabe gibt keinen Codespace an",
  "serveur.codespace.reponse_illisible": "GitHub CLI: Antwort nicht lesbar",
+ "serveur.config.economie_effort": "Unbekannter economie-Effort: {valeur}",
  "serveur.config.economie_famille": "Unbekannter Wert für economie.famille_defaut: {valeur}",
  "serveur.config.economie_position": "Unbekannter Wert für economie.position: {valeur}",
  "serveur.config.economie_seuils": "economie: seuil_bas < 1 < seuil_haut erwartet",

@@ -49,6 +49,8 @@ REGLES = (
     ("opus", lambda: langues.t("serveur.economie.profil_conception"), re.compile(
         r"\b(architecture|refonte|conception|concevoir|d[ée]bog\w*|migration|strat[ée]gi\w*)\b", re.I)),
 )
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
+AVEC_EFFORT = ("claude", "codex")  # harnais dont le modèle porte `@effort` (INV-ECO-3)
 LONGUE = 6000  # caractères de corps au-delà desquels la tâche monte d'un cran
 
 
@@ -72,8 +74,8 @@ def profil(texte: str, a_depot: bool, oracle: bool, defaut: str) -> tuple[str, s
     regle = next((x for x in REGLES if x[2].search(texte)), None)
     if regle:
         famille, motif = regle[0], regle[1]()
-    elif a_depot:
-        famille, motif = "sonnet", langues.t("serveur.economie.profil_depot")
+    elif a_depot:  # INV-ECO-3 : opus ; sans oracle déterministe, le code demande du jugement
+        famille, motif = "opus", langues.t("serveur.economie.profil_depot")
     else:
         famille, motif = defaut, langues.t("serveur.economie.profil_defaut")
     if len(texte) > LONGUE and famille != "opus" and regle is not REGLES[1]:  # jamais un cran de plus : on délègue
@@ -81,6 +83,28 @@ def profil(texte: str, a_depot: bool, oracle: bool, defaut: str) -> tuple[str, s
     if oracle and famille == "opus":
         famille, motif = "sonnet", langues.t("serveur.economie.oracle", motif=motif)
     return famille, motif
+
+
+def conception(texte: str) -> bool:
+    """Tâche de conception, débogage ou architecture : effort maximal du profil (INV-ECO-3)."""
+    return bool(REGLES[2][2].search(texte))
+
+
+def avec_effort(harnais: str, modele: str, famille: str, effort: str) -> str:
+    """`modèle@effort` pour Claude et Codex ; la famille rapide (relevé, tri) garde le réglage du harnais."""
+    if harnais not in AVEC_EFFORT or not modele or "@" in modele or famille == "rapide" or effort not in EFFORTS:
+        return modele
+    if harnais == "codex" and effort in ("xhigh", "max"):
+        effort = "high"  # plafond sûr de Codex
+    return f"{modele}@{effort}"
+
+
+def effort_voulu(fm: dict, texte: str, conf) -> str:
+    """Effort d'une tâche : `effort:` de la fiche, sinon `effort_conception` ou `effort_defaut` (INV-ECO-3)."""
+    posé = str(fm.get("effort") or "").strip().lower()
+    if posé in EFFORTS:
+        return posé
+    return conf.effort_conception if conception(texte) else conf.effort_defaut
 
 
 def impose(fm: dict) -> bool:
@@ -197,10 +221,12 @@ class Economie:
         """Harnais et modèle du travail principal de la tâche `t` (INV-ECO-1)."""
         fm = t.fm
         prevu = str(fm.get("harnais") or self.config.moteur.harnais_defaut)
-        if fm.get("modele"):
-            return Decision(prevu, str(fm["modele"]), motif=langues.t("serveur.economie.main"))
-        session = bool(fm.get("session")) or derivee  # une dérivation garde le harnais de sa mère
         texte = f"{t.titre}\n{fiches.corps_sans_fiche(fiches.lire(t.chemin))}" if t.chemin.is_file() else t.titre
+        effort = effort_voulu(fm, texte, self.config.economie)
+        if fm.get("modele"):
+            return Decision(prevu, avec_effort(prevu, str(fm["modele"]), "", effort),
+                            motif=langues.t("serveur.economie.main"))
+        session = bool(fm.get("session")) or derivee  # une dérivation garde le harnais de sa mère
         try:
             ctx = depot.contextes(self.m.vault, t.id)
         except Exception:  # noqa: BLE001
@@ -228,6 +254,7 @@ class Economie:
         modele = str((self.config.harnais.get(harnais, {}).get("familles") or {}).get(famille, ""))
         if not modele:
             motif = langues.t("serveur.economie.sans_table", motif=motif, harnais=harnais)
+        modele = avec_effort(harnais, modele, famille, effort)
         return Decision(harnais, modele, famille, position, f"{famille} — {motif}", bascule)
 
     def pour_tour(self, t, derivee: bool = False) -> Decision:

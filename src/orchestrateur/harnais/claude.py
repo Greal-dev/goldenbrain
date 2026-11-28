@@ -12,6 +12,7 @@ import asyncio
 import datetime as dt
 import json
 import os
+import re
 import shutil
 import threading
 from pathlib import Path
@@ -68,6 +69,7 @@ def _contexte(message) -> int | None:
     return total or None
 
 
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
 BRUIT_HARNAIS = ("Stop hook", "<task-notification", "<system-reminder", "[SYSTEM NOTIFICATION",
                  "<local-command", "<command-name", "<command-message", "Caveat: The messages below")
 
@@ -111,9 +113,21 @@ class HarnaisClaude:
         if consigne:
             argv += ["--append-system-prompt", consigne]
         if modele:
-            nom, _, effort = modele.partition("@")  # `modèle@effort` (INV-REX-1)
-            argv += (["--model", nom] if nom else []) + (["--effort", effort] if effort else [])
+            nom, _, effort = modele.partition("@")  # `modèle@effort` (INV-REX-1, INV-ECO-3)
+            argv += ["--model", nom] if nom else []
+            if effort in EFFORTS:
+                argv += ["--effort", effort]
         return argv
+
+    def _dossier_session(self, session: str | None) -> str:
+        """INV-DEPOT-2 : une session Claude est liée au dossier où elle est née ; une reprise lance donc
+        le tour dans ce dossier (nouveau dossier du projet, sinon dossier personnel d'avant)."""
+        if not session or self.distant:
+            return self.dossier
+        for d in (self.dossier, str(Path.home())):
+            if (self.transcripts / re.sub(r"[^A-Za-z0-9]", "-", d) / f"{session}.jsonl").is_file():
+                return d
+        return self.dossier
 
     def _env_compactage(self) -> dict[str, str]:
         # Pourcentage de la fenêtre propre à Claude ; le plafond en jetons y est déjà converti.
@@ -128,7 +142,7 @@ class HarnaisClaude:
         argv = await _distant.envelopper(self._argv(session, deriver, consigne, modele),
                                          self.distant, env)
         self._proc = proc = await asyncio.create_subprocess_exec(
-            *argv, cwd=self.dossier,
+            *argv, cwd=self._dossier_session(session),
             env={**os.environ, **env}, limit=LIMITE_LIGNE,
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE, **SESSION_PROPRE)
@@ -291,6 +305,8 @@ class HarnaisClaude:
         if consigne:
             argv += ["--append-system-prompt", consigne]
         if modele:
-            nom, _, effort = modele.partition("@")  # `modèle@effort` (INV-REX-1)
-            argv += (["--model", nom] if nom else []) + (["--effort", effort] if effort else [])
+            nom, _, effort = modele.partition("@")  # `modèle@effort` (INV-REX-1, INV-ECO-3)
+            argv += ["--model", nom] if nom else []
+            if effort in EFFORTS:
+                argv += ["--effort", effort]
         return argv + ([message] if message else [])

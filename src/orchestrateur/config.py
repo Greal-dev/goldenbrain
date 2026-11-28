@@ -19,6 +19,7 @@ from .config_distant import ConfigDistant, ConfigExecuteurs  # noqa: F401  (rée
 from .apprendre import ConfigApprendre
 from .config_lecteur import ConfigLecteur; from .config_rangement import ConfigRangement; from .config_messagerie import ConfigMessagerie  # noqa: E702
 from .consigne_tri import TRI
+from .config_economie import FAMILLES_MODELE, POSITIONS, ConfigEconomie  # noqa: F401  (réexport)
 from .etoile import ConfigEtoile
 
 RACINE_DEPOT = Path(__file__).resolve().parents[2]
@@ -260,7 +261,6 @@ class ConfigTelegram:
 
 
 ROLES = ("tache", "conseil", "persona", "jardinage", "mandat", "fiche", "tri", "notes", "rex")
-FAMILLES_MODELE = ("rapide", "sonnet", "opus")
 # Ordre des moteurs par famille de modèle : Antigravity d'abord, Claude Code ensuite.
 CREDITS_DEFAUT = {f: ["agy", "claude"] for f in FAMILLES_MODELE}
 
@@ -279,38 +279,6 @@ class ConfigRole:
     repli_harnais: str = ""
     repli_modele: str = ""
     famille: str = ""
-
-
-POSITIONS = ("economie_max", "economie", "intelligent", "performance", "performance_max")
-
-
-@dataclass
-class ConfigEconomie:
-    """Curseur Performance ↔ Économie (`[economie]`, INV-ECO-1, INV-ECO-2).
-
-    `position` : réglage général (surcharge par la clé `economie:` d'un `contexte.md` ou d'une tâche).
-    `famille_defaut` : famille d'une tâche que les règles du profil ne classent pas.
-    `quotas` : fenêtres de quota par harnais, ex. `{ claude = { source = "fichier", chemin = "…" } }`.
-    `quota_bascule`, `quota_attente` : sur quota épuisé, bascule ou attente de la reprise (INV-QUOTA-1)."""
-    position: str = "intelligent"
-    famille_defaut: str = "sonnet"
-    seuil_haut: float = 1.15     # rythme au-delà duquel on consomme trop vite
-    seuil_bas: float = 0.85      # rythme en deçà duquel il restera du crédit
-    hysteresis: float = 0.1      # marge pour quitter un état du mode intelligent
-    proche_renouvellement: float = 0.25  # part de la fenêtre restant à courir
-    ecart_bascule: float = 0.3   # écart de rythme qui fait changer de fournisseur
-    quotas: dict = field(default_factory=dict)
-    quota_bascule: bool = True
-    quota_attente: bool = True
-
-    def __post_init__(self):
-        from . import langues  # import tardif : langues importe config
-        if self.position not in POSITIONS:
-            raise ValueError(langues.t("serveur.config.economie_position", valeur=self.position))
-        if self.famille_defaut not in FAMILLES_MODELE:
-            raise ValueError(langues.t("serveur.config.economie_famille", valeur=self.famille_defaut))
-        if not 0 < self.seuil_bas < 1 < self.seuil_haut:
-            raise ValueError(langues.t("serveur.config.economie_seuils"))
 
 
 @dataclass

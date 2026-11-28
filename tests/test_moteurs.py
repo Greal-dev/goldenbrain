@@ -293,7 +293,8 @@ def test_codex_de_bout_en_bout_par_le_moteur(config, vault, monkeypatch, tmp_pat
     assert t.fm["session"] == "th-1" and t.statut == "bloque"  # INV-EXEC-12 : fiche absente, relancée puis bloquée
     situation = json.loads(fiches.lire_fiche(fiches.lire(t.chemin))["situation"])
     # INV-COMPACT-1 : seuil par défaut 45 % de la fenêtre de gpt (272 000 jetons)
-    assert situation["argv"] == ["exec", "--json", "-c", "model_auto_compact_token_limit=122400", "-m", "gpt-6", "-"]
+    assert situation["argv"] == ["exec", "--json", "-c", "model_auto_compact_token_limit=122400", "-m", "gpt-6",
+                               "-c", 'model_reasoning_effort="high"', "-"]  # INV-ECO-3 : effort high par défaut
     assert situation["prompt"].startswith("Tâche Mère (") and situation["prompt"].endswith("fais")
 
 

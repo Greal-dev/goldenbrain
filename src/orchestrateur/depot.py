@@ -72,9 +72,26 @@ def dossier_de_travail(vault, ident: str) -> tuple[str | None, str]:
     return None, ""
 
 
+def dossier_projet(vault, ident: str) -> str | None:
+    """INV-DEPOT-2 : dossier `Projets/<X>/` du vault de la tâche (son CLAUDE.md et ceux de ses ancêtres sont
+    alors chargés), à défaut le conteneur existant le plus proche ; None si la tâche n'a pas de conteneur."""
+    try:
+        ids = [c for c, _ in contextes(vault, ident)]
+    except Exception:  # noqa: BLE001 — un vault illisible ne bloque pas le tour : repli sur le dossier du harnais
+        return None
+    for c in ids:
+        parts = c.split("/")
+        if parts[0] == "Projets" and len(parts) >= 2 and (p := vault.racine / parts[0] / parts[1]).is_dir():
+            return str(p)
+    return next((str(p) for c in ids if (p := vault.racine / c).is_dir()), None)
+
+
 def conf_harnais(vault, conf: dict, ident: str) -> dict:
-    """Section `[harnais.<nom>]` dont le `dossier` est celui du dépôt du projet, s'il y en a un."""
+    """Section `[harnais.<nom>]` dont le `dossier` est celui du dépôt du projet (INV-DEPOT-1), à défaut le
+    dossier du projet dans le vault (INV-DEPOT-2) ; un `dossier` posé dans la config l'emporte sur ce repli."""
     d, _ = dossier_de_travail(vault, ident)
+    if not d and not conf.get("dossier"):
+        d = dossier_projet(vault, ident)
     return {**conf, "dossier": d} if d else conf
 
 

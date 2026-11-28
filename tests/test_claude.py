@@ -135,3 +135,25 @@ def test_argv_natif_session_neuve_ou_reprise_avec_la_consigne():
         "--append-system-prompt", "consigne", "--model", "opus", "bonjour"]
     assert h.argv_natif("u-1", False, "", "", "") == [
         "claude-introuvable", "--dangerously-skip-permissions", "--resume", "u-1"]
+
+
+def test_effort_et_modele_separes_dans_argv(tmp_path):
+    h = harnais(tmp_path)
+    a = h._argv(None, False, "", "opus@xhigh")
+    assert a[a.index("--model") + 1] == "opus" and a[a.index("--effort") + 1] == "xhigh"
+    assert "--effort" not in h._argv(None, False, "", "opus")
+
+
+def test_reprise_dans_le_dossier_ou_la_session_est_nee(tmp_path):
+    """INV-DEPOT-2 : --resume exige le dossier d'origine de la session."""
+    import re
+    from pathlib import Path
+    neuf, vieux = tmp_path / "projet", Path.home()
+    h = harnais(tmp_path)
+    h.dossier = str(neuf)
+    h.transcripts = tmp_path / "tr"
+    (h.transcripts / re.sub(r"[^A-Za-z0-9]", "-", str(vieux))).mkdir(parents=True)
+    (h.transcripts / re.sub(r"[^A-Za-z0-9]", "-", str(vieux)) / "S1.jsonl").write_text("{}", encoding="utf-8")
+    assert h._dossier_session("S1") == str(vieux)      # née au dossier personnel
+    assert h._dossier_session("S2") == str(neuf)       # inconnue : dossier du projet
+    assert h._dossier_session(None) == str(neuf)

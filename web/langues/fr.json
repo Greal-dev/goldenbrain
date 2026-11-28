@@ -2190,6 +2190,7 @@
  "serveur.codespace.geste_inconnu": "geste inconnu : {geste}",
  "serveur.codespace.projet_sans": "le projet de cette tâche ne déclare aucun codespace",
  "serveur.codespace.reponse_illisible": "GitHub CLI : réponse illisible",
+ "serveur.config.economie_effort": "economie.effort inconnu : {valeur}",
  "serveur.config.economie_famille": "economie.famille_defaut inconnue : {valeur}",
  "serveur.config.economie_position": "economie.position inconnue : {valeur}",
  "serveur.config.economie_seuils": "economie : seuil_bas < 1 < seuil_haut attendu",

@@ -63,3 +63,16 @@ def test_tour_lance_dans_le_depot_tous_harnais(racine, config, vault, faux, tmp_
     asyncio.run(scenario())
     assert confs[0]["dossier"] == str(d)
     assert config.harnais["faux"] == {"dossier": "ailleurs"}  # la config n'est pas mutée
+
+
+def test_repli_dossier_du_projet_dans_le_vault(racine, vault):
+    """INV-DEPOT-2 : sans dépôt, le tour s'exécute dans Projets/<X>/ ; un `dossier` de config l'emporte."""
+    contexte(racine, "Projets/C1-Alpha", nom="Alpha")
+    assert depot.conf_harnais(vault, {}, "mere")["dossier"] == str(racine / "Projets" / "C1-Alpha")
+    assert depot.conf_harnais(vault, {"dossier": "X"}, "mere") == {"dossier": "X"}
+    assert depot.dossier_de_travail(vault, "mere") == (None, "")  # ni points de restauration ni « Voir le résultat »
+
+
+def test_depot_declare_l_emporte_sur_le_dossier_du_vault(racine, vault, tmp_path):
+    contexte(racine, "Projets/C1-Alpha", nom="Alpha", depot=f'"{tmp_path}"')
+    assert depot.conf_harnais(vault, {}, "mere")["dossier"] == str(tmp_path)

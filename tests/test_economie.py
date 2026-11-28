@@ -22,6 +22,7 @@ H = {"X-Orchestrateur": "1"}
 def m(config, vault, faux):
     config.harnais = {"faux": {"familles": FAMILLES}, "autre": {"familles": {"sonnet": "autre-moyen"}}}
     config.credits = {f: ["faux", "autre"] for f in FAMILLES}
+    config.economie.famille_defaut = "sonnet"  # les scénarios ci-dessous partent de sonnet ; le défaut opus a ses tests (INV-ECO-3)
     return Moteur(config, vault, {"faux": faux, "autre": faux})
 
 
@@ -58,12 +59,14 @@ def test_modele_pose_a_la_main_l_emporte(m, faux):
 @pytest.mark.parametrize("texte,depot,oracle,attendu", [
     ("Trier les mails de la semaine", False, False, "rapide"),
     ("Refonte de l'architecture du moteur", False, False, "opus"),
-    ("Corriger l'affichage", True, False, "sonnet"),
+    ("Corriger l'affichage", True, False, "opus"),  # INV-ECO-3 : du code sans oracle part sur opus
+    ("Corriger l'affichage", True, True, "sonnet"),  # oracle déterministe : sonnet
     ("Rédiger une note", False, False, "sonnet"),
     ("Refonte du module", True, True, "sonnet"),  # descente : le contrôle requis sert d'oracle
     ("Rédiger " + "x" * 7000, False, False, "opus"),  # tâche longue : un cran au-dessus
     ("Intégrer les branches du lot dans mvp " + "x" * 7000, True, False, "sonnet"),  # jamais opus : on délègue
     ("Rejeu de la porte après fusion des correctifs", True, False, "sonnet"),
+    ("Relever les ventes du mois", False, False, "rapide"),
 ])
 def test_profil_regles_deterministes(texte, depot, oracle, attendu):
     assert economie.profil(texte, depot, oracle, "sonnet")[0] == attendu
@@ -253,3 +256,41 @@ def test_consigne_de_tour_demande_de_trancher_seul():
     g = tomllib.loads((Path(__file__).parent.parent / "config.exemple.toml").read_text("utf-8"))["consigne"]["gabarit"]
     assert "Trancher seul" in g and "vérifie d'abord" not in g.lower().split("trancher seul")[0]
     assert "envoi, une dépense, une décision de fond ou un secret" in g and "(mvp)" in g and "`en_cours`" in g
+
+
+# --- INV-ECO-3 : opus et effort élevé par défaut ---------------------------------------------
+def test_defaut_de_config_opus_et_effort_high_xhigh():
+    from orchestrateur.config import ConfigEconomie
+    c = ConfigEconomie()
+    assert (c.famille_defaut, c.effort_defaut, c.effort_conception) == ("opus", "high", "xhigh")
+
+
+@pytest.mark.parametrize("harnais,modele,famille,effort,attendu", [
+    ("claude", "opus", "opus", "high", "opus@high"),
+    ("claude", "haiku", "rapide", "high", "haiku"),         # relevé : réglage du harnais
+    ("claude", "opus@low", "opus", "high", "opus@low"),     # déjà posé : intact
+    ("codex", "gpt-6", "opus", "xhigh", "gpt-6@high"),       # plafond Codex
+    ("agy", "gemini", "opus", "high", "gemini"),             # sans notion d'effort
+    ("claude", "", "opus", "high", ""),
+])
+def test_avec_effort(harnais, modele, famille, effort, attendu):
+    assert economie.avec_effort(harnais, modele, famille, effort) == attendu
+
+
+def test_effort_de_la_fiche_puis_conception_puis_defaut(m):
+    c = m.config.economie
+    assert economie.effort_voulu({"effort": "max"}, "x", c) == "max"
+    assert economie.effort_voulu({"effort": "énorme"}, "Rédiger", c) == "high"
+    assert economie.effort_voulu({}, "Architecture du moteur", c) == "xhigh"
+    assert economie.effort_voulu({}, "Rédiger une note", c) == "high"
+
+
+def test_decision_claude_porte_modele_et_effort(m, vault):
+    m.config.harnais["faux"]["familles"] = {"rapide": "haiku", "sonnet": "sonnet", "opus": "opus"}
+    m.config.economie.famille_defaut = "opus"
+    t = vault.tache("mere")
+    m.economie.config.moteur.harnais_defaut = "claude"
+    m.registre["claude"] = m.registre["faux"]
+    m.config.harnais["claude"] = m.config.harnais["faux"]
+    d = m.economie.decider(t)
+    assert (d.harnais, d.modele) == ("claude", "opus@high")
