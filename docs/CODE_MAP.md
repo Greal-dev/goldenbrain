@@ -563,6 +563,7 @@ Les tests d'interface (`ui/`) se lancent à part : `python scripts/check_ui.py`.
 | `tests/ui/scenario_fumee.py` | Scénario de fumée : l'interface charge sans erreur, l'arbre s'affiche, un tour factice aboutit (fiche rendue, conversation relue). | — | — |
 | `tests/ui/aides_arbre.py` | Aides communes aux scénarios d'arbre, de tâche et de glisser-déposer | — | — |
 | `tests/ui/scenario_arbre_cascade.py` | Scénarios d'arbre (volet gauche) et de cascade (volet droit) : hiérarchie, replis, clavier, bascule, filtres | — | — |
+| `tests/ui/scenario_arbre_chevron.py` | Chevrons de l'arbre au vrai clic souris : zone 24 px, une bascule par clic, ligne stable, état mémorisé | — | — |
 | `tests/ui/scenario_base_table.py` | Page « Base » : geste « Voir en tableau », tri, filtre, groupe par locataire avec sous-totaux, somme en pied, clic de ligne qui ouvre la note, palette. | INV-BASES-1 | — |
 | `tests/ui/scenario_mail.py` | Page « Email » : Menu → Email, mail HTML dans son cadre isolé, « Créer une tâche » avec « Payer », note rangée et entrée de la fiche ; onglet « Mails » : liste, masquer / annuler, créer et associer depuis la ligne. | INV-MAIL-2, INV-MAIL-3, INV-MAIL-8 | — |
 | `tests/ui/scenario_glisser.py` | Scénarios de glisser-déposer (volet gauche et cascade) : dépôt admis, refusé, menu tâche sur tâche, annulation, clavier | — | — |

@@ -29,6 +29,8 @@ let ouverts = (() => { try { return JSON.parse(localStorage.getItem(CLE) || '{}'
 let visibles = [];
 const peres = new Map(); // clé d'un nœud → clé de la liste qui le porte (null : casquette)
 let liste = null; // INV-ARBRE-3 : liste survolée ou focalisée, dont le pied se montre
+const gardes = new Set(); // INV-ARBRE-3 : listes dont le pied a paru durant ce survol ; leur place reste réservée (invisible) jusqu'à la sortie de l'arbre
+let basculeAt = -1e9; // instant de la dernière bascule au mousedown : le click qui suit ne rebascule pas
 let cleFocus = null;
 let cont;
 
@@ -71,7 +73,13 @@ function montrerPied(el) {
   if (k === liste) return;
   liste = k;
   cont.querySelector('.pied.vu')?.classList.remove('vu');
-  if (k) cont.querySelector(`.pied[data-pour="${CSS.escape(k)}"]`)?.classList.add('vu');
+  // INV-ARBRE-3 : un pied qui se retire garde sa place (jamais de ligne qui saute sous le pointeur) ; un pied qui paraît
+  // s'ouvre sous les lignes de sa liste, donc sous le pointeur.
+  if (k) { gardes.add(k); cont.querySelector(`.pied[data-pour="${CSS.escape(k)}"]`)?.classList.add('vu', 'garde'); }
+}
+function libererPieds() {
+  gardes.clear();
+  cont.querySelectorAll('.pied.garde').forEach((p) => p.classList.remove('garde'));
 }
 const compterTaches = (ns) => ns.reduce((k, n) => k + (n.type === 'tache' ? 1 : 0) + compterTaches(n.enfants || []), 0);
 const sauver = () => localStorage.setItem(CLE, JSON.stringify(ouverts));
@@ -142,7 +150,7 @@ const estNeuf = (n) => !!n?.neuf;
 function pied(n, niveau, vu) {
   const gestes = GESTES[n.type];
   if (!gestes || n.neuf) return null;
-  return h('div', { class: `pied${vu ? ' vu' : ''}`, 'data-pour': cleNoeud(n), style: `padding-left:${26 + niveau * 14}px` },
+  return h('div', { class: `pied${vu ? ' vu' : ''}${gardes.has(cleNoeud(n)) ? ' garde' : ''}`, 'data-pour': cleNoeud(n), style: `padding-left:${26 + niveau * 14}px` },
     gestes.map((g) => h('button', { type: 'button', class: 'btn-pied', 'data-ajout': g,
       onclick: () => (g === 'projet' ? nouveauProjet(n) : nouvelleTache(n)) }, t(`arbre.ajout_${g}`))));
 }
@@ -265,11 +273,26 @@ export function initArbre() {
   });
   cont.addEventListener('focusin', (e) => montrerPied(e.target));
   cont.addEventListener('mouseover', (e) => { if (!e.buttons) montrerPied(e.target); }); // bouton enfoncé : un glisser, la mise en page ne bouge pas
-  cont.addEventListener('mouseleave', () => montrerPied(cont.contains(document.activeElement) ? document.activeElement : null));
+  cont.addEventListener('mouseleave', () => { libererPieds(); montrerPied(cont.contains(document.activeElement) ? document.activeElement : null); });
+  // La bascule se fait au relâchement, repérée par la clé de la ligne et non par l'élément : un redessin entre l'appui et le
+  // relâchement (l'arbre se rafraîchit seul) ne la perd plus ; un glisser parti du chevron ne relâche pas ici, donc ne bascule pas.
+  let appui = null;
+  const cleChev = (e) => (e.button === 0 ? e.target.closest?.('.chev:not(.vide)')?.closest('.ligne')?.dataset.cle : null) || null;
+  cont.addEventListener('mousedown', (e) => { appui = cleChev(e); });
+  cont.addEventListener('mouseup', (e) => {
+    const k = cleChev(e), n = k && k === appui ? noeudDe(e.target.closest('.ligne')) : null;
+    appui = null;
+    if (!n || estNeuf(n)) return;
+    basculeAt = performance.now();
+    cleFocus = k;
+    basculer(n);
+    cont.querySelector(`.ligne[data-cle="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
+  });
   cont.addEventListener('click', (e) => {
     const row = e.target.closest('.ligne');
     const n = noeudDe(row);
     if (!n || e.target.closest('.st-chg, .st-refus')) return;
+    if (!estNeuf(n) && e.target.closest('.chev:not(.vide)') && performance.now() - basculeAt < 1000) return; // déjà basculé à l'appui
     cleFocus = cle(n);
     const puce = e.target.closest('.etiq[data-etiquette]'); // INV-ETIQUETTE-4 : clic sur une puce = vue de l'étiquette
     if (puce) { ouvrirVue('etiquette', puce.dataset.etiquette); return; }
