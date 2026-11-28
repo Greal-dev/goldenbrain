@@ -83,7 +83,8 @@ def test_no_conversation_found_ne_declenche_pas_l_escalade(config, vault, monkey
 
 
 @pytest.mark.parametrize("texte", [
-    ABSENTE, "Error: session abc not found", "no saved session found", "thread xyz not found"])
+    ABSENTE, "Error: session abc not found", "no saved session found", "thread xyz not found",
+    "Error: thread/resume: thread/resume failed: no rollout found for thread id 01a1de93 (code -32600)"])
 def test_session_absente_reconnue(texte):
     assert session_perdue.session_absente(texte)
 

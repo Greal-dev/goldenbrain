@@ -20,7 +20,8 @@ from .harnais import Evenement
 MOTIFS = re.compile(
     r"no conversation found|session[^\n]{0,40}not found|no (saved )?session[^\n]{0,40}found"
     r"|unknown session|could not find (a )?(session|conversation|thread)"
-    r"|(thread|conversation)[^\n]{0,40}not found|session introuvable", re.IGNORECASE)
+    r"|(thread|conversation)[^\n]{0,40}not found|session introuvable"
+    r"|no rollout found", re.IGNORECASE)  # codex app-server : fil né sur un autre poste (incident 28/11)
 
 
 def session_absente(erreur: str | None) -> bool:
