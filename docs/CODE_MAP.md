@@ -561,6 +561,7 @@ Les tests d'interface (`ui/`) se lancent à part : `python scripts/check_ui.py`.
 | `tests/ui/scenario_porte.py` | Régression de la porte d'interface : un serveur qui journalise abondamment reste joignable (tuyau non lu, 15/11). | — | — |
 | `tests/ui/scenario_statut_ligne.py` | Scénario du changement de statut depuis l'arbre et la cascade : menu, verrou, refus en ligne, annulation, clavier | — | — |
 | `tests/ui/scenario_fumee.py` | Scénario de fumée : l'interface charge sans erreur, l'arbre s'affiche, un tour factice aboutit (fiche rendue, conversation relue). | — | — |
+| `tests/ui/scenario_echo.py` | Écho : la conversation n'affiche jamais deux fois le même message pendant un tour (dont un message envoyé en file) et n'est relue qu'une fois par rafale d'événements. | — | — |
 | `tests/ui/aides_arbre.py` | Aides communes aux scénarios d'arbre, de tâche et de glisser-déposer | — | — |
 | `tests/ui/scenario_arbre_cascade.py` | Scénarios d'arbre (volet gauche) et de cascade (volet droit) : hiérarchie, replis, clavier, bascule, filtres | — | — |
 | `tests/ui/scenario_arbre_chevron.py` | Chevrons de l'arbre au vrai clic souris : zone 24 px, une bascule par clic, ligne stable, état mémorisé | — | — |

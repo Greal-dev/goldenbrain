@@ -20,6 +20,7 @@ import os
 import re
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 from orchestrateur.harnais import Evenement, Message
@@ -43,10 +44,16 @@ def _scenes() -> dict:
 ENVOYES: dict[str, list[str]] = {}
 
 
+def _maintenant() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
 class HarnaisFactice:
     nom = "faux"
     consigne_native = True
     sait_deriver = True
+
+    HISTOIRE: dict[str, list] = {}  # « [fidele] » : transcript fidèle à celui d'un vrai claude (message, étapes, réponse)
 
     def __init__(self, conf: dict):
         self.stop = asyncio.Event()
@@ -57,9 +64,16 @@ class HarnaisFactice:
                 yield e
             return
         apprend = "Mode « Apprendre » actif" in (consigne or "")
-        sid = session or ("s-journaux" if "[journaux]" in message else "s-apprendre" if apprend else "s-faux")
+        sid = session or ("s-journaux" if "[journaux]" in message else f"s-fidele-{env.get('ORCH_TACHE', '')}" if "[fidele]" in message
+                          else "s-apprendre" if apprend else "s-faux")
+        fidele = sid.startswith("s-fidele")  # une session par tâche : l'histoire d'un scénario ne déborde pas sur un autre
+        rendu = RENDU_APPRENDRE if apprend else RENDU
         ENVOYES.setdefault(sid, []).append(message)
+        if fidele:  # le transcript d'un vrai claude garde le message dès l'envoi, puis chaque bloc à mesure
+            self.HISTOIRE.setdefault(sid, []).append(Message("utilisateur", message.strip(), [], _maintenant()))
         yield Evenement("session", session=sid)
+        if fidele:
+            self.HISTOIRE[sid].append(Message("assistant", "je lis le dossier", [], _maintenant()))
         yield Evenement("texte", texte="je lis le dossier" + (f"\n\n{EXPLICATION}" if apprend else ""))
         await asyncio.sleep(0.05)
         if "[aides]" in message:  # écran « En cours » : un processus inerte, dans sa propre session (comme un harnais)
@@ -98,8 +112,12 @@ class HarnaisFactice:
         if (p := getattr(self, "_proc", None)) and p.returncode is None:  # [aides] : fin du tour
             p.kill()
             await p.wait()
+        if fidele:
+            self.HISTOIRE[sid].append(Message("assistant", "", ["Read"], _maintenant()))
         yield Evenement("outil", texte="Read: dossier")
-        yield Evenement("fin", session=sid, texte=RENDU_APPRENDRE if apprend else RENDU, mesure={"contexte": 123_456, "cout": 0.02})
+        if fidele:
+            self.HISTOIRE[sid].append(Message("assistant", rendu, [], _maintenant()))
+        yield Evenement("fin", session=sid, texte=rendu, mesure={"contexte": 123_456, "cout": 0.02})
 
     async def _jouer(self, scene: dict, sid: str):
         """Scène de démonstration : le tour se lit comme celui d'un vrai agent, dans la langue choisie."""
@@ -128,6 +146,8 @@ class HarnaisFactice:
     def transcript(self, session, limite):
         if session.startswith("s-journaux"):
             raise NotImplementedError
+        if session.startswith("s-fidele"):
+            return list(self.HISTOIRE.get(session, []))[-limite:]
         if session == "s-long":  # fil de 200 messages (tests/ui/charge.py) : texte markdown, outils, échanges alternés
             return [Message("utilisateur" if i % 2 == 0 else "assistant",
                             f"Message {i}\n\n" + "Un paragraphe de **texte** avec du `code` et une [liste](#) :\n\n- point un\n- point deux\n- point trois\n\n" * 2,

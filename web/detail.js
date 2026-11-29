@@ -299,7 +299,18 @@ function afficherConv(l, initial) {
     d.scrollTop = t0 + d.scrollHeight - h0; // le défilement est géré à la main (lot7.css) : on compense l'ajout au-dessus
   }, 0);
 }
-async function chargerConv(initial) {
+// Écho : chaque événement du tour (début, fin, fin native, remontée) relisait la conversation, et chaque lecture re-parcourt tout le
+// transcript côté serveur. Une seule lecture à la fois ; les demandes arrivées pendant elle se fondent en une relance unique.
+let encours = null, relance = null;
+function chargerConv(initial) {
+  if (encours) { relance = { initial: !!(relance?.initial || initial) }; return encours; }
+  encours = (async () => {
+    let p = { initial };
+    do { relance = null; await chargerConvUne(p.initial); p = relance; } while (p);
+  })().finally(() => { encours = null; });
+  return encours;
+}
+async function chargerConvUne(initial) {
   const courant = id;
   const pre = initial && prechargee?.id === courant ? prechargee.p : null;
   prechargee = null;
@@ -359,12 +370,14 @@ async function envoyer() {
   r.envoyer.disabled = true;
   const corps = { texte, ...(choixMoteur || {}) }; // harnais/modèle changés dans l'en-tête partent avec le message
   const etaitActif = actif(tache);
+  const avant = r.conv.querySelectorAll('.msg.user').length;
   const res = await agir(() => post(`/taches/${enc(id)}/messages`, corps));
   r.envoyer.disabled = false;
   if (!res) return;
   r.ta.value = ''; choixMoteur = null;
+  // Écho : si la conversation relue pendant l'envoi porte déjà ce message (début de tour arrivé avant la réponse HTTP), ne pas l'ajouter une seconde fois.
   // Le tour que ce message déclenche peut avoir ouvert son groupe en direct avant la réponse HTTP : le message passe devant.
-  ajouter(elMsg({ role: 'utilisateur', texte, outils: [], horodatage: new Date().toISOString() }), etaitActif ? null : r.conv.querySelector(':scope > .tour-c.live'));
+  if (r.conv.querySelectorAll('.msg.user').length === avant) ajouter(elMsg({ role: 'utilisateur', texte, outils: [], horodatage: new Date().toISOString() }), etaitActif ? null : r.conv.querySelector(':scope > .tour-c.live'));
   if (tache) { tache.etat_execution = res.etat_execution; instantane = ''; dessinerTete(); }
   if (res.etat_execution === 'en_cours') { direct = true; groupeDirect(r.conv); if (colle) descendre(true); }
   emit('recharger');
