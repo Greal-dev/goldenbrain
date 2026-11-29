@@ -32,8 +32,7 @@ class FauxTelegram:
         self.webhook = ""  # adresse du webhook actif (ancien pipeline), vide = aucun
         self.pannes = 0  # nombre de prochaines requêtes qui échouent (coupure)
         self.n = 100
-        self.photos: list[bytes] = []
-        self.refus_photo = False
+        self.refus_bouton = False  # Telegram refuse l'URL d'un bouton (BUTTON_URL_INVALID)
         faux = self
 
         class Gestion(BaseHTTPRequestHandler):
@@ -61,10 +60,6 @@ class FauxTelegram:
                 jeton, methode = self.path.split("/")[1][3:], self.path.split("/")[2]
                 if jeton != JETON:
                     return self._repondre(401, {"ok": False, "description": "Unauthorized"})
-                if methode == "sendPhoto":
-                    faux.photos.append(corps)
-                    return self._repondre(200, {"ok": not faux.refus_photo, "result": {"message_id": 1}}
-                                          if not faux.refus_photo else {"ok": False, "description": "no"})
                 params = json.loads(corps or b"{}")
                 faux.requetes.append((methode, params))
                 if methode == "getUpdates":
@@ -75,6 +70,8 @@ class FauxTelegram:
                     return self._repondre(400, {"ok": False, "description": "Bad Request: file is too big"})
                 if methode == "getFile":
                     return self._repondre(200, {"ok": True, "result": {"file_path": f"x/{params['file_id']}"}})
+                if methode == "sendMessage" and faux.refus_bouton and "reply_markup" in params:
+                    return self._repondre(400, {"ok": False, "description": "BUTTON_URL_INVALID"})
                 if methode == "sendMessage":
                     faux.n += 1
                     faux.envoyes.append({**params, "message_id": faux.n})
@@ -481,27 +478,29 @@ def connecteur_appairage(config, vault, faux, ouvert=True):
     return executer(scenario())
 
 
-def test_appairer_envoie_le_code_en_image_sans_toucher_l_assistant(config, vault, faux, tg):
+def test_appairer_envoie_un_lien_cliquable_sans_toucher_l_assistant(config, vault, faux, tg):
     c, m = connecteur_appairage(config, vault, faux)
     tg.message(1, text="/appairer Tablette")
     executer(c.relever())
-    assert len(tg.photos) == 1 and b"\x89PNG" in tg.photos[0]
-    corps = tg.photos[0].decode("latin-1")
-    assert "appairer.html#" in corps and "Tablette" in corps and "2 min" in corps
-    assert len(c.appareils._codes) == 1 and not faux.lances and not c.etat.get("tache_tri")
+    e = tg.envoyes[-1]
+    assert "http" in e["text"] and "/appairer.html#" in e["text"] and "Tablette" in e["text"] and "2 min" in e["text"]
+    assert e["link_preview_options"] == {"is_disabled": True}
+    bouton = e["reply_markup"]["inline_keyboard"][0][0]
+    assert bouton["url"] == e["text"].split()[-1] and len(c.appareils._codes) == 1
+    assert not faux.lances and not c.etat.get("tache_tri") and not c.etat["routes"]
     j = c.appareils.journal[-1]
     assert j["ip"] == "telegram" and j["detail"] == "Tablette"
-    code = corps.split("appairer.html#")[1].split()[0]
+    code = bouton["url"].split("#")[1]
     assert code not in json.dumps(c.appareils.journal) and code not in json.dumps(c.etat)
-    assert not any(code in json.dumps(r) for _, r in tg.requetes)  # le code ne passe que par l'image
 
 
-def test_appairer_repli_en_lien_si_image_refusee(config, vault, faux, tg):
-    tg.refus_photo = True
+def test_appairer_repli_en_texte_si_bouton_refuse(config, vault, faux, tg):
+    tg.refus_bouton = True
     c, _ = connecteur_appairage(config, vault, faux)
     tg.message(1, text="/appairer")
     executer(c.relever())
-    assert "appairer.html#" in tg.envoyes[-1]["text"] and len(c.appareils._codes) == 1
+    assert "appairer.html#" in tg.envoyes[-1]["text"] and "reply_markup" not in tg.envoyes[-1]
+    assert len(c.appareils._codes) == 1
 
 
 def test_appairer_hors_liste_blanche_ou_transfere_n_ouvre_rien(config, vault, faux, tg):
@@ -509,7 +508,7 @@ def test_appairer_hors_liste_blanche_ou_transfere_n_ouvre_rien(config, vault, fa
     tg.message(1, chat="777", text="/appairer")
     tg.message(2, text="/appairer", **TRANSFERE)
     executer(c.relever())
-    assert not c.appareils._codes and not tg.photos
+    assert not c.appareils._codes and not tg.envoyes
 
 
 def test_appairer_limite_les_demandes_et_journalise(config, vault, faux, tg):
@@ -517,7 +516,7 @@ def test_appairer_limite_les_demandes_et_journalise(config, vault, faux, tg):
     for i in range(1, 5):
         tg.message(i, text="/appairer")
     executer(c.relever())
-    assert len(tg.photos) == telegram_appairage.APPAIRER_MAX and len(c.appareils._codes) == telegram_appairage.APPAIRER_MAX
+    assert len([e for e in tg.envoyes if "appairer.html#" in e["text"]]) == telegram_appairage.APPAIRER_MAX and len(c.appareils._codes) == telegram_appairage.APPAIRER_MAX
     assert "Trop de codes" in tg.envoyes[-1]["text"] and c.appareils.journal[-1]["genre"] == "refus"
 
 
@@ -525,7 +524,7 @@ def test_appairer_sans_acces_distant_ne_donne_aucun_code(config, vault, faux, tg
     c, _ = connecteur_appairage(config, vault, faux, ouvert=False)
     tg.message(1, text="/appairer")
     executer(c.relever())
-    assert not c.appareils._codes and not tg.photos and "pas ouvert" in tg.envoyes[-1]["text"]
+    assert not c.appareils._codes and "pas ouvert" in tg.envoyes[-1]["text"]
 
 
 def test_route_d_appairage_refuse_un_agent(poste_api):

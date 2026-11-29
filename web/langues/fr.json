@@ -2740,6 +2740,8 @@
  "serveur.suppression.pas_supprimable": "un dossier de casquette, _meta, le dossier d'arrivée ou un dossier réservé ne peut pas être supprimé",
  "serveur.suppression.tour_en_cours": "un agent travaille sur {taches} : arrêtez-le d'abord, puis supprimez",
  "serveur.suppression.vers_invalide": "emplacement d'arrivée introuvable ou supprimé lui aussi : {vers}",
+ "serveur.telegram.appairer_bouton": "Appairer cet appareil",
+ "serveur.telegram.appairer_echec": "Envoi du lien d'appairage impossible : réessayez dans un instant.",
  "serveur.telegram.appairer_inactif": "L'accès distant des appareils n'est pas ouvert sur ce poste (Réglages → Appareils).",
  "serveur.telegram.appairer_lien": "Code d'appairage « {nom} », valable {minutes} min, à usage unique. Ouvrez ce lien sur l'appareil (réseau Tailscale) :\n{lien}",
  "serveur.telegram.appairer_limite": "Trop de codes demandés : réessayez dans quelques minutes.",

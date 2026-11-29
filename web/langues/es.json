@@ -2740,6 +2740,8 @@
  "serveur.suppression.pas_supprimable": "una carpeta de rol, _meta, la carpeta de llegada o una carpeta reservada no se puede eliminar",
  "serveur.suppression.tour_en_cours": "un agente trabaja en {taches}: deténgalo primero y luego elimine",
  "serveur.suppression.vers_invalide": "destino no encontrado o también eliminado: {vers}",
+ "serveur.telegram.appairer_bouton": "Vincular este dispositivo",
+ "serveur.telegram.appairer_echec": "No se pudo enviar el enlace de vinculación: inténtelo de nuevo en un momento.",
  "serveur.telegram.appairer_inactif": "El acceso remoto de dispositivos no está abierto en este equipo (Ajustes → Dispositivos).",
  "serveur.telegram.appairer_lien": "Código de vinculación «{nom}», válido {minutes} min, de un solo uso. Abra este enlace en el dispositivo (red Tailscale):\n{lien}",
  "serveur.telegram.appairer_limite": "Demasiados códigos solicitados: inténtelo de nuevo en unos minutos.",

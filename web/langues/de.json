@@ -2740,6 +2740,8 @@
  "serveur.suppression.pas_supprimable": "Ein Rollenordner, _meta, der Eingangsordner oder ein reservierter Ordner kann nicht gelöscht werden",
  "serveur.suppression.tour_en_cours": "Ein Agent arbeitet an {taches}: Halten Sie ihn zuerst an, dann löschen",
  "serveur.suppression.vers_invalide": "Zielort nicht gefunden oder wird ebenfalls gelöscht: {vers}",
+ "serveur.telegram.appairer_bouton": "Dieses Gerät koppeln",
+ "serveur.telegram.appairer_echec": "Der Kopplungslink konnte nicht gesendet werden: gleich erneut versuchen.",
  "serveur.telegram.appairer_inactif": "Der Fernzugriff für Geräte ist auf diesem PC nicht geöffnet (Einstellungen → Geräte).",
  "serveur.telegram.appairer_lien": "Kopplungscode „{nom}“, {minutes} Min. gültig, einmalig. Öffnen Sie diesen Link auf dem Gerät (Tailscale-Netz):\n{lien}",
  "serveur.telegram.appairer_limite": "Zu viele Codes angefordert: in einigen Minuten erneut versuchen.",

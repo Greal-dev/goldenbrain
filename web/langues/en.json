@@ -2740,6 +2740,8 @@
  "serveur.suppression.pas_supprimable": "a role folder, _meta, the inbox folder or a reserved folder cannot be deleted",
  "serveur.suppression.tour_en_cours": "an agent is working on {taches}: stop it first, then delete",
  "serveur.suppression.vers_invalide": "destination not found or being deleted too: {vers}",
+ "serveur.telegram.appairer_bouton": "Pair this device",
+ "serveur.telegram.appairer_echec": "Could not send the pairing link: try again in a moment.",
  "serveur.telegram.appairer_inactif": "Remote access for devices is not open on this PC (Settings → Devices).",
  "serveur.telegram.appairer_lien": "Pairing code “{nom}”, valid {minutes} min, single use. Open this link on the device (Tailscale network):\n{lien}",
  "serveur.telegram.appairer_limite": "Too many codes requested: try again in a few minutes.",

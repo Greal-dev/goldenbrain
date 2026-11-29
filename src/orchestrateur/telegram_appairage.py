@@ -1,6 +1,6 @@
-"""Commande Telegram `/appairer` : code d'appareil ouvert par le connecteur, envoyé en image QR (INV-APPAIRAGE-2).
+"""Commande Telegram `/appairer` : code d'appareil ouvert par le connecteur, envoyé en lien cliquable (INV-APPAIRAGE-2).
 
-Rôle : depuis la discussion autorisée, ouvrir un code d'appairage d'appareil et l'y envoyer (QR PNG + lien).
+Rôle : depuis la discussion autorisée, ouvrir un code d'appairage d'appareil et l'y envoyer (lien à ouvrir sur l'appareil, bouton URL).
 Frontières : aucune décision de liste blanche (le connecteur l'a déjà prise) ; le registre des appareils
 garde le code (INV-DISTANT-5) ; le code n'entre dans aucun journal, fil ni tâche.
 Invariants portés : INV-APPAIRAGE-2 (appelé par le seul tri du connecteur ; au plus 3 codes par 10 min).
@@ -8,40 +8,13 @@ Invariants portés : INV-APPAIRAGE-2 (appelé par le seul tri du connecteur ; au
 
 from __future__ import annotations
 
-import json
-import os
 import time
-import urllib.request
 
-from . import api_appareils, langues, qr
+from . import api_appareils, langues
 
 APPAIRER = "/appairer"
 APPAIRER_MAX = 3  # codes ouverts par Telegram sur APPAIRER_FENETRE_S
 APPAIRER_FENETRE_S = 600
-
-
-def multipart(champs: dict, nom: str, fichier: bytes, type_: str) -> tuple[bytes, str]:
-    """Corps `multipart/form-data` (champs texte puis un fichier) et son en-tête `Content-Type`."""
-    limite = "orch" + os.urandom(8).hex()
-    corps = b"".join(f'--{limite}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
-                     for k, v in champs.items())
-    corps += (f'--{limite}\r\nContent-Disposition: form-data; name="{nom}"; filename="{nom}.png"\r\n'
-              f'Content-Type: {type_}\r\n\r\n').encode() + fichier + f"\r\n--{limite}--\r\n".encode()
-    return corps, f"multipart/form-data; boundary={limite}"
-
-
-def photo(client, chat: str, png: bytes, legende: str = "") -> None:
-    """`sendPhoto` ; ErreurTelegram si l'image est refusée."""
-    from .telegram import ErreurTelegram
-    corps, type_ = multipart({"chat_id": chat, "caption": legende[:1000]}, "photo", png, "image/png")
-    req = urllib.request.Request(f"{client.api}/bot{client.jeton}/sendPhoto", data=corps,
-                                 headers={"Content-Type": type_})
-    try:
-        ok = json.loads(client._ouvrir(req, 30).decode("utf-8")).get("ok")
-    except ValueError:
-        ok = False
-    if not ok:
-        raise ErreurTelegram("sendPhoto : refus")
 
 
 async def appairer(c, chat: str, texte: str, reponse_a: int | None) -> None:
@@ -69,9 +42,13 @@ async def appairer(c, chat: str, texte: str, reponse_a: int | None) -> None:
         registre.noter(langues.t("serveur.appareils.genre_ouverture_telegram"), "telegram", code["nom"], sauver=True)
         lien = f"{base}/appairer.html#{code['code']}"
         r = langues.t("serveur.telegram.appairer_lien", nom=code["nom"], minutes=code["valide_s"] // 60, lien=lien)
-        try:
-            await dans_un_fil(photo, c.client(), chat, qr.png(lien), r)
-            return  # le lien est dans la légende de l'image ; rien n'est routé vers une tâche
-        except ErreurTelegram:
-            pass  # image refusée : le lien seul
+        params = {"chat_id": chat, "text": r, "link_preview_options": {"is_disabled": True}}  # pas d'aperçu : le lien ne sert qu'une fois
+        bouton = {"inline_keyboard": [[{"text": langues.t("serveur.telegram.appairer_bouton"), "url": lien}]]}
+        for extra in ({"reply_markup": bouton}, {}):  # Telegram refuse parfois l'URL d'un bouton (hors HTTPS) : le texte seul suffit
+            try:
+                await dans_un_fil(c.client().appel, "sendMessage", {**params, **extra})
+                return  # envoi direct : la réponse à ce message n'est routée vers aucune tâche
+            except ErreurTelegram:
+                pass
+        r = langues.t("serveur.telegram.appairer_echec")
     await c.envoyer(chat, r, c.tache_tri(), reponse_a)
