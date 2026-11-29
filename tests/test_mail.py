@@ -214,3 +214,43 @@ def test_saisie_terminal_enregistre_apres_essai(config, faux_mail):
     assert mail_mdp.saisir(config, lire=lambda _: next(saisies), sortie=dits.append) == 0
     assert coffre.lire("", config.donnees / "etat" / "messagerie.mdp")[0] == MDP
     assert any("Connexion refusée" in d for d in dits) and MDP not in "".join(dits)
+
+
+# --- INV-MAIL-7 : appareil appairé admis hors réglages, agents toujours refusés ---------------------------------
+
+@pytest.fixture
+def tablette(config, vault, faux, faux_mail):
+    from test_appareils import ECOUTE, appairer
+    from orchestrateur.config import ConfigDistant, ConfigExecuteurs
+    config.messagerie = ConfigMessagerie(adresse=ADRESSE, imap=faux_mail.imap, smtp=faux_mail.smtp, tls=False, delai_s=5, par_page=5)
+    coffre.proteger(MDP, config.donnees / "etat" / "messagerie.mdp")
+    config.executeurs = ConfigExecuteurs(ecoute=ECOUTE)
+    config.distant = ConfigDistant(appareils=True)
+    with appairer(api.creer_app(config, Moteur(config, vault, {"faux": faux}))) as tel:
+        yield tel
+
+
+def test_appareil_appaire_lit_masque_et_envoie(tablette, faux_mail):
+    u = _boite(faux_mail)
+    assert tablette.get("/api/mail/etat").json() == {"prete": True, "reglable": False, "adresse": ""}  # ni adresse ni secret hors du poste
+    assert len(tablette.get("/api/mail/messages?vue=inbox", headers=H).json()["messages"]) == 3
+    assert tablette.get(f"/api/mail/message?vue=inbox&uid={u['facture']}", headers=H).status_code == 200
+    assert tablette.get(f"/api/mail/piece?vue=inbox&uid={u['facture']}&n=0", headers=H).status_code == 200
+    r = tablette.post("/api/mail/envoyer", headers=H, json={"mode": "repondre", "vue": "inbox", "uid": u["texte"], "a": "x@example.org", "objet": "Re", "texte": "Ok."})
+    assert r.status_code == 200 and len(faux_mail.envoyes) == 1
+    a = tablette.post("/api/mail/archiver", headers=H, json={"vue": "inbox", "uid": u["html"]})
+    assert a.status_code == 200
+    assert tablette.post("/api/mail/restaurer", headers=H, json={"message_id": a.json()["message_id"]}).status_code == 200
+
+
+def test_appareil_appaire_refuse_sur_les_reglages_de_la_messagerie(tablette):
+    for methode, chemin in (("GET", "/api/mail/reglages"), ("PUT", "/api/mail/reglages"), ("POST", "/api/mail/tester"), ("POST", "/api/mail/mdp/terminal")):
+        assert tablette.request(methode, chemin, json={}, headers=H).status_code == 403, chemin
+
+
+def test_agent_refuse_meme_depuis_un_appareil_appaire(tablette, faux_mail):
+    u = _boite(faux_mail)
+    assert tablette.get("/api/mail/dossiers", headers={"X-Orch-Tache": "mere"}).status_code == 403  # INV-MAIL-7 indépendant de POSTE_SEUL
+    r = tablette.post("/api/mail/envoyer", headers={**H, "X-Orch-Tache": "mere"}, json={"mode": "repondre", "vue": "inbox", "uid": u["texte"], "a": "x@example.org"})
+    assert r.status_code == 403 and faux_mail.envoyes == []
+    assert tablette.get("/api/mail/dossiers", headers={api_executeurs.ENTETE: "jeton-bidon"}).status_code in (401, 403)

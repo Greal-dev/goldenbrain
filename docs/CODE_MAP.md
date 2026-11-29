@@ -566,6 +566,7 @@ Les tests d'interface (`ui/`) se lancent à part : `python scripts/check_ui.py`.
 | `tests/ui/scenario_arbre_chevron.py` | Chevrons de l'arbre au vrai clic souris : zone 24 px, une bascule par clic, ligne stable, état mémorisé | — | — |
 | `tests/ui/scenario_base_table.py` | Page « Base » : geste « Voir en tableau », tri, filtre, groupe par locataire avec sous-totaux, somme en pied, clic de ligne qui ouvre la note, palette. | INV-BASES-1 | — |
 | `tests/ui/scenario_mail.py` | Page « Email » : Menu → Email, mail HTML dans son cadre isolé, « Créer une tâche » avec « Payer », note rangée et entrée de la fiche ; onglet « Mails » : liste, masquer / annuler, créer et associer depuis la ligne. | INV-MAIL-2, INV-MAIL-3, INV-MAIL-8 | — |
+| `tests/ui/scenario_mail_appareil.py` | Messagerie sur appareil appairé (tablette 1280×800 et 800×1280, téléphone 390×844) : liste, mail ouvert, masquer / annuler, gestes ≥ 40 px, réglages refusés, pastille « Récent » atteignable. | INV-MAIL-7, INV-MAIL-8 | — |
 | `tests/ui/scenario_glisser.py` | Scénarios de glisser-déposer (volet gauche et cascade) : dépôt admis, refusé, menu tâche sur tâche, annulation, clavier | — | — |
 | `tests/ui/scenario_agents_cc.py` | Agents de Claude Code dans Décisions : doublons regroupés, proposition modifiée, lot appliqué. | INV-AGENTSCC-1 | — |
 | `tests/ui/scenario_evitable.py` | Pastille « évitable ? » : Réglages puis Décisions, motif, seuil, désactivation. | INV-EVITABLE-1 | — |

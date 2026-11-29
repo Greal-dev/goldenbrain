@@ -20,17 +20,17 @@ const zone = (id) => E.racine?.querySelector(`[data-id="${id}"]`);
 export async function dessinerMail(racine) {
   E.racine = racine;
   let r;
-  try { r = await api('/mail/reglages'); } catch (e) { erreur(e.message); return; }
-  if (!r.adresse || !r.mdp) {
+  try { r = await api('/mail/etat'); } catch (e) { erreur(e.message); return; }
+  if (!r.prete) {
     remplacer(racine, h('section', { class: 'mail-page', 'data-id': 'mail' }, h('h2', null, t('mail.titre')),
       h('p', { class: 'note' }, t('mail.non_reglee')),
-      h('button', { type: 'button', class: 'btn primaire', onclick: () => { location.hash = '#reglages/messagerie'; } }, t('mail.aller_reglages'))));
+      r.reglable ? h('button', { type: 'button', class: 'btn primaire', onclick: () => { location.hash = '#reglages/messagerie'; } }, t('mail.aller_reglages')) : h('p', { class: 'note' }, t('mail.a_regler_au_poste')))); // INV-MAIL-7
     return;
   }
   const champ = h('input', { type: 'search', class: 'mail-q', 'data-id': 'mail-q', value: E.q, placeholder: t('mail.rechercher'), 'aria-label': t('mail.rechercher') });
   champ.addEventListener('keydown', (e) => { if (e.key === 'Enter') { E.q = champ.value.trim(); E.page = 0; liste(); } });
   remplacer(racine, h('section', { class: 'mail-page', 'data-id': 'mail' },
-    h('div', { class: 'mail-tete' }, h('h2', null, t('mail.titre')), h('span', { class: 'note' }, r.adresse), champ),
+    h('div', { class: 'mail-tete' }, h('h2', null, t('mail.titre')), r.adresse ? h('span', { class: 'note' }, r.adresse) : null, champ),
     h('div', { class: 'mail-grille' },
       h('nav', { class: 'mail-dossiers', 'data-id': 'mail-dossiers', 'aria-label': t('mail.dossiers') }),
       h('div', { class: 'mail-liste', 'data-id': 'mail-liste' }),

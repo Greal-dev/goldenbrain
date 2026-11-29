@@ -139,3 +139,24 @@ def test_travail_epingle_et_chat(navigateur, poste):
         expect(page.locator(".compagnon.travail .vide")).to_be_visible()
     finally:
         ctx.close()
+
+
+def test_accueil_liste_les_taches_recentes_entre_en_cours_et_arbre(navigateur, poste):
+    univers.ecrire(poste.vault, "Projets/C1-Co/contexte.md", "---\ntype: contexte\ncasquette: C1-Pro\nnom: Co\n---\n")
+    for i in range(9):
+        univers.ecrire(poste.vault, f"Projets/C1-Co/taches/co-r{i}.md", univers.tache(f"Récente {i}", extra="etiquettes: [recent]\nupdated: 2026-11-0{i + 1}\n"))
+    ctx = navigateur.new_context(viewport={"width": 412, "height": 839}, is_mobile=True, has_touch=True, locale="fr-FR")
+    page = ctx.new_page()
+    try:
+        page.goto(poste.url + "/#compagnon")
+        section = page.locator("[data-id=co-recentes]")
+        expect(section.locator("h3")).to_contain_text("Récentes")
+        expect(section.locator("[data-id=co-recente]")).to_have_count(8)  # 9 récentes : les 8 premières
+        expect(section.locator("[data-id=co-recente]").first).to_contain_text("Récente 8")  # la plus récente d'abord
+        titres = page.locator(".compagnon h3").all_text_contents()
+        ordre = [next(i for i, x in enumerate(titres) if m in x) for m in ("En cours", "Récentes", "Projets et tâches")]
+        assert ordre == sorted(ordre)
+        section.locator("[data-id=co-recentes-tout]").tap()
+        expect(page).to_have_url(re.compile(r"#etiquette=recent"))
+    finally:
+        ctx.close()

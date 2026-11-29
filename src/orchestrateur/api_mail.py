@@ -1,7 +1,7 @@
 """Routes `/api/mail` : réglage de la messagerie, lecture de la boîte, réponse et transfert, mail → tâche.
 
 Rôle : traduire HTTP en appels à `mail_imap` (toujours hors de la boucle d'événements), `mail_message` et `mail_tache`.
-Frontières : aucune logique IMAP ni de contenu ici ; réservé au poste (`api_appareils.POSTE_SEUL`) ET refusé à tout
+Frontières : aucune logique IMAP ni de contenu ici ; réglages réservés au poste (`api_appareils.POSTE_SEUL`), le reste ouvert aux appareils appairés, ET refusé à tout
 agent (en-tête de tâche ou jeton d'exécuteur) : lire, envoyer et ranger un mail sont des gestes humains ; aucune
 réponse ne porte le mot de passe.
 Invariants portés : INV-MAIL-1, INV-MAIL-3 (document HTML servi sous CSP `sandbox` sans script, images distantes
@@ -91,6 +91,13 @@ def routes(config, moteur) -> APIRouter:
         cpt = mail_imap.compte(config)
         source = mail_imap.mot_de_passe(cpt)[1]  # INV-MAIL-1 : on dit d'où il vient, jamais ce qu'il est
         return {"adresse": cpt.adresse, "mdp": bool(source), "source": source, "commande_mdp": mail_mdp.commande(config), "aide": AIDE}
+
+    @r.get("/etat")
+    def etat_mail(request: Request):
+        # INV-MAIL-7 : lisible d'un appareil appairé, donc sans adresse ni secret ; `reglable` dit si les réglages sont à portée.
+        cpt = mail_imap.compte(config)
+        reglable = getattr(request.state, "appareil", None) is None
+        return {"prete": bool(cpt.adresse and mail_imap.mot_de_passe(cpt)[1]), "reglable": reglable, "adresse": cpt.adresse if reglable else ""}
 
     @r.get("/reglages")
     def lire_reglages():

@@ -26,10 +26,10 @@ export async function dessinerVoletMail(racine) {
   if (!abonne) { abonne = true; on('mail-change', () => { if (S.onglet === 'mails' && cont?.isConnected) dessinerVoletMail(cont); }); }
   const mien = ++jeton;
   let r, l;
-  try { r = await api('/mail/reglages'); } catch (e) { erreur(e.message); return; }
-  if (!r.adresse || !r.mdp) {
+  try { r = await api('/mail/etat'); } catch (e) { erreur(e.message); return; }
+  if (!r.prete) {
     remplacer(racine, h('p', { class: 'note' }, t('mail.non_reglee')),
-      h('button', { type: 'button', class: 'btn primaire', 'data-id': 'volet-mail-regler', onclick: () => { location.hash = '#reglages/messagerie'; } }, t('mail.aller_reglages')));
+      r.reglable ? h('button', { type: 'button', class: 'btn primaire', 'data-id': 'volet-mail-regler', onclick: () => { location.hash = '#reglages/messagerie'; } }, t('mail.aller_reglages')) : h('p', { class: 'note' }, t('mail.a_regler_au_poste')));
     return;
   }
   try { l = await api('/mail/messages?vue=inbox&q=&page=0'); } catch (e) { if (mien === jeton) remplacer(racine, h('p', { class: 'note' }, e.message)); return; }

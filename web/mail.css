@@ -28,6 +28,7 @@
 .mail-actions { display: none; flex-wrap: wrap; gap: 4px; padding: 2px 4px 6px; background: var(--sel); }
 .mail-item:hover .mail-actions, .mail-item:focus-within .mail-actions { display: flex; }
 @media (hover: none) { .mail-actions { display: flex; background: none; } }
+@media (pointer: coarse) { .mail-gestes .btn, .mail-actions .btn, .mail-pages .btn, .mail-dossier, .mail-ligne { min-height: 40px; } } /* tablette : cible au doigt (INV-MAIL-7, appareils appairés) */
 .mail-volet-liste { overflow: auto; flex: 1; min-height: 0; }
 #pan-mails > .note, #pan-mails > .btn { margin: 8px; }
 @media (max-width: 1100px) { .mail-grille { grid-template-columns: 1fr; } .mail-dossiers { flex-direction: row; flex-wrap: wrap; } }

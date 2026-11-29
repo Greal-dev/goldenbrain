@@ -93,3 +93,15 @@ def test_resume_absent_par_defaut_court_si_active(config, vault, faux, monkeypat
         r = c.get(URL)
     assert r.headers["cache-control"] == "no-store"
     assert len(r.json()["decisions"][0]["resume"]) <= compagnon.RESUME_MAX
+
+
+def test_recentes_ouvertes_etiquetees_recent_seulement(config, vault, faux, racine):
+    ecrire(racine, "Projets/C1-Alpha/taches/r-vieille.md", tache_md(extra="etiquettes: [recent]\nupdated: 2026-01-01\n", titre="Vieille"))
+    ecrire(racine, "Projets/C1-Alpha/taches/r-neuve.md", tache_md(extra="etiquettes: [recent]\nupdated: 2026-11-01\n", titre="Neuve"))
+    ecrire(racine, "Projets/C1-Alpha/taches/r-close.md", tache_md(statut="fait", extra="etiquettes: [recent]\n", titre="Close"))
+    ecrire(racine, "Projets/C1-Alpha/taches/r-autre.md", tache_md(extra="etiquettes: [autre]\n", titre="Autre"))
+    vault._index = None
+    with TestClient(_local(config, vault, faux), base_url=f"http://127.0.0.1:{PORT}") as c:
+        j = c.get(URL).json()
+    assert [x["titre"] for x in j["recentes"]] == ["Neuve", "Vieille"]  # ouvertes, la plus récente d'abord
+    assert set(j["recentes"][0]) == {"tache", "titre", "statut"}
