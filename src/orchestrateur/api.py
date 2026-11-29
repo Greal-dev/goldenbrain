@@ -210,7 +210,7 @@ def creer_app(config: Config, moteur: Moteur | None = None) -> FastAPI:
                 "rang_file": moteur.rang_file(ident),  # INV-ORDO-2
                 "execution": regroupement.vue(moteur, ident),  # INV-REGROUPE-1
                 **api_vigie.vue_tache(moteur.vigie, ident),  # INV-VIGIE-1, INV-VIGIE-2
-                "liens": liens.refs(vault.index()[0], ident), **executant.vue(vault, ident),  # INV-EXECUTANT-1
+                "liens": {**liens.refs(vault.index()[0], ident), **(liens.attente_de(vault.index()[0], ident, vault.cfg.statuts_ouverts) or {"attend": [], "casses": []})}, **executant.vue(vault, ident),  # INV-EXECUTANT-1
                 "revues": moteur.revues.derniers(ident), "renvois": moteur.revues.nb_renvois(ident),
                 **temps.vue(vault, vault.tache(ident)), **api_etiquettes.vue(moteur, ident)}
 

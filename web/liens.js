@@ -41,6 +41,15 @@ function groupe(titre, refs, type, source, surChangement) {
     h('ul', null, refs.map((r) => ligneLien(r, type, source, surChangement))));
 }
 
+// INV-ATTENTE-1 : « Attend : » + un lien par prérequis non terminé (avec son statut) ; introuvable = lien cassé.
+function ligneAttend(l) {
+  if (!(l.attend?.length || l.casses?.length)) return null;
+  return h('p', { class: 'liens-attend', 'data-id': 'liens-attend' }, h('b', null, t('liens.attend')), ' ',
+    (l.attend || []).map((r) => h('span', { class: 'lien-attend' }, pastille(r.statut), ' ',
+      h('button', { class: 'lien-titre', type: 'button', title: t('liens.ouvrir', { titre: r.titre }), onclick: () => ouvrir(r.id) }, r.titre || r.id), ' ')),
+    (l.casses || []).map((id) => h('span', { class: 'lien-casse' }, t('liens.casse', { id }), ' ')));
+}
+
 export function carteLiens(tache, surChangement) {
   const l = tache.liens || {};
   const [al, ap, va] = [l.alimente || [], l.alimente_par || [], l.voir_aussi || []];
@@ -48,6 +57,7 @@ export function carteLiens(tache, surChangement) {
   return h('section', { class: 'liens-carte', 'aria-label': t('liens.titre') },
     h('div', { class: 'liens-tete' }, h('h3', null, t('liens.titre')),
       h('button', { class: 'btn petit', type: 'button', onclick: async () => { const r = await dialogueLier(tache); if (r) surChangement(r); } }, t('liens.lier'))),
+    ligneAttend(l),
     al.length + ap.length + va.length + pr.length + rp.length ? null : h('p', { class: 'vide' }, t('liens.aucun')),
     groupe(t('liens.g_alimente'), al, 'alimente', tache.id, surChangement),
     groupe(t('liens.g_alimente_par'), ap, null, tache.id, surChangement),

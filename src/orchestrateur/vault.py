@@ -351,6 +351,9 @@ class Vault:
         ouverts = self.cfg.statuts_ouverts
         maj.update(recent.pour_statut(t.fm, t.statut in ouverts, statut in ouverts, humain))  # INV-RECENT-1
         self.modifier(ident, maj)
+        if t.statut in ouverts and statut not in ouverts:
+            from . import liens  # import tardif : liens -> vault
+            liens.debloquer(self, ident)  # INV-ATTENTE-1
         if self.apres_statut:
             self.apres_statut(ident, t.statut, statut, humain)
 

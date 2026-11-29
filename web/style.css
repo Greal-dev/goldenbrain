@@ -220,6 +220,9 @@ code, pre { font-family: var(--mono); font-size: 12px; }
 .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 
 /* Lot 2 — liens, menu de dépôt, propositions enrichies, revue */
+.badge-attend { flex: none; font-size: 11px; line-height: 1; color: var(--accent); white-space: nowrap; }
+.badge-attend.casse { color: var(--danger, #c0392b); }
+.liens-attend { margin: 4px 0; }
 .repere-liens { flex: none; color: var(--accent); font-size: 12px; line-height: 1; opacity: .85; }
 .liens { margin: 12px 0 0; }
 .liens-carte { background: var(--panneau); border: 1px solid var(--bord); border-radius: 6px; padding: 8px 14px 10px; }

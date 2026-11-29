@@ -71,7 +71,7 @@ def routes(config, moteur, aligneur, index_notes) -> APIRouter:
 
     def arbre_(toutes: int) -> dict:
         taches = vault.index()[0]
-        noeuds = liens.annoter(vault.arbre(bool(toutes), moteur.etat_de), taches)
+        noeuds = liens.annoter(vault.arbre(bool(toutes), moteur.etat_de), taches, vault.cfg.statuts_ouverts)
         reprise_auto(noeuds)
         etat_main.annoter(moteur, noeuds)  # INV-MAIN-1 : une seule lecture d'état par nœud
         suivi.annoter(noeuds, taches)  # cache seul : ne bloque jamais l'arbre

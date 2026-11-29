@@ -93,6 +93,12 @@ function indicateur(n) {
   return null;
 }
 
+// INV-ATTENTE-1 : « ⏳ n » = n prérequis non terminés ; un prérequis introuvable est un lien cassé, pas une attente.
+function badgeAttend(n) {
+  if (n.attend?.length) return h('span', { class: 'badge-attend', 'data-attend': String(n.attend.length), title: t('arbre.attend_titre', { titres: n.attend.map((p) => p.titre).join(', ') }) }, `⏳ ${n.attend.length}`);
+  return n.liens_casses ? h('span', { class: 'badge-attend casse', 'data-casse': String(n.liens_casses), title: t('arbre.attend_casse_titre') }, '⚠') : null;
+}
+
 function ligne({ n, niveau }) {
   const enfants = (n.enfants || []).length > 0;
   const ouvert = enfants && estOuvert(n);
@@ -115,6 +121,7 @@ function ligne({ n, niveau }) {
   n.type === 'tache' ? pastilleRetard(n) : null,
   n.type === 'tache' ? puces(n.etiquettes) : null, // INV-ETIQUETTE-1 : les deux premières, le reste en « +n »
   nl ? h('span', { class: 'repere-liens', title: lib, 'aria-hidden': 'true' }, '⇄') : null,
+  n.type === 'tache' ? badgeAttend(n) : null, // INV-ATTENTE-1
   // INV-ARBRE-2 : placé par sa clé parent:, pas par son dossier (écart à aligner, ou dossier non déplaçable).
   n.logique ? h('span', { class: 'repere-liens', title: t('arbre.logique_titre') }, '⛓') : null,
   indicateur(n),

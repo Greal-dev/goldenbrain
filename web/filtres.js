@@ -12,7 +12,7 @@ import { badgeRoutine, libelleRoutine } from './routines.js';
 import { deroulant } from './deroulant.js';
 
 const CLE = 'orch.filtres';
-const VIDE = { statuts: [], priorite: '', echeance: '', portee: '', harnais: '', executant: '', nature: '', etiquette: '', ia: false, routines: false, amoi: false, groupe: '', tri: 'arbre' };
+const VIDE = { statuts: [], priorite: '', echeance: '', portee: '', harnais: '', executant: '', nature: '', etiquette: '', ia: false, routines: false, attend: false, amoi: false, groupe: '', tri: 'arbre' };
 let F = { ...VIDE, ...(() => { try { return JSON.parse(localStorage.getItem(CLE) || '{}'); } catch { return {}; } })() };
 F.statuts = Array.isArray(F.statuts) ? F.statuts : [];
 // Lien partageable : ?st=a-faire,bloque l'emporte sur la mémoire du poste (volet et vue principale partagent cet état).
@@ -41,7 +41,7 @@ const GROUPES = [['', t('filtres.g_arbre')], ['statut', t('filtres.g_statut')], 
 const TRIS = [['arbre', t('filtres.tri_arbre')], ['priorite', t('filtres.tri_priorite')]];
 
 const semaine = (n) => { if (!n.echeance) return false; const e = ecartJours(n.echeance); return e >= 0 && e <= 7; };
-const filtresActifs = () => F.statuts.length + ['priorite', 'echeance', 'portee', 'harnais', 'executant', 'nature', 'etiquette'].filter((k) => F[k]).length + (F.ia ? 1 : 0) + (F.routines ? 1 : 0) + (S.filtreAMoi ? 1 : 0);
+const filtresActifs = () => F.statuts.length + ['priorite', 'echeance', 'portee', 'harnais', 'executant', 'nature', 'etiquette'].filter((k) => F[k]).length + (F.ia ? 1 : 0) + (F.routines ? 1 : 0) + (F.attend ? 1 : 0) + (S.filtreAMoi ? 1 : 0);
 // État de statut partagé par le volet, la vue principale et Aujourd'hui.
 export const statutsActifs = () => F.statuts;
 export const passeStatut = (n) => !F.statuts.length || F.statuts.includes(cleStatut(n));
@@ -67,6 +67,7 @@ function passe(n, chem) {
   if (F.etiquette && !(n.etiquettes || []).includes(F.etiquette)) return false; // INV-ETIQUETTE-1
   if (F.ia && !(S.etat.occupees || {})[n.id]) return false;
   if (F.routines && !n.routine) return false; // INV-ROUTINE-5
+  if (F.attend && !n.attend?.length) return false; // INV-ATTENTE-1
   return true;
 }
 // Tâche de rang : priorité (haute d'abord), puis échéance (sans échéance en dernier).
@@ -168,6 +169,7 @@ function contenu(corps) {
       liste('f-tri', t('filtres.trier'), TRIS, F.tri, (v) => changer({ tri: v }))),
     h('div', { class: 'f-pied' },
       coche('f-ia', t('filtres.ia_travail'), F.ia, (v) => changer({ ia: v })),
+      coche('f-attend', t('filtres.attend'), F.attend, (v) => changer({ attend: v })),
       coche('f-routines', t('filtres.routines'), F.routines, (v) => changer({ routines: v })),
       coche('f-amoi', t('filtres.a_moi'), S.filtreAMoi, (v) => { S.filtreAMoi = v; sauver(); emit('filtre'); }),
       h('button', { type: 'button', class: 'btn petit', id: 'f-raz', onclick: () => { F = { ...VIDE }; S.filtreAMoi = false; sauver(); emit('filtre'); } }, t('filtres.raz'))));
