@@ -57,7 +57,18 @@ navigateur du téléphone refuse le service worker (script qui gère le hors-lig
 
 Cinq codes faux d'affilée verrouillent l'appairage une minute.
 
-**Sans passer devant le PC** : dans la discussion Telegram autorisée, écrire `/appairer` (ou `/appairer Tablette` pour nommer l'appareil). Le serveur répond par un lien d'appairage cliquable et un bouton « Appairer cet appareil » (valables 2 min, un seul usage) ; toucher le lien sur l'appareil, connecté à Tailscale. Trois demandes au plus par 10 min ; chacune figure au journal (Réglages → Appareils). INV-APPAIRAGE-2.
+**Loin du poste, par Telegram** (INV-APPAIRAGE-2) — aucun code ne passe par Telegram :
+
+1. Dans la discussion Telegram autorisée, écrire `/appairer` : le serveur répond par le lien
+   `https://<poste>.<tailnet>.ts.net:8300/appairer.html`.
+2. L'ouvrir sur le téléphone, Tailscale connecté ; nommer l'appareil, toucher « Demander l'accès ».
+   La page affiche l'adresse du téléphone et attend.
+3. Telegram reçoit « Demande d'accès » avec le nom, la même adresse et les boutons « Autoriser » /
+   « Refuser ». Comparer l'adresse, puis « Autoriser » : le téléphone ouvre GoldenBrain.
+
+La demande vaut deux minutes, sert une fois, depuis l'adresse qui l'a faite ; le bouton ne tranche
+qu'une fois. Trois demandes en attente au plus, cinq par dix minutes ; demandes, autorisations et
+refus figurent au journal (Réglages → Appareils). Sans Telegram relié, la demande est refusée.
 
 ## 4. Ce que le téléphone peut faire
 
@@ -136,3 +147,5 @@ par vous.
 3. Sur le téléphone, ouvrir `http://100.x.y.z:8300` : refus (« appareil non appairé »).
 4. Poste : Réglages → Appareils → « Ajouter un téléphone » ; scanner le code QR : l'interface s'ouvre.
 5. Poste : « Révoquer » ; recharger sur le téléphone : refus.
+6. Loin du poste : `/appairer` sur Telegram ; ouvrir le lien sur le téléphone, « Demander l'accès » ;
+   « Autoriser » sous le message Telegram : l'interface s'ouvre. Rejouer la même demande : refus.

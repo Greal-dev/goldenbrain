@@ -489,7 +489,7 @@ def creer_app(config: Config, moteur: Moteur | None = None) -> FastAPI:
     app.include_router(api_vigie.routes(moteur.vigie))  # INV-VIGIE-1
     app.include_router(api_travaux.routes(moteur))  # INV-TRAVAUX-1, INV-TRAVAUX-2
     app.include_router(api_executeurs.routes(config, moteur))  # INV-DISTANT-1
-    app.include_router(api_appareils.routes(config, registre))  # INV-DISTANT-5
+    app.include_router(api_appareils.routes(config, registre, connecteur))  # INV-DISTANT-5, INV-APPAIRAGE-2
     app.include_router(api_telegram.routes(config, moteur, connecteur))
     app.include_router(api_manager.routes(connecteur))  # INV-MANAGER-1
     for m in (guide, modeles): app.include_router(m.routes())  # INV-GUIDE-1, INV-MODELES-1

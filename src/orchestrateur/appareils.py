@@ -1,12 +1,15 @@
-"""Appareils distants (téléphone) : appairage par code QR, jetons d'appareil, révocation, journal.
+"""Appareils distants (téléphone) : appairage par code QR ou par demande confirmée, jetons, révocation, journal.
 
 Rôle : le poste ouvre un code d'appairage à usage unique et de courte durée (montré en code QR) ;
-le téléphone l'échange contre un jeton d'appareil long, gardé dans un cookie. Seule l'empreinte du
+le téléphone l'échange contre un jeton d'appareil long, gardé dans un cookie. Loin du poste, le
+téléphone ouvre une demande d'accès dont le secret ne va qu'à lui ; l'humain l'autorise ou la refuse
+d'un bouton Telegram, et le téléphone n'échange son secret qu'après l'autorisation. Seule l'empreinte du
 jeton est persistée (`<donnees>/etat/appareils.json`, hors dépôt et hors vault), avec le nom de
 l'appareil, sa création, sa dernière connexion et un journal borné des connexions distantes.
 Frontières : aucun HTTP (routes et garde : `api_appareils`) ; aucune décision d'écoute réseau.
 Invariants portés : INV-DISTANT-5 (code à usage unique, 120 s, tentatives limitées, empreinte
-seule, en mémoire), INV-DISTANT-6 (jeton aléatoire long, empreinte seule, comparaison à temps
+seule, en mémoire), INV-APPAIRAGE-2 (demande d'accès : secret au seul téléphone, 120 s, usage
+unique, liée à son adresse et au message Telegram, demandes limitées), INV-DISTANT-6 (jeton aléatoire long, empreinte seule, comparaison à temps
 constant, révocation immédiate), INV-DISTANT-8 (journal des connexions distantes borné).
 """
 
@@ -16,12 +19,13 @@ import hmac
 import json
 import secrets
 import time
+import unicodedata
 from pathlib import Path
 
 from . import fiches, langues
 from .appairage import TropDEssais
 from .executeurs import empreinte
-from .vault import Invalide, NonTrouve
+from .vault import ErreurOrch, Invalide, NonTrouve
 
 VALIDITE_S = 120       # le code QR vit deux minutes
 ECHECS_MAX = 5         # échecs consécutifs avant verrou
@@ -30,6 +34,13 @@ CODES_MAX = 5
 JOURNAL_MAX = 200
 VU_PAS_S = 60          # la dernière connexion s'écrit au plus une fois par minute
 NOM_MAX = 40
+DEMANDES_MAX = 3            # demandes d'accès en attente à la fois
+DEMANDES_PAR_FENETRE = 5    # INV-APPAIRAGE-2 : un pair du réseau ne harcèle pas la discussion Telegram
+DEMANDES_FENETRE_S = 600
+
+
+class EnAttente(ErreurOrch):
+    code = 202  # la demande attend le bouton Autoriser : rien de consommé, rien compté comme échec
 
 
 def _genre(genre: str) -> str:
@@ -46,7 +57,20 @@ def _genre(genre: str) -> str:
             return t("serveur.appareils.genre_connexion")
         case "révocation":
             return t("serveur.appareils.genre_revocation")
+        case "demande":
+            return t("serveur.appareils.genre_demande")
+        case "autorisation":
+            return t("serveur.appareils.genre_autorisation")
+        case "refus de la demande":
+            return t("serveur.appareils.genre_refus_demande")
     return genre
+
+
+def _nom(nom: str) -> str:
+    # INV-APPAIRAGE-2 : le nom, choisi par le demandeur, ne doit pas imiter ni masquer le message Telegram
+    # (sauts de ligne, contrôles bidirectionnels, guillemets) ; revue 2026-11-29.
+    propre = "".join(" " if unicodedata.category(c)[0] == "C" or c in "«»" else c for c in nom or "")
+    return " ".join(propre.split())[:NOM_MAX] or langues.t("serveur.appareils.nom_defaut")
 
 
 class Appareils:
@@ -57,6 +81,8 @@ class Appareils:
         self.appareils: list[dict] = [a for a in etat.get("appareils") or [] if isinstance(a, dict)]
         self.journal: list[dict] = list(etat.get("journal") or [])[-JOURNAL_MAX:]
         self._codes: dict[str, tuple[str, float]] = {}   # empreinte du code -> (nom, fin)
+        self._demandes: dict[str, dict] = {}  # empreinte du secret -> {id, nom, ip, fin, accord, message}
+        self._demandes_t: list[float] = []
         self._echecs = 0
         self._verrou_fin = 0.0
 
@@ -87,7 +113,7 @@ class Appareils:
 
     # --- appairage (INV-DISTANT-5) -----------------------------------------------------------
     def ouvrir_code(self, nom: str) -> dict:
-        nom = (nom or "").strip()[:NOM_MAX] or langues.t("serveur.appareils.nom_defaut")
+        nom = _nom(nom)
         maintenant = self.horloge()
         self._codes = {e: v for e, v in self._codes.items() if v[1] > maintenant}
         if len(self._codes) >= CODES_MAX:
@@ -102,8 +128,10 @@ class Appareils:
         if maintenant < self._verrou_fin:
             raise TropDEssais(langues.t("serveur.appareils.trop_d_essais"))
         e = empreinte(code or "")
-        trouve = next((k for k in self._codes if hmac.compare_digest(k, e)), None)
-        valeur = self._codes.pop(trouve, None) if trouve else None
+        valeur = self._demande_accordee(e, ip, maintenant)
+        if valeur is None:
+            trouve = next((k for k in self._codes if hmac.compare_digest(k, e)), None)
+            valeur = self._codes.pop(trouve, None) if trouve else None
         if not valeur or valeur[1] <= maintenant:
             self._echecs += 1
             if self._echecs >= ECHECS_MAX:
@@ -117,6 +145,51 @@ class Appareils:
         self.appareils.append(appareil)
         self.noter("appairage", ip, valeur[0], sauver=True)
         return appareil, jeton
+
+    # --- demande d'accès confirmée sur Telegram (INV-APPAIRAGE-2) ------------------------------
+    def demander(self, nom: str, ip: str) -> tuple[dict, str]:
+        """Ouvre une demande d'accès ; rend (demande, secret). Le secret ne va qu'au téléphone demandeur."""
+        maintenant = self.horloge()
+        self._demandes = {e: d for e, d in self._demandes.items() if d["fin"] > maintenant}
+        self._demandes_t = [t for t in self._demandes_t if maintenant - t < DEMANDES_FENETRE_S]
+        if len(self._demandes) >= DEMANDES_MAX or len(self._demandes_t) >= DEMANDES_PAR_FENETRE:
+            self.noter("refus", ip, langues.t("serveur.appareils.trop_de_demandes")[:80], sauver=True)
+            raise TropDEssais(langues.t("serveur.appareils.trop_de_demandes"))
+        self._demandes_t.append(maintenant)
+        secret = secrets.token_urlsafe(32)
+        d = {"id": secrets.token_hex(6), "nom": _nom(nom), "ip": ip, "fin": maintenant + VALIDITE_S,
+             "accord": None, "message": "", "t": maintenant}  # `message` : « discussion:message » du bouton
+        self._demandes[empreinte(secret)] = d
+        self.noter("demande", ip, d["nom"], sauver=True)
+        return d, secret
+
+    def abandonner(self, secret: str) -> None:
+        """Demande dont le message n'a pu partir : retirée et son créneau rendu, faute de bouton pour la trancher."""
+        d = self._demandes.pop(empreinte(secret), None)
+        if d is not None and d["t"] in self._demandes_t:
+            self._demandes_t.remove(d["t"])
+
+    def trancher(self, ident: str, accord: bool, message: str) -> dict:
+        """Bouton Autoriser ou Refuser, du seul message qui porte la demande ; une seule fois."""
+        d = next((d for d in self._demandes.values() if d["id"] == ident and d["message"] == message), None)
+        if d is None or d["fin"] <= self.horloge() or d["accord"] is not None:
+            raise NonTrouve(langues.t("serveur.appareils.demande_inconnue"))
+        d["accord"] = accord
+        self.noter("autorisation" if accord else "refus de la demande", "telegram", f"{d['nom']} ({d['ip']})", sauver=True)
+        return d
+
+    def _demande_accordee(self, e: str, ip: str, maintenant: float) -> tuple[str, float] | None:
+        """(nom, fin) d'une demande autorisée, consommée ; None si le secret n'est pas celui d'une demande valide."""
+        trouve = next((k for k in self._demandes if hmac.compare_digest(k, e)), None)
+        d = self._demandes.get(trouve) if trouve else None
+        if d is None or d["fin"] <= maintenant or d["ip"] != ip:
+            return None  # inconnue, expirée ou présentée d'une autre adresse : un échec comme un faux code
+        if d["accord"] is None:
+            raise EnAttente(langues.t("serveur.appareils.en_attente"))
+        del self._demandes[trouve]
+        if not d["accord"]:
+            raise Invalide(langues.t("serveur.appareils.demande_refusee"))
+        return d["nom"], d["fin"]
 
     # --- jetons (INV-DISTANT-6) ----------------------------------------------------------------
     def identifier(self, jeton: str | None) -> dict | None:

@@ -226,3 +226,4 @@ def svg(texte: str, marge: int = 4) -> str:
     d = "".join(f"M{x + marge} {y + marge}h1v1h-1z" for y, r in enumerate(m) for x, c in enumerate(r) if c)
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {n} {n}" shape-rendering="crispEdges">'
             f'<rect width="{n}" height="{n}" fill="#fff"/><path d="{d}" fill="#000"/></svg>')
+

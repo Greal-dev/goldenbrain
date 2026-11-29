@@ -251,3 +251,4 @@ def test_csp_autorise_les_codes_qr_en_data():
     from orchestrateur import api
     for entetes in (api.ENTETES, api.ENTETES_FICHIER):
         assert "img-src 'self' data:" in entetes["Content-Security-Policy"]
+

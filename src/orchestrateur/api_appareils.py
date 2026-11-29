@@ -1,11 +1,13 @@
 """Accès distant des appareils (téléphone) : garde des requêtes distantes, routes d'appairage.
 
 Rôle : décider, pour toute requête reçue sur l'interface d'écoute distante, si elle passe ; et
-servir Réglages → Appareils (liste, code QR d'appairage, révocation, journal).
+servir Réglages → Appareils (liste, code QR d'appairage, révocation, journal) et la demande d'accès
+d'un téléphone loin du poste, autorisée d'un bouton Telegram.
 Frontières : aucune persistance (`appareils.Appareils`) ; le jeton d'exécuteur reste jugé par
 `api_executeurs.refus_distant` ; la boucle locale (127.0.0.1) n'est jamais concernée.
 Invariants portés : INV-DISTANT-1 (rien d'autre que l'adresse d'écoute posée), INV-DISTANT-5
-(appairage ouvert au poste seulement, échange limité en essais), INV-DISTANT-6 (toute requête
+(appairage ouvert au poste seulement, échange limité en essais), INV-APPAIRAGE-2 (demande d'accès
+sans jeton, envoyée à la discussion Telegram autorisée, jamais de code ni de secret sur Telegram), INV-DISTANT-6 (toute requête
 distante sans jeton d'appareil ni d'exécuteur valide → 401, API et SSE compris ; cookie HttpOnly,
 SameSite=Strict, Secure en HTTPS), INV-DISTANT-7 (Origin vérifié ; gestes à risque interdits
 ou confirmés ; gestion des appareils, installation et terminaux du poste réservés au poste),
@@ -27,6 +29,7 @@ COOKIE = "gb_appareil"
 COOKIE_DUREE_S = 400 * 86400      # plafond des navigateurs ; la révocation reste immédiate
 CONFIRMATION = "x-orch-confirmation"
 ROUTE_ECHANGE = "/api/appareils/echange"
+ROUTE_DEMANDE = "/api/appareils/demande"  # INV-APPAIRAGE-2 : le téléphone non appairé demande l'accès
 LIBRES = {"/appairer.html", "/appairer.js", "/favicon.svg", "/style.css", "/icone-192.png", "/icone-512.png",  # page d'appairage, servie sans jeton
           "/langues.js", *(f"/langues/{c}.json" for c in ("fr", "en", "de", "es"))}  # INV-LANGUE-1 : ses textes (dictionnaires publics)
 POSTE_SEUL = ("/api/appareils", "/api/installation", "/api/executeurs/jetons", "/api/executeurs/appairage",
@@ -75,7 +78,7 @@ def refus(registre, executeurs, config, request: Request) -> tuple[int, str] | N
         return 403, langues.t("serveur.api_appareils.origine_refusee")  # INV-DISTANT-7 : anti-CSRF (le Host est gardé par INV-API-1)
     if not config.distant.appareils:
         return 401, langues.t("serveur.api_appareils.acces_desactive")
-    if (methode == "GET" and chemin in LIBRES) or (methode == "POST" and chemin == ROUTE_ECHANGE):
+    if (methode == "GET" and chemin in LIBRES) or (methode == "POST" and chemin in (ROUTE_ECHANGE, ROUTE_DEMANDE)):
         return None
     appareil = registre.identifier(request.cookies.get(COOKIE))
     if appareil is None:
@@ -111,7 +114,7 @@ def adresse(config) -> str:
     return f"{'https' if config.distant.certificat else 'http'}://{hote}:{config.port}"
 
 
-def routes(config, registre) -> APIRouter:
+def routes(config, registre, connecteur=None) -> APIRouter:
     r = APIRouter(prefix="/api/appareils")
 
     def au_poste(request: Request) -> None:
@@ -137,6 +140,17 @@ def routes(config, registre) -> APIRouter:
         c = registre.ouvrir_code(corps.nom)
         lien = f"{base}/appairer.html#{c['code']}"  # fragment : le code n'entre dans aucun journal HTTP
         return {**c, "lien": lien, "qr": qr.svg(lien)}
+
+    @r.post("/demande")
+    async def demander(corps: CorpsCode, request: Request):
+        from . import telegram_appairage  # import tardif : ce module importe celui-ci
+        # INV-APPAIRAGE-2 : seul un téléphone, par le réseau privé, demande l'accès ; le poste n'en a pas besoin
+        # et un agent (local, `X-Orch-Tache`, ou par l'adresse privée du poste) ne se fait pas remettre de jeton.
+        locale = _ip(request) == config.executeurs.ecoute  # le poste qui s'adresse à lui-même (revue 2026-11-29)
+        if not api_executeurs.distante(config, request) or locale or request.headers.get("x-orch-tache"):
+            raise Reserve(langues.t("serveur.api_appareils.demande_distante"))
+        d, secret = await telegram_appairage.demander(connecteur, registre, corps.nom, _ip(request))
+        return {"secret": secret, "nom": d["nom"], "ip": d["ip"], "valide_s": int(d["fin"] - registre.horloge())}  # arrondi par défaut : le dernier sondage tombe avant l'échéance
 
     @r.post("/echange")
     async def echanger(corps: CorpsEchange, request: Request, reponse: Response):

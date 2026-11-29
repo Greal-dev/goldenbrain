@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, appareils, coffre, telegram, telegram_appairage
+from orchestrateur import api, coffre, telegram
 from orchestrateur.config import ConfigDistant, ConfigExecuteurs, ConfigTelegram
 from orchestrateur.moteur import Moteur
 from test_moteur import executer, finir, moteur
@@ -32,7 +32,6 @@ class FauxTelegram:
         self.webhook = ""  # adresse du webhook actif (ancien pipeline), vide = aucun
         self.pannes = 0  # nombre de prochaines requêtes qui échouent (coupure)
         self.n = 100
-        self.refus_bouton = False  # Telegram refuse l'URL d'un bouton (BUTTON_URL_INVALID)
         faux = self
 
         class Gestion(BaseHTTPRequestHandler):
@@ -70,8 +69,6 @@ class FauxTelegram:
                     return self._repondre(400, {"ok": False, "description": "Bad Request: file is too big"})
                 if methode == "getFile":
                     return self._repondre(200, {"ok": True, "result": {"file_path": f"x/{params['file_id']}"}})
-                if methode == "sendMessage" and faux.refus_bouton and "reply_markup" in params:
-                    return self._repondre(400, {"ok": False, "description": "BUTTON_URL_INVALID"})
                 if methode == "sendMessage":
                     faux.n += 1
                     faux.envoyes.append({**params, "message_id": faux.n})
@@ -83,7 +80,7 @@ class FauxTelegram:
                     return self._repondre(200, {"ok": True, "result": True})
                 if methode == "getMe":
                     return self._repondre(200, {"ok": True, "result": {"username": "essai_bot"}})
-                if methode == "answerCallbackQuery":
+                if methode in ("answerCallbackQuery", "editMessageText"):
                     return self._repondre(200, {"ok": True, "result": True})
                 return self._repondre(404, {"ok": False, "description": "Not Found"})
 
@@ -462,69 +459,6 @@ def test_cli_telegram_validation_demande_les_boutons(monkeypatch, capsys):
     assert cli.main(["telegram", "Pièce enregistrée", "--validation"]) == 0
     assert journal == [("/telegram/question", {"tache": "t9", "texte": "Pièce enregistrée", "boutons": True})]
     assert "Valider / Renvoyer" in capsys.readouterr().out
-
-
-# --- INV-APPAIRAGE-2 : /appairer depuis la discussion autorisée --------------------------------
-
-def connecteur_appairage(config, vault, faux, ouvert=True):
-    config.executeurs = ConfigExecuteurs(ecoute="100.64.0.5" if ouvert else "")
-    config.distant = ConfigDistant(appareils=ouvert)
-
-    async def scenario():
-        m = moteur(config, vault, faux)
-        c = telegram.Connecteur(m)
-        c.appareils = appareils.Appareils(config.donnees)
-        return c, m
-    return executer(scenario())
-
-
-def test_appairer_envoie_un_lien_cliquable_sans_toucher_l_assistant(config, vault, faux, tg):
-    c, m = connecteur_appairage(config, vault, faux)
-    tg.message(1, text="/appairer Tablette")
-    executer(c.relever())
-    e = tg.envoyes[-1]
-    assert "http" in e["text"] and "/appairer.html#" in e["text"] and "Tablette" in e["text"] and "2 min" in e["text"]
-    assert e["link_preview_options"] == {"is_disabled": True}
-    bouton = e["reply_markup"]["inline_keyboard"][0][0]
-    assert bouton["url"] == e["text"].split()[-1] and len(c.appareils._codes) == 1
-    assert not faux.lances and not c.etat.get("tache_tri") and not c.etat["routes"]
-    j = c.appareils.journal[-1]
-    assert j["ip"] == "telegram" and j["detail"] == "Tablette"
-    code = bouton["url"].split("#")[1]
-    assert code not in json.dumps(c.appareils.journal) and code not in json.dumps(c.etat)
-
-
-def test_appairer_repli_en_texte_si_bouton_refuse(config, vault, faux, tg):
-    tg.refus_bouton = True
-    c, _ = connecteur_appairage(config, vault, faux)
-    tg.message(1, text="/appairer")
-    executer(c.relever())
-    assert "appairer.html#" in tg.envoyes[-1]["text"] and "reply_markup" not in tg.envoyes[-1]
-    assert len(c.appareils._codes) == 1
-
-
-def test_appairer_hors_liste_blanche_ou_transfere_n_ouvre_rien(config, vault, faux, tg):
-    c, _ = connecteur_appairage(config, vault, faux)
-    tg.message(1, chat="777", text="/appairer")
-    tg.message(2, text="/appairer", **TRANSFERE)
-    executer(c.relever())
-    assert not c.appareils._codes and not tg.envoyes
-
-
-def test_appairer_limite_les_demandes_et_journalise(config, vault, faux, tg):
-    c, _ = connecteur_appairage(config, vault, faux)
-    for i in range(1, 5):
-        tg.message(i, text="/appairer")
-    executer(c.relever())
-    assert len([e for e in tg.envoyes if "appairer.html#" in e["text"]]) == telegram_appairage.APPAIRER_MAX and len(c.appareils._codes) == telegram_appairage.APPAIRER_MAX
-    assert "Trop de codes" in tg.envoyes[-1]["text"] and c.appareils.journal[-1]["genre"] == "refus"
-
-
-def test_appairer_sans_acces_distant_ne_donne_aucun_code(config, vault, faux, tg):
-    c, _ = connecteur_appairage(config, vault, faux, ouvert=False)
-    tg.message(1, text="/appairer")
-    executer(c.relever())
-    assert not c.appareils._codes and "pas ouvert" in tg.envoyes[-1]["text"]
 
 
 def test_route_d_appairage_refuse_un_agent(poste_api):

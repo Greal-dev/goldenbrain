@@ -20,10 +20,9 @@ def test_panneaux_moi_notes_filtre_puis_confier_la_suite(page, serveur):
     conv, notes = page.locator(".volet-t-conv"), page.locator(".volet-t-notes")
     expect(conv).to_be_visible()
     expect(notes).to_be_visible()
-    # Attente explicite : la mise en page se pose avant la mesure, plus ou moins vite sous charge.
-    page.wait_for_function("""() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return Math.abs(r('.volet-t-conv').y - r('.volet-t-notes').y) < 2; }""", timeout=10000)
-    bc, bn = conv.bounding_box(), notes.bounding_box()
-    assert bc["x"] + bc["width"] <= bn["x"] + 1 and abs(bc["y"] - bn["y"]) < 2  # côte à côte, sans onglet
+    # Attente explicite : sous charge la mise en page se pose en plusieurs temps ; la condition (côte à côte,
+    # sans onglet) s'attend en entier et se mesure d'un seul bloc, plutôt qu'en deux lectures séparées.
+    page.wait_for_function("""() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); const c = r('.volet-t-conv'), n = r('.volet-t-notes'); return c.right <= n.left + 1 && Math.abs(c.y - n.y) < 2; }""", timeout=10000)
     expect(page.locator(".d-onglet")).to_have_count(0)
     notes.locator(".p-replier").click()
     expect(notes).to_have_class(re.compile(r"\breplie\b"))

@@ -10,7 +10,7 @@ Frontières : API HTTP de Telegram par urllib (aucune dépendance) ; agit sur le
 (`creer`, `soumettre`) et, pour Valider, par `vault.poser_statut` (geste humain) ; n'écrit dans le
 vault que sous le dossier de réception ; l'état (décalage, envois, routes, question en attente) vit
 dans `<donnees>/etat/telegram.json`.
-Commande `/appairer` : code d'appareil ouvert par le connecteur seul (INV-APPAIRAGE-2).
+`/appairer` (lien sans code) et boutons Autoriser / Refuser d'une demande d'accès (INV-APPAIRAGE-2).
 Invariants portés : INV-TELEGRAM-1 (désactivé par défaut, un seul lecteur, liste blanche),
 INV-TELEGRAM-2 (jeton jamais écrit en clair ni journalisé), INV-TELEGRAM-3 (un message ou un bouton
 n'est jamais un ordre de paiement ; seul un bouton humain change une tâche), INV-TELEGRAM-4 (nature
@@ -138,7 +138,7 @@ class Connecteur:
         self.etat = self._lire()
         self.tache: asyncio.Task | None = None
         self.vues: dict[str, dict] = {}  # INV-TELEGRAM-5 : discussions lues par la boucle (« Me reconnaître »)
-        self.appareils, self._appairages = None, []  # registre posé par `api.creer` ; INV-APPAIRAGE-2
+        self.appareils = None  # registre posé par `api.creer` ; INV-APPAIRAGE-2
         self.erreur = ""
         self.fil = manager.Fil(self)  # INV-MANAGER-1 : fil commun avec le volet de l'interface
 
@@ -445,30 +445,28 @@ class Connecteur:
         return {"tache": tache, "envoye": True}
 
     async def bouton(self, client: Client, cb: dict) -> None:
-        """Bouton d'un compte rendu (INV-TELEGRAM-3) : seul un humain, sur discussion autorisée, clôt.
-
-        Valider pose `fait` par la voie humaine (`poser_statut`, comme `POST /statut`). Renvoyer ouvre
-        l'attente : la remarque suivante de l'utilisateur revient à la tâche.
-        """
+        """Bouton (INV-TELEGRAM-3) : seul un humain, sur discussion autorisée, tranche. Valider pose `fait` par la
+        voie humaine (`poser_statut`) ; Renvoyer ouvre l'attente de la remarque ; `appareil:` : INV-APPAIRAGE-2."""
         m = cb.get("message") if isinstance(cb.get("message"), dict) else {}
-        chat = str(m.get("chat", {}).get("id", ""))
+        chat, data = str(m.get("chat", {}).get("id", "")), str(cb.get("data") or "")
         tache = self.etat["routes"].get(f"{chat}:{m.get('message_id')}")
         texte = langues.t("serveur.telegram.compte_rendu_inactif")
-        if tache and chat in {str(d) for d in self.cfg.discussions}:
-            if cb.get("data") == "valider":
+        if data.startswith(telegram_appairage.PREFIXE):
+            texte = await telegram_appairage.trancher(self, chat, m.get("message_id"), data)
+        elif tache and chat in {str(d) for d in self.cfg.discussions}:
+            if data == "valider":
                 try:
                     self.moteur.vault.poser_statut(tache, "fait", humain=True)
                     texte = langues.t("serveur.telegram.tache_validee")
                 except (Invalide, Conflit, NonTrouve) as e:
                     texte = str(e)
-            elif cb.get("data") == "renvoyer":
+            elif data == "renvoyer":
                 self.etat["attente"] = tache
                 self._sauver()
                 texte = langues.t("serveur.telegram.ecris_remarque")
             else:  # choix ou geste : une seule fois, volet ou Telegram (INV-TELEGRAM-3)
                 try:
-                    toast, message = assistant.trancher(self, f"{chat}:{m.get('message_id')}",
-                                                        str(cb.get("data") or ""))
+                    toast, message = assistant.trancher(self, f"{chat}:{m.get('message_id')}", data)
                     if message:
                         texte = toast
                         self.moteur.soumettre(tache, message)
