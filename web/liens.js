@@ -1,8 +1,10 @@
-// Rôle : liens fonctionnels d'une tâche — carte « Liens » du volet droit et dialogue « Lier… » (recherche de la cible).
-// Frontières : API seule (/liens, /recherche) ; l'appelant redessine à partir de la Tache renvoyée.
+// Rôle : liens fonctionnels d'une tâche — carte « Liens » du volet droit, dialogue « Lier… » (recherche de la cible)
+// et rubrique « Proches non liées » (INV-LIEN-3 : repliée, calculée à l'ouverture seulement, rien de lié sans « Lier »).
+// Frontières : API seule (/liens, /liens/note, /recherche, /rapprochement/taches/{id}/proches) ; l'appelant redessine
+// à partir de la Tache renvoyée.
 import { t, tn } from './langues.js';
 import { h, pastille, remplacer } from './dom.js';
-import { ouvrir, erreur } from './store.js';
+import { ouvrir, ouvrirNote, erreur } from './store.js';
 import { api, post } from './api.js';
 
 const enc = encodeURIComponent;
@@ -14,6 +16,13 @@ export const TYPES_LIEN = [
 
 export async function lier(source, type, cible) {
   try { return await post(`/taches/${enc(source)}/liens`, { type, cible }); } catch (e) { erreur(e.message); return null; }
+}
+export async function lierNote(source, cible) {
+  try { return await post(`/taches/${enc(source)}/liens/note`, { cible }); } catch (e) { erreur(e.message); return null; }
+}
+export function selectType(titre, valeur = 'voir_aussi') {
+  return h('select', { class: 'type-lien', 'aria-label': t('liens.type_vers', { titre }) },
+    TYPES_LIEN.map((x) => h('option', { value: x.valeur, selected: x.valeur === valeur ? true : null }, x.libelle)));
 }
 async function retirer(source, type, cible) {
   try { return await post(`/taches/${enc(source)}/liens/retirer`, { type, cible }); } catch (e) { erreur(e.message); return null; }
@@ -44,7 +53,41 @@ export function carteLiens(tache, surChangement) {
     groupe(t('liens.g_alimente_par'), ap, null, tache.id, surChangement),
     groupe(t('liens.g_prerequis'), pr, 'prerequis', tache.id, surChangement),
     groupe(t('liens.g_requis_par'), rp, null, tache.id, surChangement),
-    groupe(t('liens.g_voir_aussi'), va, 'voir_aussi', tache.id, surChangement));
+    groupe(t('liens.g_voir_aussi'), va, 'voir_aussi', tache.id, surChangement),
+    prochesNonLiees(tache, surChangement));
+}
+
+function ligneProche(source, s, note, surChangement) {
+  const titre = s.titre || s.chemin || s.id;
+  const type = note ? null : selectType(titre);
+  const li = h('li', { class: `proche${note ? ' f-notes' : ''}`, 'data-proche': note ? s.chemin : s.id },
+    note ? h('span', { class: 'lien-note' }, t('liens.note')) : pastille(s.statut),
+    h('button', { class: 'lien-titre', type: 'button', title: s.chemin || null, onclick: () => (note ? ouvrirNote(s.chemin) : ouvrir(s.id)) }, titre),
+    type,
+    h('button', { class: 'btn petit', type: 'button', 'aria-label': t('liens.lier_titre', { titre }), onclick: async () => {
+      const r = note ? await lierNote(source, s.chemin) : await lier(source, type.value, s.id);
+      if (r) { li.remove(); surChangement(r); }
+    } }, t('liens.valider')));
+  return li;
+}
+// La carte se redessine à chaque changement : le même bloc est rendu tant que la tâche ne change pas (il reste ouvert).
+let proches = null;
+function prochesNonLiees(tache, surChangement) {
+  if (proches?.id === tache.id) return proches.el;
+  const corps = h('div', null);
+  const el = h('details', { class: 'proches-non-liees', 'data-id': 'proches-non-liees', ontoggle: async (e) => {
+    if (!e.target.open || corps.dataset.charge) return;
+    corps.dataset.charge = '1';
+    remplacer(corps, h('p', { class: 'vide' }, t('liens.proches_chargement')));
+    try {
+      const p = await api(`/rapprochement/taches/${enc(tache.id)}/proches`);
+      const lignes = [...p.taches.map((c) => ligneProche(tache.id, c, false, surChangement)),
+        ...p.notes.map((n) => ligneProche(tache.id, n, true, surChangement))];
+      remplacer(corps, lignes.length ? h('ul', { class: 'props' }, lignes) : h('p', { class: 'vide' }, t('liens.proches_aucune')));
+    } catch (x) { delete corps.dataset.charge; remplacer(corps, h('p', { class: 'vide' }, x.message)); }
+  } }, h('summary', null, t('liens.proches_titre')), corps);
+  proches = { id: tache.id, el };
+  return el;
 }
 
 // Dialogue : type + recherche (combobox). Résout avec la Tache mise à jour, ou null.

@@ -124,7 +124,7 @@ def test_deleguer_sans_brief_ou_hors_tache_refuse(appels, capsys, monkeypatch):
 
 def test_creer_marque_l_agent_et_transmet_la_description(appels, capsys):
     assert cli.main(["creer", "Neuve", "--description", "Écrire la page d'accueil du site."]) == 0
-    assert appels[-1] == ("POST", "/taches", {"titre": "Neuve", "de": "t1",
+    assert appels[0] == ("POST", "/taches", {"titre": "Neuve", "de": "t1",  # suivi des suggestions (INV-LIEN-3)
                                               "description": "Écrire la page d'accueil du site."})
     assert "tâche créée : n1" in capsys.readouterr().out
 

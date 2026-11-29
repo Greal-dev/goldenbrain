@@ -16,6 +16,7 @@ import { ouvrirGuide } from './guide.js';
 import { galerieModeles } from './modeles.js';
 import { dialogueRangement } from './lignes.js';
 import { deroulant } from './deroulant.js';
+let sug = null; // suggestions.js, chargé à l'ouverture du formulaire : budget du premier affichage (INV-LIEN-3)
 
 function pastilleTour(x) {
   // INV-VIGIE-1 : phrase d'activité et fraîcheur ; un silence prolongé se dit à la place.
@@ -103,25 +104,34 @@ const dessinerPanneau = (corps) => remplacer(corps, enAttente().length ? listePr
 
 // INV-RAPPROCHEMENT-1 : tâches proches de la demande, avec « Compléter celle-ci » (message sur l'existante).
 const DELAI_PROCHES = 350;
-function carteProche(c, completer) {
+function carteProche(c, completer, choix) {
   return h('li', { class: 'proche', 'data-id': c.id },
+    choix && c.ouverte ? sug.caseLien(choix, `t:${c.id}`, c.titre, c.id, false) : null, // INV-LIEN-3 : lier, à la création
     h('span', { class: 'proche-titre' }, c.titre), ' ',
     h('span', { class: 'proche-meta' }, `${c.ouverte ? libelleStatut(c.statut) : t('bandeau.close_recemment')} · ${filLisible(c.fil_ariane).join(' › ')}${c.forte ? t('bandeau.tres_proche') : ''}`),
     h('button', { type: 'button', class: 'btn', 'data-completer': c.id, onclick: (e) => completer(c, e.currentTarget) }, t('bandeau.completer')));
 }
-function listeProches(completer) {
+// Pertinence : titre, description et emplacement lus dans le formulaire à chaque frappe (INV-LIEN-3).
+function listeProches(completer, choix) {
   const zone = h('div', { class: 'proches', 'data-id': 'proches', hidden: true, 'aria-live': 'polite' });
   let minuteur = 0; let seq = 0;
-  const maj = (titre) => {
+  const maj = () => {
     clearTimeout(minuteur);
     minuteur = setTimeout(async () => {
       const mon = ++seq;
-      if (titre.trim().length < 3) { zone.hidden = true; return; }
+      const f = zone.closest('form')?.elements;
+      const titre = f?.titre?.value || '';
+      if (titre.trim().length < 3) { zone.hidden = true; sug.garder(choix, new Set()); return; }
+      const q = new URLSearchParams({ titre, description: f.description?.value || '', notes: '1' });
+      if (f.conteneur?.value && f.conteneur.value !== NOUVEAU) q.set('conteneur', f.conteneur.value);
       try {
-        const { candidates } = await api(`/rapprochement/proches?titre=${encodeURIComponent(titre)}`);
+        const { candidates, notes = [] } = await api(`/rapprochement/proches?${q}`);
         if (mon !== seq) return; // une frappe plus récente a repris la main
-        remplacer(zone, [h('p', { class: 'proche-entete' }, t('bandeau.proches')), h('ul', { class: 'props' }, candidates.map((c) => carteProche(c, completer)))]);
-        zone.hidden = !candidates.length;
+        sug.garder(choix, new Set([...candidates.filter((c) => c.ouverte).map((c) => `t:${c.id}`), ...notes.map((n) => `n:${n.chemin}`)]));
+        remplacer(zone, [candidates.length ? [h('p', { class: 'proche-entete' }, t('bandeau.proches')), h('ul', { class: 'props' }, candidates.map((c) => carteProche(c, completer, choix)))] : null,
+          notes.length ? [h('p', { class: 'proche-entete f-notes' }, t('bandeau.notes_proches')), h('ul', { class: 'props f-notes', 'data-id': 'notes-proches' }, notes.map((n) => sug.ligneNote(n, choix)))] : null,
+          candidates.some((c) => c.ouverte) || notes.length ? h('p', { class: 'proche-entete' }, t('bandeau.a_lier')) : null]);
+        zone.hidden = !candidates.length && !notes.length;
       } catch { zone.hidden = true; }
     }, DELAI_PROCHES);
   };
@@ -169,15 +179,17 @@ export async function nouvelleTache(pre = {}) {
       bouton.closest('dialog').close();
     } catch (e) { erreur(e.message); }
   };
-  const proches = listeProches(completer);
+  sug = await import('./suggestions.js');
+  const choix = new Map(); // INV-LIEN-3 : suggestions cochées, liées après la création
+  const proches = listeProches(completer, choix);
   const v = await formulaire({
     titre: t('bandeau.nouvelle_titre'), valider: t('bandeau.creer'), corps: await galerie,
     texte: [pre.encart, [...parcourir(S.arbre)].some((x) => x.type === 'tache') ? '' : t('premiers-pas.avertissement')].filter(Boolean).join('\n\n') || undefined, // encart du mail joint ; première tâche : on dit ce que l'assistant pourra faire (D4)
     champs: [
       { nom: 'titre', label: t('bandeau.titre'), requis: true, valeur: pre.titre, sous: proches.zone, surSaisie: proches.maj },
-      { nom: 'description', label: t('bandeau.description'), type: 'textarea', valeur: pre.description, aide: t('bandeau.description_aide') },
+      { nom: 'description', label: t('bandeau.description'), type: 'textarea', valeur: pre.description, aide: t('bandeau.description_aide'), surSaisie: proches.maj },
       parent ? { nom: 'sous', label: t('bandeau.sous_tache'), lecture: true, valeur: parent.titre }
-        : { nom: 'conteneur', label: simple() ? t('bandeau.projet') : t('bandeau.emplacement'), type: 'select', options, valeur: pre.conteneur, sous: groupe.zone, surSaisie: (x) => groupe.montrer(x === NOUVEAU) },
+        : { nom: 'conteneur', label: simple() ? t('bandeau.projet') : t('bandeau.emplacement'), type: 'select', options, valeur: pre.conteneur, sous: groupe.zone, surSaisie: (x) => { groupe.montrer(x === NOUVEAU); proches.maj(); } },
       { nom: 'echeance', label: t('bandeau.echeance'), type: 'date' },
       { nom: 'priorite', label: t('bandeau.priorite'), type: 'select', options: [{ valeur: '', libelle: t('bandeau.aucune') }, ...PRIORITES.map(([valeur, libelle]) => ({ valeur, libelle }))] },
       { nom: 'lancer', label: t('bandeau.lancer'), type: 'checkbox' },
@@ -199,6 +211,7 @@ export async function nouvelleTache(pre = {}) {
       nt = e.corps.candidates ? await confirmerDoublon(corps, e.corps.candidates) : await dialogueRangement(corps, e.corps.rangement);
       if (!nt) return;
     }
+    if (nt.liens) await sug.poserLiens(nt.id, choix); // tâche créée (vue complète) ; une ligne ou un complément ne rend que son id
     emit('recharger');
     ouvrir(nt.id);
     return { id: nt.id, lancer: v.lancer && !corps.lancer, description: corps.description || '' };

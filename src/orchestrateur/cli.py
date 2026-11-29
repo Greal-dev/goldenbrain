@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import cli_chaines, cli_etiquettes, cli_lignes, cli_reflexes
+from . import cli_chaines, cli_etiquettes, cli_liens, cli_lignes, cli_reflexes
 from .cli_divers import _agents_cc, _m365, natif  # noqa: F401  (réexportés : `orch natif`, `m365`, `agents-cc`)
 from .cli_erreurs import ErreurCli, ParseurFr
 
@@ -218,7 +218,7 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("message")
     d.add_argument("--rouvrir", action="store_true", help="la tâche est close : la rouvrir en lui écrivant (sinon refusé)")
     sous.add_parser("chercher", help="tâches dont le titre, la fiche ou la place contiennent tous les mots").add_argument("mots")
-    for m in (cli_reflexes, cli_chaines, cli_lignes, cli_etiquettes): m.ajouter(sous)  # reflexes, tracer, chaine, ligne : INV-REFLEXES-1, INV-TRACE-1, INV-CHAINE-3
+    for m in (cli_reflexes, cli_chaines, cli_lignes, cli_etiquettes, cli_liens): m.ajouter(sous)  # reflexes, tracer, chaine, ligne, lier : INV-REFLEXES-1, INV-TRACE-1, INV-CHAINE-3, INV-LIEN-3
     de = sous.add_parser("deleguer", help="confier un travail à une tâche enfant, lancée par GoldenBrain")
     de.add_argument("titre")
     de.add_argument("brief", help="objectif, contexte utile, livrable attendu")
@@ -233,6 +233,7 @@ def main(argv: list[str] | None = None) -> int:
     cr.add_argument("--hors-rangement", dest="hors_rangement", action="store_true",
                     help="créer malgré un parent plein (10 ouvertes) ou d'une autre nature : à n'employer qu'après avoir écarté les rangements proposés")
     cr.add_argument("--etiquette", action="append", default=[], help="étiquette à poser (existante : orch etiquettes)")
+    cli_liens.options_creer(cr)  # --lier TYPE:CIBLE (INV-LIEN-3)
     cr.add_argument("--lancer", action="store_true", help="lancer la tâche aussitôt (premier tour)")
     cr.add_argument("--mission", default="", help="consigne du premier tour (avec --lancer)")
     ra0 = sous.add_parser("rapprochement", help="tâches proches d'un titre ; sans titre : créations évitées")
@@ -346,7 +347,7 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError:
         sauts = 1
     try:
-        if m := next((m for m in (cli_reflexes, cli_chaines, cli_lignes, cli_etiquettes) if a.commande in m.COMMANDES), None):
+        if m := next((m for m in (cli_reflexes, cli_chaines, cli_lignes, cli_etiquettes, cli_liens) if a.commande in m.COMMANDES), None):
             sortie = m.executer(a, appeler, _q, source)
         elif a.commande == "arbre":
             sortie = rendre_arbre(appeler("GET", "/arbre")["noeuds"]) or ["(aucune tâche ouverte)"]
@@ -376,12 +377,10 @@ def main(argv: list[str] | None = None) -> int:
                 raise ErreurCli("--conteneur ou --parent attendu : hors d'une tâche, le projet n'est pas deviné "
                                 "(`orch conteneurs` les liste).")
             corps = {"titre": a.titre, "description": a.description, "de": source or "orch"}
+            demandes = cli_liens.lire_options(a.lier)  # avant la création : rien de posé à moitié
             if a.hors_rangement:
                 corps["hors_rangement"] = True  # B3 : --nouvelle ne lève que la proximité
-            if a.conteneur:
-                corps["conteneur"] = a.conteneur
-            if a.parent:
-                corps["parent"] = a.parent
+            corps.update({k: v for k, v in (("conteneur", a.conteneur), ("parent", a.parent)) if v})
             if a.forcer:
                 corps["forcer"] = True
             if a.etiquette:
@@ -396,6 +395,7 @@ def main(argv: list[str] | None = None) -> int:
                     sortie.append(f"Telegram : {tg['texte']}")
                 except ErreurCli as e:
                     sortie.append(f"Telegram non prévenu ({e}) ; réessayer : orch rattacher {a.envoi} {r['id']}")
+            sortie += cli_liens.apres_creation(r["id"], demandes, appeler, _q)  # INV-LIEN-3
         elif a.commande == "renommer":  # INV-RENOMMER-1 : le titre seul change
             sortie = [f"{a.id} renommée : {appeler('POST', f'/taches/{_q(a.id)}/renommer', {'titre': a.titre})['titre']}"]
         elif a.commande == "rapprochement":

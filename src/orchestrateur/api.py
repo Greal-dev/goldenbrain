@@ -464,7 +464,7 @@ def creer_app(config: Config, moteur: Moteur | None = None) -> FastAPI:
     app.include_router(routeur_notes)
     routeur_arbre = api_arbre.routes(config, moteur, aligneur, routeur_notes.index)
     app.include_router(api_titre.routes(vault, moteur.publier, tache)); app.include_router(api_temps.routes(vault, moteur.publier, tache, lambda: etat_main.humain_par_id(moteur)))  # INV-RENOMMER-1, INV-MAIN-4
-    app.include_router(api_rapprochement.routes(moteur))
+    app.include_router(api_rapprochement.routes(moteur, routeur_notes.index, tache))  # INV-LIEN-3
     app.include_router(api_codespace.routes(vault, moteur, tache))
     app.include_router(api_feux.routes(api_feux.FeuxVerts(moteur)))  # INV-FEU-1
     app.include_router(api_simultanes.routes(config, moteur))

@@ -7,7 +7,8 @@ Frontières : lit l'index en mémoire de `Vault` ; n'écrit que `<donnees>/etat/
 d'extension facultatif (départage IA désactivé tant qu'on n'en branche pas un).
 Invariants portés : INV-RAPPROCHEMENT-1 (une correspondance forte avec une tâche OUVERTE refuse la
 création, doucement : 409 + candidates, sauf `forcer`), INV-RAPPROCHEMENT-2 (la mesure compte les
-créations évitées : refus non suivis d'une création, et compléments).
+créations évitées : refus non suivis d'une création, et compléments), INV-LIEN-3 (`notes_proches` : notes
+voisines d'une demande, suggérées à lier, jamais liées d'office).
 
 Score d'une candidate (0 à 1), sur des mots normalisés (sans casse ni accents, sans mots vides, sans
 pluriel final) :
@@ -137,6 +138,26 @@ def proches(vault, titre: str, description: str = "", conteneur: str | None = No
                          "conteneur": t.conteneur, "fil_ariane": vault.fil_ariane(k, parents),
                          "score": round(score, 2), "forte": forte, "etiquettes": etiq.de(t.fm)})
     trouvees.sort(key=lambda c: (not c["ouverte"], -c["score"], c["titre"].casefold()))
+    return trouvees[:max(1, limite)]
+
+
+def notes_proches(index, titre: str, description: str = "", *, exclure=(), limite: int = LIMITE) -> list[dict]:
+    """INV-LIEN-3 : notes voisines d'une demande (mêmes mots normalisés que les tâches). Au moins un mot du
+    titre dans le titre ou le nom de la note ; score = 0,7·part des mots du titre retrouvés dans ce titre ou
+    ce nom + 0,3·part des mots de la demande (15 de description au plus) retrouvés dans le texte."""
+    mt = mots(titre)
+    if not mt:
+        return []
+    tous = mt | set(sorted(mots(description) - mt)[:15])
+    exclus = set(exclure)
+    trouvees = []
+    for rel, e in index.entrees():
+        if rel in exclus or not (communs := mt & mots(e.entete)):
+            continue
+        score = 0.7 * len(communs) / len(mt) + 0.3 * sum(m in e.texte for m in tous) / len(tous)
+        if score >= AFFICHE:
+            trouvees.append({"chemin": rel, "titre": e.titre or rel.rsplit("/", 1)[-1][:-3], "score": round(score, 2)})
+    trouvees.sort(key=lambda n: (-n["score"], n["chemin"]))
     return trouvees[:max(1, limite)]
 
 

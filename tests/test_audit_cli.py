@@ -110,7 +110,7 @@ def test_orch_creer_hors_rangement_transmet_son_drapeau(monkeypatch):
     assert envoyes[0]["forcer"] is True and "hors_rangement" not in envoyes[0]
     assert cli.main(["creer", "T", "--conteneur", "Projets/C1-Alpha", "--description", "Une phrase de description ici.",
                      "--hors-rangement"]) == 0
-    assert envoyes[1]["hors_rangement"] is True
+    assert [e for e in envoyes if e][1]["hors_rangement"] is True  # chaque création est suivie des suggestions (GET)
 
 
 # --- B5 ------------------------------------------------------------------------------------------

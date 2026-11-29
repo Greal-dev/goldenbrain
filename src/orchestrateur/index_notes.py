@@ -223,6 +223,11 @@ class IndexNotes:
             return ""
         return next((x[6] for x in liens_bruts(texte) if self._vers(x[2], src) == rel), "")
 
+    def entrees(self) -> list[tuple[str, Entree]]:
+        """Instantané (chemin, entrée) : le rapprochement des notes se calcule hors du verrou."""
+        with self._verrou:
+            return list(self.notes.items())
+
     def citant(self, rel: str) -> set[str]:
         """Notes dont un lien porte le nom de `rel` (candidates à un renommage)."""
         with self._verrou:

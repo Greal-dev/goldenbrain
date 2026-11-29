@@ -219,7 +219,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
         soeurs = [str(s.chemin) for s in taches.values() if s.conteneur == t.conteneur
                   and s.id != ident and parents[s.id] == parents[ident]
                   and s.statut in self.config.vault.statuts_ouverts and not s.pilotage][:20]
-        return self.config.consigne.format_map(_Gabarit(
+        return (self.config.consigne + liens.consigne()).format_map(_Gabarit(  # INV-LIEN-3 : même sans gabarit à jour
             titre=t.titre, chemin=str(t.chemin),
             fil_ariane=" > ".join(self.vault.fil_ariane(ident)),
             contexte=str(self.vault.racine / t.conteneur / self.config.vault.contexte),

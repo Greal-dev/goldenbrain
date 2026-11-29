@@ -27,7 +27,7 @@ from .verrou_config import sous_verrou_config
 FERMEES = [
     ("equipe", re.compile(r"^/api/equipe(/|$)"), True),
     ("equipe", re.compile(r"^/api/taches/[^/]+/solliciter$"), True),
-    ("liens", re.compile(r"^/api/taches/[^/]+/liens(/retirer)?$"), True),
+    ("liens", re.compile(r"^/api/taches/[^/]+/liens(/retirer|/note)?$"), True),
     ("transformations", re.compile(r"^/api/(taches/[^/]+/promouvoir|conteneurs/reduire)$"), True),
     ("alignement", re.compile(r"^/api/alignement(/|$)"), False),
     ("jardinage", re.compile(r"^/api/jardinage$"), False),

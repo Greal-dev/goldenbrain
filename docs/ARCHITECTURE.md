@@ -21,7 +21,8 @@ Nom affiché : GoldenBrain (icône de cerveau doré). Le paquet Python et le dé
 | `api_executant.py` | API | routes `/taches/{id}/executant`, `/journal`, `/confier` |
 | `api_lots.py` | API | routes `/lots` (aperçu et application) et `/lots/{id}/annuler` (INV-LOT-1) |
 | `lot_statuts.py` | Cœur | changement en bloc de statut, échéance, parent : plan, tout ou rien, annulation, trace (INV-LOT-1) |
-| `liens.py` | liens | `alimente` / `prerequis` / `voir_aussi` : lecture, contrôles, écriture, « alimenté par », compte par nœud |
+| `liens.py` | liens | `alimente` / `prerequis` / `voir_aussi` : lecture, contrôles, écriture, « alimenté par », compte par nœud ; règle « lier plutôt que recopier » de la consigne (INV-LIEN-3) |
+| `cli_liens.py` · `web/suggestions.js` | liens | `orch lier`, `orch creer --lier`, suggestions après création ; cases à cocher des suggestions de « Nouvelle tâche » (INV-LIEN-3) |
 | `ordonnancement.py` | moteur | prérequis attendus d'une tâche, classement unique des tours (démarrage et pause), vue publique de la file (INV-ORDO-1, INV-ORDO-2) |
 | `reprise.py` | moteur | reprise d'un tour interrompu : au démarrage (une fois par incident), restauration de la file, ou sur « Relancer » |
 | `retour.py` | moteur | « Modifier » un message envoyé : tours d'une tâche, plan, retour au point ou repli par transcription, archive de la fin, versions ; point de restauration avant chaque tour |
@@ -235,6 +236,7 @@ Dépendances à sens unique : `fiches` ← `vault` ← (`arbre`, `liens`, `temps
 - **INV-MSG-1** — Un message entre tâches porte un compteur de sauts ; au-delà de `moteur.sauts_max`, il est refusé (409).
 - **INV-MSG-2** — Un tour déclenché par un message venu d'une tâche T (message `de`, ou propagation INV-LIEN-1, qui note sa tâche source) ne propage jamais vers T à sa fin : T est déjà informée.
 - **INV-LIEN-1** — À la fin RÉUSSIE d'un tour d'une tâche source, si `liens.propagation` est vrai, chaque tâche qu'elle alimente et dont le statut est ouvert reçoit un message (`sauts` = sauts du tour + 1, soumis à INV-MSG-1) : `[La tâche « <titre> » (<id>), qui t'alimente, vient d'avancer. Fait : … Situation : … Mets à jour ce qui en dépend ; s'il n'y a rien à faire, dis-le en une ligne.]`. Jamais de propagation après un tour en échec ou interrompu, ni vers une tâche fermée.
+- **INV-LIEN-3** — Lier plutôt que recopier (`rapprochement.notes_proches`, `api_rapprochement`, `cli_liens.py`, `web/suggestions.js`, `web/liens.js`, `liens.consigne`). Les suggestions de liens sont calculées à la demande seulement (jamais en tâche de fond) par le moteur de rapprochement (INV-RAPPROCHEMENT-1 pour les tâches ; mêmes mots normalisés pour les notes, hors fichiers de tâche) : `GET /api/rapprochement/proches?notes=1` (formulaire « Nouvelle tâche ») et `GET /api/rapprochement/taches/{id}/proches` (rubrique repliée « Proches non liées », `orch creer`) — au plus 5 tâches ouvertes et 5 notes, hors tâche elle-même, parent, enfants, liens typés et notes déjà citées. Rien n'est lié sans geste explicite (case cochée, « Lier », `orch lier`, `--lier`) ; tout lien passe par les routes du bouton « Lier… » (`POST /api/taches/{id}/liens`, et `…/liens/note` pour une note : famille `liens`, garde des agents d'INV-EXECUTANT). Un lien vers une note s'ajoute en `- [[<chemin sans .md>]]` à la section `## Notes liées` du corps (`Vault.consigner`, INV-VAULT-1 : frontmatter intact), refusé (409) si la tâche cite déjà la note, 404 si elle est introuvable. La consigne de chaque tour, tous harnais, porte à la suite du gabarit la règle « citer `[[…]]` plutôt que recopier, relier par `{orch} lier` », jointe par le code au gabarit (même un gabarit personnel ancien la reçoit).
 
 ### Temps
 - **INV-TEMPS-1** — `echeance` (AAAA-MM-JJ) et `priorite` (`haute` | `moyenne` | `basse`) sont des clés gérées (INV-VAULT-1). Lecture tolérante : une valeur hors norme du vault (`priorite: normale`, date illisible) ne fait jamais échouer l'index, n'est jamais réécrite d'office, et vaut « moyenne » / « pas d'échéance » pour le tri. Écriture stricte : toute pose passe par `temps.valider` (400 sinon) ; la chaîne vide retire la clé. Une échéance proposée par un agent n'est écrite qu'à l'acceptation (INV-EXEC-5).
@@ -922,6 +924,7 @@ orch chercher "<mots>"
 orch lire <id>                               # fiche + chemin d'une tâche
 orch dire <id> "<message>"                   # source = ORCH_TACHE ; lance ou relance la tâche
 orch conteneurs                              # identifiants et titres des projets
+orch lier <id> prerequis|alimente|voir-aussi <cible|"[[Note]]">   # INV-LIEN-3 ; creer : --lier <type>:<cible>
 orch creer "<titre>" [--conteneur <id>] [--parent <id>] [--description "<texte>"]   # non lancée
 orch fiche <id> [--statut en_cours|en_attente|terminee] [--fait …] [--situation …] [--reste …] [--resultat …] [--essai …] [--prochain-pas …]   # INV-REGROUPE-2 ; de = ORCH_TACHE (la mère)
 orch arreter <id> | orch relancer <id>       # arrêt d'un tour ; reprise d'un tour interrompu

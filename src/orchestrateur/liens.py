@@ -6,7 +6,8 @@ Rôle : lire les deux clés (tolérant), calculer « alimenté par » et les voi
 Frontières : n'écrit que par `Vault.modifier` (clés gérées, INV-VAULT-1) ; ne lance aucun tour.
 Invariants portés : INV-VAULT-1 (liste en ligne, clé retirée si vide), INV-LIEN-1 (fournit au
 moteur les tâches alimentées), INV-ORDO-1 (`prerequis` stocké côté tâche qui attend ; aucun
-cycle de prérequis), INV-INTEG-2 (lien d'office vers la tâche d'intégration du projet).
+cycle de prérequis), INV-INTEG-2 (lien d'office vers la tâche d'intégration du projet), INV-LIEN-3 (règle
+« lier plutôt que recopier » de la consigne des tours).
 """
 
 from __future__ import annotations
@@ -151,6 +152,12 @@ def delier(vault: Vault, ident: str, type_: str, cible: str) -> None:
             vault.modifier(source, {type_: [x for x in deja if x != autre] or None})
             return
     raise NonTrouve(langues.t("serveur.liens.inexistant", ident=ident, type=type_, cible=cible))
+
+
+def consigne() -> str:
+    """INV-LIEN-3 : « lier plutôt que recopier », jointe au gabarit de chaque tour (tous harnais) ; `{orch}`
+    reste à remplir par le gabarit."""
+    return "\n" + langues.t("serveur.liens.consigne")
 
 
 def alimentees(taches: dict[str, Tache], ident: str) -> list[str]:

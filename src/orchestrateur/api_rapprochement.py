@@ -6,18 +6,27 @@ groupe seul ; `api.py` est plafonné à 500 lignes.
 Frontières : aucune ressemblance calculée ici (module `rapprochement`) ; la création reste `Moteur.creer`.
 Invariants portés : INV-RAPPROCHEMENT-1 (409 + `candidates` sur correspondance forte, sauf `forcer`),
 INV-RAPPROCHEMENT-2 (un complément est une création évitée), INV-INTEG-2 (lien d'office vers l'intégration),
-INV-PLAFOND-1 (un agent ne lève le rangement que par `hors_rangement`).
+INV-PLAFOND-1 (un agent ne lève le rangement que par `hors_rangement`), INV-LIEN-3 (suggestions à lier,
+calculées à la demande ; lien vers une note écrit dans la section « Notes liées » du corps, frontmatter intact).
 """
 
 from __future__ import annotations
+
+import asyncio
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from . import etiquettes, langues, liens, rangement, rapprochement, recent, transformations
+from . import etiquettes, fiches, langues, liens, notes, rangement, rapprochement, recent, transformations
 from .api_temps import CorpsGroupe
-from .vault import Invalide, NonTrouve, exiger_description
+from .vault import Conflit, Invalide, NonTrouve, exiger_description
+
+SECTION_NOTES = "Notes liées"  # nom de structure stable (comme « Traces ») : ne dépend pas de la langue réglée
+
+
+class CorpsNote(BaseModel):
+    cible: str  # `[[Nom]]`, nom ou chemin d'une note du vault
 
 
 class CorpsComplement(BaseModel):
@@ -88,10 +97,64 @@ def creer(moteur, tache, c, source: str | None):
     return tache(ident)
 
 
-def routes(moteur) -> APIRouter:
+def _rel(vault, t) -> str:
+    return t.chemin.relative_to(vault.racine).as_posix()
+
+
+def _citees(index, rel: str, texte: str) -> set[str]:
+    return {index.resoudre(c, rel) for c in notes.cibles(texte)} - {None}
+
+
+def _notes(index, vault, titre: str, description: str, exclure=()) -> list[dict]:
+    """Notes proches, hors fichiers de tâche (une tâche se suggère comme tâche, avec son type de lien)."""
+    if index is None:
+        return []
+    index.assurer()  # balayage incrémental : une note écrite à l'instant est déjà candidate
+    taches = {_rel(vault, t) for t in vault.index()[0].values()}
+    return rapprochement.notes_proches(index, titre, description, exclure=taches | set(exclure))
+
+
+def non_liees(vault, index, ident: str) -> dict:
+    """INV-LIEN-3 : tâches ouvertes et notes proches d'une tâche, qui ne lui sont pas déjà reliées (lien
+    typé, parent, enfant ou note citée)."""
+    t = vault.tache(ident)
+    taches, texte = vault.index()[0], fiches.lire(t.chemin)
+    desc = fiches.corps_sans_fiche(texte)
+    deja = {ident, t.parent_brut, *(k for k, x in taches.items() if x.parent_brut == ident),
+            *(x["id"] for groupe in liens.refs(taches, ident).values() for x in groupe)}
+    cands = [c for c in rapprochement.proches(vault, t.titre, desc, t.conteneur, exclure=deja) if c["ouverte"]]
+    if index is None:
+        return {"taches": cands, "notes": []}
+    index.assurer()  # avant de résoudre les notes citées
+    return {"taches": cands, "notes": _notes(index, vault, t.titre, desc, _citees(index, _rel(vault, t), texte))}
+
+
+def routes(moteur, index=None, tache=None) -> APIRouter:
+    """`index` : `IndexNotes` du routeur des notes ; `tache` : vue d'une tâche, rendue après un lien."""
     r = APIRouter(prefix="/api/rapprochement")
     vault = moteur.vault
     racine = APIRouter()
+
+    @racine.post("/api/taches/{ident}/liens/note")
+    async def lier_note(ident: str, c: CorpsNote):
+        t = vault.tache(ident)
+        rel_t = _rel(vault, t)
+        nom = c.cible.strip().removeprefix("[[").removesuffix("]]").partition("|")[0].strip()
+        if index is not None and nom:
+            await asyncio.to_thread(index.assurer)
+        rel = index.resoudre(nom, rel_t) if index is not None and nom else None
+        if not rel or not rel.endswith(".md"):
+            raise NonTrouve(langues.t("serveur.liens.note_inconnue", cible=c.cible))
+        if rel == rel_t or rel in _citees(index, rel_t, fiches.lire(t.chemin)):
+            raise Conflit(langues.t("serveur.liens.note_deja", cible=rel[:-3]))
+        vault.consigner(ident, SECTION_NOTES, f"- [[{rel[:-3]}]]")  # INV-VAULT-1 : corps seul
+        index.maj(rel_t)  # « Notes liées » le montre aussitôt
+        moteur.publier("arbre")
+        return tache(ident) if tache else {"id": ident}
+
+    @r.get("/taches/{ident}/proches")
+    async def proches_non_liees(ident: str):
+        return await asyncio.to_thread(non_liees, vault, index, ident)
 
     @racine.post("/api/conteneurs", status_code=201)
     async def nouveau_groupe(c: CorpsGroupe):
@@ -100,10 +163,14 @@ def routes(moteur) -> APIRouter:
         return {"id": rel}
 
     @r.get("/proches")
-    async def lister(titre: str = "", description: str = "", conteneur: str | None = None, etiquettes: str = ""):
+    async def lister(titre: str = "", description: str = "", conteneur: str | None = None, etiquettes: str = "",
+                     notes: bool = False):
         cands = rapprochement.proches(vault, titre, description, conteneur or None,
                                       etiquettes=[x for x in etiquettes.split(",") if x.strip()])
-        return {"candidates": cands, "forte": rapprochement.forte(cands)}
+        sortie = {"candidates": cands, "forte": rapprochement.forte(cands)}
+        if notes:  # INV-LIEN-3 : suggestions du formulaire « Nouvelle tâche »
+            sortie["notes"] = await asyncio.to_thread(_notes, index, vault, titre, description)
+        return sortie
 
     @r.get("/mesure")
     async def mesure():
