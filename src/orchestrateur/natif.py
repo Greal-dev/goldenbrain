@@ -7,7 +7,7 @@ relire l'échange, mettre la fiche à jour, reprendre en arrière-plan un tour c
 Frontières : ne lance aucun tour lui-même (la boucle du moteur s'en charge) ; aucune E/S vault hors
 `Vault` ; l'état d'ouverture vit en mémoire (un redémarrage du serveur l'oublie : l'onglet survit,
 la fermeture n'est alors plus relayée — ponytail: persister `ouverts` si le cas se présente).
-Invariants portés : INV-NATIF-1.
+Invariants portés : INV-NATIF-1 (aussi pour la conversation d'un projet, `POST /api/pilotage/natif`).
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import codespace, depot, fiches, langues, sessions
+from . import codespace, depot, fiches, langues, pilotage, sessions
 from .config import RACINE_DEPOT
 from .propositions import maintenant
 from .vault import Conflit, NonTrouve
@@ -129,6 +129,8 @@ class Natifs:
                 session = str(uuid.uuid4())
                 message = sessions.premier_message(PREMIER.format(titre=t.titre), consigne, h,
                                                    m.sessions, t, nom, m.registre, m.config.harnais)
+                if t.pilotage:  # INV-PILOTAGE-2 : la conversation d'un projet naît avec l'état de sa descendance
+                    message = pilotage.amorcer(m, ident, message)
                 m.vault.modifier(ident, {"session": session, "harnais": nom})
                 neuve = True
             else:

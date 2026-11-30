@@ -14,6 +14,15 @@ export function boutonConversation(zone) {
   return b;
 }
 
+// INV-NATIF-1 : même geste que « Terminal » d'une tâche, sur la conversation du projet (créée au besoin).
+export function boutonTerminal() {
+  const b = h('button', { class: 'btn petit', type: 'button', hidden: true, 'data-pilotage-natif': '', title: t('pilotage.natif_titre') }, t('pilotage.natif'));
+  b.onclick = async () => {
+    try { const r = await post('/pilotage/natif', { noeud }); if (r.tache) tache = r.tache; erreur(t('detail.natif_ouvert', { harnais: r.harnais }), 'info'); } catch (x) { erreur(x.message); }
+  };
+  return b;
+}
+
 function composer(zone, cible) {
   const ta = h('textarea', { rows: 2, 'aria-label': t('pilotage.message_aria'), placeholder: t('pilotage.message_invite') });
   const envoyer = async (e) => {
@@ -30,9 +39,9 @@ function composer(zone, cible) {
     h('div', { class: 'c-ligne' }, ta, h('div', { class: 'c-col' }, h('button', { class: 'btn', type: 'submit' }, t('pilotage.envoyer'))))));
 }
 
-export async function majConversation(bouton, zone, cont) {
+export async function majConversation(bouton, zone, cont, terminal) {
   const cible = cont ? cont.id : null;
-  bouton.hidden = !cible;
+  bouton.hidden = terminal.hidden = !cible;
   if (cible === noeud) return; // la vue se redessine souvent : on ne recherche qu'au changement de nœud
   noeud = cible; tache = null; zone.hidden = true; remplacer(zone);
   if (!cible) return;

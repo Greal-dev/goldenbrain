@@ -17,7 +17,7 @@ import { rendreChangeable } from './statut.js';
 import { celluleEcheance, cellulePriorite, comparer } from './temps.js';
 import { repereIA, compteIA, surOccupees } from './verrou.js';
 import { pastilleMoi } from './executant.js';
-import { boutonConversation, majConversation } from './pilotage.js';
+import { boutonConversation, boutonTerminal, majConversation } from './pilotage.js';
 import { majReglageConteneur } from './execution.js';
 import { ouvrirAccueil } from './accueil.js';
 
@@ -143,7 +143,7 @@ function entete(c, racines) {
   ref.supprimerBtn.hidden = cont?.type !== 'conteneur'; // INV-SUPPR-1 : en-tête de la vue, jamais dans les lignes de l'arbre
   ref.supprimerBtn.onclick = cont?.type === 'conteneur' ? () => import('./suppression.js').then((m) => m.supprimer({ conteneur: cont.id })) : null;
   ref.titre.textContent = c ? nomLisible(c.at(-1).titre) : t('cascade.vue_ensemble');
-  majConversation(ref.chatBtn, ref.chat, cont);
+  majConversation(ref.chatBtn, ref.chat, cont, ref.natifBtn);
   majReglageConteneur(ref.execution, cont); // INV-REGROUPE-1
   // INV-VALID-2 ; module chargé au premier projet ouvert : budget de requêtes du premier affichage
   if (cont?.type === 'conteneur') import('./validation.js').then((m) => m.majValidationConteneur(ref.validation, cont));
@@ -342,11 +342,12 @@ function construire() {
   ref.supprimerBtn = h('button', { class: 'btn petit', type: 'button', hidden: true, 'data-id': 'supprimer-projet', title: t('cascade.supprimer_titre') }, t('cascade.supprimer'));
   ref.chat = h('div', { class: 'casc-chat', hidden: true });
   ref.chatBtn = boutonConversation(ref.chat);
+  ref.natifBtn = boutonTerminal();
   ref.execution = h('span', { class: 'casc-execution' });
   ref.validation = h('span', { class: 'casc-validation' });
   ref.depot = h('span', { class: 'casc-depot' });
   ref.developpement = h('span', { class: 'casc-developpement' });
-  const outils = h('div', { class: 'casc-outils' }, ref.chatBtn, ref.execution, ref.validation, ref.depot, ref.developpement, ref.noteBtn, ref.reduireBtn, ref.supprimerBtn,
+  const outils = h('div', { class: 'casc-outils' }, ref.chatBtn, ref.natifBtn, ref.execution, ref.validation, ref.depot, ref.developpement, ref.noteBtn, ref.reduireBtn, ref.supprimerBtn,
     h('button', { class: 'btn petit', type: 'button', onclick: () => toutBasculer(true) }, t('cascade.replier')),
     h('button', { class: 'btn petit', type: 'button', onclick: () => toutBasculer(false) }, t('cascade.deplier')), bascule);
   coque = h('div', { class: 'casc' },

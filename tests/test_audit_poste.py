@@ -192,9 +192,10 @@ def test_arret_du_tour_tue_aussi_le_navigateur_detache_dans_son_propre_groupe(tm
         assert vivant(detache)
         await arreter_arbre(proc)
         await proc.wait()
-        for _ in range(100):
-            if not vivant(detache):
-                break
+        # SIGKILL est déjà envoyé (synchrone) : on n'attend que le démontage du processus, qui
+        # peut traîner sous forte charge ; échéance large, jamais un seuil resserré.
+        echeance = time.monotonic() + 30
+        while vivant(detache) and time.monotonic() < echeance:
             await asyncio.sleep(0.05)
         try:
             assert not vivant(detache), "le processus détaché a survécu à l'arrêt du tour"

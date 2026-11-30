@@ -163,6 +163,18 @@ def test_ligne_cochee_de_la_tache_unique_entre_au_journal(client, vault, racine)
     assert "— Bouton d'export" in journal(racine)
 
 
+def test_journal_garde_la_plus_recente_entree_en_haut_sous_l_en_tete(client, vault, racine):
+    activer(client)
+    tache_unique.ajouter_entrees(vault, ALPHA, [tache_unique.entree("Ancienne", "2026-01-02"),
+                                                tache_unique.entree("Récente", "2026-03-04")])
+    tache_unique.ajouter_entrees(vault, ALPHA, [tache_unique.entree("Moyenne", "2026-02-03")])
+    texte = journal(racine)
+    assert texte.index("# Journal de développement") < texte.index("— Moyenne") < texte.index("— Récente")
+    assert texte.index("— Récente") < texte.index("— Ancienne")
+    tache_unique.ajouter_entrees(vault, ALPHA, [tache_unique.entree("Moyenne", "2026-02-03")])
+    assert journal(racine).count("— Moyenne") == 1
+
+
 def test_tache_du_perimetre_terminee_entre_au_journal(client, config, vault, faux, racine):
     activer(client)
     faux.scenario = scenario_ok(rendu="<fiche>\nstatut: terminee\nfait: tout\nresultat: Export livré. Détails.\n"

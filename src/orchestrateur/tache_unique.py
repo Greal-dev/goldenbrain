@@ -139,15 +139,19 @@ def entree(titre: str, date: str, change: str = "", resultat: str = "", lien: st
 
 
 def ajouter_entrees(vault, perim: str, entrees: list[str]) -> None:
-    """Ajoute les entrées absentes à la fin du journal (une entrée déjà présente n'est pas répétée)."""
+    """Ajoute les entrées absentes en tête du journal, la plus récente en haut (une entrée déjà présente n'est pas
+    répétée) ; l'en-tête qui précède la première entrée reste en place."""
     chemin = chemin_journal(vault, perim)
     if not chemin.is_file():
         return
     texte = fiches.lire(chemin)
-    neuves = [e for e in entrees if e not in texte]
+    neuves = sorted((e for e in entrees if e not in texte), key=lambda e: e[4:14], reverse=True)  # « ### AAAA-MM-JJ »
     if neuves:
         base = texte if texte.endswith("\n") else texte + "\n"
-        fiches.ecrire_atomique(chemin, base + "".join("\n" + e for e in neuves))
+        i = base.find("\n### ") + 1 or len(base)
+        tete, suite = base[:i], base[i:]
+        tete = tete if tete.endswith("\n\n") else tete + "\n"
+        fiches.ecrire_atomique(chemin, tete + "\n".join(neuves) + ("\n" + suite if suite else ""))
 
 
 def livree(moteur, ident: str, fiche: dict, terminee: bool) -> None:
