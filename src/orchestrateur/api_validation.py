@@ -1,4 +1,4 @@
-"""Routes de la validation automatique par périmètre : réglage d'un conteneur, geste « Rouvrir ».
+"""Routes de la validation automatique par périmètre : réglage d'un conteneur, périmètres automatiques, geste « Rouvrir ».
 
 Rôle : traduire HTTP en appels à `validation_auto` (moteur.validation_auto).
 Frontières : aucune logique de décision ici ; la clôture automatique se décide dans le moteur.
@@ -44,7 +44,13 @@ def routes(moteur) -> APIRouter:
 
     @r.post("/reglage")
     async def regler(c: CorpsReglage):
-        return await asyncio.to_thread(moteur.validation_auto.regler, c.conteneur, c.mode)
+        # Dans la boucle : « intégrale » lance l'évaluation de l'arriéré en tâche de fond.
+        return moteur.validation_auto.regler(c.conteneur, c.mode)
+
+    @r.get("/perimetres")
+    async def perimetres():
+        """Projets en validation automatique ou intégrale (mention des Réglages)."""
+        return await asyncio.to_thread(moteur.validation_auto.perimetres)
 
     @r.post("/rouvrir")
     async def rouvrir(c: CorpsRouvrir):

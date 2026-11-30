@@ -70,8 +70,8 @@ def test_base_tri_filtre_groupe_somme_et_ouverture(page, serveur):
     martin = groupes.filter(has=page.locator(".base-groupe-titre", has_text="Martin"))
     expect(martin.locator("tr.base-sous-total td[data-col=montant]")).to_have_text(_nombre("1 200"))
 
-    # Clic sur une ligne : la note s'ouvre.
-    martin.locator("tr.base-ligne", has=page.locator("th", has_text="mars")).click()
+    # Clic sur le nom d'une ligne : la note s'ouvre.
+    martin.locator("tr.base-ligne th", has_text="mars").click()  # INV-BASES-2 : le nom ouvre, une cellule s'édite
     expect(page.locator(".vue-note .d-titre")).to_have_text("Loyer mars")
 
     # Palette : la base récente se rouvre, ses réglages retenus (groupe).

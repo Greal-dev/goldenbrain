@@ -272,6 +272,13 @@ def est_note(rel: str) -> None:
 
 
 def ecrire(index, vault, rel: str, p: Path, contenu: str, mtime_ns: str) -> dict:
+    return remplacer(index, vault, rel, p, mtime_ns,
+                     lambda texte: depuis_client(contenu, *vers_client(texte)[1:]))
+
+
+def remplacer(index, vault, rel: str, p: Path, mtime_ns: str, transformer) -> dict:
+    """Écrit `transformer(texte actuel)` si la note n'a pas changé depuis `mtime_ns` : l'éditeur
+    et la cellule d'une base (`bases_ecriture`) partagent ce contrôle de version."""
     est_note(rel)
     with _ECRITURE:
         try:
@@ -282,9 +289,9 @@ def ecrire(index, vault, rel: str, p: Path, contenu: str, mtime_ns: str) -> dict
             # INV-NOTE-2 : modifiée ailleurs (Obsidian, agent) depuis la lecture : rien n'est écrit.
             raise ConflitNote(langues.t("serveur.notes.changee_ailleurs"),
                               note(index, vault, rel, p))
-        _, eol, bom = vers_client(fiches.lire(p))
+        texte = transformer(fiches.lire(p))
         try:
-            fiches.ecrire_atomique(p, depuis_client(contenu, eol, bom))
+            fiches.ecrire_atomique(p, texte)
             if (nouveau := p.stat().st_mtime_ns) <= st.st_mtime_ns:
                 # INV-NOTE-2 : horloge de fichier grossière (ext4) : deux écritures rapprochées
                 # garderaient la même date et le conflit passerait inaperçu.

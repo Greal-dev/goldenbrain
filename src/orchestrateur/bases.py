@@ -2,14 +2,14 @@
 de son frontmatter pour colonnes.
 
 Rôle : lire les notes d'un dossier (non récursif), inférer le type de chaque colonne, filtrer,
-trier, regrouper et agréger. Le calcul (`calculer`) est pur, séparé de la lecture (`lire`) : les
-étapes suivantes (édition de cellules, relations par wikilinks, import) s'y greffent sans refonte ;
+trier, regrouper et agréger. Le calcul (`calculer`) est pur, séparé de la lecture (`lire`) ;
 un type de colonne se déclare une fois au registre `TYPES` (reconnaissance, clé de tri, filtres,
-agrégats).
+agrégats). Chaque ligne porte sa version (`mtime_ns`) pour l'édition d'une cellule.
 Frontières : ne connaît pas HTTP (route : `api_bases.py`) ; reçoit un dossier déjà contrôlé par
-`notes.chemin_sur` ; lit le frontmatter par `fiches.frontmatter`, n'écrit jamais rien.
-Invariants portés : INV-BASES-1 (lecture seule, confinement au vault, plafond de lignes),
-INV-VAULT-1 (frontmatter jamais reformaté : lu, jamais réécrit).
+`notes.chemin_sur` ; lit le frontmatter par `fiches.frontmatter`, n'écrit jamais rien (l'écriture
+d'une cellule ou d'une ligne : `bases_ecriture.py`).
+Invariants portés : INV-BASES-1 (lecture : confinement au vault, plafond de lignes),
+INV-VAULT-1 (frontmatter lu, jamais réécrit ici).
 """
 
 from __future__ import annotations
@@ -71,6 +71,8 @@ TYPES: dict[str, Type] = {t.nom: t for t in (
 
 def inferer(valeurs: list) -> str:
     presentes = [v for v in valeurs if not vide(v)]
+    if not presentes:  # colonne neuve ou toute vide : rien à déduire, on la saisit en texte
+        return "texte"
     return next(t.nom for t in TYPES.values() if all(t.reconnait(v) for v in presentes))
 
 
@@ -85,12 +87,19 @@ def lire(dossier: Path, rel: str, motifs: list[str], plafond: int = PLAFOND) -> 
     lignes = []
     for nom in noms[:plafond]:
         try:
+            # INV-NOTE-2 : date lue AVANT le contenu ; une écriture intercalée fera refuser la cellule.
+            mtime = (dossier / nom).stat().st_mtime_ns
             fm = fiches.frontmatter(fiches.lire(dossier / nom))
         except OSError:
             continue  # disparue entre le parcours et la lecture
-        titre = fm.get("titre") or fm.get("title") or nom[:-3]
-        lignes.append({"chemin": f"{rel}/{nom}" if rel else nom, "titre": texte(titre), "valeurs": fm})
+        lignes.append(ligne(f"{rel}/{nom}" if rel else nom, fm, mtime))
     return lignes, len(noms)
+
+
+def ligne(chemin: str, fm: dict, mtime_ns) -> dict:
+    """Ligne servie : `mtime_ns` est la version que renvoie l'écriture d'une cellule (INV-BASES-2)."""
+    titre = fm.get("titre") or fm.get("title") or chemin.rsplit("/", 1)[-1][:-3]
+    return {"chemin": chemin, "titre": texte(titre), "valeurs": fm, "mtime_ns": str(mtime_ns)}
 
 
 # --- calcul pur -----------------------------------------------------------------------------------

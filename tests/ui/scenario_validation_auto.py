@@ -6,6 +6,7 @@ import re
 
 import univers
 from aides_arbre import nettoyer_vault  # noqa: F401  (fixture autouse)
+from aides_arbre import charger, ligne, projet
 from playwright.sync_api import expect
 
 PROJET = "Projets/C1-ValidUI"
@@ -56,4 +57,31 @@ def test_reglage_du_projet_puis_rouvrir_une_cloture_automatique(page, serveur):
     else:
         raise AssertionError("« Rouvrir » n'a pas remis la tâche à valider")
     expect(page.locator("li.dc-clos[data-tache='va-close']")).to_have_count(0)
+    assert not page.erreurs, page.erreurs
+
+
+def test_selecteur_a_trois_choix_sur_l_en_tete_du_projet(page, serveur):
+    projet(serveur, "C1-ValidIntegral", {"vi-a": ("Tâche ValidIntegral", "")})
+    messages = []
+    page.on("dialog", lambda d: (messages.append(d.message), d.accept()))
+    charger(page)
+    ligne(page, "ValidIntegral").locator(".titre").click(position={"x": 4, "y": 4})
+    choix = page.locator(".casc-outils select[data-validation]")
+    expect(choix).to_be_visible()
+    assert choix.locator("option").evaluate_all("o => o.map(x => x.value)") == ["", "manuelle", "automatique", "integrale"]
+
+    choix.select_option("integrale")
+    expect(page.locator(".casc-outils label.n-validation")).to_have_attribute("title", re.compile("posé depuis l.interface"))
+    expect(choix).to_have_value("integrale")
+    assert len(messages) == 1 and "sensibles" in messages[0]
+    texte = (serveur.vault / "Projets/C1-ValidIntegral/contexte.md").read_text("utf-8")
+    assert "validation: integrale" in texte and "validation_accord:" in texte
+
+    # Le réglage se relit (rechargement) et figure dans la mention des Réglages.
+    page.reload()
+    page.wait_for_selector("#arbre .ligne")
+    ligne(page, "ValidIntegral").locator(".titre").click(position={"x": 4, "y": 4})
+    expect(page.locator(".casc-outils select[data-validation]")).to_have_value("integrale")
+    page.goto(page.url_serveur + "/#reglages/perimetres")
+    expect(page.locator("[data-id='validation-perimetres'] li[data-conteneur='Projets/C1-ValidIntegral']")).to_contain_text("intégrale")
     assert not page.erreurs, page.erreurs

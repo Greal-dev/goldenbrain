@@ -91,6 +91,7 @@ const GROUPES = [
     sous: () => [
       ['propositions', t('reglages.propositions'), t('reglages.propositions_aide'), blocPropositions()],
       ['evitable', t('evitable.titre'), t('reglages.evitable_aide'), sectionEvitable()[1]],
+      ['perimetres', t('validation.perimetres'), t('validation.perimetres_aide'), chargerSection('./validation.js', 'sectionValidationPerimetres')],
       ['integration', t('integration.titre'), t('reglages.integration_aide'), sectionIntegration()[1]]] },
   { id: 'connexions', titre: t('reglages.connexions'), aide: t('reglages.connexions_aide'),
     resume: () => parts('telegram', 'appareils', 'executeurs'),
@@ -113,7 +114,7 @@ const GROUPES = [
 // Sous-section → groupe, pour l'ancre #reglages/<sous-section>.
 const ANCRES = { mode: 'affichage', theme: 'affichage', familles: 'fonctions', lecteur: 'fonctions', simultanes: 'agents', economie: 'agents', compactage: 'agents', apprendre: 'agents', reflexes: 'agents', rangement: 'agents',
   moteurs: 'agents', propositions: 'validation', telegram: 'connexions', messagerie: 'connexions', appareils: 'connexions', executeurs: 'connexions',
-  installation: 'installation', langue: 'affichage', version: 'installation', etoile: 'affichage', evitable: 'validation', integration: 'validation',
+  installation: 'installation', langue: 'affichage', version: 'installation', etoile: 'affichage', evitable: 'validation', perimetres: 'validation', integration: 'validation',
   'maj-auto': 'installation', signaler: 'installation', accueil: 'installation', cerveau: 'installation', 'premiers-pas': 'installation' };
 const groupeDe = (cle) => GROUPES.find((g) => g.id === (ANCRES[cle] || cle));
 

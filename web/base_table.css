@@ -16,7 +16,13 @@ th[aria-sort="descending"] .base-tri::after { content: " ▼"; color: var(--acce
 .base-filtre { width: 100%; min-width: 70px; box-sizing: border-box; font-size: 12px; padding: 2px 4px; }
 .base-filtres td { display: table-cell; }
 .base-filtres input[type="number"], .base-filtres input[type="date"] { width: 50%; min-width: 0; }
-.base-ligne { cursor: pointer; }
+.base-ouvrir { cursor: pointer; }
+.base-ligne td:not(.base-lecture) { cursor: cell; }
+.base-ligne td:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+.base-lecture { color: var(--texte-2); }
+.base-editeur { width: 100%; min-width: 80px; box-sizing: border-box; font: inherit; padding: 1px 4px; }
+.base-ajout { display: inline-flex; gap: 4px; align-items: center; }
+.base-ajout input { font-size: 12px; padding: 2px 4px; width: 150px; }
 .base-ligne:hover, .base-ligne:focus-visible { background: var(--sel); }
 .base-ligne th { font-weight: 500; }
 .base-groupe-titre th { background: var(--accent-fond); font-weight: 600; }

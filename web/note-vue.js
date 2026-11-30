@@ -1,5 +1,5 @@
 // Rôle : volet droit — lecture d'une note (fil d'Ariane, propriétés, corps rendu, liens entrants, boutons).
-// Frontières : API GET /vault/note, GET /vault/mentions (mentions non liées, INV-NOTE-4, chargées à la demande), POST /validation-auto/reglage (contexte de projet, INV-VALID-2) ; l'édition est déléguée à note-edition.js ; le rendu Markdown à md.js.
+// Frontières : API GET /vault/note, GET /vault/mentions (mentions non liées, INV-NOTE-4, chargées à la demande), le réglage de validation (validation.js, INV-VALID-2) ; l'édition est déléguée à note-edition.js ; le rendu Markdown à md.js.
 // Performance : le corps est rendu en une passe (une seule affectation d'innerHTML), jamais ligne par ligne.
 import { h, remplacer, heure, dossierDe, nomDe } from './dom.js';
 import { S, on, ouvrir, ouvrirNote, ouvrirGraphe, erreur, chemin as cheminArbre } from './store.js';
@@ -44,20 +44,12 @@ function surReduire() {
 function surSupprimer() { import('./suppression.js').then((m) => m.supprimer({ conteneur: dossierDe(note.chemin) })); }
 
 // INV-VALID-2 : le réglage de validation du projet est l'accord écrit de l'utilisateur, tracé dans le contexte.
+// Chargé à la demande : budget de requêtes du premier affichage.
 function reglageValidation() {
-  const conteneur = dossierDe(note.chemin);
-  const mode = String(note.frontmatter?.validation || '').toLowerCase();
-  const choix = h('select', { 'aria-label': t('note_vue.validation_aria'), 'data-validation': '' },
-    h('option', { value: '' }, t('note_vue.validation_heritee')),
-    h('option', { value: 'manuelle' }, t('note_vue.validation_manuelle')),
-    h('option', { value: 'automatique' }, t('note_vue.validation_automatique')));
-  choix.value = ['manuelle', 'automatique'].includes(mode) ? mode : '';
-  choix.onchange = async () => {
-    const v = choix.value;
-    if (!v || (v === 'automatique' && !confirm(t('note_vue.confirmer_auto')))) { choix.value = mode; return; }
-    try { await post('/validation-auto/reglage', { conteneur, mode: v }); await dessinerNote(racine, note.chemin); } catch (e) { erreur(e.message); choix.value = mode; }
-  };
-  return h('label', { class: 'n-validation', title: note.frontmatter?.validation_accord || t('note_vue.cloture_titre') }, choix);
+  const zone = h('span'), c = note.chemin, fm = note.frontmatter || {};
+  import('./validation.js').then((m) => zone.replaceChildren(m.selecteurValidation(dossierDe(c),
+    { mode: String(fm.validation || '').toLowerCase(), accord: fm.validation_accord }, () => dessinerNote(racine, c))));
+  return zone;
 }
 
 function barreLecture() {

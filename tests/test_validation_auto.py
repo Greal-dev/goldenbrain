@@ -45,8 +45,8 @@ def contexte(racine, rel="Projets/C1-Alpha", **cles):
     ecrire(racine, f"{rel}/contexte.md", f"---\ntype: contexte\ncasquette: C1-Pro\nnom: Alpha\n{corps}---\n")
 
 
-def projet_auto(racine, depot, controle='"{python} verif.py"', **cles):
-    contexte(racine, depot=f'"{depot}"', controle=controle, validation="automatique",
+def projet_auto(racine, depot, controle='"{python} verif.py"', mode="automatique", **cles):
+    contexte(racine, depot=f'"{depot}"', controle=controle, validation=mode,
              validation_accord='"posé à la main"', **cles)
 
 
@@ -271,3 +271,59 @@ def test_reglage_depuis_l_interface_trace_l_accord_sans_toucher_le_reste(racine,
                        headers=h).status_code == 400
     assert client.post("/api/validation-auto/reglage", json={"conteneur": "Projets/Inconnu", "mode": "manuelle"},
                        headers=h).status_code == 404
+
+
+# --- validation intégrale (INV-VALID-2) ----------------------------------------------------------
+INTERFACE = rendu("resultat: branche gb/x\nessai: ouvrir 127.0.0.1:8310, cliquer le bouton Valider\n")
+
+
+def test_integrale_clot_un_essai_d_interface_et_ignore_l_echantillon(racine, config, vault, faux, depot_git):
+    projet_auto(racine, depot_git, mode="integrale", validation_echantillon=1)
+    m = tour(config, vault, faux, relecteur(GO), INTERFACE)
+    assert vault.tache("mere").statut == "cloture"
+    assert m.validation_auto.journal.entrees()[0]["issue"] == "cloture"
+
+
+def test_automatique_garde_l_essai_d_interface_a_valider_contrairement_a_integrale(racine, config, vault, faux, depot_git):
+    projet_auto(racine, depot_git, validation_echantillon=99)
+    tour(config, vault, faux, relecteur(GO), INTERFACE)
+    assert vault.tache("mere").statut == "fait"
+
+
+@pytest.mark.parametrize("cas", ["argent", "revue_p1", "sans_relecteur", "sans_essai"])
+def test_integrale_refuse_le_sensible_et_les_echecs(racine, config, vault, faux, depot_git, cas):
+    projet_auto(racine, depot_git, mode="integrale", **({"validation_exclusions": "[mère]"} if cas == "argent" else {}))
+    texte = rendu("resultat: branche gb/x\n") if cas == "sans_essai" else INTERFACE
+    autre = None if cas == "sans_relecteur" else relecteur(P1 if cas == "revue_p1" else GO)
+    m = tour(config, vault, faux, autre, texte)
+    assert vault.tache("mere").statut != "cloture"
+    assert all(e["issue"] != "cloture" for e in m.validation_auto.journal.entrees())
+
+
+def test_integrale_herite_du_contexte_et_valeur_inconnue_reste_manuelle(racine, vault):
+    contexte(racine, validation="integrale")
+    r = validation_auto.reglage(vault, "mere")
+    assert (r["mode"], r["declare_par"]) == ("integrale", "Projets/C1-Alpha")
+    contexte(racine, validation="integral")
+    assert validation_auto.reglage(vault, "mere")["mode"] == "manuelle"
+
+
+def test_passage_en_integrale_rejoue_l_arriere_et_la_mention_des_reglages(racine, config, vault, faux, depot_git):
+    projet_auto(racine, depot_git, mode="manuelle")
+    tour(config, vault, faux, None, INTERFACE)
+    assert vault.tache("mere").statut == "fait"
+    autre = relecteur(GO)
+    config.harnais["autre"] = {}
+
+    async def passer():
+        m = Moteur(config, vault, {"faux": faux, "autre": autre})
+        client = TestClient(creer_app(config, m), base_url=f"http://127.0.0.1:{config.port}")
+        r = await asyncio.to_thread(client.post, "/api/validation-auto/reglage",
+                                    json={"conteneur": "Projets/C1-Alpha", "mode": "integrale"}, headers={"X-Orchestrateur": "1"})
+        assert r.status_code == 200
+        await asyncio.gather(*m.revues._fond, return_exceptions=True)
+        return m
+
+    m = asyncio.run(passer())
+    assert vault.tache("mere").statut == "cloture"
+    assert [(p["conteneur"], p["mode"]) for p in m.validation_auto.perimetres()] == [("Projets/C1-Alpha", "integrale")]

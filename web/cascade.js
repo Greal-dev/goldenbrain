@@ -145,6 +145,9 @@ function entete(c, racines) {
   ref.titre.textContent = c ? nomLisible(c.at(-1).titre) : t('cascade.vue_ensemble');
   majConversation(ref.chatBtn, ref.chat, cont);
   majReglageConteneur(ref.execution, cont); // INV-REGROUPE-1
+  // INV-VALID-2 ; module chargé au premier projet ouvert : budget de requêtes du premier affichage
+  if (cont?.type === 'conteneur') import('./validation.js').then((m) => m.majValidationConteneur(ref.validation, cont));
+  else if (ref.validation.firstChild) { ref.validation.replaceChildren(); import('./validation.js').then((m) => m.majValidationConteneur(ref.validation, null)); }
   ref.total.textContent = tn(S.toutes ? 'cascade.total_toutes' : 'cascade.total_ouvertes', total);
   // INV-DEROULANT-1 : la pastille « Statut » dit le filtre actif et le compte ; les puces de statut se déroulent.
   const actifs = statutsActifs();
@@ -337,7 +340,8 @@ function construire() {
   ref.chat = h('div', { class: 'casc-chat', hidden: true });
   ref.chatBtn = boutonConversation(ref.chat);
   ref.execution = h('span', { class: 'casc-execution' });
-  const outils = h('div', { class: 'casc-outils' }, ref.chatBtn, ref.execution, ref.noteBtn, ref.reduireBtn, ref.supprimerBtn,
+  ref.validation = h('span', { class: 'casc-validation' });
+  const outils = h('div', { class: 'casc-outils' }, ref.chatBtn, ref.execution, ref.validation, ref.noteBtn, ref.reduireBtn, ref.supprimerBtn,
     h('button', { class: 'btn petit', type: 'button', onclick: () => toutBasculer(true) }, t('cascade.replier')),
     h('button', { class: 'btn petit', type: 'button', onclick: () => toutBasculer(false) }, t('cascade.deplier')), bascule);
   coque = h('div', { class: 'casc' },

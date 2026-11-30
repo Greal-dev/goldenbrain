@@ -1,16 +1,19 @@
 """Validation automatique par périmètre : clôture sur contrôle déterministe et revue IA indépendante.
 
-Rôle : un conteneur (projet, opération) déclare `validation: automatique` dans son `contexte.md`
+Rôle : un conteneur (projet, opération) déclare `validation: automatique|integrale` dans son `contexte.md`
 (le plus proche l'emporte, la tâche peut surcharger) : c'est l'accord écrit de l'utilisateur, borné
 à ce périmètre, tracé par `validation_accord:`. Une tâche « faite » de ce périmètre passe à
 `cloture` seulement si (a) le contrôle requis (INV-CONTROLE-1) est réussi et non périmé, (b) une
 revue IA indépendante de l'auteur rend GO sans aucun P1, (c) la fiche porte Résultat et Essai ;
-hors exclusions ; une clôture sur N reste proposée à l'utilisateur (audit par échantillon).
+hors exclusions ; une clôture sur N reste proposée à l'utilisateur (audit par échantillon). `integrale`
+(INV-VALID-2) est le même accord sans les deux gardes qui réservent le visible à l'humain : ni contrôle
+« démontrable », ni échantillon.
 Persistance : `<donnees>/etat/validation_auto.json` (compteur, journal des issues), relu à chaque
 lecture.
 Frontières : ne lance aucun contrôle (il lit le verdict du moteur) ; la revue passe par le tour de
 persona de `revues` ; n'écrit dans le vault que `cloture` (clôture), `fait` (geste « Rouvrir ») et
-les clés `validation`, `validation_accord` d'un `contexte.md` (geste de réglage).
+les clés `validation`, `validation_accord` d'un `contexte.md` (geste de réglage) ; passer un périmètre en
+`integrale` rejoue l'évaluation de ses tâches « fait » (arriéré).
 Invariants portés : INV-VALID-2 (exclusions en mots entiers ; « réévaluer » ne clôt jamais), INV-EXECUTANT-1 (jamais de validation automatique d'une tâche « Moi »).
 """
 
@@ -29,7 +32,8 @@ from .roles import Choix
 from .vault import Conflit, Invalide, NonTrouve
 
 log = logging.getLogger(__name__)
-MODES = ("manuelle", "automatique")
+MODES = ("manuelle", "automatique", "integrale")
+AUTOS = MODES[1:]
 ECHANTILLON_DEFAUT = 5
 JOURS_VISIBLES = 7
 # INV-VALID-2 : toujours à l'utilisateur, même en automatique (mots cherchés dans le titre et les tags).
@@ -211,7 +215,7 @@ class ValidationAuto:
 
     def applique(self, ident: str) -> bool:
         try:
-            return reglage(self.m.vault, ident)["mode"] == "automatique"
+            return reglage(self.m.vault, ident)["mode"] in AUTOS
         except NonTrouve:
             return False
 
@@ -222,7 +226,7 @@ class ValidationAuto:
             return langues.t("serveur.validation_auto.exclusion", mot=mot)
         if not (str(t.fiche.get("resultat") or "").strip() and str(t.fiche.get("essai") or "").strip()):
             return langues.t("serveur.validation_auto.sans_resultat")
-        if motif := demontrable(t):
+        if r["mode"] != "integrale" and (motif := demontrable(t)):  # INV-VALID-2 : l'intégrale s'en remet à la revue IA
             return langues.t("serveur.validation_auto.demontrable", motif=motif)
         vue = self.m.controle_vue(t.id)
         if vue is None:
@@ -271,7 +275,7 @@ class ValidationAuto:
             return "disparue"
         if t.verrouille or executant.humain(t) or t.statut != "fait" or self.m.ferme:  # INV-EXECUTANT-1
             return self._refus(base, langues.t("serveur.validation_auto.a_bouge"))  # INV-VALID-1
-        if self.journal.compter() % r["echantillon"] == 0:
+        if r["mode"] != "integrale" and self.journal.compter() % r["echantillon"] == 0:
             return self._refus(base, langues.t("serveur.validation_auto.echantillon", n=r["echantillon"]),
                                issue="echantillon")
         self.m.vault.poser_statut(ident, "cloture")  # INV-EXEC-5 : accord borné au périmètre
@@ -338,4 +342,33 @@ class ValidationAuto:
         fiches.ecrire_atomique(chemin, texte)
         self.m.vault._index = None
         self.m.publier("arbre")
+        if mode == "integrale":
+            self.m.revues._en_fond(self.rejouer(conteneur))
         return {"conteneur": conteneur, "mode": mode, "accord": accord}
+
+    async def rejouer(self, conteneur: str) -> None:
+        """Arriéré : évalue, une à une, les tâches « fait » du périmètre désormais intégral (INV-VALID-2)."""
+        for ident, t in list(self.m.vault.index()[0].items()):
+            if not (t.conteneur == conteneur or str(t.conteneur).startswith(conteneur + "/")):
+                continue
+            if self.m.ferme or t.statut != "fait" or not self.m.revues._automatique(ident):
+                continue
+            try:
+                if reglage(self.m.vault, ident)["mode"] == "integrale":
+                    await self.evaluer(ident)
+            except Exception:  # une tâche en échec ne retient pas les suivantes
+                log.exception("réévaluation de %s", ident)
+
+    def perimetres(self) -> list[dict]:
+        """Conteneurs dont le `contexte.md` déclare lui-même `automatique` ou `integrale` (Réglages)."""
+        sortie = []
+        for cid, c in self.m.vault.index()[1].items():
+            try:
+                meta = self.m.vault._lire_meta(self.m.vault.racine / cid / self.m.vault.cfg.contexte)[0]
+            except OSError:
+                continue
+            mode = str(meta.get("validation") or "").strip().casefold()
+            if mode in AUTOS:
+                sortie.append({"conteneur": cid, "titre": c.titre, "mode": mode,
+                               "accord": str(meta.get("validation_accord") or "")})
+        return sorted(sortie, key=lambda e: e["conteneur"])

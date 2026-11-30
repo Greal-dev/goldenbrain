@@ -260,5 +260,7 @@ def routes(config: Config, vault: Vault, publier, verrou) -> APIRouter:
 
     index.demarrer()
     r.index = index
+    # INV-BASES-2 : la cellule d'une base suit les règles de l'éditeur (demi-verrou, publication).
+    r.vault, r.demi_verrou, r.publier_note = vault, demi_verrou, publier_note
     r.graphe = graphe  # accès des tests à l'index (mesure des relectures)
     return r

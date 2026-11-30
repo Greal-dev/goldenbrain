@@ -494,7 +494,7 @@ def creer_app(config: Config, moteur: Moteur | None = None) -> FastAPI:
     app.include_router(api_manager.routes(connecteur))  # INV-MANAGER-1
     for m in (guide, modeles): app.include_router(m.routes())  # INV-GUIDE-1, INV-MODELES-1
     app.include_router(api_reflexes.routes_traces(vault, moteur.publier, tache))  # INV-TRACE-1
-    for r in (api_executant.routes(moteur, tache), api_lots.routes(moteur), api_lecteur.routes(config, moteur), api_etiquettes.routes(moteur, tache), api_bases.routes(config, routeur_notes.index), api_suppression.routes(moteur, aligneur), api_mail.routes(config, moteur), api_styles.routes(WEB)): app.include_router(r)  # INV-SUPPR-1, INV-MAIL-7, INV-BASES-1, INV-EXECUTANT-1, INV-REACTIVITE-1 (styles avant le montage des fichiers)
+    for r in (api_executant.routes(moteur, tache), api_lots.routes(moteur), api_lecteur.routes(config, moteur), api_etiquettes.routes(moteur, tache), api_bases.routes(config, routeur_notes), api_suppression.routes(moteur, aligneur), api_mail.routes(config, moteur), api_styles.routes(WEB)): app.include_router(r)  # INV-SUPPR-1, INV-MAIL-7, INV-BASES-1, INV-BASES-2, INV-EXECUTANT-1, INV-REACTIVITE-1 (styles avant le montage des fichiers)
     if WEB.is_dir():
         app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
     return app
