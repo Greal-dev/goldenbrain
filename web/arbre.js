@@ -37,7 +37,10 @@ let cont;
 const cle = cleNoeud;
 const norm = (s) => (s || '').normalize('NFD').replace(/\p{M}/g, '').toLowerCase();
 const forcer = () => filtreActif() || !!S.recherche.trim();
-const estOuvert = (n) => forcer() || (cle(n) in ouverts ? ouverts[cle(n)] : n.type === 'casquette' || n.type === 'operation' || n.type === 'groupe');
+// INV-ARBRE-3 : sous un filtre ou une recherche tout est déplié d'office, mais le chevron replie quand même ; ces replis
+// vivent en mémoire seulement (incident 30/11 : un filtre mémorisé rendait les chevrons inertes sans le moindre signe).
+const replisFiltre = new Set();
+const estOuvert = (n) => (forcer() ? !replisFiltre.has(cle(n)) : (cle(n) in ouverts ? ouverts[cle(n)] : n.type === 'casquette' || n.type === 'operation' || n.type === 'groupe'));
 
 function filtrer(ns, match, complet) {
   const r = [];
@@ -222,7 +225,12 @@ export function dessiner() {
 }
 
 function basculer(n) {
-  if (forcer()) return;
+  if (forcer()) {
+    const k = cle(n);
+    if (!replisFiltre.delete(k)) replisFiltre.add(k);
+    dessiner();
+    return;
+  }
   ouverts[cle(n)] = !estOuvert(n);
   sauver();
   dessiner();
@@ -259,7 +267,7 @@ function surTouche(e) {
       return;
     case 'ArrowLeft':
       e.preventDefault();
-      if (n.enfants?.length && estOuvert(n) && !forcer()) basculer(n);
+      if (n.enfants?.length && estOuvert(n)) basculer(n);
       else for (let j = i - 1; j >= 0; j--) if (+rows[j].dataset.niveau < niv) { rows[j].focus(); break; }
       return;
     case 'Enter': case ' ':

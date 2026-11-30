@@ -176,3 +176,17 @@ def test_chevron_tap_tactile_bascule_a_chaque_fois(navigateur, serveur):
             assert _etat(tab, titre) != avant, f"{titre} : double bascule au tap ({i})"
     assert not erreurs, erreurs
     ctx.close()
+
+
+def test_chevron_replie_meme_sous_un_filtre_memorise(page, serveur):
+    """Incident 30/11 : un filtre mémorisé dans le navigateur dépliait tout d'office et rendait les chevrons inertes."""
+    _univers(serveur)
+    page.add_init_script("localStorage.setItem('orch.filtres', JSON.stringify({statuts: ['a-faire']}))")
+    page.goto(serveur.url + "/")
+    page.wait_for_selector("#arbre .ligne")
+    for titre in ("Écrits CH", "Mère CH"):
+        expect(ligne(page, titre)).to_have_attribute("aria-expanded", "true")
+        page.mouse.click(*_centre(page, titre))
+        expect(ligne(page, titre)).to_have_attribute("aria-expanded", "false")
+        page.mouse.click(*_centre(page, titre))
+        expect(ligne(page, titre)).to_have_attribute("aria-expanded", "true")
