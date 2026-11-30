@@ -1,6 +1,7 @@
 """Audit L1 (poste) : régulation RAM sans boucle (hystérésis, garde de reprise, titulaire de la
 réservation épargné, plafond sous earlyoom, démarrages espacés) et instance unique par vault."""
 
+import contextlib
 import asyncio
 import os
 from types import SimpleNamespace
@@ -199,5 +200,6 @@ def test_arret_du_tour_tue_aussi_le_navigateur_detache_dans_son_propre_groupe(tm
             assert not vivant(detache), "le processus détaché a survécu à l'arrêt du tour"
         finally:
             if vivant(detache):
-                os.kill(detache, 9)
+                with contextlib.suppress(ProcessLookupError):  # course : il peut mourir entre le test et le kill
+                    os.kill(detache, 9)
     asyncio.run(scenario())

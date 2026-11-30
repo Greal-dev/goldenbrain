@@ -17,7 +17,7 @@ from pathlib import Path
 
 import yaml
 
-from . import fiches, langues, livrables, mail_message
+from . import fiches, langues, livrables, mail_message, recent
 from .vault import aujourdhui, slugifier
 
 SECTION = "Entrées"
@@ -104,5 +104,6 @@ def rattacher(moteur, ident: str, brut: bytes, consigne_libre: str = "", lancer:
         vault.consigner(ident, SECTION, ligne)
     moteur.publier("arbre")
     if lancer:
+        recent.geste_humain(moteur, ident)  # INV-RECENT-2 : le mail confié à la tâche est un geste de l'utilisateur
         moteur.soumettre(ident, consigne(entree), humain=True)
     return {"note": rel, "cree": cree}

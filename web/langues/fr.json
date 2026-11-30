@@ -1888,6 +1888,8 @@
  "prudence.resume_libre": "agents libres",
  "prudence.resume_limite": "agents limités au dossier",
  "prudence.titre": "Prudence des agents",
+ "recent.dernier_titre": "Date de votre dernier message dans cette tâche (à défaut, de sa création)",
+ "recent.etat_attend": "Attend votre réponse",
  "recherche.aucune_note": "Aucune note",
  "recherche.aucune_tache": "Aucune tâche",
  "recherche.en_cours": "Recherche…",

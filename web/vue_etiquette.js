@@ -1,9 +1,10 @@
 // Rôle : page « Vue par étiquette » (#etiquette=<mot>) — tâches et routines qui portent le mot, avec leur dernier résultat ; « Lancer toutes les routines ».
 //        « Nouvelle étiquette » et « Trouver les tâches » (etiquette_trouver.js, chargé au clic, INV-ETIQUETTE-5).
+// INV-RECENT-2 : pour `recent`, liste plate comme un projet (pastille, titre, état lisible, dernier message), sans routine.
 // Frontières : lit GET /etiquettes/<mot>/vue (une requête, INV-ETIQUETTE-4) ; n'écrit que par POST /routines/<id>/executer (existante) ;
 //            chargée à la demande (app.js, INV-REACTIVITE-1) ; styles existants de « Aujourd'hui » et « En cours », aucune feuille nouvelle.
 import { t, tn } from './langues.js';
-import { h, remplacer, heure, libelleStatut, filLisible } from './dom.js';
+import { h, remplacer, heure, libelleStatut, filLisible, libelleEtat, pastilleEtat } from './dom.js';
 import { api, post } from './api.js';
 import { ouvrir, ouvrirVue, erreur } from './store.js';
 import { charger, pret } from './paresseux.js';
@@ -57,6 +58,15 @@ function ligne(x) {
       title: t('vue_etiquette.puce_titre', { mot: m }), onclick: () => ouvrirVue('etiquette', m) }, `#${m}`))) : null);
 }
 
+function ligneRecent(x) {
+  return h('li', { class: 'vue-etiq-ligne', 'data-id': 'etiq-ligne', 'data-tache': x.id },
+    h('button', { class: 'au-ligne lien-titre', type: 'button', 'data-id': 'etiq-titre', style: 'grid-template-columns:14px minmax(160px,2fr) minmax(100px,1.2fr) 150px 90px', onclick: () => ouvrir(x.id) },
+      pastilleEtat(x.etat), h('span', { class: 'au-titre', title: x.titre }, x.titre),
+      h('span', { class: 'au-place' }, filLisible(x.fil).join(' › ')),
+      h('span', { class: 'etiq-st', 'data-etat': x.etat, title: libelleEtat(x.etat) }, libelleEtat(x.etat)),
+      h('span', { class: 'au-date', title: t('recent.dernier_titre') }, heure(x.dernier))));
+}
+
 function dessiner(d) {
   const routines = d.taches.filter((x) => x.routine);
   remplacer(coque, h('h2', { class: 'casc-titre' }, d.mot === 'recent' ? t('etiquettes.recent') : t('vue_etiquette.titre', { mot: d.mot })),
@@ -66,7 +76,7 @@ function dessiner(d) {
       h('button', { class: 'btn', type: 'button', 'data-id': 'etiq-nouvelle', onclick: nouvelle }, t('etiq_trouver.nouvelle'))),
     panneau?.isConnected ? panneau : null, // fermé (retiré) : il ne revient pas au prochain dessin
     routines.length ? h('p', null, h('button', { class: 'btn primaire', type: 'button', 'data-id': 'etiq-tout-lancer', onclick: () => toutLancer(routines) }, t('vue_etiquette.tout_lancer', { n: routines.length })), bilan ? h('span', { class: 'tr-raison', 'data-id': 'etiq-bilan', role: 'status' }, ` ${bilan}`) : null) : null,
-    d.taches.length ? h('ul', { class: 'au-liste' }, d.taches.map(ligne)) : h('p', { class: 'vide' }, t('vue_etiquette.vide')),
+    d.taches.length ? h('ul', { class: 'au-liste' }, d.taches.map(d.mot === 'recent' ? ligneRecent : ligne)) : h('p', { class: 'vide' }, t('vue_etiquette.vide')),
     h('p', { class: 'aide' }, tn('lot.n_taches', d.taches.length)));
   if (!panneau?.isConnected && pret('etiquette_trouver')?.prendre(d.mot)) trouver(); // étiquette tout juste créée : étape 2 d'emblée
 }

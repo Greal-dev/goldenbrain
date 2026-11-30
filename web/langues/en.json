@@ -1888,6 +1888,8 @@
  "prudence.resume_libre": "agents free",
  "prudence.resume_limite": "agents limited to the folder",
  "prudence.titre": "Agent caution",
+ "recent.dernier_titre": "Date of your last message in this task (or of its creation)",
+ "recent.etat_attend": "Waiting for your reply",
  "recherche.aucune_note": "No notes",
  "recherche.aucune_tache": "No tasks",
  "recherche.en_cours": "Searching…",

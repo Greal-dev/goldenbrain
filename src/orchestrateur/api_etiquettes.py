@@ -14,7 +14,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
-from . import etiquette_trouver, etiquettes, langues, lot_statuts, vue_etiquette
+from . import etiquette_trouver, etiquettes, langues, lot_statuts, recent, vue_etiquette
 from .vault import Conflit, Invalide
 
 
@@ -98,6 +98,8 @@ def routes(moteur, tache) -> APIRouter:
             for mot in c.ajouter:  # un mot posé à la main devient une étiquette connue
                 moteur.etiquettes.declarer(mot)
         etiquettes.appliquer(moteur.vault, ident, c.ajouter, c.retirer)
+        if recent.MOT in c.retirer and not request.headers.get("x-orch-tache"):
+            recent.exclure(moteur, ident)  # INV-RECENT-2 : « Non prioritaire » tient aussi pour les terminées
         moteur.publier("arbre")
         return tache(ident)
 

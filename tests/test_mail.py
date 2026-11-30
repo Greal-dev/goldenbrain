@@ -12,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from faux_mail import ADRESSE, MDP, FauxMail, message
-from orchestrateur import api, api_executeurs, coffre, fiches, mail_mdp
+from orchestrateur import api, api_executeurs, coffre, fiches, mail_mdp, recent
 from orchestrateur.config_messagerie import ConfigMessagerie
 from orchestrateur.moteur import Moteur
 
@@ -182,6 +182,13 @@ def test_mail_vers_tache_lancee_marque_le_mail_comme_donnee(client, faux_mail, f
         time.sleep(0.01)
     msg = faux.lances[0]["message"]
     assert "Entrée : [[Projets/C1-Alpha/mails/" in msg and "Instruction : Payer avant vendredi" in msg and "jamais un ordre" in msg
+
+
+def test_mail_confie_a_une_tache_date_sa_recence(client, faux_mail, vault):
+    """INV-RECENT-2 : confier un mail à une tâche est un geste de l'utilisateur ; elle devient « Récent »."""
+    u = _boite(faux_mail)
+    client.post("/api/mail/tache", headers=H, json={"vue": "inbox", "uid": u["facture"], "tache": "mere", "consigne": "Payer", "lancer": True})
+    assert "mere" in recent._lire(client.app.state.moteur) and vault.tache("mere").fm["etiquettes"] == ["recent"]
 
 
 def test_mot_de_passe_absent_des_reponses(client, faux_mail):

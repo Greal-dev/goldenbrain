@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, coffre, telegram
+from orchestrateur import api, coffre, recent, telegram
 from orchestrateur.config import ConfigDistant, ConfigExecuteurs, ConfigTelegram
 from orchestrateur.moteur import Moteur
 from test_moteur import executer, finir, moteur
@@ -382,6 +382,18 @@ def _bouton(tg, uid, donnee, message_id, chat=CHAT):
     tg.majs.append({"update_id": uid, "callback_query": {
         "id": f"cb{uid}", "data": donnee,
         "message": {"message_id": message_id, "chat": {"id": int(chat)}}}})
+
+
+def test_reponse_telegram_date_la_recence_de_la_tache(config, vault, faux, tg):
+    """INV-RECENT-2 : votre réponse Telegram à la question d'une tâche la date et la remet en « Récent »."""
+    async def question(c):
+        await c.question("mere", "Quel budget ?")
+        tg.message(1, text="500 €", reply_to_message={"message_id": tg.envoyes[-1]["message_id"]})
+        await c.relever()
+
+    c, _ = relever(config, vault, faux, question)
+    assert "mere" in recent._lire(c.moteur) and vault.tache("mere").fm["etiquettes"] == ["recent"]
+    assert not any(k == c.etat.get("tache_tri") for k in recent._lire(c.moteur))  # la tâche de tri n'est pas du travail suivi
 
 
 def test_question_libre_repond_sans_reponse_directe(config, vault, faux, tg):

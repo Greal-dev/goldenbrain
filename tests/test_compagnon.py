@@ -104,4 +104,4 @@ def test_recentes_ouvertes_etiquetees_recent_seulement(config, vault, faux, raci
     with TestClient(_local(config, vault, faux), base_url=f"http://127.0.0.1:{PORT}") as c:
         j = c.get(URL).json()
     assert [x["titre"] for x in j["recentes"]] == ["Neuve", "Vieille"]  # ouvertes, la plus récente d'abord
-    assert set(j["recentes"][0]) == {"tache", "titre", "statut"}
+    assert set(j["recentes"][0]) == {"tache", "titre", "statut", "etat"}

@@ -47,6 +47,10 @@ export const filLisible = (fil) => (fil || []).filter((s) => s !== '?').map(nomL
 export const pourMoi = (n) => (n.main ? n.main.cle === 'humain' && n.main.categorie !== 'confier' : n.statut === RETOUR || !!n.a_valider); // INV-MAIN-4 : « À moi » = Action humaine nécessaire, hors « à confier »
 // Classe CSS générique `st-retour`, quel que soit le nom réglé.
 export const pastille = (s) => h('span', { class: `pastille st-${s === RETOUR ? 'retour' : s || 'inconnu'}`, title: libelleStatut(s), role: 'img', 'aria-label': libelleStatut(s) });
+// INV-RECENT-2 : état lisible d'une tâche de la vue « Récent » (calculé par le serveur), pastille et libellé en langage courant.
+const ETATS = { terminee: ['fait', 'statut.fait'], attend: ['retour', 'recent.etat_attend'], en_cours: ['en-cours', 'statut.en_cours'], bloquee: ['bloque', 'statut.bloque'], a_faire: ['a-faire', 'statut.a_faire'] };
+export const libelleEtat = (e) => t((ETATS[e] || ETATS.a_faire)[1]);
+export const pastilleEtat = (e) => h('span', { class: `pastille st-${(ETATS[e] || ETATS.a_faire)[0]}`, title: libelleEtat(e), role: 'img', 'aria-label': libelleEtat(e) });
 
 export function depuis(iso) {
   const ms = Date.parse(iso);

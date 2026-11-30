@@ -31,7 +31,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import coffre, fiches, langues, manager, telegram_appairage, telegram_connexion
+from . import coffre, fiches, langues, manager, recent, telegram_appairage, telegram_connexion
 from . import telegram_assistant as assistant
 from .vault import Conflit, Invalide, NonTrouve
 
@@ -255,6 +255,7 @@ class Connecteur:
         reponse = m.get("reply_to_message") or {}
         cible, etiquettes = assistant.citation(self, chat, reponse, etiquettes)
         if cible and cible != self.etat.get("tache_tri"):
+            recent.geste_humain(self.moteur, cible, hors=self.etat.get("tache_tri"))  # INV-RECENT-2
             self.moteur.soumettre(cible, "\n".join(["[Réponse Telegram]", *etiquettes]))
             return
         if texte and not pieces and not assistant.transfere(m):  # instruction libre : à l'assistant, sans note
@@ -469,6 +470,7 @@ class Connecteur:
                     toast, message = assistant.trancher(self, f"{chat}:{m.get('message_id')}", data)
                     if message:
                         texte = toast
+                        recent.geste_humain(self.moteur, tache, hors=self.etat.get("tache_tri"))  # INV-RECENT-2
                         self.moteur.soumettre(tache, message)
                 except (Invalide, Conflit, NonTrouve) as e:
                     texte = str(e)

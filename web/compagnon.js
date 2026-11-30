@@ -3,7 +3,7 @@
 //        /taches/{id}/valider|renvoyer, en ligne seulement et après confirmation ; le reste passe par les écrans existants.
 //        INV-PWA-2 : le seul stockage local est l'instantané léger, en IndexedDB, si le serveur le permet (`hors_ligne`) ET que
 //        l'utilisateur l'a coché sur cet appareil ; durée bornée par `ttl_s`, effacé sur 401 (appareil révoqué) ou sur demande.
-import { h, remplacer, pastille, libelleStatut } from './dom.js';
+import { h, remplacer, pastille, libelleEtat, pastilleEtat } from './dom.js';
 import { post } from './api.js';
 import { formulaire } from './dialogue.js';
 import { estEpingle, basculerEpingle, epingles } from './epingles.js';
@@ -135,9 +135,9 @@ function sectionArbre(arbre) {
 const RECENTES_VUES = 8;
 function sectionRecentes(liste, enligne) {
   if (!liste.length) return null;   // « Récent » vide : la section n'encombre pas l'écran
-  return h('section', { class: 'co-section', 'data-id': 'co-recentes' }, h('h3', null, t('compagnon.recentes'), ' ', h('span', { class: 'n' }, liste.length)),
+  return h('section', { class: 'co-section', 'data-id': 'co-recentes' }, h('h3', null, t('compagnon.recentes'), ' ', h('span', { class: 'n' }, liste.filter((x) => x.etat !== 'terminee').length)),
     h('ul', { class: 'co-liste' }, liste.slice(0, RECENTES_VUES).map((x) => h('li', null, h('button', { class: 'co-ligne', type: 'button', 'data-id': 'co-recente', disabled: !enligne, onclick: () => ouvrirTache(x.tache) },
-      pastille(x.statut), h('span', { class: 'co-titre' }, x.titre), h('span', { class: 'co-meta' }, libelleStatut(x.statut)))))),
+      pastilleEtat(x.etat), h('span', { class: 'co-titre' }, x.titre), h('span', { class: 'co-meta' }, libelleEtat(x.etat)))))),
     enligne && liste.length > RECENTES_VUES ? h('button', { type: 'button', class: 'btn', 'data-id': 'co-recentes-tout', onclick: () => ouvrirVue('etiquette', 'recent') }, t('compagnon.tout_voir')) : null);
 }
 

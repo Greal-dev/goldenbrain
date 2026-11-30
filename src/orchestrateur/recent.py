@@ -5,21 +5,27 @@ Rôle : poser et retirer l'étiquette `recent` (affichée « Récent ») à la p
 Frontières : écrit par `etiquettes.appliquer` / `Vault.modifier` seulement (INV-VAULT-1) ; ne lance aucun tour ;
 l'entrée par HTTP passe par `apres` (appelé par la garde de `api.py`), la création par `api_rapprochement.creer`,
 la réouverture et la sortie par `Vault.poser_statut` (`pour_statut`).
-Invariants portés : INV-RECENT-1 (entrée sur geste humain seulement, sortie à la clôture ou au bouton « Non prioritaire »).
+Invariants portés : INV-RECENT-1 (entrée sur geste humain seulement, sortie à la clôture ou au bouton « Non prioritaire »),
+INV-RECENT-2 (vue « Récent » : sans routine, triée par dernier message de l'humain, statut lisible).
 """
 
 from __future__ import annotations
 
+import datetime as dt
+import json
 import logging
 import re
+from pathlib import Path
 
-from . import etiquettes
+from . import etiquettes, fiches, routines
 from .api_executeurs import ENTETE
 from .vault import ErreurOrch
 
 log = logging.getLogger(__name__)
 MOT = "recent"
 # Reprises humaines : message, relance, reprise immédiate, renvoi, complément demandé à la place d'une création.
+TERMINEES_JOURS = 7
+MAX_LIGNES = 100   # vue et compagnon : même borne
 GESTES = re.compile(r"^/api/(?:taches/([^/]+)/(?:messages|relancer|reprise|renvoyer)|rapprochement/taches/([^/]+)/completer)$")
 
 
@@ -43,7 +49,116 @@ def pour_statut(fm: dict, etait_ouverte: bool, devient_ouverte: bool, humain: bo
 
 
 def compter(vault) -> int:
-    return sum(1 for t in vault.index()[0].values() if not t.pilotage and MOT in etiquettes.de(t.fm))
+    """Tâches non terminées de la vue « Récent », routines exclues (INV-RECENT-2)."""
+    return sum(1 for t in vault.index()[0].values() if _vue(vault, t) and vault.ouverte(t))
+
+
+def _vue(vault, t) -> bool:
+    return not t.pilotage and not routines.est_routine(t) and MOT in etiquettes.de(t.fm)
+
+
+def _fichier(moteur) -> Path:
+    return Path(moteur.config.donnees) / "etat" / "humain.json"
+
+
+def _ecrire(moteur, humain: dict, exclues: dict) -> None:
+    _fichier(moteur).parent.mkdir(parents=True, exist_ok=True)
+    fiches.ecrire_atomique(_fichier(moteur), json.dumps({"humain": humain, "exclues": exclues}, ensure_ascii=False))
+
+
+def _noter(moteur, ident: str, cle: str) -> None:
+    try:
+        humain, exclues = _lire(moteur), _exclues(moteur)
+        (humain if cle == "humain" else exclues)[ident] = dt.datetime.now().isoformat(timespec="seconds")
+        _ecrire(moteur, humain, exclues)
+    except OSError as e:
+        log.warning("état « récent » non écrit pour %s : %s", ident, e)
+
+
+def noter_humain(moteur, ident: str) -> None:
+    """INV-RECENT-2 : date du dernier message de l'humain à une tâche ; un fichier d'état plutôt que la fiche :
+    aucune écriture de fiche par message, aucun balayage à l'affichage."""
+    _noter(moteur, ident, "humain")
+
+
+def exclure(moteur, ident: str) -> None:
+    """INV-RECENT-2 : « Non prioritaire » ; la tâche terminée ne reparaît qu'après un message humain plus récent."""
+    _noter(moteur, ident, "exclues")
+
+
+def geste_humain(moteur, ident: str, hors: str | None = None) -> None:
+    """Point unique d'une reprise humaine (HTTP, Telegram, mail) : date du message, puis étiquette (INV-RECENT-1) ;
+    `hors` : la tâche de tri de Telegram, qui n'est pas du travail suivi."""
+    if ident == hors:
+        return
+    noter_humain(moteur, ident)
+    entrer(moteur.vault, ident)
+
+
+def _etat(moteur) -> dict:
+    try:
+        d = json.loads(_fichier(moteur).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+def _table(moteur, cle: str) -> dict[str, str]:
+    d = _etat(moteur).get(cle)
+    return {str(k): str(v) for k, v in d.items()} if isinstance(d, dict) else {}
+
+
+def _lire(moteur) -> dict[str, str]:
+    return _table(moteur, "humain")
+
+
+def _exclues(moteur) -> dict[str, str]:
+    return _table(moteur, "exclues")
+
+
+def _instant(v) -> dt.datetime | None:
+    try:
+        return dt.datetime.fromisoformat(str(v)[:19]) if v else None
+    except ValueError:
+        return None
+
+
+def quand(t, humains: dict[str, str], ident: str) -> dt.datetime:
+    """Dernier message humain ; à défaut la création (puis la mise à jour pour une fiche sans `created`)."""
+    for v in (humains.get(ident), t.fm.get("created"), t.fm.get("updated")):
+        if i := _instant(v):
+            return i
+    return dt.datetime.min
+
+
+def etat(moteur, ident: str, t) -> str:
+    """Statut en langage courant : terminee | attend | en_cours | bloquee | a_faire."""
+    v = moteur.vault
+    if not v.ouverte(t):
+        return "terminee"
+    if t.statut == v.retour or v.a_valider(t):
+        return "attend"
+    if t.statut == "en-cours" or moteur.etat_de(ident) in ("en_cours", "en_file"):
+        return "en_cours"
+    return "bloquee" if t.statut == "bloque" else "a_faire"
+
+
+def selection(moteur, maintenant: dt.datetime | None = None) -> list[dict]:
+    """Lignes de la vue « Récent » : ouvertes étiquetées, puis terminées dont l'humain a écrit depuis `TERMINEES_JOURS`
+    (la clôture retire l'étiquette) ; routines exclues ; chaque groupe du plus récent au plus ancien."""
+    v, humains, exclues = moteur.vault, _lire(moteur), _exclues(moteur)
+    limite = (maintenant or dt.datetime.now()) - dt.timedelta(days=TERMINEES_JOURS)
+    lignes = []
+    for k, t in v.index()[0].items():
+        if t.pilotage or routines.est_routine(t):
+            continue
+        ouverte, i = v.ouverte(t), _instant(humains.get(k))
+        recente = i and i >= limite and (k not in exclues or humains[k] > exclues[k])
+        if (ouverte and MOT in etiquettes.de(t.fm)) or (not ouverte and recente):
+            lignes.append({"id": k, "tache": t, "quand": quand(t, humains, k), "etat": etat(moteur, k, t), "ouverte": ouverte})
+    lignes.sort(key=lambda x: (x["quand"], x["id"]), reverse=True)
+    lignes.sort(key=lambda x: not x["ouverte"])  # tri stable : les terminées passent en bas
+    return lignes
 
 
 def apres(moteur, request, statut_http: int) -> None:
@@ -51,5 +166,5 @@ def apres(moteur, request, statut_http: int) -> None:
     if request.method != "POST" or statut_http >= 300 or request.headers.get("x-orch-tache") or request.headers.get(ENTETE):
         return
     if m := GESTES.match(request.url.path):
-        entrer(moteur.vault, m.group(1) or m.group(2))
+        geste_humain(moteur, m.group(1) or m.group(2))
         moteur.publier("arbre")

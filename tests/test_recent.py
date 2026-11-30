@@ -1,15 +1,17 @@
 """Étiquette automatique « recent » : entrée sur geste humain (création, message, relance), jamais pour un agent
 ou une routine, sortie à la clôture et par « Non prioritaire », retour à la réouverture (INV-RECENT-1)."""
 
+import datetime as dt
+import json
 import time
 
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api
+from orchestrateur import api, recent
 from orchestrateur.harnais import Evenement
 from orchestrateur.moteur import Moteur
-from conftest import RENDU
+from conftest import RENDU, ecrire, tache_md
 
 BASE = "http://127.0.0.1:8399"
 H = {"X-Orchestrateur": "1"}
@@ -108,3 +110,93 @@ def test_pastille_et_vue_listent_les_recentes(client):
     assert client.get("/api/etat").json()["recent"] == 2
     vue = client.get("/api/etiquettes/recent/vue").json()
     assert {x["id"] for x in vue["taches"]} >= {"mere"} and len(vue["taches"]) == 2
+
+
+# --- INV-RECENT-2 : vue « Récent » en liste, triée par dernier message humain, statut lisible ---
+
+def _monde(client, vault, racine, humains=None, **taches):
+    """Écrit des tâches `recent` (nom → (statut, created)) et les dates de dernier message humain ; retourne la vue."""
+    for nom, (statut, created) in taches.items():
+        ecrire(racine, f"Projets/C1-Alpha/taches/{nom}.md", tache_md(statut=statut, titre=nom, extra=f"etiquettes: [recent]\ncreated: {created}\n"))
+    vault._index = None
+    if humains:
+        f = recent._fichier(client.app.state.moteur)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps({"humain": humains}), encoding="utf-8")
+    return client.get("/api/etiquettes/recent/vue").json()["taches"]
+
+
+def _ids(taches):
+    return [x["id"] for x in taches if x["id"] not in ("mere", "enfant", "petit", "fermee", "doublon")]
+
+
+def test_vue_triee_par_dernier_message_humain_plus_recent_en_haut(client, vault, racine):
+    t = _monde(client, vault, racine, {"va": "2026-11-20T10:00:00", "vb": "2026-11-28T09:00:00", "vc": "2026-11-10T08:00:00"},
+               va=("a-faire", "2026-11-29"), vb=("a-faire", "2026-01-01"), vc=("a-faire", "2026-11-30"))
+    assert _ids(t) == ["vb", "va", "vc"]  # la création de vc (la plus neuve) ne compte pas : l'humain y a écrit plus tôt
+
+
+def test_message_d_agent_ne_change_pas_la_date_du_dernier_message_humain(client, vault, racine):
+    _monde(client, vault, racine, {"va": "2026-11-20T10:00:00"}, va=("a-faire", "2026-11-01"))
+    assert client.post("/api/taches/va/messages", headers=HA, json={"texte": "point d'étape"}).status_code == 202
+    assert recent._lire(client.app.state.moteur)["va"] == "2026-11-20T10:00:00"
+    assert client.post("/api/taches/va/messages", headers=H, json={"texte": "merci"}).status_code == 202
+    assert recent._lire(client.app.state.moteur)["va"] > "2026-11-20T10:00:00"
+
+
+def test_sans_message_humain_la_date_de_creation_sert_de_repli(client, vault, racine):
+    t = _monde(client, vault, racine, {"va": "2026-11-15T10:00:00"},
+               va=("a-faire", "2026-01-01"), vb=("a-faire", "2026-11-25"), vc=("a-faire", "2026-11-01"))
+    assert _ids(t) == ["vb", "va", "vc"]  # vb (création 25/11) devant va (message 15/11) devant vc (création 01/11)
+
+
+def test_routines_exclues_de_la_vue_et_du_compteur(client, vault, racine):
+    rid = client.post("/api/routines", headers=H, json={"titre": "Veille", "consigne": "Lis.", "programme": "en semaine 09:00",
+                                                         "conteneur": "Projets/C1-Alpha", "harnais": "faux"}).json()["id"]
+    client.post(f"/api/taches/{rid}/etiquettes", headers=H, json={"ajouter": ["recent"]})
+    t = _monde(client, vault, racine, va=("a-faire", "2026-11-01"))
+    assert rid not in [x["id"] for x in t] and _ids(t) == ["va"]
+    assert client.get("/api/etat").json()["recent"] == 1
+
+
+def test_statuts_lisibles_et_terminees_recentes_en_bas(client, vault, racine):
+    hier, vieux = (dt.datetime.now() - dt.timedelta(days=d) for d in (1, 10))
+    ecrire(racine, "Projets/C1-Alpha/taches/vf.md", tache_md(statut="fait", titre="vf"))  # sans session : terminée
+    ecrire(racine, "Projets/C1-Alpha/taches/vg.md", tache_md(statut="fait", titre="vg"))
+    t = _monde(client, vault, racine, {"vf": hier.isoformat(), "vg": vieux.isoformat(), "va": "2026-11-20T10:00:00"},
+               va=("a-faire", "2026-11-01"), vb=("retour-humain", "2026-11-02"), vc=("bloque", "2026-11-03"), vd=("en-cours", "2026-11-04"))
+    etats = {x["id"]: x["etat"] for x in t}
+    assert etats["va"] == "a_faire" and etats["vb"] == "attend" and etats["vc"] == "bloquee" and etats["vd"] == "en_cours"
+    assert "vg" not in etats and etats["vf"] == "terminee"  # terminée depuis plus de 7 jours : retirée
+    assert _ids(t)[-1] == "vf" and _ids(t)[0] == "va"  # terminée en bas, même plus récente que les autres
+    assert client.get("/api/etat").json()["recent"] == 4  # compteur : non terminées seulement
+
+
+def test_compagnon_meme_tri_et_meme_statut(client, vault, racine):
+    _monde(client, vault, racine, {"va": "2026-11-20T10:00:00", "vb": "2026-11-28T09:00:00"},
+           va=("a-faire", "2026-11-01"), vb=("retour-humain", "2026-11-02"))
+    j = [x for x in client.get("/api/compagnon/instantane").json()["recentes"] if x["tache"] in ("va", "vb")]
+    assert [(x["tache"], x["etat"]) for x in j] == [("vb", "attend"), ("va", "a_faire")]
+
+
+def test_non_prioritaire_exclut_des_terminees_jusqu_au_prochain_message(client, vault, racine):
+    """INV-RECENT-2 : « Non prioritaire » tient aussi pour une tâche terminée ; un nouveau message humain la ramène."""
+    client.post("/api/taches/mere/messages", headers=H, json={"texte": "go"})
+    inactif(client, "mere")
+    assert client.post("/api/taches/mere/etiquettes", headers=H, json={"retirer": ["recent"]}).status_code == 200
+    client.post("/api/taches/mere/statut", headers=H, json={"statut": "fait"})
+
+    def vue():
+        return [x["id"] for x in client.get("/api/etiquettes/recent/vue").json()["taches"]]
+
+    assert "mere" not in vue()  # ni ouverte (étiquette retirée) ni parmi les terminées de 7 jours
+    time.sleep(1.1)  # l'horodatage est à la seconde : le message suivant doit lui être postérieur
+    client.post("/api/taches/mere/messages", headers=H, json={"texte": "reprends"})
+    assert "mere" in vue()
+
+
+def test_non_prioritaire_par_un_agent_n_exclut_rien(client, vault):
+    client.post("/api/taches/mere/messages", headers=H, json={"texte": "go"})
+    inactif(client, "mere")
+    assert client.post("/api/taches/mere/etiquettes", headers=HA, json={"retirer": ["recent"]}).status_code == 409  # refus : rien d'écrit
+    assert recent._exclues(client.app.state.moteur) == {}

@@ -14,11 +14,11 @@ import datetime as dt
 import hashlib
 import json
 
-from . import api_travaux, decisions, etiquettes, recent
+from . import api_travaux, decisions, recent
 
 NOEUDS_MAX = 800            # au-delà, l'arbre est tronqué (et `tronque` le dit)
 DECISIONS_MAX = 50
-RECENTES_MAX = 100          # la liste « Récentes » ; l'écran n'en montre 8 (INV-COMPAGNON-1)
+RECENTES_MAX = recent.MAX_LIGNES   # la liste « Récentes » ; l'écran n'en montre 8 (INV-COMPAGNON-1)
 QUESTION_MAX = 160
 RESUME_MAX = 140   # résumé du résultat d'une tâche à valider : seulement si [distant] resume (INV-COMPAGNON-1)
 GENRES = ("reponse", "validation", "echeance")   # les décisions d'une tâche ; ni agents ni préconisations
@@ -67,11 +67,8 @@ def _travaux(moteur) -> dict:
 
 
 def _recentes(moteur) -> list[dict]:
-    """Tâches ouvertes étiquetées `recent`, la plus récemment modifiée d'abord (même sélection que la pastille « Récent »)."""
-    v = moteur.vault
-    vues = [(str(t.fm.get("updated") or t.fm.get("created") or ""), k, t) for k, t in v.index()[0].items()
-            if not t.pilotage and recent.MOT in etiquettes.de(t.fm) and v.ouverte(t)]
-    return [{"tache": k, "titre": t.titre, "statut": t.statut} for _, k, t in sorted(vues, key=lambda x: (x[0], x[1]), reverse=True)[:RECENTES_MAX]]
+    """Même sélection, même tri et même statut lisible que la vue « Récent » (INV-RECENT-2) : id, titre, statut, état."""
+    return [{"tache": x["id"], "titre": x["tache"].titre, "statut": x["tache"].statut, "etat": x["etat"]} for x in recent.selection(moteur)[:RECENTES_MAX]]
 
 
 def instantane(moteur, resume: bool = False) -> dict:

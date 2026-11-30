@@ -6,7 +6,7 @@ import re
 
 import pytest
 import univers
-from aides_arbre import nettoyer_vault  # noqa: F401  (fixture autouse)
+from aides_arbre import _ECRITS, nettoyer_vault  # noqa: F401  (fixture autouse)
 from conftest import demarrer
 from playwright.sync_api import expect
 
@@ -137,6 +137,29 @@ def test_travail_epingle_et_chat(navigateur, poste):
         page.locator(".tr-tete .tr-pin").tap()
         page.locator(".tr-tete .co-retour").tap()
         expect(page.locator(".compagnon.travail .vide")).to_be_visible()
+    finally:
+        ctx.close()
+
+
+def test_recentes_du_compagnon_sans_routine_avec_statut_en_clair(navigateur, poste):
+    """INV-RECENT-2 à 390×844 : même sélection que la vue (routine exclue), statut lisible sur chaque ligne."""
+    _ECRITS.append(poste.vault / "Projets" / "C1-Cs")  # projet à part : rien ne reste pour les autres scénarios
+    univers.ecrire(poste.vault, "Projets/C1-Cs/contexte.md", "---\ntype: contexte\ncasquette: C1-Pro\nnom: Cs\n---\n")
+    marque = "etiquettes: [recent]\ncreated: 2027-01-1{}\n"
+    univers.ecrire(poste.vault, "Projets/C1-Cs/taches/cs-vieille.md", univers.tache("Suivi ancien", extra=marque.format(1)))
+    univers.ecrire(poste.vault, "Projets/C1-Cs/taches/cs-attente.md", univers.tache("Suivi attend", statut="retour-humain", extra=marque.format(5)))
+    univers.ecrire(poste.vault, "Projets/C1-Cs/taches/cs-routine.md", univers.tache("Suivi routine", extra=marque.format(9) + "nature: routine\n"))
+    ctx = navigateur.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, locale="fr-FR")
+    page = ctx.new_page()
+    try:
+        page.goto(poste.url + "/#compagnon")
+        lignes = page.locator("[data-id=co-recentes] [data-id=co-recente]")
+        expect(lignes.filter(has_text="Suivi routine")).to_have_count(0)
+        expect(lignes.filter(has_text="Suivi attend")).to_have_count(1)
+        suivis = lignes.locator(".co-titre").all_text_contents()
+        assert [x for x in suivis if x.startswith("Suivi")] == ["Suivi attend", "Suivi ancien"]
+        expect(lignes.filter(has_text="Suivi attend")).to_contain_text("Attend votre réponse")
+        expect(lignes.filter(has_text="Suivi ancien")).to_contain_text("Non commencée")
     finally:
         ctx.close()
 
