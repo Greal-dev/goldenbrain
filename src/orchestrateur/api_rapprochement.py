@@ -7,7 +7,8 @@ Frontières : aucune ressemblance calculée ici (module `rapprochement`) ; la cr
 Invariants portés : INV-RAPPROCHEMENT-1 (409 + `candidates` sur correspondance forte, sauf `forcer`),
 INV-RAPPROCHEMENT-2 (un complément est une création évitée), INV-INTEG-2 (lien d'office vers l'intégration),
 INV-PLAFOND-1 (un agent ne lève le rangement que par `hors_rangement`), INV-LIEN-3 (suggestions à lier,
-calculées à la demande ; lien vers une note écrit dans la section « Notes liées » du corps, frontmatter intact).
+calculées à la demande ; lien vers une note écrit dans la section « Notes liées » du corps, frontmatter intact),
+INV-UNIQUE-1 (sous un périmètre en tâche unique, la création devient une ligne de la tâche unique), INV-UNIQUE-2.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from . import etiquettes, fiches, langues, liens, notes, rangement, rapprochement, recent, transformations
+from . import etiquettes, fiches, langues, liens, notes, rangement, rapprochement, recent, tache_unique, transformations
 from .api_temps import CorpsGroupe
 from .vault import Conflit, Invalide, NonTrouve, exiger_description
 
@@ -45,6 +46,8 @@ def creer(moteur, tache, c, source: str | None):
             c.conteneur = moteur.vault.tache(origine).conteneur
         except NonTrouve:
             pass
+    if (ligne := tache_unique.router(moteur, c, origine)) is not None:  # INV-UNIQUE-1 : une demande, une ligne
+        return ligne
     agent = bool(c.de or source)
     mots = [etiquettes.normaliser(x) for x in c.etiquettes]
     if agent and (inconnue := next((m for m in mots if m not in etiquettes.connues(
@@ -110,7 +113,8 @@ def _notes(index, vault, titre: str, description: str, exclure=()) -> list[dict]
     if index is None:
         return []
     index.assurer()  # balayage incrémental : une note écrite à l'instant est déjà candidate
-    taches = {_rel(vault, t) for t in vault.index()[0].values()}
+    index_t = vault.index()[0]  # INV-UNIQUE-2 : une fiche archivée n'est pas suggérée comme note
+    taches = {_rel(vault, t) for t in (*index_t.values(), *getattr(index_t, "archivees", {}).values())}
     return rapprochement.notes_proches(index, titre, description, exclure=taches | set(exclure))
 
 

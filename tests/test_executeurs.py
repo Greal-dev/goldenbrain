@@ -193,6 +193,34 @@ def test_epinglage_conversation_et_vault_par_l_api(banc, vault, faux):
     assert banc.gits[0][0] == "clone" and banc.gits[1][2] == "fetch"
 
 
+def test_executeur_applique_la_prudence_du_poste_principal(banc, vault, faux, config, monkeypatch):
+    """INV-PRUDENCE-1 : le niveau part du chef avec chaque tour ; l'exécuteur en tire les arguments."""
+    from orchestrateur import prudence
+    monkeypatch.setitem(prudence.LIMITE, "faux", ["--restreint"])
+    confs = []
+    ecrire(vault.racine, "Projets/C1-Alpha/taches/mere.md", tache_md(extra="executeur: pc2\n", titre="Mère"))
+
+    async def essai():
+        e = banc.executeur(lambda c: (confs.append(c), faux(c))[1])
+        banc.lancer(e)
+        banc.m.soumettre("mere", "go")
+        await finir(banc.m)
+        config.prudence = prudence.ConfigPrudence("limite")  # relu au tour suivant, sans redémarrage
+        banc.m.soumettre("mere", "suite")
+        await finir(banc.m)
+        await banc.fermer()
+
+    asyncio.run(essai())
+    assert "arguments" not in confs[0] and confs[1]["arguments"] == ["--restreint"]
+    assert all(c["dossier"] for c in confs)
+
+
+def test_niveau_recu_par_l_executeur():
+    from orchestrateur import prudence
+    assert [prudence.recu(n) for n in (None, "", "libre", "limite", "tout")] == [
+        "libre", "libre", "libre", "limite", "limite"]
+
+
 def test_conversation_nee_au_chef_y_reste_meme_epinglee(banc, vault):
     ecrire(vault.racine, "Projets/C1-Alpha/taches/mere.md",
            tache_md(extra="session: s-9\nexecuteur: pc2\n", titre="Mère"))

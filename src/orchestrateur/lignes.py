@@ -4,7 +4,7 @@ Rôle : ajouter, cocher, retirer une ligne ; promouvoir une ligne en tâche fill
 sa mère. Une ligne porte son texte, son état, sa date, son auteur (Moi / IA) et un lien éventuel (document ou tâche).
 Frontières : écrit par `Vault.reecrire` (bloc géré des lignes seul, `fiches`) et `Vault.modifier` ; ne lance aucun
 tour d'agent ; la création d'une tâche passe par `Moteur.creer`.
-Invariants portés : INV-LIGNES-1, INV-VAULT-1.
+Invariants portés : INV-LIGNES-1, INV-VAULT-1, INV-UNIQUE-1 (ligne cochée de la tâche unique : entrée au journal).
 """
 
 from __future__ import annotations
@@ -54,7 +54,11 @@ def ajouter(vault, ident: str, texte: str, auteur: str = "moi", lien: str = "", 
 def basculer(vault, ident: str, i) -> list[dict]:
     def f(lignes):
         lignes[_index(lignes, i)]["fait"] ^= True
-    return _appliquer(vault, ident, f)
+    sortie = _appliquer(vault, ident, f)
+    if sortie[i]["fait"]:
+        from . import tache_unique  # import tardif : tache_unique -> lignes
+        tache_unique.ligne_livree(vault, ident, sortie[i])  # INV-UNIQUE-1 : ligne livrée, entrée au journal
+    return sortie
 
 
 def retirer(vault, ident: str, i) -> list[dict]:

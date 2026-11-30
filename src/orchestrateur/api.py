@@ -21,7 +21,7 @@ from pydantic import BaseModel
 from . import (api_lecteur, api_styles, api_compagnon, api_apprendre, api_accueil, api_lignes, api_livrables, modeles, api_appareils, api_arbre, api_codespace, api_executeurs, api_installation, api_retour, api_rex, api_compactage, api_decisions,
                api_economie, api_etoile, api_executant, api_execution, api_feux, api_interface, api_maj, api_notes, api_pilotage, api_poste,
                api_rapprochement, api_resultat, api_routines, api_simultanes, api_manager, api_telegram, api_temps, api_titre,
-               api_reflexes, api_travaux, api_validation, api_vigie, api_chaines, api_lots, api_etiquettes, api_bases, api_suppression, api_mail)
+               api_reflexes, api_travaux, api_validation, api_vigie, api_chaines, api_lots, api_etiquettes, api_bases, api_suppression, api_mail, api_prudence, api_developpement)
 from .api_temps import CorpsTache
 from . import (appareils, codespace, conseil, console, decisions, depot, etat_main, executant, geste, guide, langues, liens, recherche, regroupement,
                prechauffage, recent, reprise, temps, transformations, version, vigie)
@@ -247,7 +247,7 @@ def creer_app(config: Config, moteur: Moteur | None = None) -> FastAPI:
 
     @app.get("/api/taches/{ident}")
     async def lire(ident: str):
-        return tache(ident)
+        return api_developpement.lire(vault, tache, ident)  # INV-UNIQUE-2 : une fiche archivée se lit encore
 
     @app.post("/api/taches", status_code=201)
     async def creer(c: CorpsTache, request: Request):
@@ -474,7 +474,7 @@ def creer_app(config: Config, moteur: Moteur | None = None) -> FastAPI:
     for rt in (api_lignes.routes(config, moteur, tache), api_livrables.routes(config, moteur), api_routines.routes(moteur.routines), api_chaines.routes(moteur), api_compagnon.routes(config, moteur)): app.include_router(rt)  # INV-ROUTINE-1, INV-CHAINE-1
     app.include_router(api_accueil.routes(config, moteur, vault))  # INV-ACCUEIL-1 : poste seulement
     app.include_router(api_installation.routes())  # INV-INSTALL-1 : poste seulement (garde INV-DISTANT-1)
-    app.include_router(api_validation.routes(moteur))  # INV-VALID-2
+    for rt in (api_validation.routes(moteur), api_developpement.routes(config, moteur)): app.include_router(rt)  # INV-VALID-2, INV-UNIQUE-1
     for rt in (api_retour.routes(config, moteur, harnais_de), api_rex.routes(moteur), api_decisions.routes(moteur)):  # INV-RETOUR-1, INV-REX-1
         app.include_router(rt)
     app.include_router(routeur_arbre)
@@ -494,7 +494,7 @@ def creer_app(config: Config, moteur: Moteur | None = None) -> FastAPI:
     app.include_router(api_manager.routes(connecteur))  # INV-MANAGER-1
     for m in (guide, modeles): app.include_router(m.routes())  # INV-GUIDE-1, INV-MODELES-1
     app.include_router(api_reflexes.routes_traces(vault, moteur.publier, tache))  # INV-TRACE-1
-    for r in (api_executant.routes(moteur, tache), api_lots.routes(moteur), api_lecteur.routes(config, moteur), api_etiquettes.routes(moteur, tache), api_bases.routes(config, routeur_notes), api_suppression.routes(moteur, aligneur), api_mail.routes(config, moteur), api_styles.routes(WEB)): app.include_router(r)  # INV-SUPPR-1, INV-MAIL-7, INV-BASES-1, INV-BASES-2, INV-EXECUTANT-1, INV-REACTIVITE-1 (styles avant le montage des fichiers)
+    for r in (api_executant.routes(moteur, tache), api_lots.routes(moteur), api_lecteur.routes(config, moteur), api_prudence.routes(config, moteur), api_etiquettes.routes(moteur, tache), api_bases.routes(config, routeur_notes), api_suppression.routes(moteur, aligneur), api_mail.routes(config, moteur), api_styles.routes(WEB)): app.include_router(r)  # INV-PRUDENCE-1, INV-DEPOT-3, INV-SUPPR-1, INV-MAIL-7, INV-BASES-1, INV-BASES-2, INV-EXECUTANT-1, INV-REACTIVITE-1 (styles avant le montage des fichiers)
     if WEB.is_dir():
         app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
     return app

@@ -21,6 +21,7 @@ from .config_lecteur import ConfigLecteur; from .config_rangement import ConfigR
 from .consigne_tri import TRI
 from .config_economie import FAMILLES_MODELE, POSITIONS, ConfigEconomie  # noqa: F401  (réexport)
 from .etoile import ConfigEtoile
+from .prudence import ConfigPrudence
 
 RACINE_DEPOT = Path(__file__).resolve().parents[2]
 STATUTS_FIXES = ("a-faire", "en-cours", "confier-agent", "bloque", "fait", "cloture", "abandonne")  # INV-STATUT-1
@@ -379,6 +380,7 @@ class Config:
     apprendre: ConfigApprendre = field(default_factory=ConfigApprendre)
     rangement: ConfigRangement = field(default_factory=ConfigRangement)
     lecteur: ConfigLecteur = field(default_factory=ConfigLecteur)
+    prudence: ConfigPrudence = field(default_factory=ConfigPrudence)  # INV-PRUDENCE-1
     moteurs_par_role: dict[str, ConfigRole] = field(default_factory=dict)
     telegram: ConfigTelegram = field(default_factory=ConfigTelegram); messagerie: ConfigMessagerie = field(default_factory=ConfigMessagerie)  # noqa: E702
     credits: dict[str, list[str]] = field(default_factory=lambda: {k: list(v) for k, v in CREDITS_DEFAUT.items()})
@@ -461,6 +463,7 @@ def charger(chemin: Path | str | None = None) -> Config:
         apprendre=ConfigApprendre(**brut.get("apprendre", {})),
         rangement=ConfigRangement(**brut.get("rangement", {})),
         lecteur=ConfigLecteur(**brut.get("lecteur", {})),
+        prudence=ConfigPrudence(**brut.get("prudence", {})),
         moteurs_par_role=_roles(brut.get("moteurs_par_role", {})),
         credits=_credits(brut.get("credits", {})),
         telegram=ConfigTelegram(**brut.get("telegram", {})), messagerie=ConfigMessagerie(**brut.get("messagerie", {})),

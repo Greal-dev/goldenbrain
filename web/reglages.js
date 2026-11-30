@@ -76,8 +76,9 @@ const GROUPES = [
     sous: () => [['familles', null, null, h('ul', { class: 'rg-liste' }, FAMILLES.map(interrupteur))],
       ['lecteur', t('reglages.lecteur'), t('reglages.lecteur_aide'), sectionLecteur()]] },
   { id: 'agents', titre: t('reglages.agents'), aide: t('reglages.agents_aide'),
-    resume: () => parts('simultanes', 'economie', 'compactage', 'apprendre', 'reflexes'),
+    resume: () => parts('prudence', 'simultanes', 'economie', 'compactage', 'apprendre', 'reflexes'),
     sous: () => [
+      ['prudence', t('prudence.titre'), t('prudence.aide'), chargerSection('./prudence.js', 'sectionPrudence')], // INV-PRUDENCE-1
       ['simultanes', t('reglages.simultanes'), t('reglages.simultanes_aide'), sectionSimultanes()[1]],
       ['economie', t('reglages.economie'), t('reglages.economie_aide'), sectionEconomie()[1]],
       ['compactage', t('reglages.compactage'), t('reglages.compactage_aide'), sectionCompactage()[1]],
@@ -112,7 +113,7 @@ const GROUPES = [
       ['accueil', t('accueil.titre'), null, h('div', null, ...sectionAccueil().slice(1))]] },
 ];
 // Sous-section → groupe, pour l'ancre #reglages/<sous-section>.
-const ANCRES = { mode: 'affichage', theme: 'affichage', familles: 'fonctions', lecteur: 'fonctions', simultanes: 'agents', economie: 'agents', compactage: 'agents', apprendre: 'agents', reflexes: 'agents', rangement: 'agents',
+const ANCRES = { prudence: 'agents', mode: 'affichage', theme: 'affichage', familles: 'fonctions', lecteur: 'fonctions', simultanes: 'agents', economie: 'agents', compactage: 'agents', apprendre: 'agents', reflexes: 'agents', rangement: 'agents',
   moteurs: 'agents', propositions: 'validation', telegram: 'connexions', messagerie: 'connexions', appareils: 'connexions', executeurs: 'connexions',
   installation: 'installation', langue: 'affichage', version: 'installation', etoile: 'affichage', evitable: 'validation', perimetres: 'validation', integration: 'validation',
   'maj-auto': 'installation', signaler: 'installation', accueil: 'installation', cerveau: 'installation', 'premiers-pas': 'installation' };

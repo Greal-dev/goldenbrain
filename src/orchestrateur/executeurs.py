@@ -13,7 +13,7 @@ Invariants portés : INV-DISTANT-1 (jeton haché, montré une fois, révocable),
 seulement : aucun chemin de vault dans un ordre hormis la consigne, préambule imposé),
 INV-DISTANT-4 (perte et retour d'un exécuteur), INV-APPAIRAGE-1 (code d'appairage, `appairage.py`),
 INV-MOTEUR-1 (harnais absent de l'exécuteur :
-échec avant lancement, jamais de repli).
+échec avant lancement, jamais de repli), INV-PRUDENCE-1 (prudence du poste jointe à chaque tour).
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ import uuid
 from collections import deque
 from dataclasses import dataclass, field
 
-from . import appairage, depot, fiches, langues, pilotage, reprise
+from . import appairage, depot, fiches, langues, pilotage, prudence, reprise
 from .harnais import Evenement
 from .vault import Invalide, NonTrouve
 
@@ -423,6 +423,7 @@ class HarnaisDistant:
                  "message": PREAMBULE.format(nom=self.executeur) + message, "session": session,
                  "deriver": deriver, "consigne": consigne, "modele": modele,
                  "compactage": list(self.compactage) if self.compactage else None,
+                 "prudence": prudence.niveau_de(self.r.m.config),  # INV-PRUDENCE-1 : le poste fait foi
                  # INV-DISTANT-3 : ni ORCH_URL ni chemin du chef ; l'exécuteur pose les siens.
                  "env": {k: v for k, v in env.items() if k in ("ORCH_TACHE", "ORCH_SAUTS")},
                  "depot": self.r.origine(self.tache), "orch": pilotage._orch()}

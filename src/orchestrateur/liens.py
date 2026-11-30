@@ -6,7 +6,7 @@ Rôle : lire les deux clés (tolérant), calculer « alimenté par » et les voi
 Frontières : n'écrit que par `Vault.modifier` (clés gérées, INV-VAULT-1) ; ne lance aucun tour.
 Invariants portés : INV-VAULT-1 (liste en ligne, clé retirée si vide), INV-LIEN-1 (fournit au
 moteur les tâches alimentées), INV-ORDO-1 (`prerequis` stocké côté tâche qui attend ; aucun
-cycle de prérequis), INV-ATTENTE-1 (attente visible, déblocage consigné), INV-INTEG-2 (lien d'office vers la tâche d'intégration du projet), INV-LIEN-3 (règle
+cycle de prérequis), INV-ATTENTE-1 (attente visible, déblocage consigné ; prérequis archivé = terminé, INV-UNIQUE-2), INV-INTEG-2 (lien d'office vers la tâche d'intégration du projet), INV-LIEN-3 (règle
 « lier plutôt que recopier » de la consigne des tours).
 """
 
@@ -95,7 +95,8 @@ def attente_de(taches: dict[str, Tache], k: str, ouverts) -> dict | None:
     cibles = [c for c in ids(t.fm, "prerequis") if c != k]
     attend = [{"id": c, "titre": taches[c].titre, "statut": taches[c].statut}
               for c in cibles if c in taches and taches[c].statut in ouverts]
-    casses = [c for c in cibles if c not in taches]
+    archivees = getattr(taches, "archivees", {})  # INV-UNIQUE-2 : une fiche archivée est terminée, jamais cassée
+    casses = [c for c in cibles if c not in taches and c not in archivees]
     return {"attend": attend, "casses": casses} if attend or casses else None
 
 

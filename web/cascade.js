@@ -147,7 +147,10 @@ function entete(c, racines) {
   majReglageConteneur(ref.execution, cont); // INV-REGROUPE-1
   // INV-VALID-2 ; module chargé au premier projet ouvert : budget de requêtes du premier affichage
   if (cont?.type === 'conteneur') import('./validation.js').then((m) => m.majValidationConteneur(ref.validation, cont));
+  if (cont?.type === 'conteneur' || ref.depot.firstChild) import('./dossier-travail.js').then((m) => m.majDossierConteneur(ref.depot, cont)); // INV-DEPOT-3
   else if (ref.validation.firstChild) { ref.validation.replaceChildren(); import('./validation.js').then((m) => m.majValidationConteneur(ref.validation, null)); }
+  // INV-UNIQUE-1 : réglage « Développement » (tâche unique + journal), même chargement différé que la validation
+  if (cont?.type === 'conteneur' || ref.developpement.firstChild) import('./developpement.js').then((m) => m.majDeveloppementConteneur(ref.developpement, cont?.type === 'conteneur' ? cont : null));
   ref.total.textContent = tn(S.toutes ? 'cascade.total_toutes' : 'cascade.total_ouvertes', total);
   // INV-DEROULANT-1 : la pastille « Statut » dit le filtre actif et le compte ; les puces de statut se déroulent.
   const actifs = statutsActifs();
@@ -341,7 +344,9 @@ function construire() {
   ref.chatBtn = boutonConversation(ref.chat);
   ref.execution = h('span', { class: 'casc-execution' });
   ref.validation = h('span', { class: 'casc-validation' });
-  const outils = h('div', { class: 'casc-outils' }, ref.chatBtn, ref.execution, ref.validation, ref.noteBtn, ref.reduireBtn, ref.supprimerBtn,
+  ref.depot = h('span', { class: 'casc-depot' });
+  ref.developpement = h('span', { class: 'casc-developpement' });
+  const outils = h('div', { class: 'casc-outils' }, ref.chatBtn, ref.execution, ref.validation, ref.depot, ref.developpement, ref.noteBtn, ref.reduireBtn, ref.supprimerBtn,
     h('button', { class: 'btn petit', type: 'button', onclick: () => toutBasculer(true) }, t('cascade.replier')),
     h('button', { class: 'btn petit', type: 'button', onclick: () => toutBasculer(false) }, t('cascade.deplier')), bascule);
   coque = h('div', { class: 'casc' },

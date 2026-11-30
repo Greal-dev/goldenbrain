@@ -131,6 +131,14 @@ plafond = 0
 branche = "gb/integration"
 retard_h = 2
 
+# Prudence des agents (INV-PRUDENCE-1), réglable dans Réglages → Agents et ressources. "libre" : arguments
+# sans confirmation ci-dessous ; "limite" : Claude Code et Codex n'écrivent que dans le dossier de travail
+# (les autres harnais ne savent pas se limiter). Claude Code y lance ses commandes dans son bac à sable sans
+# réseau sous Linux quand bubblewrap et socat sont installés ; sinon (Windows, macOS, outils absents) ses
+# commandes sont refusées. Les ordinateurs d'appoint suivent ce niveau. Des `arguments` posés à la main priment.
+[prudence]
+niveau = "libre"
+
 [harnais.claude]
 commande = "claude"
 # dossier = "~"                       # dossier de lancement forcé (INV-DEPOT-2) ; sans lui : dépôt du projet, sinon son dossier dans le vault, sinon le dossier personnel

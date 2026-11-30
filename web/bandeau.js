@@ -212,6 +212,7 @@ export async function nouvelleTache(pre = {}) {
       if (!nt) return;
     }
     if (nt.liens) await sug.poserLiens(nt.id, choix); // tâche créée (vue complète) ; une ligne ou un complément ne rend que son id
+    if (nt.tache_unique) erreur(t('developpement.ligne_ajoutee', { titre: nt.titre }), 'info'); // INV-UNIQUE-1 : la demande est une ligne
     emit('recharger');
     ouvrir(nt.id);
     return { id: nt.id, lancer: v.lancer && !corps.lancer, description: corps.description || '' };

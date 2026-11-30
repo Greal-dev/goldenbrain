@@ -196,6 +196,7 @@ def deleguer(titre: str, brief: str, source: str, sauts: int, forcer: bool = Fal
         raise ErreurCli("deleguer attend un brief : objectif, contexte utile, livrable attendu")
     t = appeler("POST", "/taches", {"titre": titre, "description": brief, "parent": source,
                                   **({"forcer": True} if forcer else {})})
+    if t.get("tache_unique"): return [f"projet en tâche unique : demande ajoutée en ligne à {t['id']} ({t['titre']}) ; aucun sous-agent lancé"]  # INV-UNIQUE-1 : rien à lancer
     appeler("POST", f"/taches/{_q(t['id'])}/liens", {"type": "alimente", "cible": source})
     texte = (f"{brief}\n\n[Travail délégué par la tâche {source} (`orch lire {source}` donne sa fiche). "
              f"Ta fiche finale lui revient d'office : rends un livrable autonome.]")
@@ -381,21 +382,20 @@ def main(argv: list[str] | None = None) -> int:
             if a.hors_rangement:
                 corps["hors_rangement"] = True  # B3 : --nouvelle ne lève que la proximité
             corps.update({k: v for k, v in (("conteneur", a.conteneur), ("parent", a.parent)) if v})
-            if a.forcer:
-                corps["forcer"] = True
+            corps.update({"forcer": True} if a.forcer else {})
             if a.etiquette:
                 corps["etiquettes"] = a.etiquette
             if a.lancer:
                 corps.update({"lancer": True, "mission": a.mission})
             r = appeler("POST", "/taches", corps)  # 400 lisible sans description (INV-DECISIONS-1)
-            sortie = [f"tâche créée{' et lancée' if a.lancer else ''} : {r['id']} — {r['titre']}"]
+            sortie = [f"projet en tâche unique : demande ajoutée en ligne à {r['id']} — {r['titre']}" if r.get("tache_unique") else f"tâche créée{' et lancée' if a.lancer else ''} : {r['id']} — {r['titre']}"]  # INV-UNIQUE-1
             if a.envoi:
                 try:  # la tâche existe déjà : un échec de Telegram ne doit pas pousser à la recréer
                     tg = appeler("POST", f"/telegram/envois/{a.envoi}/issue", {"tache": r["id"], "cree": True})
                     sortie.append(f"Telegram : {tg['texte']}")
                 except ErreurCli as e:
                     sortie.append(f"Telegram non prévenu ({e}) ; réessayer : orch rattacher {a.envoi} {r['id']}")
-            sortie += cli_liens.apres_creation(r["id"], demandes, appeler, _q)  # INV-LIEN-3
+            sortie += [] if r.get("tache_unique") else cli_liens.apres_creation(r["id"], demandes, appeler, _q)  # INV-LIEN-3
         elif a.commande == "renommer":  # INV-RENOMMER-1 : le titre seul change
             sortie = [f"{a.id} renommée : {appeler('POST', f'/taches/{_q(a.id)}/renommer', {'titre': a.titre})['titre']}"]
         elif a.commande == "rapprochement":

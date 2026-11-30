@@ -19,7 +19,7 @@ import time
 from dataclasses import replace
 from functools import cached_property
 
-from . import codespace, depot, economie, instrumentation
+from . import codespace, depot, economie, instrumentation, prudence
 from .propositions import maintenant
 
 log = logging.getLogger(__name__)
@@ -175,8 +175,8 @@ class MixinCompactage:
     def instancier(self, ident: str, t, harnais: str, modele: str, fabrique):
         """Adaptateur du tour : dossier de travail du projet, seuil de compactage posé (l'adaptateur le
         traduit en son option native) et suivi de mesure ouvert."""
-        conf = codespace.conf_tour(depot.conf_harnais(
-            self.vault, self.config.harnais.get(harnais, {}), ident), harnais, self.vault, t)
+        conf = codespace.conf_tour(depot.conf_harnais(self.vault, prudence.du_tour(  # INV-PRUDENCE-1
+            self.config, harnais, self.config.harnais.get(harnais, {})), ident), harnais, self.vault, t)
         if t.fm.get("mcp") == "heritage":  # INV-MCP-1 : dérogation par tâche (navigateur, etc.)
             conf = {**conf, "mcp": "heritage"}
         instance = fabrique(conf)

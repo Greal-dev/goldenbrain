@@ -4,7 +4,7 @@ Rôle : seule vue structurée du vault ; toute écriture passe par un chemin iss
 Frontières : ne lance aucun harnais, ne connaît pas l'état d'exécution (fourni par l'appelant).
 Invariants portés : INV-VAULT-2 (déplacement non destructif), INV-VAULT-3 (chemins issus de
 l'index, sous la racine), INV-VAULT-4 (verrou `paperclip` sur statut et tags ; levé par le seul
-geste humain `liberer`). L'arbre au-dessus des tâches et ses gestes vivent dans `arbre.py`.
+geste humain `liberer`), INV-UNIQUE-2 (fiches archivées hors de l'index, lisibles par `archivee`). L'arbre au-dessus des tâches et ses gestes vivent dans `arbre.py`.
 """
 
 from __future__ import annotations
@@ -154,6 +154,18 @@ def titre_valide(titre: str) -> str:
     return titre
 
 
+ARCHIVES = "archives"  # INV-UNIQUE-2 : `<conteneur>/archives/taches/` garde les fiches mutualisées
+
+
+class Index(dict):
+    """Tâches indexées ; `archivees` : fiches archivées (INV-UNIQUE-2), hors des listes, compteurs et plafonds."""
+    archivees: dict = {}
+
+
+def _archivee(p: Path) -> bool:
+    return p.parent.name == "taches" and p.parent.parent.name == ARCHIVES
+
+
 class Vault:
     def __init__(self, cfg: ConfigVault):
         self.cfg = cfg
@@ -213,9 +225,9 @@ class Vault:
             for p in self.racine.glob(motif):
                 if (rel := self._rel_sur(p)) is None:
                     continue
-                if p.is_file() and not self._exclu(rel):
+                if p.is_file() and not self._exclu(rel) and not _archivee(p):
                     fichiers[rel] = p
-        taches: dict[str, Tache] = {}
+        taches: dict[str, Tache] = Index()
         for rel in sorted(fichiers):
             p = fichiers[rel]
             fm, titre, fiche = self._lire_meta(p)
@@ -228,11 +240,24 @@ class Vault:
         ids_conteneurs = {t.conteneur for t in taches.values()} | {self.cfg.arrivee}
         for prefixe in filter(None, prefixes):
             for d in self.racine.glob(prefixe):
-                if ((d / "taches").is_dir() or (d / self.cfg.contexte).is_file()) \
+                if ((d / "taches").is_dir() and d.name != ARCHIVES or (d / self.cfg.contexte).is_file()) \
                         and (rel := self._rel_sur(d)) is not None and not self._exclu(rel):
                     ids_conteneurs.add(rel)
         conteneurs = {c: self._conteneur(c, taches) for c in sorted(ids_conteneurs)}
+        taches.archivees = self._archives(ids_conteneurs)
         return taches, conteneurs
+
+    def _archives(self, conteneurs) -> dict[str, Tache]:
+        """INV-UNIQUE-2 : fiches de `<conteneur>/archives/taches/`, lues comme des tâches mais hors de l'index."""
+        sortie: dict[str, Tache] = {}
+        for c in sorted(conteneurs):
+            for p in sorted((self.racine / c / ARCHIVES / "taches").glob("*.md")):
+                fm, titre, fiche = self._lire_meta(p)
+                sortie.setdefault(p.stem, Tache(p.stem, p, c, fm, titre, fiche))
+        return sortie
+
+    def archivee(self, ident: str) -> Tache | None:
+        return getattr(self.index()[0], "archivees", {}).get(ident)
 
     def _conteneur(self, ident: str, taches: dict[str, Tache]) -> Conteneur:
         ctx = self.racine / ident / self.cfg.contexte

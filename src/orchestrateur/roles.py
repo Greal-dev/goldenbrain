@@ -19,7 +19,7 @@ from collections import Counter, deque
 from dataclasses import dataclass, field, replace
 from typing import AsyncIterator, Callable
 
-from . import echecs
+from . import echecs, prudence
 from .config import ROLES, ConfigRole
 from .harnais import Evenement
 from .harnais.processus import resoudre
@@ -181,7 +181,7 @@ class Roles:
             if not motif:
                 outil, erreur, harnais = False, "", None
                 try:
-                    harnais = self.registre[nom](self.config.harnais.get(nom, {}))
+                    harnais = self.registre[nom](prudence.du_tour(self.config, nom, self.config.harnais.get(nom, {})))  # INV-PRUDENCE-1
                     sur_harnais(harnais, nom)
                     ouverture = session(nom)
                     texte = message

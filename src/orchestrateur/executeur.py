@@ -11,7 +11,8 @@ Invariants portés : INV-DISTANT-1 (jeton porté par chaque appel, agents compri
 INV-DISTANT-4 (renvoi des événements après coupure ; tour abandonné quand le chef ne le connaît
 plus), INV-APPAIRAGE-1 (le jeton reçu en échange d'un code n'est jamais affiché ; il vit dans un
 fichier du dossier personnel, lisible du seul utilisateur), INV-INSTALL-4 (état des prérequis annoncé ;
-une réparation ne lance que l'étape du catalogue local dont la commande est l'accord reçu).
+une réparation ne lance que l'étape du catalogue local dont la commande est l'accord reçu),
+INV-PRUDENCE-1 (prudence du poste principal, reçue avec chaque tour).
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import poste_ram
+from . import poste_ram, prudence
 from .harnais import HARNAIS, Evenement
 from .harnais.processus import resoudre
 
@@ -248,7 +249,9 @@ class Executeur:
         o = t.ordre
         try:
             dossier = await asyncio.to_thread(self.preparer, o.get("depot"))
-            h = t.harnais = self.registre[o["harnais"]]({"dossier": str(dossier)})
+            # INV-PRUDENCE-1 : le niveau du poste principal fait foi ; le bac à sable se détecte ici.
+            h = t.harnais = self.registre[o["harnais"]](prudence.appliquer(
+                prudence.recu(o.get("prudence")), o["harnais"], {"dossier": str(dossier)}))
             if o.get("compactage"):
                 h.compactage = tuple(o["compactage"])
             orch = o.get("orch") or ""
