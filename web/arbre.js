@@ -64,7 +64,7 @@ function aplatir(ns, niveau, out, pere = null) {
     peres.set(cle(n), pere);
     if ((n.enfants || []).length && estOuvert(n)) {
       aplatir(n.enfants, niveau + 1, out, cle(n));
-      if (!forcer()) out.push({ n, niveau: niveau + 1, pied: true }); // filtre ou recherche : pas de pied
+      out.push({ n, niveau: niveau + 1, pied: true }); // même sous un filtre (incident 30/11) ; un nœud de regroupement n'a pas de GESTES, donc pas de pied
     }
   }
   return out;

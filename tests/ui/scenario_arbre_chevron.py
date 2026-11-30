@@ -190,3 +190,16 @@ def test_chevron_replie_meme_sous_un_filtre_memorise(page, serveur):
         expect(ligne(page, titre)).to_have_attribute("aria-expanded", "false")
         page.mouse.click(*_centre(page, titre))
         expect(ligne(page, titre)).to_have_attribute("aria-expanded", "true")
+
+
+def test_pied_nouveau_reste_offert_sous_un_filtre_memorise(page, serveur):
+    """Incident 30/11 : sous un filtre mémorisé, « ＋ Nouvelle tâche » et « ＋ Nouveau projet » disparaissaient de l'arbre."""
+    _univers(serveur)
+    page.add_init_script("localStorage.setItem('orch.filtres', JSON.stringify({statuts: ['a-faire']}))")
+    page.goto(serveur.url + "/")
+    page.wait_for_selector("#arbre .ligne")
+    ligne(page, "Écrits CH").hover()
+    pied = page.locator("#arbre .pied.vu .btn-pied").first
+    expect(pied).to_be_visible()
+    pied.click()
+    expect(page.locator("dialog[open]").first).to_be_visible()
