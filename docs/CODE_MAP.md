@@ -574,7 +574,7 @@ Les tests d'interface (`ui/`) se lancent à part : `python scripts/check_ui.py`.
 | `tests/ui/scenario_echo.py` | Écho : la conversation n'affiche jamais deux fois le même message pendant un tour (dont un message envoyé en file) et n'est relue qu'une fois par rafale d'événements. | — | — |
 | `tests/ui/aides_arbre.py` | Aides communes aux scénarios d'arbre, de tâche et de glisser-déposer | — | — |
 | `tests/ui/scenario_arbre_cascade.py` | Scénarios d'arbre (volet gauche) et de cascade (volet droit) : hiérarchie, replis, clavier, bascule, filtres | — | — |
-| `tests/ui/scenario_arbre_chevron.py` | Chevrons de l'arbre au vrai clic souris : zone 24 px, une bascule par clic, ligne stable, état mémorisé | — | — |
+| `tests/ui/scenario_arbre_chevron.py` | Chevrons de l'arbre au vrai clic souris : zone 24 px, une bascule par clic ou par tap, malgré un tremblement de souris, ligne stable, état mémorisé | — | — |
 | `tests/ui/scenario_base_table.py` | Page « Base » : geste « Voir en tableau », tri, filtre, groupe par locataire avec sous-totaux, somme en pied, clic de ligne qui ouvre la note, palette. | INV-BASES-1 | — |
 | `tests/ui/scenario_base_edition.py` | Bases modifiables : édition texte, nombre, date, case relue après rechargement, Échap, fiche de tâche en lecture seule, nouvelle propriété, nouvelle ligne, tri et filtre, 409 puis « Relire ». | INV-BASES-2 | — |
 | `tests/ui/scenario_mail.py` | Page « Email » : Menu → Email, mail HTML dans son cadre isolé, « Créer une tâche » avec « Payer », note rangée et entrée de la fiche ; onglet « Mails » : liste, masquer / annuler, créer et associer depuis la ligne. | INV-MAIL-2, INV-MAIL-3, INV-MAIL-8 | — |

@@ -283,17 +283,25 @@ export function initArbre() {
   cont.addEventListener('mouseleave', () => { libererPieds(); montrerPied(cont.contains(document.activeElement) ? document.activeElement : null); });
   // La bascule se fait au relâchement, repérée par la clé de la ligne et non par l'élément : un redessin entre l'appui et le
   // relâchement (l'arbre se rafraîchit seul) ne la perd plus ; un glisser parti du chevron ne relâche pas ici, donc ne bascule pas.
-  let appui = null;
+  let appui = null, appuiXY = null;
   const cleChev = (e) => (e.button === 0 ? e.target.closest?.('.chev:not(.vide)')?.closest('.ligne')?.dataset.cle : null) || null;
-  cont.addEventListener('mousedown', (e) => { appui = cleChev(e); });
-  cont.addEventListener('mouseup', (e) => {
-    const k = cleChev(e), n = k && k === appui ? noeudDe(e.target.closest('.ligne')) : null;
+  cont.addEventListener('mousedown', (e) => { appui = cleChev(e); appuiXY = [e.clientX, e.clientY]; });
+  const relacher = (k) => {
+    const n = k && k === appui ? noeudDe(cont.querySelector(`.ligne[data-cle="${CSS.escape(k)}"]`)) : null;
     appui = null;
     if (!n || estNeuf(n)) return;
     basculeAt = performance.now();
     cleFocus = k;
     basculer(n);
     cont.querySelector(`.ligne[data-cle="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
+  };
+  cont.addEventListener('mouseup', (e) => relacher(cleChev(e)));
+  // INV-ARBRE-3 : la ligne est déplaçable ; un tremblement de 4 px sur le chevron lance un glisser qui avale le `mouseup`.
+  // Un glisser parti du chevron et lâché à moins de 10 px de l'appui est donc un clic : il bascule (mesuré au pointeur, pas
+  // à l'élément survolé, que le défilement automatique du glisser près d'un bord a pu déplacer).
+  cont.addEventListener('dragend', (e) => {
+    const [x, y] = appuiXY || [Infinity, Infinity];
+    relacher(Math.hypot(e.clientX - x, e.clientY - y) < 10 ? appui : null);
   });
   cont.addEventListener('click', (e) => {
     const row = e.target.closest('.ligne');

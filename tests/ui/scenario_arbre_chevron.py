@@ -12,7 +12,8 @@ CAS = "Casquettes/C7-Chev"
 def _univers(serveur):
     _ECRITS.append(serveur.vault / CAS)
     univers.ecrire(serveur.vault, f"{CAS}/Ecrits-ch/contexte.md", "---\ntype: contexte\ncasquette: C7\nnom: Écrits CH\n---\n")
-    univers.ecrire(serveur.vault, f"{CAS}/Ecrits-ch/taches/ch-mere.md", univers.tache("Mère CH"))
+    univers.ecrire(serveur.vault, f"{CAS}/Ecrits-ch/taches/ch-mere.md", univers.tache("Mère CH", extra="prerequis: [ch-pre]\n"))  # badge « ⏳ 1 » dans la ligne
+    univers.ecrire(serveur.vault, f"{CAS}/Ecrits-ch/taches/ch-pre.md", univers.tache("Préalable CH"))
     univers.ecrire(serveur.vault, f"{CAS}/Ecrits-ch/taches/ch-fille.md", univers.tache("Fille CH", extra="parent: ch-mere\n"))
     univers.ecrire(serveur.vault, f"{CAS}/Ecrits-ch/Sous-ch/contexte.md", "---\ntype: contexte\ncasquette: C7\nnom: Sous CH\n---\n")
     univers.ecrire(serveur.vault, f"{CAS}/Ecrits-ch/Sous-ch/taches/ch-petite.md", univers.tache("Petite CH"))
@@ -127,3 +128,51 @@ def test_chevron_glisser_depuis_la_zone_du_chevron_ne_bascule_pas(page, serveur)
     page.mouse.move(x + 60, y + 60, steps=10)
     page.mouse.up()
     assert _etat(page, "Écrits CH") == avant
+
+
+def test_chevron_bascule_malgre_un_tremblement_de_la_souris(page, serveur):
+    """Régression : la ligne est déplaçable ; 4 px de tremblement entre appui et relâchement lançaient un glisser qui
+    avalait le relâchement, donc la bascule (projets, sous-projets, tâche-groupe portant un badge « ⏳ »)."""
+    _univers(serveur)
+    charger(page)
+    page.set_viewport_size({"width": 1366, "height": 690})
+    expect(ligne(page, "Mère CH").locator(".badge-attend")).to_have_text("⏳ 1")
+    for titre in ("Écrits CH", "Mère CH", "Sous CH", "Écrits CH"):
+        assert ligne(page, titre).get_attribute("draggable") == "true", titre
+        for i in range(2):  # plier puis déplier : la ligne suivante reste visible ; un rafraîchissement de l'arbre entre chacune
+            avant = _etat(page, titre)
+            if i:  # ligne au bord bas de l'arbre : le glisser y fait défiler la liste sous le pointeur
+                ligne(page, titre).evaluate("(e) => e.scrollIntoView({ block: 'end' })")
+            x, y = _centre(page, titre)
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(x + 5, y + 2, steps=3)
+            page.mouse.up()
+            expect(ligne(page, titre)).not_to_have_attribute("aria-expanded", avant)
+            page.wait_for_timeout(300)
+            assert _etat(page, titre) != avant, f"{titre} : double bascule ({i})"
+            page.evaluate("import('./store.js').then((m) => m.emit('arbre'))")
+    assert not page.erreurs, page.erreurs
+
+
+def test_chevron_tap_tactile_bascule_a_chaque_fois(navigateur, serveur):
+    _univers(serveur)
+    ctx = navigateur.new_context(viewport={"width": 1366, "height": 690}, locale="fr-FR", has_touch=True)
+    tab = ctx.new_page()
+    erreurs = []
+    tab.on("pageerror", lambda e: erreurs.append(str(e)))
+    tab.goto(serveur.url + "/")
+    tab.wait_for_selector("#arbre .ligne")
+    for titre in ("C7", "Écrits CH", "Mère CH", "Sous CH"):
+        if _etat(tab, titre) == "false":
+            tab.touchscreen.tap(*_centre(tab, titre))
+            expect(ligne(tab, titre)).to_have_attribute("aria-expanded", "true")
+    for titre in ("Mère CH", "Sous CH", "Écrits CH"):
+        for i in range(3):
+            avant = _etat(tab, titre)
+            tab.touchscreen.tap(*_centre(tab, titre))
+            expect(ligne(tab, titre)).not_to_have_attribute("aria-expanded", avant)
+            tab.wait_for_timeout(300)
+            assert _etat(tab, titre) != avant, f"{titre} : double bascule au tap ({i})"
+    assert not erreurs, erreurs
+    ctx.close()
