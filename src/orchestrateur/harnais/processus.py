@@ -63,6 +63,12 @@ def _groupe_de(pid: int) -> int | None:
         return None  # sorti entre le recensement et la lecture
 
 
+def detaches_de(racine: int, groupe: int) -> list[int]:
+    """Descendants (ou membres de la session) de `racine` hors de son groupe : ceux que `killpg`
+    n'atteint pas. Partagé avec le test d'arrêt, qui en fait son diagnostic."""
+    return [p for p in poste_ram.arbre(racine) if p != racine and _groupe_de(p) not in (groupe, None)]
+
+
 async def arreter_arbre(proc: asyncio.subprocess.Process) -> None:
     if proc.returncode is not None:
         return
@@ -77,7 +83,7 @@ async def arreter_arbre(proc: asyncio.subprocess.Process) -> None:
         groupe = os.getpgid(proc.pid)
         # Recensé AVANT le signal : un processus qui a changé de groupe (navigateur Playwright,
         # serveur lancé par l'agent) échappe à `killpg` mais pas à la parenté ni à la session.
-        detaches = [p for p in poste_ram.arbre(proc.pid) if p != proc.pid and _groupe_de(p) not in (groupe, None)]
+        detaches = detaches_de(proc.pid, groupe)
         if groupe == os.getpgrp():  # fils lancé sans session propre : ne jamais tuer notre groupe
             proc.kill()
         else:

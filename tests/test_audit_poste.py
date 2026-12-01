@@ -169,7 +169,7 @@ def test_arret_du_tour_tue_aussi_le_navigateur_detache_dans_son_propre_groupe(tm
     import sys
     import time
 
-    from orchestrateur.harnais.processus import SESSION_PROPRE, arreter_arbre
+    from orchestrateur.harnais.processus import SESSION_PROPRE, arreter_arbre, detaches_de
 
     pidfichier = tmp_path / "petit-fils.pid"
     petit_fils = ("import subprocess,sys; p=subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)'],"
@@ -181,6 +181,19 @@ def test_arret_du_tour_tue_aussi_le_navigateur_detache_dans_son_propre_groupe(tm
         except OSError:
             return False
 
+    def diagnostic(pid):
+        """État du survivant (stat, status) : de quoi trancher entre « manqué » et « pas tué »."""
+        morceaux = []
+        for nom in ("stat", "status"):
+            try:
+                texte = open(f"/proc/{pid}/{nom}", encoding="utf-8").read()
+            except OSError as e:
+                texte = f"illisible ({e})"
+            morceaux.append(f"/proc/{pid}/{nom}: " + (texte if nom == "stat" else
+                            " | ".join(l for l in texte.splitlines()
+                                       if l.split(":")[0] in ("State", "PPid", "Tgid", "NSsid", "NSpgid"))))
+        return "\n".join(morceaux)
+
     async def scenario():
         proc = await asyncio.create_subprocess_exec(sys.executable, "-c", petit_fils, str(pidfichier),
                                                     **SESSION_PROPRE)
@@ -190,6 +203,8 @@ def test_arret_du_tour_tue_aussi_le_navigateur_detache_dans_son_propre_groupe(tm
             await asyncio.sleep(0.05)
         detache = int(pidfichier.read_text(encoding="utf-8"))
         assert vivant(detache)
+        # Recensement témoin, juste avant l'arrêt : ce que `arreter_arbre` voit du même arbre.
+        detaches_vus = detaches_de(proc.pid, os.getpgid(proc.pid))
         await arreter_arbre(proc)
         await proc.wait()
         # SIGKILL est déjà envoyé (synchrone) : on n'attend que le démontage du processus, qui
@@ -198,7 +213,9 @@ def test_arret_du_tour_tue_aussi_le_navigateur_detache_dans_son_propre_groupe(tm
         while vivant(detache) and time.monotonic() < echeance:
             await asyncio.sleep(0.05)
         try:
-            assert not vivant(detache), "le processus détaché a survécu à l'arrêt du tour"
+            assert not vivant(detache), ("le processus détaché a survécu à l'arrêt du tour\n"
+                                         f"fils={proc.pid} détaché={detache} detachés calculés={detaches_vus}\n"
+                                         + diagnostic(detache))
         finally:
             if vivant(detache):
                 with contextlib.suppress(ProcessLookupError):  # course : il peut mourir entre le test et le kill
