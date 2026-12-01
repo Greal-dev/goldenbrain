@@ -50,6 +50,7 @@ SECTIONS: dict[str, str] = {
     "routines": "Routines",
     "chaines": "Chaînes",
     "equipe": "Équipe",
+    "consignes-et-skills": "Consignes et skills",
     "reglages": "Réglages",
     "mise-a-jour-d-un-clic": "Mise à jour d'un clic",
     "manager": "Manager",

@@ -280,6 +280,7 @@ export function initBandeau() {
   $('#btn-reglages').addEventListener('click', () => ouvrirVue('reglages'));
   $('#btn-guide').addEventListener('click', () => ouvrirGuide());
   $('#btn-mail').addEventListener('click', () => ouvrirVue('mail'));
+  $('#btn-consignes').addEventListener('click', () => ouvrirVue('consignes'));
   props = deroulant({ bouton: $('#btn-props'), panneau: $('#panneau-props'), titre: t('apercus.propositions'),
     toutVoir: { libelle: t('apercus.tout_voir'), agir: () => ouvrirVue('decisions') }, remplir: dessinerPanneau });
   const rech = $('#recherche');

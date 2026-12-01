@@ -262,6 +262,12 @@ The vault is your **second brain**: ordinary notes (Markdown files) that GoldenB
 - **How to do it**: “Team” button (Advanced mode), “New expert”: name, mandate (what they examine), focus (what they check first), trigger (always, on a filter, or on request), AI assistant and model. From a task: “Ask…”.
 - **Good to know**: an expert gives an opinion; it does not approve, unless the setting `[validation] mode = "persona"` is used.
 
+### Instructions and skills {#consignes-et-skills}
+
+- **What it is for**: see and adjust what guides your AI assistants — each assistant's general instructions (`CLAUDE.md` and Claude Code rules, `AGENTS.md` for Codex and OpenCode, `GEMINI.md`, Copilot instructions), the instructions in each project's working folder, and personal skills with their files (`SKILL.md`, references, scripts).
+- **How to**: Menu › "Instructions" (or Ctrl+K, "Instructions and skills"). "Open" shows the file in an editor; "Save" asks for confirmation and first keeps a dated backup in `etat/consignes-sauvegardes/` of the data folder. A project's name opens its view (its header gives its note and working folder). A skill unfolds to show its files. "Optimize" (on an instruction file or a skill) creates and starts an AI task that reviews, lists redundancies, contradictions and irritants, applies a minimal diff and records its changes; you follow it like any other.
+- **Good to know**: the screen exists only on the main computer; an agent or a remote device has no access. "Optimize" tasks are created in the project set by `[consignes] conteneur` in `config.toml` (by default, the arrival container). A file whose name suggests a secret (`.env`, `token`, `secret`, `credentials`) is listed, never shown; a binary file or one over 1 MB is read-only; a symbolic link leaving the assistant's or project's folder is not opened. Third-party plugin skills do not appear.
+
 ### Settings {#reglages}
 
 - **What it is for**: adjusting the interface and the engine without editing a file.

@@ -180,6 +180,11 @@ familles = { rapide = "gemini-3.8-flash-medium", sonnet = "claude-sonnet-5-5-med
 # Exécution d'une tâche dans un GitHub Codespace (clé `codespace:` du contexte.md du projet).
 # gh = "C:/chemin/vers/gh.exe"        # si GitHub CLI n'est pas sur le PATH ; jeton : celui de `gh auth`
 
+[consignes]
+# Écran « Consignes et skills » : projet où naissent les tâches « Optimiser par IA » (identifiant du conteneur,
+# ex. "Projets/Outillage") ; vide = conteneur d'arrivée (`[vault] arrivee`).
+conteneur = ""
+
 [m365]
 # Connaissance d'entreprise Microsoft 365 Copilot (`orch m365`, lecture seule) : docs/M365.md.
 actif = false

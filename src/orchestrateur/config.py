@@ -387,6 +387,7 @@ class Config:
     # Fichier d'où vient la configuration (réécriture de `[interface]`) ; None en test.
     chemin: Path | None = None
     gh: str = "gh"  # `[codespace] gh` : chemin de GitHub CLI s'il n'est pas sur le PATH
+    consignes_conteneur: str = ""  # `[consignes] conteneur` des tâches « Optimiser » (INV-CONSIGNES-1) ; vide = `vault.arrivee`
 
 
 def _roles(brut: dict) -> dict[str, ConfigRole]:
@@ -439,6 +440,7 @@ def charger(chemin: Path | str | None = None) -> Config:
         moteur=ConfigMoteur(**brut.get("moteur", {})),
         harnais=dict(brut.get("harnais", {})),
         gh=str(brut.get("codespace", {}).get("gh") or "gh"),
+        consignes_conteneur=str(brut.get("consignes", {}).get("conteneur") or ""),
         consigne=brut.get("consigne", {}).get("gabarit", ""),
         donnees=chemin.resolve().parent,
         liens=ConfigLiens(**brut.get("liens", {})),

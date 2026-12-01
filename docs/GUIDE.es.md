@@ -262,6 +262,12 @@ El vault es su **segundo cerebro**: notas corrientes (archivos Markdown) que Gol
 - **Cómo se hace**: botón «Equipo» (modo Avanzado), «Nuevo experto»: nombre, mandato (lo que examina), foco (lo que comprueba primero), activación (siempre, con filtro, o bajo demanda), asistente de IA y modelo. Desde una tarea: «Consultar…».
 - **Conviene saber**: un experto da una opinión; no aprueba, salvo con el ajuste `[validation] mode = "persona"`.
 
+### Instrucciones y skills {#consignes-et-skills}
+
+- **Para qué sirve**: ver y retocar lo que guía a sus asistentes de IA — las instrucciones generales de cada asistente (`CLAUDE.md` y reglas de Claude Code, `AGENTS.md` de Codex y OpenCode, `GEMINI.md`, instrucciones de Copilot), las instrucciones de la carpeta de trabajo de cada proyecto y los skills personales con sus archivos (`SKILL.md`, referencias, scripts).
+- **Cómo hacerlo**: Menú › «Instrucciones» (o Ctrl+K, «Instrucciones y skills»). «Abrir» muestra el archivo en un editor; «Guardar» pide confirmación y antes guarda una copia de seguridad fechada en `etat/consignes-sauvegardes/` de la carpeta de datos. El nombre de un proyecto abre su vista (su cabecera da su nota y su carpeta de trabajo). Un skill se despliega para mostrar sus archivos. «Optimizar» (en un archivo de instrucciones o un skill) crea e inicia una tarea de IA que revisa, enumera redundancias, contradicciones y molestias, aplica un diff mínimo y consigna sus cambios; usted la sigue como las demás.
+- **A tener en cuenta**: la pantalla solo existe en el equipo principal; un agente o un dispositivo remoto no tiene acceso. Las tareas «Optimizar» nacen en el proyecto fijado por `[consignes] conteneur` de `config.toml` (por defecto, el contenedor de llegada). Un archivo cuyo nombre sugiere un secreto (`.env`, `token`, `secret`, `credentials`) se lista, nunca se muestra; un archivo binario o de más de 1 MB es de solo lectura; un enlace simbólico que sale de la carpeta del asistente o del proyecto no se abre. Los skills de plugins de terceros no aparecen.
+
 ### Ajustes {#reglages}
 
 - **Para qué sirve**: ajustar la interfaz y el motor sin editar ningún archivo.

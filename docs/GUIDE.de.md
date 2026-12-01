@@ -262,6 +262,12 @@ Der Vault ist Ihr **zweites Gehirn**: gewöhnliche Notizen (Markdown-Dateien), d
 - **So geht es**: Schaltfläche „Team“ (Modus Erweitert), „Neuer Experte“: Name, Auftrag (was er prüft), Schwerpunkt (was er zuerst prüft), Auslöser (immer, nach Filter oder auf Anfrage), KI-Assistent und Modell. Aus einer Aufgabe heraus: „Anfragen …“.
 - **Gut zu wissen**: Ein Experte gibt eine Meinung ab; er bestätigt nicht, außer mit der Einstellung `[validation] mode = "persona"`.
 
+### Anweisungen und Skills {#consignes-et-skills}
+
+- **Wozu**: sehen und anpassen, was Ihre KI-Assistenten leitet — die allgemeinen Anweisungen jedes Assistenten (`CLAUDE.md` und Regeln von Claude Code, `AGENTS.md` von Codex und OpenCode, `GEMINI.md`, Anweisungen von Copilot), die Anweisungen im Arbeitsordner jedes Projekts und persönliche Skills mit ihren Dateien (`SKILL.md`, Referenzen, Skripte).
+- **So geht's**: Menü › „Vorgaben“ (oder Strg+K, „Anweisungen und Skills“). „Öffnen“ zeigt die Datei in einem Editor; „Speichern“ fragt nach Bestätigung und legt zuvor eine datierte Sicherungskopie in `etat/consignes-sauvegardes/` des Datenordners ab. Der Name eines Projekts öffnet seine Ansicht (seine Kopfzeile zeigt Notiz und Arbeitsordner). Ein Skill klappt auf und zeigt seine Dateien. „Optimieren“ (an einer Anweisungsdatei oder einem Skill) erstellt und startet eine KI-Aufgabe, die durchsieht, Wiederholungen, Widersprüche und Ärgernisse erfasst, einen minimalen Diff anwendet und ihre Änderungen festhält; Sie verfolgen sie wie jede andere.
+- **Gut zu wissen**: die Ansicht gibt es nur am Hauptrechner; ein Agent oder ein entferntes Gerät hat keinen Zugriff. „Optimieren“-Aufgaben entstehen in dem Projekt, das `[consignes] conteneur` in `config.toml` festlegt (standardmäßig der Eingangscontainer). Eine Datei, deren Name ein Geheimnis vermuten lässt (`.env`, `token`, `secret`, `credentials`), wird aufgeführt, nie angezeigt; eine Binärdatei oder eine über 1 MB ist schreibgeschützt; ein symbolischer Link, der den Ordner des Assistenten oder Projekts verlässt, wird nicht geöffnet. Skills von Drittanbieter-Plugins erscheinen nicht.
+
 ### Einstellungen {#reglages}
 
 - **Wozu es dient**: Oberfläche und Motor einstellen, ohne eine Datei zu bearbeiten.

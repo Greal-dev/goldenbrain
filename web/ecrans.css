@@ -14,7 +14,7 @@
 }
 
 /* A11 : même gouttière que « Aujourd'hui » (20 px) sur tous les écrans de lecture. */
-.decisions, .guide, .reglages { padding: 14px 20px 28px; }
+.decisions, .guide, .reglages, .consignes { padding: 14px 20px 28px; }
 .equipe { padding: 16px 20px 24px; }
 .guide { max-width: 980px; }
 .guide .eq-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
@@ -68,3 +68,11 @@
 .conv-tete { padding-top: 2px; padding-bottom: 2px; }
 
 .d-resultat-det { display: none; }
+
+/* Écran « Consignes et skills » (INV-CONSIGNES-1) : listes compactes, éditeur pleine largeur en police à chasse fixe. */
+.consignes { max-width: 980px; }
+.cs-liste { list-style: none; margin: 4px 0 10px; padding: 0; }
+.cs-liste > li { margin: 0 0 4px; }
+.cs-skill { margin: 0 0 6px; }
+.cs-editeur { margin: 0 0 14px; padding: 8px 12px; border: 1px solid var(--bord); border-radius: 6px; background: var(--panneau); }
+.cs-texte { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; font-size: 12.5px; }
