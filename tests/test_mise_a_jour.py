@@ -33,9 +33,11 @@ def commit(cwd, nom, texte):
 
 
 @pytest.fixture
-def depots(tmp_path):
-    """(distant nu, clone de l'utilisateur, second clone qui publie sur le distant)."""
+def depots(tmp_path, monkeypatch):
+    """(distant nu, clone de l'utilisateur, second clone qui publie sur le distant). Le distant nu tient lieu
+    de dépôt officiel (INV-MAJ-5) : `origin` du clone y pointe déjà, comme une installation d'origine."""
     distant = tmp_path / "distant.git"
+    monkeypatch.setattr(mise_a_jour, "DEPOT_OFFICIEL", str(distant))
     git(tmp_path, "init", "-q", "--bare", "-b", "main", str(distant))
     ailleurs = tmp_path / "ailleurs"
     git(tmp_path, "clone", "-q", str(distant), str(ailleurs))
@@ -203,8 +205,9 @@ def test_api_post_409_lisible_si_modifications_locales(api):
     assert api.version.code_sortie == 0
 
 
-def test_api_hors_ligne_garde_la_derniere_valeur_et_signale(api):
+def test_api_hors_ligne_garde_la_derniere_valeur_et_signale(api, monkeypatch):
     assert api.get("/api/mise-a-jour").json()["retard"] == 0
     git(api.local, "remote", "set-url", "origin", str(api.local / "inexistant"))
+    monkeypatch.setattr(mise_a_jour, "DEPOT_OFFICIEL", str(api.local / "inexistant"))
     r = api.get("/api/mise-a-jour?actualiser=true").json()
     assert r["erreur"] and r["retard"] == 0

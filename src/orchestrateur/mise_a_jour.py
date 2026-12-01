@@ -2,16 +2,19 @@
 
 Rôle : dire de combien de commits le dépôt local est en retard sur `<distant>/<branche>`, et
 l'avancer en avance rapide seulement ; sert la route `/api/mise-a-jour` et `mettre-a-jour.cmd`.
-Frontières : `git` par liste d'arguments, jamais de shell ; ni fusion, ni réécriture
-d'historique, ni `stash` ; ne touche que les fichiers suivis par git (donc jamais `config.toml`,
-`etat/`, `journal/`, `equipe/`, ignorés) ; aucune action hors d'un dépôt git.
+Frontières : `git` par liste d'arguments, jamais de shell ; ni réécriture d'historique, ni `stash`, ni
+`push` ; fusion seulement par la voie « à vos risques » (INV-MAJ-6) ; ne touche que les fichiers suivis par
+git (donc jamais `config.toml`, `etat/`, `journal/`, `equipe/`, ignorés) ; aucune action hors d'un dépôt git.
+Source (INV-MAJ-5) : le dépôt officiel par défaut, quelle que soit l'origine du clone (fork compris).
 Canal (INV-MAJ-4) : « stable » suit `[mise_a_jour] branche`, « bêta » suit `beta` ; changer de canal
 bascule le checkout d'une branche de diffusion à l'autre, jamais depuis une autre branche.
-Invariants portés : INV-MAJ-1 (avance rapide seule, refus clair), INV-MAJ-2 (git sans shell), INV-MAJ-4.
+Invariants portés : INV-MAJ-1 (avance rapide seule, refus clair), INV-MAJ-2 (git sans shell), INV-MAJ-4,
+INV-MAJ-5 (source officielle), INV-MAJ-6 (copie modifiée : sauvegarde puis fusion, abandon sur conflit).
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
 import re
@@ -31,6 +34,9 @@ EMPREINTE = re.compile(r"[0-9a-f]{7,40}")
 SUR = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_./-]*")
 CANAUX = ("stable", "beta")
 BRANCHE_BETA = "beta"  # branche du dépôt public qui reçoit les versions en essai (INV-MAJ-4)
+DISTANT_OFFICIEL = "goldenbrain"  # INV-MAJ-5 : nom réservé de `[mise_a_jour] distant` = le dépôt officiel
+DEPOT_OFFICIEL = "https://github.com/Greal-dev/goldenbrain.git"
+SANS_IDENTITE = ("-c", "user.name=GoldenBrain", "-c", "user.email=goldenbrain@example.org")
 
 
 class Refus(ErreurOrch):
@@ -77,12 +83,39 @@ def est_depot(depot) -> bool:
     return (depot / ".git").exists()
 
 
+def _adresse(url: str) -> str:
+    # Même dépôt sous ses écritures usuelles : https ou ssh, « .git » ou non, casse indifférente.
+    u = url.strip().lower().rstrip("/").removesuffix(".git")
+    return re.sub(r"^(?:[a-z+]+://)?(?:[^@/]+@)?", "", u).replace(":", "/", 1)  # « hôte:chemin » de ssh
+
+
+def source(depot, c: ConfigMiseAJour, creer: bool = True) -> ConfigMiseAJour:
+    """INV-MAJ-5 : `distant = "goldenbrain"` désigne le dépôt officiel. Un distant existant qui y pointe déjà
+    (`origin` d'une installation d'origine : rien ne change) est repris ; sinon le distant `goldenbrain` est
+    ajouté (`creer`). Tout autre nom (un fork choisi par l'utilisateur) est suivi tel quel."""
+    if c.distant != DISTANT_OFFICIEL or not est_depot(depot):
+        return c
+    try:
+        lignes = _git(depot, "config", "--get-regexp", r"^remote\..*\.url$").splitlines()
+    except ErreurOrch:  # aucun distant
+        lignes = []
+    distants = {cle[len("remote."):-len(".url")]: url for cle, _, url in (l.partition(" ") for l in lignes)}
+    for nom, url in distants.items():
+        if _adresse(url) == _adresse(DEPOT_OFFICIEL) and SUR.fullmatch(nom):
+            return dataclasses.replace(c, distant=nom)
+    if creer and DISTANT_OFFICIEL not in distants:
+        _git(depot, "remote", "add", DISTANT_OFFICIEL, DEPOT_OFFICIEL)
+    return c
+
+
 def etat(depot, c: ConfigMiseAJour, recuperer: bool = True, canaux: tuple[str, ...] = ()) -> dict:
     """Version locale, version distante, retard. `recuperer` : `git fetch` d'abord. `bascule` : le checkout
-    est sur l'autre branche de diffusion (`canaux`) — le canal choisi attend d'être rejoint (INV-MAJ-4)."""
+    est sur l'autre branche de diffusion (`canaux`) — le canal choisi attend d'être rejoint (INV-MAJ-4).
+    `modifiee` : commits locaux absents de la source ou fichiers suivis modifiés (INV-MAJ-6)."""
     _noms_sains(c)
     if not est_depot(depot):
         return {"depot": False, "branche": c.branche}
+    c = source(depot, c, creer=recuperer)  # sans `fetch`, aucune écriture dans le dépôt (INV-FROID-1)
     ref = f"{c.distant}/{c.branche}"
     if recuperer:
         # Refspec explicite : met à jour `<distant>/<branche>` même sans suivi configuré.
@@ -102,7 +135,7 @@ def etat(depot, c: ConfigMiseAJour, recuperer: bool = True, canaux: tuple[str, .
     bascule = courante != c.branche and courante in canaux
     return {"depot": True, "branche": c.branche, "distant": c.distant, "branche_courante": courante,
             "locale": locale, "distante": distante, "retard": max(retard, 1) if bascule else retard,
-            "avance": avance, "modifies": modifies, "bascule": bascule}
+            "avance": avance, "modifies": modifies, "bascule": bascule, "modifiee": bool(modifies or avance)}
 
 
 def _basculer(depot, c: ConfigMiseAJour) -> None:
@@ -119,13 +152,54 @@ def _basculer(depot, c: ConfigMiseAJour) -> None:
     _git(depot, "merge", "--ff-only", "--quiet", ref)
 
 
-def appliquer(depot, c: ConfigMiseAJour, canaux: tuple[str, ...] = ()) -> dict:
+def _identite(depot) -> tuple[str, ...]:
+    # Un commit sans identité git configurée échouerait ; la signature (gpg) attendrait une saisie.
+    try:
+        _git(depot, "var", "GIT_COMMITTER_IDENT")
+        ident = ()
+    except ErreurOrch:
+        ident = SANS_IDENTITE
+    return (*ident, "-c", "commit.gpgsign=false")
+
+
+def _fusion_risquee(depot, c: ConfigMiseAJour, e: dict) -> str:
+    """INV-MAJ-6 : sauvegarde d'abord (fichiers modifiés enregistrés, puis branche `sauvegarde/avant-maj-<date>`),
+    ensuite fusion ; au moindre échec, `merge --abort` et retour à l'état d'avant. Rend le nom de la sauvegarde."""
+    ident, date = _identite(depot), dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    sauvegarde, ref = f"sauvegarde/avant-maj-{date}", f"{c.distant}/{c.branche}"
+    if e["modifies"]:  # un commit plutôt qu'un `stash` : la pile des stash est partagée et s'écrase par mégarde
+        _git(depot, *ident, "commit", "--quiet", "--no-verify", "--all",
+             "-m", langues.t("serveur.mise_a_jour.commit_sauvegarde", date=date))
+    try:
+        _git(depot, "branch", sauvegarde)
+        try:
+            _git(depot, *ident, "merge", "--no-edit", "--no-verify", "--quiet", ref)
+        except ErreurOrch:
+            try:
+                _git(depot, "rev-parse", "--quiet", "--verify", "MERGE_HEAD")
+                _git(depot, "merge", "--abort")
+            except ErreurOrch:
+                pass  # pas de fusion en cours : rien à défaire
+            raise Refus(langues.t("serveur.mise_a_jour.conflit", ref=ref, sauvegarde=sauvegarde)) from None
+    except ErreurOrch:
+        if e["modifies"]:  # les fichiers redeviennent « modifiés, non enregistrés » ; l'arbre n'est pas touché
+            _git(depot, "reset", "--mixed", "--quiet", "HEAD~1")
+        raise
+    return sauvegarde
+
+
+def appliquer(depot, c: ConfigMiseAJour, canaux: tuple[str, ...] = (), risque: bool = False) -> dict:
     """INV-MAJ-1 : avance le checkout en avance rapide seulement. Refus (`Refus`) s'il y a des
     modifications locales, une autre branche en cours, ou un historique divergent. INV-MAJ-4 : depuis
-    l'autre branche de diffusion (`canaux`), bascule sur celle du canal choisi."""
+    l'autre branche de diffusion (`canaux`), bascule sur celle du canal choisi. INV-MAJ-6 : `risque`
+    (geste humain confirmé) fusionne une copie modifiée après sauvegarde, au lieu du refus."""
+    c = source(depot, c)
     e = etat(depot, c, canaux=canaux)
     if not e["depot"]:
         raise Refus(langues.t("serveur.mise_a_jour.pas_depot"))
+    if risque and e["modifiee"] and e["retard"] and not e["bascule"] and e["branche_courante"] == c.branche:
+        sauvegarde = _fusion_risquee(depot, c, e)
+        return {**etat(depot, c, recuperer=False), "appliquee": True, "sauvegarde": sauvegarde}
     if e["modifies"]:
         fichiers = ", ".join(e["modifies"][:5]) + (" …" if len(e["modifies"]) > 5 else "")
         raise Refus(langues.t("serveur.mise_a_jour.modifs_locales", fichiers=fichiers))
@@ -146,7 +220,8 @@ def appliquer(depot, c: ConfigMiseAJour, canaux: tuple[str, ...] = ()) -> dict:
 
 def revenir(depot, sha: str) -> None:
     """INV-MAJ-3 : rétablit la version d'avant une mise à jour automatique. Sans risque pour le travail de
-    l'utilisateur : `appliquer` n'avance qu'un dépôt sans modification locale suivie."""
+    l'utilisateur : la mise à jour automatique n'avance qu'un dépôt sans modification locale suivie
+    (jamais la voie « à vos risques », INV-MAJ-6)."""
     if not EMPREINTE.fullmatch(sha or ""):
         raise ErreurOrch(langues.t("serveur.mise_a_jour.version_invalide", sha=repr(sha)))
     _git(depot, "reset", "--hard", "--quiet", sha)
@@ -203,7 +278,7 @@ def main() -> int:
     if not r["appliquee"]:
         print(f"Déjà à jour ({r['locale']}).")
         return 0
-    print(f"Mis à jour : {r['locale']} ({c.distant}/{c.branche}).")
+    print(f"Mis à jour : {r['locale']} ({r['distant']}/{c.branche}).")
     print(redemarrer_serveur(port))
     return 0
 

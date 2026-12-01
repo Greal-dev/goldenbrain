@@ -4,7 +4,8 @@ Rôle : traduire HTTP en appels à `mise_a_jour.py`, hors de la boucle d'événe
 distant (`git fetch`) est fait au plus une fois par heure, ou à la demande (`?actualiser=1`).
 Frontières : aucune logique git ici (`mise_a_jour`, `nouveautes`) ; le redémarrage est celui d'INV-VERSION-1.
 Invariants portés : INV-MAJ-1 (409 si un tour tourne, ou si git refuse l'avance rapide) ;
-INV-MAJ-4 (branche du canal choisi) ; INV-VERSION-3 (redémarrage du serveur différé à la fin des tours) ;
+INV-MAJ-6 (voie « à vos risques » : geste humain au poste, 403 sinon) ; INV-MAJ-4 (branche du canal choisi) ;
+INV-VERSION-3 (redémarrage du serveur différé à la fin des tours) ;
 INV-SIGNAL-1 (`/api/signaler` : adresses de ticket pré-remplies sans donnée personnelle).
 """
 
@@ -17,7 +18,7 @@ import time
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
-from . import langues, maj_auto, mise_a_jour, nouveautes, signalement
+from . import api_executeurs, langues, maj_auto, mise_a_jour, nouveautes, signalement
 from .config import RACINE_DEPOT, Config
 from .vault import Conflit, ErreurOrch, TropTot
 
@@ -28,6 +29,14 @@ FRAICHEUR_PREALABLE_S = 30  # INV-FROID-1 : l'état lu sans réseau au démarrag
 class CorpsRedemarrer(BaseModel):
     force: bool = False
     par: str = Field("", max_length=80)  # appelant déclaré, pour la trace (INV-VERSION-2)
+
+
+class Interdit(ErreurOrch):
+    code = 403
+
+
+class CorpsMaj(BaseModel):
+    risque: bool = False  # INV-MAJ-6 : fusionner une copie modifiée, confirmé par l'utilisateur
 
 
 class CorpsMajAuto(BaseModel):
@@ -115,12 +124,17 @@ def routes(config: Config, moteur, version, depot=RACINE_DEPOT) -> APIRouter:
         return await controle(actualiser)
 
     @r.post("/api/mise-a-jour")
-    async def appliquer():
+    async def appliquer(request: Request, corps: CorpsMaj | None = None):
+        risque = bool(corps and corps.risque)
+        # INV-MAJ-6 : fusionner une copie modifiée est un geste humain, au poste ; jamais un agent ni un appareil.
+        if risque and (request.headers.get("x-orch-tache") or request.headers.get(api_executeurs.ENTETE)
+                       or api_executeurs.distante(config, request)):
+            raise Interdit(langues.t("serveur.mise_a_jour.risque_poste_seul"))
         if moteur.occupe():
             raise Conflit(langues.t("serveur.api_maj.occupe_maj"))
         async with moteur.exclusif():  # aucun tour ne démarre pendant l'avance du dépôt
             try:
-                res = await asyncio.to_thread(mise_a_jour.appliquer, depot, *auto.suivie())
+                res = await asyncio.to_thread(mise_a_jour.appliquer, depot, *auto.suivie(), risque)
             except mise_a_jour.BrancheAbsente as e:
                 memo["valeur"] = None
                 raise type(e)(_canal_sans_branche(auto, e)) from None

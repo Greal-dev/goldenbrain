@@ -369,8 +369,10 @@ ttl_s = 5
 [mise_a_jour]
 # Branche de diffusion suivie par mettre-a-jour.cmd et par le bandeau « Une mise a jour est disponible ».
 branche = "main"
-# Depot distant git d'ou elle est recuperee.
-distant = "origin"
+# Depot distant git d'ou elle est recuperee. "goldenbrain" = le depot officiel (ajoute s'il manque,
+# ou repris s'il est deja "origin"), meme depuis un fork ; le nom d'un autre distant (ex. "origin"
+# pour suivre son propre fork) est suivi tel quel.
+distant = "goldenbrain"
 
 [etoile]
 # Invitation unique a mettre une etoile GitHub, proposee seulement si le depot de GoldenBrain est public ; "actif = false" l'eteint.

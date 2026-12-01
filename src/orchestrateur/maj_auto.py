@@ -10,7 +10,7 @@ Frontières : aucune logique git (module `mise_a_jour`) ; le redémarrage est ce
 la reprise des tours et de la file est celle de `reprise` ; le réglage et l'état vivent dans
 `<donnees>/etat/maj_auto.json` (config.py est à sa limite de taille, et le réglage change sans redémarrage).
 Le canal (stable ou bêta, INV-MAJ-4) se règle ici aussi : même fichier, même absence de redémarrage.
-Invariants portés : INV-MAJ-3, INV-MAJ-4.
+Invariants portés : INV-MAJ-3, INV-MAJ-4, INV-MAJ-6 (copie modifiée : abstention signalée).
 """
 
 from __future__ import annotations
@@ -175,6 +175,11 @@ class MajAuto:
             e = await self.controle(False)
             if not e.get("depot") or e.get("retard", 0) <= 0 or e.get("distante") == self.etat.get("tentee"):
                 return  # rien à faire, ou version déjà tentée sans succès : jamais de boucle
+            if e.get("modifiee"):  # INV-MAJ-6 : jamais la voie « à vos risques » ; on s'abstient, sans geler, et on le dit
+                self.etat["tentee"] = e["distante"]
+                return self._abandon(langues.t("serveur.maj_auto.copie_modifiee", commits=e.get("avance", 0),
+                                               fichiers=len(e.get("modifies") or [])),
+                                     langues.t("serveur.maj_auto.copie_modifiee_geste"))
             if not (dans_fenetre(self.reglage, self.maintenant()) and self._calme()):
                 return  # reporté : hors fenêtre, ou l'utilisateur est à l'écran
             self.etat["cible"] = e["distante"]

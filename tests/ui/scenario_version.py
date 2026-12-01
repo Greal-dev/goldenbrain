@@ -170,3 +170,32 @@ def test_redemarrage_differe_bandeau_annuler_puis_voile(page):
     assert envois == ["POST", "DELETE"]
     assert page.locator("#voile-redemarrage").is_hidden()
     assert not [e for e in page.erreurs if "409" not in e], page.erreurs
+
+
+def test_copie_modifiee_bandeau_dialogue_a_vos_risques_puis_confirmation(page):
+    """INV-MAJ-6 : copie modifiée -> le bandeau le dit -> dialogue « à vos risques » ; refuser n'envoie rien,
+    confirmer envoie `risque` ; le conflit rendu par le serveur (où est la sauvegarde) s'affiche."""
+    etat = {**MAJ_RIEN, "retard": 1, "modifiee": True, "avance": 2, "modifies": ["web/app.js"]}
+    envois, messages = [], []
+
+    def maj(route):
+        if route.request.method == "GET":
+            return route.fulfill(json=etat)
+        envois.append(route.request.post_data_json or {})
+        route.fulfill(status=409, json={"detail": "conflit : sauvegarde sur la branche « sauvegarde/avant-maj-x »"})
+    page.route("**/api/mise-a-jour", maj)
+    _charger(page)
+    deplier_infos(page)
+    bandeau = page.locator("#maj-dispo")
+    bandeau.wait_for()
+    assert "Votre copie est modifiée : 2 modifications enregistrées, 1 fichier modifié." in bandeau.inner_text()
+    bouton = bandeau.locator("button:has-text('Mettre à jour à vos risques')")
+    page.once("dialog", lambda d: (messages.append(d.message), d.dismiss()))
+    bouton.click()
+    page.wait_for_timeout(300)
+    assert envois == [] and "sauvegarde/avant-maj-" in messages[0] and "à vos risques" in messages[0]
+    page.once("dialog", lambda d: d.accept())
+    bouton.click()
+    page.wait_for_selector("#banniere >> text=sauvegarde/avant-maj-x")
+    assert envois == [{"risque": True}]
+    assert not [e for e in page.erreurs if "409" not in e], page.erreurs

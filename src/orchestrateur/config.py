@@ -291,7 +291,7 @@ class ConfigTransformations:
 @dataclass
 class ConfigMiseAJour:
     branche: str = "main"  # branche de diffusion que `mettre-a-jour.cmd` et l'interface suivent
-    distant: str = "origin"
+    distant: str = "goldenbrain"  # INV-MAJ-5 : le dépôt officiel, même depuis un fork
 
 
 FAMILLES = ("equipe", "liens", "alignement", "jardinage", "moteurs", "notes",

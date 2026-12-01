@@ -184,14 +184,22 @@ def test_echec_du_chargement_retour_a_la_version_precedente_et_une_seule_tentati
     assert version.appels == 1 and git(local, "rev-parse", "HEAD") != avant
 
 
-def test_refus_d_avance_rapide_incident_visible_sans_retentative(tmp_path, depots):
+def test_copie_modifiee_abstention_signalee_sans_gel_ni_retentative(tmp_path, depots):
+    """INV-MAJ-6 : la mise à jour automatique ne prend jamais la voie « à vos risques »."""
     auto, faux, version, local, ailleurs = monter(tmp_path, depots)
     publier(ailleurs)
     (local / "a.txt").write_text("modifié à la main\n", encoding="utf-8")
+    geles = []
+    faux._sem.geler = lambda: geles.append(1)
+    avant = git(local, "rev-parse", "HEAD")
     pas(auto)
     inc = auto.vue()["incident"]
-    assert "modifications locales" in inc["cause"] and inc["geste"] and version.appels == 0
-    assert faux._sem.gele is False
+    assert "copie modifiée" in inc["cause"] and "1 fichier" in inc["cause"] and "à vos risques" in inc["geste"]
+    assert version.appels == 0 and not geles and faux._sem.gele is False
+    assert git(local, "rev-parse", "HEAD") == avant and "sauvegarde" not in git(local, "branch")
+    auto.fermer_bandeau()
+    pas(auto)
+    assert auto.vue()["incident"] is None  # une seule fois par version
 
 
 def test_hors_fenetre_ou_utilisateur_a_l_ecran_la_mise_a_jour_est_reportee(tmp_path, depots):
