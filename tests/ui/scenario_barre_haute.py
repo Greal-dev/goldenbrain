@@ -1,6 +1,7 @@
 """Barre haute (INV-BARRE-1) : elle ne déborde jamais de la fenêtre à 1366, 1280 et 1024 px, en mode discussion comme en disposition
 complète, en français et en allemand (libellés longs), compteurs à trois chiffres et tous les repères allumés (pire cas) ; « Nouvelle tâche » et
-« Menu » restent visibles ; les trois pastilles « À moi » portent leur libellé tant que la place le permet, sinon icône + nombre + infobulle.
+« Menu » restent visibles ; « Récent » reste dans la barre (libellé tant que la place le permet, sinon icône + nombre + infobulle) ; les trois
+pastilles « À moi » vivent dans « Menu », qui porte leur total.
 Vault temporaire chargé (260 tâches), harnais factice.
 """
 import pytest
@@ -29,8 +30,8 @@ MESURE = """() => {
   return { sortants, barre: barre.scrollWidth - barre.clientWidth, page: document.documentElement.scrollWidth - innerWidth,
            discussion: document.body.classList.contains('discussion'), nouvelle: vue('btn-nouvelle'), menu: vue('btn-menu'),
            niveau: [...barre.attributes].filter((a) => /^data-r\\d$/.test(a.name)).length,
-           textes: ['btn-avalider', 'btn-questions', 'btn-afaire'].map((i) => document.getElementById(i).innerText.trim()),
-           titres: ['btn-avalider', 'btn-questions', 'btn-afaire'].map((i) => document.getElementById(i).title) };
+           textes: ['btn-recent'].map((i) => document.getElementById(i).innerText.trim()),
+           titres: ['btn-recent'].map((i) => document.getElementById(i).title) };
 }"""
 
 
@@ -40,8 +41,8 @@ def srv(tmp_path_factory):
         yield s
 
 
-def ouvrir(navigateur, srv, largeur, langue, discussion):
-    ctx = navigateur.new_context(viewport={"width": largeur, "height": 768}, locale=langue)
+def ouvrir(navigateur, srv, largeur, langue, discussion, hauteur=768):
+    ctx = navigateur.new_context(viewport={"width": largeur, "height": hauteur}, locale=langue)
     ctx.add_init_script("try{localStorage.setItem('gb.disposition-vu','1')}catch(e){}")
     if not discussion:
         ctx.add_init_script("try{localStorage.setItem('gb.disposition','{\"tout\":true}')}catch(e){}")
@@ -68,7 +69,7 @@ def test_la_barre_ne_deborde_jamais_meme_au_pire_cas(navigateur, srv, largeur, l
         assert m["barre"] <= 0 and m["page"] <= 0, f"débordement barre {m['barre']} px, page {m['page']} px"
         assert m["nouvelle"], "« Nouvelle tâche » sortie de la fenêtre"
         assert m["menu"] or not discussion, "« Menu » sorti de la fenêtre"
-        if m["niveau"] >= 5:  # repli des pastilles « À moi » : icône + nombre, l'infobulle porte le libellé
+        if m["niveau"] >= 5:  # repli de « Récent » : icône + nombre, l'infobulle porte le libellé
             assert all(t and not t.isdigit() for t in m["titres"]), m["titres"]
     finally:
         p.ctx.close()
@@ -76,12 +77,13 @@ def test_la_barre_ne_deborde_jamais_meme_au_pire_cas(navigateur, srv, largeur, l
 
 @pytest.mark.parametrize("discussion", [True, False], ids=["discussion", "complete"])
 @pytest.mark.parametrize("largeur", [1366, 1280])
-def test_les_trois_pastilles_a_moi_portent_leur_libelle_quand_la_place_le_permet(navigateur, srv, largeur, discussion):
+def test_recent_reste_dans_la_barre_avec_son_libelle_quand_la_place_le_permet(navigateur, srv, largeur, discussion):
     p = ouvrir(navigateur, srv, largeur, "fr-FR", discussion)
     try:
-        p.wait_for_function("() => /\\d/.test(document.getElementById('n-avalider').textContent)", timeout=30000)
+        p.wait_for_function("() => /\\d/.test(document.getElementById('n-recent').textContent)", timeout=30000)
         m = p.evaluate(MESURE)
-        for texte, libelle in zip(m["textes"], ("À valider", "Questions", "À faire")):
+        assert p.evaluate("() => !document.querySelector('.b-menu #btn-recent')"), "« Récent » rangé dans « Menu »"
+        for texte, libelle in zip(m["textes"], ("Récent",)):
             assert texte.startswith(libelle), f"pastille sans libellé à {largeur} px : {m['textes']} niveau {m['niveau']}"
             assert any(c.isdigit() for c in texte), m["textes"]
     finally:
@@ -104,7 +106,7 @@ DISJOINTS = """() => {
   const coupes = els.filter((e) => e.matches('.btn-compte, #btn-nouvelle, #marque') && e.scrollWidth > e.clientWidth + 0.5).map((e) => nom(e) + ' ' + e.scrollWidth + '>' + e.clientWidth);
   const vue = (id) => { const e = document.getElementById(id); return !!e && ok(e); };
   return { chevauche, dehors, coupes, noms: rects.map(([n]) => n),
-           a_moi: ['btn-avalider', 'btn-questions', 'btn-afaire'].map(vue), nouvelle: vue('btn-nouvelle'), menu: vue('btn-menu') };
+           recent: vue('btn-recent'), nouvelle: vue('btn-nouvelle'), menu: vue('btn-menu') };
 }"""
 
 
@@ -125,6 +127,39 @@ def test_aucun_element_de_la_barre_ne_chevauche_un_autre_ni_n_est_rogne(navigate
         assert not m["coupes"], f"texte rogné à {largeur} px : {m['coupes']}"
         assert m["nouvelle"], "« Nouvelle tâche » absente ou invisible"
         if largeur >= 1024:
-            assert all(m["a_moi"]), f"pastille « À moi » absente à {largeur} px : {m['a_moi']}"
+            assert m["recent"], f"« Récent » absent de la barre à {largeur} px"
+    finally:
+        p.ctx.close()
+
+
+@pytest.mark.parametrize("taille", [(1366, 690), (1024, 690), (1920, 1080)], ids=["1366x690", "1024x690", "1920x1080"])
+def test_recent_dans_la_barre_et_les_trois_a_moi_dans_le_menu(navigateur, srv, taille):
+    p = ouvrir(navigateur, srv, taille[0], "fr-FR", True, taille[1])
+    try:
+        p.wait_for_function("() => /\\d/.test(document.getElementById('n-avalider').textContent)", timeout=30000)
+        p.wait_for_timeout(400)
+        recent = p.evaluate("() => { const b = document.getElementById('btn-recent'), r = b.getBoundingClientRect();"
+                            " return { barre: !b.closest('.b-menu'), vu: r.width > 0 && r.right <= innerWidth + 0.5 } }")
+        assert recent == {"barre": True, "vu": True}, recent
+        total = p.evaluate("() => ['avalider', 'questions', 'afaire'].reduce((t, k) => t + Number(document.getElementById('n-' + k).textContent), 0)")
+        assert total > 0, "le jeu de test doit porter au moins un compte « À moi »"
+        assert p.is_visible("#n-menu") and p.inner_text("#n-menu").strip() == str(total)  # repère d'attention sur « Menu »
+        assert not p.evaluate("() => [...document.querySelectorAll('.b-haut > .rel #btn-avalider, .b-haut > .rel #btn-questions, .b-haut > .rel #btn-afaire')].length")
+        assert not p.is_visible("#btn-avalider")  # menu fermé
+        p.click("#btn-menu")
+        for i in ("avalider", "questions", "afaire"):
+            assert p.is_visible(f"#b-menu #btn-{i}") and p.evaluate(f"() => /\\d/.test(document.getElementById('btn-{i}').innerText)")
+        assert p.evaluate("() => document.querySelector('#b-menu').firstElementChild.querySelector('#btn-avalider') !== null"), "« À moi » pas en tête du menu"
+        p.click("#btn-avalider")
+        p.wait_for_selector("#panneau-avalider", state="visible")
+        assert p.evaluate("() => document.getElementById('b-menu').classList.contains('ouvert')")  # l'aperçu vit dans le menu
+        p.click("#panneau-avalider [data-tout-voir]")
+        p.wait_for_function("() => !document.getElementById('b-menu').classList.contains('ouvert')", timeout=5000)  # la vue change : le menu se referme
+        p.click("#btn-menu")
+        p.click("#btn-equipe")
+        p.wait_for_function("() => !document.getElementById('b-menu').classList.contains('ouvert')", timeout=5000)
+        m = p.evaluate(DISJOINTS)
+        assert not m["chevauche"] and not m["dehors"] and not m["coupes"], m
+        assert not p.erreurs, p.erreurs
     finally:
         p.ctx.close()

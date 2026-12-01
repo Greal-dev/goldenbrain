@@ -719,7 +719,7 @@
  "detail.moteur_titre": "AI assistant used for the next message (click to change it)",
  "detail.msg_attendu": "Expected: {x}",
  "detail.msg_observe": "Observed: {x}",
- "detail.natif": "AI assistant’s native interface",
+ "detail.natif": "Terminal",
  "detail.natif_ouvert": "Native interface opened ({harnais}) in a command prompt tab.",
  "detail.natif_titre": "Open the task in a command prompt tab, with the AI assistant’s own interface; GoldenBrain takes over again when it is closed",
  "detail.non_indique": "*not stated by the agent*",

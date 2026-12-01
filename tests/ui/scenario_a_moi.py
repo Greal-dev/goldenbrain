@@ -42,6 +42,7 @@ def test_trois_pastilles_comptent_sans_les_permanentes_ni_les_jamais_lancees(nav
 
 def test_validation_en_lot_puis_annulation(navigateur, srv):
     p = ouvrir(navigateur, srv)
+    p.click("#btn-menu")  # INV-BARRE-1 : « À moi » vit dans « Menu »
     p.click("#btn-avalider")
     p.wait_for_selector("#panneau-avalider .ap-case", timeout=10000)
     assert p.is_disabled("#panneau-avalider [data-id=valider-selection]")

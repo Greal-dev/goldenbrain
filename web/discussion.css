@@ -91,6 +91,7 @@ body.barre-fine .casc-live { display: none; }
 .d-une > .pastille { display: none; }
 .d-une > select { max-width: 124px; }
 .d-une > :is(.d-resultat, .d-livrables) { padding: 2px 7px; min-width: 28px; }
+.d-une > .btn.petit[data-id="terminal"] { padding: 2px 5px; font-size: 11px; }  /* INV-NATIF-1 : libellé court qui laisse la place au titre (≥ 90 % d’un titre de 86 caractères à 1366 px) */
 @media (max-width: 480px) { .d-une .d-titre, .d-une .d-titre-champ { flex: 1 1 0; min-width: 0; } }
 
 /* Volet des tâches à largeur réglable (26/11, volet_largeur.js) : une poignée sur son bord droit, tirée à la souris ou au doigt. */

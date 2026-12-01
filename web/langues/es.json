@@ -719,7 +719,7 @@
  "detail.moteur_titre": "Asistente de IA utilizado para el próximo mensaje (haga clic para cambiarlo)",
  "detail.msg_attendu": "Esperado: {x}",
  "detail.msg_observe": "Observado: {x}",
- "detail.natif": "Interfaz propia del asistente de IA",
+ "detail.natif": "Terminal",
  "detail.natif_ouvert": "Interfaz propia abierta ({harnais}) en una pestaña del símbolo del sistema.",
  "detail.natif_titre": "Abrir la tarea en una pestaña del símbolo del sistema, con la interfaz propia del asistente de IA; GoldenBrain retoma el control al cerrarla",
  "detail.non_indique": "*no indicado por el agente*",

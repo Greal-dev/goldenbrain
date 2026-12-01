@@ -51,19 +51,20 @@ export async function changerInterface(corps) { adopter(await api('/interface', 
 
 // --- Barre haute : elle ne déborde jamais de la fenêtre et rien n'y chevauche rien (INV-BARRE-1). Chaque pastille est insécable
 // (libellé + compteur d'un bloc, jamais rétrécie) ; quand la rangée est trop large, elle se replie par niveaux cumulatifs, dans cet ordre :
-// 1 pastilles secondaires (Récent, Aujourd'hui, Décisions, Propositions, Incidents, « dossier à aligner », Infos) en icône + compteur + infobulle ;
-// 2 repère « Intelligent » masqué ; 3 pastilles secondaires rangées dans « Menu » ; 4 recherche réduite à une loupe ; 5 pastilles « À moi »
-// en icône + compteur + infobulle ; 6 marque en logo seul et « Nouvelle tâche » en « + ». « Menu » reste toujours entier. Les libellés et
-// les pastilles reviennent d'eux-mêmes quand la place revient (le calcul repart du niveau 0 ; niveaux posés en `data-r1` … `data-r6`).
+// 1 pastilles secondaires (Aujourd'hui, Décisions, Propositions, Incidents, « dossier à aligner », Infos) en icône + compteur + infobulle ;
+// 2 repère « Intelligent » masqué ; 3 pastilles secondaires rangées dans « Menu » ; 4 recherche réduite à une loupe ; 5 « Récent » en
+// icône + compteur + infobulle ; 6 marque en logo seul et « Nouvelle tâche » en « + ». « Récent » reste dans la barre à toute largeur ;
+// « À valider », « Questions », « À faire » vivent toujours dans « Menu » (leur total s'affiche sur « Menu »). « Menu » reste
+// toujours entier. Les libellés et les pastilles reviennent d'eux-mêmes quand la place revient (le calcul repart du niveau 0 ; niveaux posés en `data-r1` … `data-r6`).
 // Frontières : DOM seul ; la mise en page des niveaux est dans barre.css (`.b-haut[data-r1…r6]`). Aucune requête.
 const MAX = 6;
-const SECOND = '#btn-recent, #btn-aujourdhui, #btn-decisions, #btn-props, #btn-incidents, #btn-align, #btn-etat';
-const A_MOI = '#btn-avalider, #btn-questions, #btn-afaire';
+const SECOND = '#btn-aujourdhui, #btn-decisions, #btn-props, #btn-incidents, #btn-align, #btn-etat';
+const RECENT = '#btn-recent';
 
 // Une pastille en icône garde son compte ; l'infobulle (title) et l'étiquette d'accessibilité reprennent son libellé.
 function libelles(barre, n) {
-  const replies = new Set([...(n >= 1 && n < 3 ? barre.querySelectorAll(SECOND) : []), ...(n >= 5 ? barre.querySelectorAll(A_MOI) : [])]);
-  for (const b of barre.querySelectorAll(`${SECOND}, ${A_MOI}`)) {
+  const replies = new Set([...(n >= 1 && n < 3 ? barre.querySelectorAll(SECOND) : []), ...(n >= 5 ? barre.querySelectorAll(RECENT) : [])]);
+  for (const b of barre.querySelectorAll(`${SECOND}, ${RECENT}`)) {
     if (!replies.has(b)) { if (b.dataset.avant !== undefined) { b.title = b.dataset.avant; delete b.dataset.avant; } b.removeAttribute('aria-label'); continue; }
     const lib = b.querySelector(':scope > span:not(.n)')?.textContent.trim();
     if (!lib || b.dataset.avant !== undefined) continue;
@@ -73,14 +74,15 @@ function libelles(barre, n) {
   }
 }
 
-// Niveau 3 : les pastilles secondaires passent dans « Menu » (un repère les ramène à leur place), niveaux inférieurs : elles reviennent.
+// Niveau 3 : les pastilles secondaires passent dans « Menu », après les trois « À moi » (un repère les ramène à leur place) ; en dessous : elles reviennent.
 function ranger(barre, dans) {
   const menu = barre.querySelector('#b-menu');
   const rels = [...new Set([...barre.querySelectorAll(SECOND)].map((b) => b.closest('.rel')).filter(Boolean))];
   if (!menu) return;
   if (dans) {
     for (const rel of rels) if (!rel._repere) { rel._repere = document.createComment('rel'); rel.before(rel._repere); rel.classList.add('en-menu'); }
-    menu.prepend(...rels);
+    const moi = menu.querySelectorAll('.a-moi');
+    if (moi.length) moi[moi.length - 1].after(...rels); else menu.prepend(...rels);
   } else for (const rel of rels) if (rel._repere) { rel._repere.replaceWith(rel); rel._repere = null; rel.classList.remove('en-menu'); }
 }
 

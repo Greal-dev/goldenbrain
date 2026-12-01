@@ -85,10 +85,17 @@ function bulle() {
 export function initDiscussion() {
   const nav = $('#volet-gauche'), zone = document.querySelector('.b-menu-zone');
   $('#btn-menu').addEventListener('click', () => menu(!$('#b-menu').classList.contains('ouvert')));
-  intention([zone], () => menu(true), () => menu(false), actif); // INV-DEROULANT-1 : mêmes délais que tout déroulant
-  // INV-BARRE-1 : une pastille rangée dans le menu y ouvre son panneau, le menu reste ouvert
-  $('#b-menu').addEventListener('click', (e) => { if (e.target.closest('button') && e.target.id !== 'btn-menu' && !e.target.closest('.en-menu')) menu(false); });
-  document.addEventListener('click', (e) => { if (!e.target.closest('.b-menu-zone')) menu(false); });
+  // INV-DEROULANT-1 : mêmes délais que tout déroulant ; un aperçu « À moi » ouvert garde le menu (il rétrécit sous le pointeur quand il se redessine)
+  intention([zone], () => menu(true), () => { if (!zone.querySelector('.a-moi .panneau:not([hidden])')) menu(false); }, actif);
+  // INV-BARRE-1 : une pastille rangée dans le menu ouvre son panneau (le menu reste ouvert) ; tout geste qui change de vue (« Tout voir »,
+  // ligne d'aperçu, entrée sans panneau) le referme.
+  $('#b-menu').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b && b.id !== 'btn-menu' && (!b.closest('.panneau') ? !b.hasAttribute('aria-haspopup') && !b.matches('[aria-controls^="panneau-"]')
+      : b.matches('.der-tout, .apercu-liste > li > button:not([data-id^="valider-"])'))) menu(false);
+  });
+  // composedPath : une ligne d'aperçu redessinée par son propre clic n'est plus dans le DOM, le menu ne doit pas s'y croire « dehors »
+  document.addEventListener('click', (e) => { if (!e.composedPath().includes(zone)) menu(false); });
   $('#btn-disposition').addEventListener('click', toutAfficher);
   $('#rail-arbre').addEventListener('click', () => { if (actif()) epingler(); });
   intention([nav], () => nav.classList.add('apercu'), () => nav.classList.remove('apercu'), () => nav.classList.contains('rail'));

@@ -28,18 +28,6 @@
         <button id="btn-decisions" class="btn-compte" type="button" aria-pressed="false" title="Tout ce qui attend votre décision, tranché sur place" data-t-title="index.tout_ce_qui_attend_votre"><span data-t="index.decisions">Décisions</span> <span class="n" id="n-decisions">0</span></button>
         <div id="panneau-decisions" class="panneau apercu" hidden></div>
       </div>
-      <div class="rel">
-        <button id="btn-avalider" class="btn-compte" type="button" aria-pressed="false" title="Tâches terminées par un agent, à valider (en lot si vous voulez)" data-t-title="index.a_valider_titre"><span data-t="index.a_valider">À valider</span> <span class="n" id="n-avalider">0</span></button>
-        <div id="panneau-avalider" class="panneau apercu" hidden></div>
-      </div>
-      <div class="rel">
-        <button id="btn-questions" class="btn-compte" type="button" aria-pressed="false" title="Tâches qui attendent votre réponse" data-t-title="index.questions_titre"><span data-t="index.questions">Questions</span> <span class="n" id="n-questions">0</span></button>
-        <div id="panneau-questions" class="panneau apercu" hidden></div>
-      </div>
-      <div class="rel">
-        <button id="btn-afaire" class="btn-compte" type="button" aria-pressed="false" title="Tâches dont vous êtes l’exécutant, ou que l’IA n’a pas pu conclure" data-t-title="index.a_faire_vous_titre"><span data-t="index.a_faire_court">À faire</span> <span class="n" id="n-afaire">0</span></button>
-        <div id="panneau-afaire" class="panneau apercu" hidden></div>
-      </div>
       <div class="rel prop-zone">
         <button id="btn-props" class="btn-compte" type="button" aria-expanded="false" aria-controls="panneau-props"><span data-t="index.propositions">Propositions</span> <span class="n" id="n-props">0</span></button>
         <div id="panneau-props" class="panneau" hidden></div>
@@ -70,8 +58,20 @@
       <span id="conn" class="conn" hidden><span data-t="index.connexion_perdue">Connexion perdue…</span></span>
       <button id="btn-nouvelle" class="btn primaire" type="button"><span data-t="index.nouvelle_tache">Nouvelle tâche</span></button>
       <div class="b-menu-zone">
-        <button id="btn-menu" class="btn" type="button" aria-expanded="false" aria-controls="b-menu" title="Équipe, revue de cohérence, routines, chaînes, réglages, manager, guide (Alt+M)" data-t-title="index.menu_titre"><span data-t="index.menu">Menu</span> <span aria-hidden="true">▾</span></button>
+        <button id="btn-menu" class="btn" type="button" aria-expanded="false" aria-controls="b-menu" title="Équipe, revue de cohérence, routines, chaînes, réglages, manager, guide (Alt+M)" data-t-title="index.menu_titre"><span data-t="index.menu">Menu</span> <span class="n" id="n-menu" hidden>0</span> <span aria-hidden="true">▾</span></button>
         <div id="b-menu" class="b-menu">
+      <div class="rel en-menu a-moi">
+        <button id="btn-avalider" class="btn-compte" type="button" aria-pressed="false" title="Tâches terminées par un agent, à valider (en lot si vous voulez)" data-t-title="index.a_valider_titre"><span data-t="index.a_valider">À valider</span> <span class="n" id="n-avalider">0</span></button>
+        <div id="panneau-avalider" class="panneau apercu" hidden></div>
+      </div>
+      <div class="rel en-menu a-moi">
+        <button id="btn-questions" class="btn-compte" type="button" aria-pressed="false" title="Tâches qui attendent votre réponse" data-t-title="index.questions_titre"><span data-t="index.questions">Questions</span> <span class="n" id="n-questions">0</span></button>
+        <div id="panneau-questions" class="panneau apercu" hidden></div>
+      </div>
+      <div class="rel en-menu a-moi">
+        <button id="btn-afaire" class="btn-compte" type="button" aria-pressed="false" title="Tâches dont vous êtes l’exécutant, ou que l’IA n’a pas pu conclure" data-t-title="index.a_faire_vous_titre"><span data-t="index.a_faire_court">À faire</span> <span class="n" id="n-afaire">0</span></button>
+        <div id="panneau-afaire" class="panneau apercu" hidden></div>
+      </div>
           <button id="btn-disposition" class="btn" type="button" aria-pressed="false" title="Afficher la disposition complète, ou revenir au mode discussion (Alt+D)" data-t-title="index.disposition_titre"><span data-t="index.tout_afficher">Tout afficher</span></button>
         <button id="btn-equipe" class="btn f-equipe" type="button" aria-pressed="false" title="Personas : regards qui relisent les tâches terminées" data-t-title="index.personas_regards_qui_relisent_les"><span data-t="index.equipe">Équipe</span></button>
         <button id="btn-revue" class="btn f-jardinage" type="button"><span data-t="index.revue_de_coherence">Revue de cohérence</span></button>

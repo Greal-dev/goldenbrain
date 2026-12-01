@@ -62,6 +62,10 @@ export function dessinerBandeau() {
     $(`#n-${cle}`).textContent = n || 0;
     $(`#btn-${cle}`).classList.toggle('alerte', n > 0);
   }
+  const moi = (e.moi_valider || 0) + (e.moi_questions || 0) + (e.moi_faire || 0); // repère d'attention : les trois « À moi » vivent dans « Menu » (INV-BARRE-1)
+  $('#n-menu').textContent = moi;
+  $('#n-menu').hidden = !moi;
+  $('#btn-menu').classList.toggle('alerte', moi > 0);
   $('#n-recent').textContent = e.recent || 0;
   $('#btn-recent').setAttribute('aria-pressed', String(!S.selection && S.vue === 'etiquette' && S.portee === 'recent'));
   $('#n-retard').textContent = e.en_retard || 0;

@@ -719,7 +719,7 @@
  "detail.moteur_titre": "Assistant IA utilisé pour le prochain message (cliquer pour le changer)",
  "detail.msg_attendu": "Attendu : {x}",
  "detail.msg_observe": "Observé : {x}",
- "detail.natif": "Interface native de l’assistant IA",
+ "detail.natif": "Terminal",
  "detail.natif_ouvert": "Interface native ouverte ({harnais}) dans un onglet de l’invite de commandes.",
  "detail.natif_titre": "Ouvrir la tâche dans un onglet de l’invite de commandes, avec l’interface propre de l’assistant IA ; GoldenBrain reprend la main à la fermeture",
  "detail.non_indique": "*non indiqué par l’agent*",

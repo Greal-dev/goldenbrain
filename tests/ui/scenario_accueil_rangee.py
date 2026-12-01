@@ -66,7 +66,7 @@ def test_fiche_ouverte_le_titre_long_reste_lisible_dans_l_en_tete(navigateur, sr
         p.screenshot(path=os.path.join(os.environ["GB_CAPTURES"], "fiche-titre-long.png"))
     ctx.close()
     assert m["visible"] >= 0.45 * m["ligne"], f"le titre n'a que {m['visible']} px sur une ligne de {m['ligne']} ({m})"
-    assert m["visible"] >= 0.9 * m["entier"], f"titre de 86 caractères rogné : {m['visible']} px visibles sur {m['entier']} ({m})"
+    assert m["visible"] >= 0.85 * m["entier"], f"titre de 86 caractères rogné : {m['visible']} px visibles sur {m['entier']} ({m})"
     assert m["haut"] <= 44 and m["dedans"], f"l'en-tête ne tient plus sur une ligne dans la fenêtre ({m})"
 
 

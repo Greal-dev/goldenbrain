@@ -171,6 +171,7 @@ function dessinerTete() {
     phraseMain(tk.main), boutonIA(tk.id, tk.main, () => rafraichir(), '', true), // INV-MAIN-5 ; INV-MAIN-7 : disponible sur la fiche, jamais suggéré en liste
     alertes.length ? h('button', { class: 'd-alerte', type: 'button', 'data-id': 'alerte', title: alertes.join('\n'), onclick: montrerDetails },
       h('span', { class: 'd-alerte-t' }, alertes[0]), alertes.length > 1 ? h('span', { class: 'd-alerte-n' }, t('detail.alertes_plus', { n: alertes.length - 1 })) : null) : null,
+    POSTE ? h('button', { class: 'btn petit', type: 'button', 'data-id': 'terminal', title: t('detail.natif_titre'), onclick: natif }, t('detail.natif')) : null, // INV-NATIF-1 : toujours visible ; geste du poste seul (INV-DISTANT-7)
     aValider(tk) ? h('span', { class: 'a-valider', role: 'status', title: t('detail.a_valider') }, b(t('detail.valider'), valider, { cls: 'primaire' }), b(t('detail.renvoyer_btn'), renvoyer)) : null,
     pastilleLivrables(tk), // INV-LIVRABLES-1 : une pastille ; le volet porte le reste
     h('button', { class: 'btn petit d-resultat', type: 'button', 'aria-label': t('resultat.bouton'), title: `${t('resultat.bouton')} — ${t('resultat.aide')}`,
@@ -208,7 +209,6 @@ function dessinerTete() {
       b(t('detail.graphe'), () => ouvrirGraphe(tk.id), { cls: 'f-notes', titre: t('detail.graphe_titre') }),
       b(t('detail.solliciter'), demanderAvis, { cls: 'f-equipe', titre: t('detail.solliciter_titre') }), b(t('detail.deriver'), deriver), routine ? null : b(t('detail.routine'), async () => { if (await convertirEnRoutine(tk.id)) { emit('recharger'); rafraichir(); } }, { titre: t('detail.routine_titre') }), b(t('detail.promouvoir'), promouvoir, { cls: 'f-transformations', titre: t('detail.promouvoir_titre') }),
       b(t('detail.console'), consoleGB, { titre: t('detail.console_titre') }),
-      b(t('detail.natif'), natif, { titre: t('detail.natif_titre') }),
       b(t('detail.supprimer'), () => import('./suppression.js').then((m) => m.supprimer({ tache: tk.id })), { cls: 'danger', titre: t('detail.supprimer_titre') })));  // INV-SUPPR-1 : geste rare, dans « Détails » seulement
   r.note.textContent = (S.etat.occupees || {})[id]?.terminal // INV-NATIF-1
     ? t('detail.terminal')
@@ -410,6 +410,7 @@ async function promouvoir() {
   chargerConv(false); // le mandat de découpage vient d'être soumis à la conversation
 }
 async function consoleGB() { const res = await agir(() => post(`/taches/${enc(id)}/console`)); if (res) erreur(t('detail.console_ouverte'), 'info'); }
+const POSTE = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 async function natif() { const res = await agir(() => post(`/taches/${enc(id)}/natif`)); if (res) { erreur(t('detail.natif_ouvert', { harnais: res.harnais }), 'info'); rafraichir(); } }
 async function reprendreMaintenant() { const res = await agir(() => post(`/taches/${enc(id)}/reprise`)); if (res) rafraichir(); }
 async function arreter() { const res = await agir(() => post(`/taches/${enc(id)}/arret`)); if (res) rafraichir(); }

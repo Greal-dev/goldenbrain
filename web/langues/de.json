@@ -719,7 +719,7 @@
  "detail.moteur_titre": "KI-Assistent für die nächste Nachricht (zum Ändern anklicken)",
  "detail.msg_attendu": "Erwartet: {x}",
  "detail.msg_observe": "Beobachtet: {x}",
- "detail.natif": "Eigene Oberfläche des KI-Assistenten",
+ "detail.natif": "Terminal",
  "detail.natif_ouvert": "Eigene Oberfläche geöffnet ({harnais}) in einem Tab der Eingabeaufforderung.",
  "detail.natif_titre": "Die Aufgabe in einem Tab der Eingabeaufforderung mit der eigenen Oberfläche des KI-Assistenten öffnen; GoldenBrain übernimmt beim Schließen wieder",
  "detail.non_indique": "*vom Agenten nicht angegeben*",

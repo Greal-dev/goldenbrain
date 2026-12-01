@@ -1,37 +1,34 @@
 /* INV-BARRE-1 : barre haute sans chevauchement. Chaque enfant garde sa largeur de contenu (jamais rétréci, aucune marge négative ni position
    absolue) et chaque pastille est insécable ; seule la recherche cède de la place. Quand la rangée dépasse, web/interface.js pose les niveaux
    cumulatifs `data-r1` … `data-r6` sur `.b-haut` : 1 pastilles secondaires en icône, 2 repère « Intelligent » masqué, 3 pastilles secondaires
-   dans « Menu », 4 recherche en loupe, 5 pastilles « À moi » en icône, 6 logo seul et « + ». */
+   dans « Menu » (« À valider », « Questions », « À faire » y sont en permanence), 4 recherche en loupe, 5 « Récent » en icône, 6 logo seul et « + ». */
 .b-haut > * { flex-shrink: 0; }
 .b-haut > .rech-zone { flex-shrink: 1; min-width: 0; }
 .b-haut :is(.btn, .btn-compte, .marque, .conn, .eco-repere) { white-space: nowrap; }
 .b-haut .rel > :is(.btn-compte, .btn) { flex-shrink: 0; }
 
-/* 1 — pastilles secondaires en icône + compteur */
-.b-haut[data-r1] :is(#btn-recent, #btn-aujourdhui, #btn-decisions, #btn-props, #btn-incidents, #btn-align, #btn-etat) > span:not(.n),
-.b-haut[data-r5] :is(#btn-avalider, #btn-questions, #btn-afaire) > span:not(.n) { display: none; }
-.b-haut[data-r1] :is(#btn-recent, #btn-aujourdhui, #btn-decisions, #btn-props, #btn-incidents, #btn-align, #btn-etat)::before,
-.b-haut[data-r5] :is(#btn-avalider, #btn-questions, #btn-afaire)::before { margin-right: 4px; }
-.b-haut[data-r1] #btn-recent::before { content: "◷"; }
+/* 1 — pastilles secondaires en icône + compteur ; 5 — « Récent » en icône + compteur (dernier repli, jamais masqué) */
+.b-haut[data-r1] :is(#btn-aujourdhui, #btn-decisions, #btn-props, #btn-incidents, #btn-align, #btn-etat) > span:not(.n),
+.b-haut[data-r5] #btn-recent > span:not(.n) { display: none; }
+.b-haut[data-r1] :is(#btn-aujourdhui, #btn-decisions, #btn-props, #btn-incidents, #btn-align, #btn-etat)::before,
+.b-haut[data-r5] #btn-recent::before { margin-right: 4px; }
+.b-haut[data-r5] #btn-recent::before { content: "◷"; }
 .b-haut[data-r1] #btn-aujourdhui::before { content: "☀"; }
 .b-haut[data-r1] #btn-decisions::before { content: "⚖"; }
 .b-haut[data-r1] #btn-props::before { content: "⊕"; }
 .b-haut[data-r1] #btn-incidents::before { content: "⚠"; }
 .b-haut[data-r1] #btn-align::before { content: "⇄"; }
 .b-haut[data-r1] #btn-etat::before { content: "ⓘ"; }
-.b-haut[data-r5] #btn-avalider::before { content: "✓"; }
-.b-haut[data-r5] #btn-questions::before { content: "?"; }
-.b-haut[data-r5] #btn-afaire::before { content: "✎"; }
 
 /* 2 — repère « Intelligent » masqué */
 .b-haut[data-r2] #eco-repere { display: none; }
 
-/* 3 — pastilles secondaires rangées dans « Menu » : elles y reprennent leur libellé complet et le style des autres entrées */
+/* 3 — « À moi » (toujours) et pastilles secondaires (au repli 3) dans « Menu » : elles y reprennent leur libellé complet et le style des autres entrées */
 .b-menu > .rel.en-menu { display: block; position: relative; }
 body.barre-fine .b-menu > .rel.en-menu > button { width: 100%; text-align: left; padding: 5px 10px; font-size: 13px; }
 :root body.barre-fine #bandeau .b-menu > .rel.en-menu > button { background: transparent; border-color: var(--bord); color: var(--texte); }
-.b-haut[data-r1] .b-menu > .rel.en-menu > :is(#btn-recent, #btn-aujourdhui, #btn-decisions, #btn-props, #btn-incidents, #btn-align, #btn-etat) > span:not(.n) { display: inline; }
-.b-haut[data-r1] .b-menu > .rel.en-menu > :is(#btn-recent, #btn-aujourdhui, #btn-decisions, #btn-props, #btn-incidents, #btn-align, #btn-etat)::before { content: none; }
+.b-haut[data-r1] .b-menu > .rel.en-menu > :is(#btn-aujourdhui, #btn-decisions, #btn-props, #btn-incidents, #btn-align, #btn-etat) > span:not(.n) { display: inline; }
+.b-haut[data-r1] .b-menu > .rel.en-menu > :is(#btn-aujourdhui, #btn-decisions, #btn-props, #btn-incidents, #btn-align, #btn-etat)::before { content: none; }
 
 /* 4 — recherche réduite à une loupe (reprend sa largeur quand on y écrit) */
 .b-haut[data-r4]:not([data-focus]) .rech-zone { flex: 0 0 34px; width: 34px; }
@@ -44,3 +41,10 @@ body.barre-fine .b-menu > .rel.en-menu > button { width: 100%; text-align: left;
 .b-haut[data-r6] #marque { font-size: 0; }
 .b-haut[data-r6] #btn-nouvelle > span { display: none; }
 .b-haut[data-r6] #btn-nouvelle::before { content: "+"; font-weight: 700; }
+
+/* Repère d'attention : total « À moi » sur « Menu » (même pastille que les autres compteurs, masquée à zéro) */
+#btn-menu .n { margin-left: 2px; }
+#btn-menu .n[hidden] { display: none; }
+:root #bandeau #btn-menu.alerte .n { background: var(--c-attente); border-color: var(--c-attente); color: var(--sur-vif); font-weight: 700; }
+/* L'aperçu d'une entrée « À moi » s'ouvre à gauche du menu : il ne recouvre pas les autres entrées (le pointeur ne les survole pas quand il se redessine). */
+@media (min-width: 700px) { body.barre-fine .b-menu > .rel.a-moi > .panneau { top: 0; left: auto; right: calc(100% + 14px); } }

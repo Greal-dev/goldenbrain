@@ -108,3 +108,23 @@ def test_tour_en_cours_l_en_tete_ne_depasse_pas_le_budget(navigateur, srv, taill
     haut = hauteur_avant_message(p)
     assert haut <= 0.15 * h, f"{srv.code} {w}x{h} tour en cours : {haut:.0f} px ({100 * haut / h:.1f} % de {h}) : objectif ≤ 15 %"
     ctx.close()
+
+
+def test_bouton_terminal_dans_l_en_tete_de_tache(navigateur, srv):
+    """INV-NATIF-1 : « Terminal » est dans l'en-tête sans ouvrir « Détails », appelle la route native de la tâche (interceptée), et l'en-tête reste sur une ligne."""
+    ctx = navigateur.new_context(viewport={"width": 1366, "height": 690}, locale="fr-FR")
+    p = ctx.new_page()
+    p.route("**/api/taches/dense/natif", lambda route: route.fulfill(
+        status=200, content_type="application/json", body='{"tache": "dense", "harnais": "claude", "session": "s"}'))
+    p.goto(srv.url + "/#t=dense")
+    p.wait_for_selector(".composer textarea", timeout=90000)
+    bouton = p.locator(".d-une [data-id=terminal]")
+    expect(bouton).to_have_text("Terminal")
+    assert not p.is_visible('[data-id="details"]'), "« Détails » doit rester replié"
+    assert p.evaluate("() => { const e = document.querySelector('.d-une'); return e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().height <= 48 }")
+    with p.expect_request(lambda r: r.method == "POST" and r.url.endswith("/api/taches/dense/natif")):
+        bouton.click()
+    p.locator(".d-bascule").click()
+    expect(p.locator(".d-details [data-id=terminal]")).to_have_count(0)
+    expect(p.locator(".d-details button", has_text="Terminal")).to_have_count(0)
+    ctx.close()
