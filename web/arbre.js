@@ -162,11 +162,15 @@ function pied(n, niveau, vu) {
   if (!gestes || n.neuf) return null;
   return h('div', { class: `pied${vu ? ' vu' : ''}${gardes.has(cleNoeud(n)) ? ' garde' : ''}`, 'data-pour': cleNoeud(n), style: `padding-left:${26 + niveau * 14}px` },
     gestes.map((g) => h('button', { type: 'button', class: 'btn-pied', 'data-ajout': g,
-      onclick: () => (g === 'projet' ? nouveauProjet(n) : nouvelleTache(n)) }, t(`arbre.ajout_${g}`))));
+      onclick: () => ajouterEnfant(n, g) }, t(`arbre.ajout_${g}`))));
 }
 
-function nouvelleTache(n) {
-  emit('nouvelle', n.type === 'tache' ? { parent: { id: n.id, titre: nomLisible(n.titre) } } : { conteneur: n.id });
+// Chemin unique de création en enfant : pied de l'arbre et en-tête de la vue (`verrou` : le conteneur n'est plus modifiable).
+export function ajouterEnfant(n, g, verrou = false) { return g === 'projet' ? nouveauProjet(n) : nouvelleTache(n, verrou); }
+export const gestesEnfant = (n) => GESTES[n?.type] || [];
+
+function nouvelleTache(n, verrou = false) {
+  emit('nouvelle', n.type === 'tache' ? { parent: { id: n.id, titre: nomLisible(n.titre) } } : { conteneur: n.id, ...(verrou && { verrou }) });
 }
 
 // Où naît un projet de casquette : là où vivent déjà ses voisins. Rend le corps `{dans, prefixe?}` de POST /conteneurs.

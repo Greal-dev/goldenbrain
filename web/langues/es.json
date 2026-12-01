@@ -328,6 +328,8 @@
  "base.voir_aria": "Ver la carpeta {nom} como tabla",
  "cascade.a_valider": "por validar",
  "cascade.affichage": "Visualización",
+ "cascade.ajout_projet": "＋ Subproyecto",
+ "cascade.ajout_tache": "＋ Tarea",
  "cascade.aucune": "Ninguna tarea.",
  "cascade.aucune_correspondance": "Ninguna tarea coincide con los filtros.",
  "cascade.aucune_tache": "ninguna tarea",

@@ -193,6 +193,7 @@ export async function nouvelleTache(pre = {}) {
       { nom: 'titre', label: t('bandeau.titre'), requis: true, valeur: pre.titre, sous: proches.zone, surSaisie: proches.maj },
       { nom: 'description', label: t('bandeau.description'), type: 'textarea', valeur: pre.description, aide: t('bandeau.description_aide'), surSaisie: proches.maj },
       parent ? { nom: 'sous', label: t('bandeau.sous_tache'), lecture: true, valeur: parent.titre }
+        : pre.verrou ? { nom: 'lieu', label: simple() ? t('bandeau.projet') : t('bandeau.emplacement'), lecture: true, valeur: lieux.find((l) => l.valeur === pre.conteneur)?.libelle || pre.conteneur }
         : { nom: 'conteneur', label: simple() ? t('bandeau.projet') : t('bandeau.emplacement'), type: 'select', options, valeur: pre.conteneur, sous: groupe.zone, surSaisie: (x) => { groupe.montrer(x === NOUVEAU); proches.maj(); } },
       { nom: 'echeance', label: t('bandeau.echeance'), type: 'date' },
       { nom: 'priorite', label: t('bandeau.priorite'), type: 'select', options: [{ valeur: '', libelle: t('bandeau.aucune') }, ...PRIORITES.map(([valeur, libelle]) => ({ valeur, libelle }))] },
@@ -206,6 +207,7 @@ export async function nouvelleTache(pre = {}) {
     if (v.description.trim()) corps.description = v.description.trim();
     if (parent) corps.parent = parent.id;
     else if (v.conteneur === NOUVEAU) corps.nouveau_groupe = groupe.valeurs();
+    else if (pre.verrou) corps.conteneur = pre.conteneur; // verrou : le champ est en lecture seule, le lieu vient de l'appelant
     else if (v.conteneur) corps.conteneur = v.conteneur;
     if (v.echeance) corps.echeance = v.echeance;
     if (v.priorite) corps.priorite = v.priorite;

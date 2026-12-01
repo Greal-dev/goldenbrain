@@ -328,6 +328,8 @@
  "base.voir_aria": "View folder {nom} as a table",
  "cascade.a_valider": "to approve",
  "cascade.affichage": "Display",
+ "cascade.ajout_projet": "＋ Subproject",
+ "cascade.ajout_tache": "＋ Task",
  "cascade.aucune": "No tasks.",
  "cascade.aucune_correspondance": "No task matches the filters.",
  "cascade.aucune_tache": "no tasks",

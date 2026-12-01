@@ -328,6 +328,8 @@
  "base.voir_aria": "Voir le dossier {nom} en tableau",
  "cascade.a_valider": "à valider",
  "cascade.affichage": "Affichage",
+ "cascade.ajout_projet": "＋ Sous-projet",
+ "cascade.ajout_tache": "＋ Tâche",
  "cascade.aucune": "Aucune tâche.",
  "cascade.aucune_correspondance": "Aucune tâche ne correspond aux filtres.",
  "cascade.aucune_tache": "aucune tâche",

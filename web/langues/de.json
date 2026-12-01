@@ -328,6 +328,8 @@
  "base.voir_aria": "Ordner {nom} als Tabelle anzeigen",
  "cascade.a_valider": "zu prüfen",
  "cascade.affichage": "Anzeige",
+ "cascade.ajout_projet": "＋ Unterprojekt",
+ "cascade.ajout_tache": "＋ Aufgabe",
  "cascade.aucune": "Keine Aufgaben.",
  "cascade.aucune_correspondance": "Keine Aufgabe entspricht den Filtern.",
  "cascade.aucune_tache": "keine Aufgaben",

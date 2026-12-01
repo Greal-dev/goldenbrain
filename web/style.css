@@ -269,6 +269,7 @@ code, pre { font-family: var(--mono); font-size: 12px; }
 .casc-titre { margin: 0; font-size: 17px; line-height: 1.3; }
 .casc-total { color: var(--texte-2); font-size: 12px; }
 .casc-outils { margin-left: auto; display: flex; gap: 8px; align-items: center; align-self: center; }
+.casc-ajout { display: flex; gap: 8px; }
 .casc-l2 { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center; min-height: 24px; }
 .casc-st-zone { position: relative; } .casc-st-btn.actif { border-color: var(--accent); background: var(--accent-fond); }
 .casc-st-actifs { margin-left: 4px; font-weight: 600; }

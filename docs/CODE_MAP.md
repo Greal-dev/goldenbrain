@@ -84,6 +84,7 @@ Les tests d'interface (`ui/`) se lancent à part : `python scripts/check_ui.py`.
 | `tests/ui/scenario_installation.py` | Réglages : refus du dialogue, accord, accord erroné, appairage refusé (poste factice). | — | — |
 | `tests/ui/scenario_nouveau_groupe.py` | Nouvelle tâche : « ＋ Nouveau projet… » crée le projet et y range la tâche (arbre). | — | — |
 | `tests/ui/scenario_creer_depuis_arbre.py` | Pied de liste de l'arbre au survol : « ＋ Nouveau projet » sous une casquette (projet neuf visible), « ＋ Nouvelle tâche » sous un projet et une tâche-groupe ; dialogue « Nouvelle tâche » dans la fenêtre à 1366×717, 1366×600 et au téléphone. | INV-ARBRE-3 | — |
+| `tests/ui/scenario_creer_enfant_entete.py` | En-tête d'un projet : « ＋ Tâche » (conteneur verrouillé) et « ＋ Sous-projet » créent en enfant ; l'en-tête tient à 1366×690. | INV-ARBRE-3 | — |
 | `tests/ui/scenario_rapprochement.py` | Nouvelle tâche : suggestions au fil de la saisie, « Compléter celle-ci », refus doux puis « Créer quand même ». | INV-RAPPROCHEMENT-1 | — |
 | `tests/ui/scenario_attente.py` | Dépendances visibles : badge « attend » dans l'arbre et sur la fiche, filtre, déblocage après passage à fait. | INV-ATTENTE-1 | — |
 | `tests/ui/scenario_liens_suggestions.py` | Nouvelle tâche : deux suggestions cochées deviennent des liens ; « Proches non liées » d'une fiche lie d'un clic. | INV-LIEN-3 | — |

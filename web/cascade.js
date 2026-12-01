@@ -10,7 +10,7 @@ import { barreLot, caseLigne, caseTout, majLot, basculerSel } from './lot.js';
 import { deroulant } from './deroulant.js';
 import { S, on, ouvrir, ouvrirVue, ouvrirNote, parcourir, chemin, fixerToutes, cleNoeud as cle } from './store.js';
 import { cheminContexte } from './ponts.js';
-import { majBascule } from './arbre.js';
+import { majBascule, ajouterEnfant, gestesEnfant } from './arbre.js';
 import { brancher, actionsLigne } from './glisser.js';
 import { reduire } from './transfo.js';
 import { rendreChangeable } from './statut.js';
@@ -138,6 +138,7 @@ function entete(c, racines) {
   ref.noteBtn.classList.add('f-notes'); ref.reduireBtn.classList.add('f-transformations'); ref.supprimerBtn.classList.add('danger');
   ref.noteBtn.hidden = cont?.type !== 'conteneur';
   ref.noteBtn.onclick = cont?.type === 'conteneur' ? () => ouvrirNote(cheminContexte(cont.id)) : null;
+  remplacer(ref.ajout, gestesEnfant(cont).map((g) => h('button', { class: 'btn petit', type: 'button', 'data-ajout': g, onclick: () => ajouterEnfant(cont, g, true) }, t(`cascade.ajout_${g}`))));
   ref.reduireBtn.hidden = cont?.type !== 'conteneur';
   ref.reduireBtn.onclick = cont?.type === 'conteneur' ? () => reduire(cont) : null;
   ref.supprimerBtn.hidden = cont?.type !== 'conteneur'; // INV-SUPPR-1 : en-tête de la vue, jamais dans les lignes de l'arbre
@@ -340,6 +341,7 @@ function construire() {
   ref.noteBtn = h('button', { class: 'btn petit', type: 'button', hidden: true, title: t('cascade.note_titre') }, t('cascade.note_btn'));
   ref.reduireBtn = h('button', { class: 'btn petit', type: 'button', hidden: true, title: t('cascade.reduire_titre') }, t('cascade.reduire'));
   ref.supprimerBtn = h('button', { class: 'btn petit', type: 'button', hidden: true, 'data-id': 'supprimer-projet', title: t('cascade.supprimer_titre') }, t('cascade.supprimer'));
+  ref.ajout = h('span', { class: 'casc-ajout' });
   ref.chat = h('div', { class: 'casc-chat', hidden: true });
   ref.chatBtn = boutonConversation(ref.chat);
   ref.natifBtn = boutonTerminal();
@@ -347,7 +349,7 @@ function construire() {
   ref.validation = h('span', { class: 'casc-validation' });
   ref.depot = h('span', { class: 'casc-depot' });
   ref.developpement = h('span', { class: 'casc-developpement' });
-  const outils = h('div', { class: 'casc-outils' }, ref.chatBtn, ref.natifBtn, ref.execution, ref.validation, ref.depot, ref.developpement, ref.noteBtn, ref.reduireBtn, ref.supprimerBtn,
+  const outils = h('div', { class: 'casc-outils' }, ref.ajout, ref.chatBtn, ref.natifBtn, ref.execution, ref.validation, ref.depot, ref.developpement, ref.noteBtn, ref.reduireBtn, ref.supprimerBtn,
     h('button', { class: 'btn petit', type: 'button', onclick: () => toutBasculer(true) }, t('cascade.replier')),
     h('button', { class: 'btn petit', type: 'button', onclick: () => toutBasculer(false) }, t('cascade.deplier')), bascule);
   coque = h('div', { class: 'casc' },
