@@ -193,6 +193,10 @@ def test_dossier_cache_playwright_invisible_partout(client, racine):
 def test_listage_n_attend_pas_un_rafraichissement_de_l_index(client):
     index = client.app.state.index_notes
     client.get("/api/vault/dossier")  # construction initiale faite (ou attendue)
+    # Le fil de démarrage doit avoir rendu la main : tant qu'il vit, aucun rafraîchissement ne part.
+    echeance = time.monotonic() + 30
+    while index._en_fond and time.monotonic() < echeance:
+        time.sleep(0.01)
     bloque, sorti = threading.Event(), threading.Event()
     balayer = index._balayer
 
