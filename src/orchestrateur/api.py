@@ -23,7 +23,7 @@ from . import (api_lecteur, api_styles, api_compagnon, api_apprendre, api_accuei
                api_rapprochement, api_resultat, api_routines, api_simultanes, api_manager, api_telegram, api_temps, api_titre,
                api_reflexes, api_travaux, api_validation, api_vigie, api_chaines, api_lots, api_etiquettes, api_bases, api_suppression, api_mail, api_prudence, api_developpement, api_consignes)
 from .api_temps import CorpsTache
-from . import (appareils, codespace, conseil, console, decisions, depot, documents, etat_main, executant, geste, guide, langues, liens, recherche, regroupement,
+from . import (appareils, codespace, conseil, console, decisions, depot, documents, envoi_immediat, etat_main, executant, geste, guide, langues, liens, recherche, regroupement,
                prechauffage, recent, reprise, temps, transformations, version, vigie)
 from .alignement import Aligneur
 from .catalogue import Catalogue
@@ -50,6 +50,7 @@ class CorpsMessage(BaseModel):
     sauts: int = 0
     harnais: str | None = None
     modele: str | None = None
+    maintenant: bool = False  # INV-ENVOI-1 : interrompre le tour en cours
 
 
 class CorpsMoteur(BaseModel):
@@ -254,9 +255,8 @@ def creer_app(config: Config, moteur: Moteur | None = None) -> FastAPI:
         return api_rapprochement.creer(moteur, tache, c, request.headers.get("x-orch-tache"))  # INV-RAPPROCHEMENT-1
 
     @app.post("/api/taches/{ident}/messages", status_code=202)
-    async def message(ident: str, c: CorpsMessage):
-        return {"etat_execution": moteur.soumettre(ident, c.texte, c.de, c.sauts,  # INV-EXEC-11 : humain sans `de`
-                                                   c.harnais, c.modele, humain=not c.de)}
+    async def message(ident: str, c: CorpsMessage, request: Request):
+        return await envoi_immediat.recevoir(moteur, ident, c, request)  # INV-ENVOI-1 : option `maintenant`
 
     @app.get("/api/harnais")
     async def harnais():

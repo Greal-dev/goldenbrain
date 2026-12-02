@@ -85,10 +85,12 @@ function squelette() {
   r.ta = h('textarea', { rows: 2, 'aria-label': t('detail.message_agent'), placeholder: t('detail.message_placeholder') });
   r.note = h('span', { class: 'note' });
   r.envoyer = h('button', { class: 'btn primaire', type: 'submit' }, t('detail.envoyer'));
+  // INV-ENVOI-1 : pendant un tour seulement ; interrompt la séance et repart aussitôt avec le message (Ctrl+Maj+Entrée).
+  r.maintenant = h('button', { class: 'btn', type: 'button', 'data-id': 'envoyer-maintenant', hidden: true, title: t('detail.envoyer_maintenant_titre'), onclick: () => envoyer(true) }, t('detail.envoyer_maintenant'));
   r.rappel = h('button', { class: 'rappel', type: 'button', onclick: () => { montrerDetails(); r.tete.querySelector('.moteur select')?.focus(); } });
-  const form = h('form', { class: 'composer' }, h('div', { class: 'c-ligne' }, r.ta, h('div', { class: 'c-col' }, r.rappel, r.envoyer)), r.note);
+  const form = h('form', { class: 'composer' }, h('div', { class: 'c-ligne' }, r.ta, h('div', { class: 'c-col' }, r.rappel, r.envoyer, r.maintenant)), r.note);
   form.addEventListener('submit', (e) => { e.preventDefault(); envoyer(); });
-  r.ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); envoyer(); } });
+  r.ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); envoyer(e.shiftKey); } });
   // INV-EXECUTANT-2 : deux panneaux réductibles, côte à côte (empilés sur écran étroit), sans onglet.
   r.notes = creerNotes(() => rafraichir(), erreur);
   r.pConv = panneau('conv', t('detail.conversation'), h('div', { class: 'p-defile' }, r.defile, r.bas), form);
@@ -216,6 +218,7 @@ function dessinerTete() {
   r.note.textContent = (S.etat.occupees || {})[id]?.terminal // INV-NATIF-1
     ? t('detail.terminal')
     : actif(tk) ? t('detail.tour_en_cours_msg') : '';
+  r.maintenant.hidden = tk.etat_execution !== 'en_cours'; // INV-ENVOI-1
   r.rappel.textContent = choixMoteur ? t('detail.moteur_modifie', { moteur: libelleMoteur(tk.harnais, modeleDe(tk)) }) : `⚙ ${libelleMoteur(tk.harnais, modeleDe(tk))}`;
   r.rappel.title = t('detail.moteur_titre');
   majVie();
@@ -263,7 +266,7 @@ function dessiner() {
 function modeMoi() {
   const moi = humain(tache);
   r.pConv.classList.toggle('inactive', moi);
-  r.ta.disabled = moi; r.envoyer.disabled = moi;
+  r.ta.disabled = moi; r.envoyer.disabled = moi; r.maintenant.disabled = moi;
   r.ta.placeholder = moi ? t('detail.inactive') : t('detail.message_placeholder');
 }
 
@@ -367,16 +370,16 @@ async function modifier(b) {
   const res = await agir(() => modifierMessage(id, m.tour, repondre ? '' : m.texte, repondre));
   if (res) { rafraichir(); chargerConv(false); }
 }
-async function envoyer() {
+async function envoyer(maintenant = false) {
   const texte = r.ta.value.trim();
   if (!texte) return;
   if (humain(tache)) return; // INV-EXECUTANT-1 : aucun message à l'agent d'une tâche « Moi »
-  r.envoyer.disabled = true;
-  const corps = { texte, ...(choixMoteur || {}) }; // harnais/modèle changés dans l'en-tête partent avec le message
+  r.envoyer.disabled = true; r.maintenant.disabled = true;
+  const corps = { texte, ...(choixMoteur || {}), ...(maintenant ? { maintenant: true } : {}) }; // INV-ENVOI-1 : sans tour, le serveur fait un envoi ordinaire // harnais/modèle changés dans l'en-tête partent avec le message
   const etaitActif = actif(tache);
   const avant = r.conv.querySelectorAll('.msg.user').length;
   const res = await agir(() => post(`/taches/${enc(id)}/messages`, corps));
-  r.envoyer.disabled = false;
+  r.envoyer.disabled = false; r.maintenant.disabled = false;
   if (!res) return;
   r.ta.value = ''; choixMoteur = null;
   // Écho : si la conversation relue pendant l'envoi porte déjà ce message (début de tour arrivé avant la réponse HTTP), ne pas l'ajouter une seconde fois.
