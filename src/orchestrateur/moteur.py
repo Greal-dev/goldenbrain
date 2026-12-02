@@ -7,7 +7,7 @@ Invariants portés : INV-EXEC-1 (interruption marquée, reprise unique via `repr
 événement), INV-EXEC-4 (journal brut par tour), INV-EXEC-5 révisé (propositions exécutées sur geste humain seulement ; `fait` écrit sur déclaration de l'agent, jamais `cloture` ni
 `abandonne`), INV-MSG-1 (plafond de sauts), INV-MSG-2 (pas d'accusé de retour vers la source), INV-EXEC-6 (aucune mort silencieuse), INV-EXEC-7 (tâche permanente jamais terminée), INV-
 TRANSFO-1 (un mandat n'est traité qu'à la fin d'un tour réussi ; interrompu, il reste en attente), INV-VERROU-1 (mise en file publiée et datée), INV-CONTROLE-1, INV-ECO-1, INV-COMPACT-1
-(seuil posé, tour mesuré), INV-RETOUR-1, INV-RETOUR-3 (point et reprise avant le tour), INV-REGROUPE-2 (message d'une sous-tâche regroupée acheminé vers sa mère), INV-RESEAU-1, INV-EXECUTANT-1, INV-EXECUTANT-2, INV-UNIQUE-1.
+(seuil posé, tour mesuré), INV-RETOUR-1, INV-RETOUR-3 (point et reprise avant le tour), INV-REGROUPE-2 (message d'une sous-tâche regroupée acheminé vers sa mère), INV-RESEAU-1, INV-EXECUTANT-1, INV-EXECUTANT-2, INV-UNIQUE-1, INV-DOCS-1.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from collections import defaultdict, deque
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from . import (rex, apprendre, etiquettes, assistant_absent, attente_muette, etat_main, instrumentation, agents_cc, langues, catalogue, codespace, decisions, depot, echecs, economie, executant, executeurs, fiches, incidents, liens, natif, ordonnancement, pilotage,
+from . import (rex, apprendre, documents, etiquettes, assistant_absent, attente_muette, etat_main, instrumentation, agents_cc, langues, catalogue, codespace, decisions, depot, echecs, economie, executant, executeurs, fiches, incidents, liens, natif, ordonnancement, pilotage,
                quota, regroupement, reprise, reprise_auto, reseau, retour, session_perdue, sessions, simultanes, tache_unique, temps, transformations)
 from .propagation import MixinPropagation
 from .config import RACINE_DEPOT, Config
@@ -311,7 +311,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
                                 self.publier("tour_texte", tache=ident,
                                              texte=fiches.sans_rendu(ev.texte))
                             elif ev.type == "outil":
-                                outils = True
+                                outils = True; documents.observer(self, ident, ev.brut, tour)  # INV-DOCS-1 : point unique de détection
                                 self.publier("tour_outil", tache=ident, texte=ev.texte)
                             elif ev.type == "suivi" and ev.suivi: self.publier("suivi", tache=ident, **ev.suivi)  # INV-TRAVAUX-1
                             elif ev.type == "fin":

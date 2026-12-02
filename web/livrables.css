@@ -21,3 +21,30 @@
 /* Téléphone : l'en-tête ne passe pas à la ligne (INV-DETAIL-1) : un trombone seul, le compte reste dans le titre du bouton. */
 @media (max-width: 600px) { .liv-form { display: flex; flex-wrap: wrap; } .liv-form input { flex: 1 1 100%; } .d-livrables { padding-inline: 8px; } .d-une > button.d-livrables { order: 2; }
   .d-livrables .liv-mot { font-size: 0; } .d-livrables .liv-mot::before { content: '📎'; font-size: 14px; } }
+
+/* Documents liés (INV-DOCS-1) : onglet à côté de « Notes » dans l'en-tête du même panneau ; déroulant de la vue en cascade. */
+.p-titre[role="tablist"] { display: flex; gap: 4px; align-items: center; min-width: 0; overflow: hidden; }
+.p-onglet { display: inline-flex; align-items: center; gap: 5px; min-width: 0; border: 0; border-bottom: 2px solid transparent; background: none; padding: 2px 4px; font: inherit;
+  text-transform: inherit; letter-spacing: inherit; color: var(--texte-2); cursor: pointer; white-space: nowrap; }
+.p-onglet[aria-selected="true"] { color: var(--texte); border-bottom-color: var(--accent); }
+.p-onglet:hover { color: var(--texte); }
+.p-onglet-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* téléphone, langues longues : le libellé s'abrège, le compte reste */
+.p-onglet .p-n { flex: none; }
+.volet-t.replie .p-onglet { border-bottom-color: transparent; }
+.notes-panneau[hidden], .docs-panneau[hidden] { display: none; }
+.docs-panneau { flex: 1; min-height: 0; overflow-y: auto; }
+.docs { padding: 8px 12px; min-height: 100%; box-sizing: border-box; }
+.docs.depot { outline: 2px dashed var(--accent); outline-offset: -4px; }
+.docs-outils { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+.docs-filtre { flex: 1 1 auto; min-width: 0; max-width: 100%; }
+.docs-outils .btn { margin-left: auto; }
+.docs-liste { list-style: none; margin: 0; padding: 0; }
+.doc { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 4px 0; border-bottom: 1px solid var(--bord); }
+.doc-nom { flex: 1 1 auto; min-width: 0; border: 0; background: none; padding: 0; color: var(--accent); font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.doc-nom:hover:not(:disabled) { text-decoration: underline; }
+.doc.introuvable .doc-nom { color: var(--texte-2); cursor: default; }
+.doc-perdu { font-size: 11.5px; color: var(--danger); }
+.doc-meta { flex-basis: 100%; font-size: 11.5px; color: var(--texte-2); order: 2; }
+.casc-documents { position: relative; }
+.docs-der { width: min(520px, calc(100vw - 16px)); }
+.docs-der .docs { padding: 0; }

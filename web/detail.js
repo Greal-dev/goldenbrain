@@ -32,6 +32,7 @@ import { groupesStatut, ecrireStatut, INFO_VERROU } from './statut.js';
 import { curseur, humain } from './executant.js';
 import { deroulant } from './deroulant.js';
 import { panneau, creerNotes } from './notes_tache.js';
+import { creerDocuments, onglets as ongletsNotes } from './documents.js';
 import { t } from './langues.js';
 import { voirResultat } from './resultat.js';
 import { pastilleMain, phraseMain, boutonIA, envoyerIA } from './main.js';
@@ -91,7 +92,9 @@ function squelette() {
   // INV-EXECUTANT-2 : deux panneaux réductibles, côte à côte (empilés sur écran étroit), sans onglet.
   r.notes = creerNotes(() => rafraichir(), erreur);
   r.pConv = panneau('conv', t('detail.conversation'), h('div', { class: 'p-defile' }, r.defile, r.bas), form);
-  r.pNotes = panneau('notes', t('detail.notes'), r.notes.el);
+  r.docs = creerDocuments(); // INV-DOCS-1 : onglet « Documents liés » à côté de l'onglet « Notes », dans le même panneau
+  r.pNotes = panneau('notes', t('detail.notes'), r.notes.el, r.docs.el);
+  ongletsNotes(r.pNotes, r.notes.el, r.docs);
   remplacer(racine, h('div', { class: 'detail' }, r.tete, h('div', { class: 'd-zone' }, r.pConv, r.pNotes)));
 }
 
@@ -253,6 +256,7 @@ function dessiner() {
   r.corps.hidden = !(tache.corps || '').trim();
   r.notes.dessiner(tache);
   r.pNotes.compte((tache.notes || []).length);
+  r.docs.charger(tache.id);
   modeMoi();
 }
 // INV-EXECUTANT-1 : tâche « Moi » → conversation lisible mais inactive (aucun tour d'agent) ; le travail s'écrit dans les Notes.

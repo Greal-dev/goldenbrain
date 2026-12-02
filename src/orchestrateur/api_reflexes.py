@@ -92,7 +92,7 @@ def routes(config) -> APIRouter:
     return r
 
 
-def routes_traces(vault: Vault, publier, tache) -> APIRouter:
+def routes_traces(vault: Vault, publier, tache, noter=None) -> APIRouter:
     r = APIRouter(prefix="/api")
 
     @r.post("/taches/{ident}/traces")
@@ -100,6 +100,8 @@ def routes_traces(vault: Vault, publier, tache) -> APIRouter:
         quand = datetime.now().strftime("%Y-%m-%d %H:%M")
         docs = ", ".join(lien(vault, d) for d in c.documents if d.strip())
         vault.consigner(ident, SECTION, f"- {quand} — {c.texte}" + (f" — {docs}" if docs else ""))
+        if noter:
+            noter(ident, [d for d in c.documents if d.strip()])  # INV-DOCS-1 : registre des documents liés
         publier("arbre")
         return tache(ident)
 

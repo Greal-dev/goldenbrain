@@ -197,6 +197,13 @@ class ConfigNotes:
 
 
 @dataclass
+class ConfigDocuments:  # INV-DOCS-1 : ce qu'est un « document lié » (le bruit de code n'en est pas)
+    extensions: list[str] = field(default_factory=lambda: "pdf docx doc odt xlsx xls ods csv pptx ppt odp md txt rtf png jpg jpeg gif svg webp html htm epub".split())
+    exclure: list[str] = field(default_factory=list)  # motifs fnmatch sur le chemin absolu (`/`), en plus des exclusions fixes
+    temporaires: list[str] | None = None  # None : dossiers temporaires du système (/tmp, /var/tmp, tempfile)
+
+
+@dataclass
 class ConfigAlignement:  # lieux hors vault signalés, jamais modifiés (lot 5)
     externes: list[str] = field(default_factory=lambda: [
         "~/.claude/skills", "~/.claude/projects/*/memory", "~/.claude/CLAUDE.md"])
@@ -364,6 +371,7 @@ class Config:
     validation: ConfigValidation = field(default_factory=ConfigValidation)
     equipe: ConfigEquipe = field(default_factory=ConfigEquipe)
     notes: ConfigNotes = field(default_factory=ConfigNotes)
+    documents: ConfigDocuments = field(default_factory=ConfigDocuments)
     alignement: ConfigAlignement = field(default_factory=ConfigAlignement)
     conseil: ConfigConseil = field(default_factory=ConfigConseil)
     transformations: ConfigTransformations = field(default_factory=ConfigTransformations)
@@ -448,7 +456,7 @@ def charger(chemin: Path | str | None = None) -> Config:
         agents_cc=ConfigAgentsCC(**brut.get("agents_cc", {})),
         validation=ConfigValidation(**brut.get("validation", {})),
         equipe=ConfigEquipe(**brut.get("equipe", {})),
-        notes=ConfigNotes(**brut.get("notes", {})),
+        notes=ConfigNotes(**brut.get("notes", {})), documents=ConfigDocuments(**brut.get("documents", {})),
         alignement=ConfigAlignement(**brut.get("alignement", {})),
         conseil=ConfigConseil(**brut.get("conseil", {})),
         transformations=ConfigTransformations(**brut.get("transformations", {})),

@@ -106,6 +106,7 @@ function surEvenement(e) {
     case 'note': evtNoteArbre(e); evtNoteVue(e); break;
     case 'proposition': chargerProps(); chargerEtat(); break;
     case 'poste': chargerEtat(); planifier(); break;
+    case 'documents': emit('documents', e); break; // INV-DOCS-1 : onglet « Documents liés » relu
     case 'suivi': etatBientot(); break; // INV-TRAVAUX-1 : sous-agent ou avancement
     case 'vigie': chargerEtat(); break; // INV-VIGIE-1 : silence, diagnostic ou exploration
     case 'reseau': chargerEtat(); planifier(); break;

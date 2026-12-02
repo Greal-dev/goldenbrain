@@ -152,6 +152,7 @@ function entete(c, racines) {
   else if (ref.validation.firstChild) { ref.validation.replaceChildren(); import('./validation.js').then((m) => m.majValidationConteneur(ref.validation, null)); }
   // INV-UNIQUE-1 : réglage « Développement » (tâche unique + journal), même chargement différé que la validation
   if (cont?.type === 'conteneur' || ref.developpement.firstChild) import('./developpement.js').then((m) => m.majDeveloppementConteneur(ref.developpement, cont?.type === 'conteneur' ? cont : null));
+  if (cont || ref.documents.firstChild) import('./documents.js').then((m) => m.majDocumentsConteneur(ref.documents, cont)); // INV-DOCS-1 : agrégat du nœud
   ref.total.textContent = tn(S.toutes ? 'cascade.total_toutes' : 'cascade.total_ouvertes', total);
   // INV-DEROULANT-1 : la pastille « Statut » dit le filtre actif et le compte ; les puces de statut se déroulent.
   const actifs = statutsActifs();
@@ -313,7 +314,8 @@ function construire() {
   ref.stDer = deroulant({ bouton: ref.stBtn, panneau: stPanneau, remplir: puces });
   ref.nsurn = h('span', { class: 'casc-nsurn', role: 'status' });
   ref.lot = barreLot();
-  ref.chips = h('div', { class: 'casc-l2' }, h('span', { class: 'casc-st-zone' }, ref.stBtn, stPanneau), ref.nsurn, ref.lot);
+  ref.documents = h('span', { class: 'casc-documents' }); // INV-DOCS-1 : à côté du filtre de statut, visible sans défiler
+  ref.chips = h('div', { class: 'casc-l2' }, h('span', { class: 'casc-st-zone' }, ref.stBtn, stPanneau), ref.documents, ref.nsurn, ref.lot);
   ref.live = h('div', { class: 'casc-live', 'aria-label': t('cascade.seances_label'), hidden: true });
   ref.corps = h('div', { role: 'rowgroup', class: 'casc-corps' });
   ref.vide = h('p', { class: 'vide', 'aria-live': 'polite' });

@@ -366,6 +366,13 @@ exclure = []
 # Age maximal de l index des notes avant un nouveau balayage (secondes).
 ttl_s = 5
 
+[documents]
+# Onglet « Documents liés » : extensions retenues quand un agent cree, modifie ou consulte un fichier.
+# Toujours exclus : dossier de travail (depot) du projet, dossiers caches (.git…), node_modules, temporaires, notes .md du vault.
+extensions = ["pdf", "docx", "doc", "odt", "xlsx", "xls", "ods", "csv", "pptx", "ppt", "odp", "md", "txt", "rtf", "png", "jpg", "jpeg", "gif", "svg", "webp", "html", "htm", "epub"]
+# Motifs supplementaires a exclure (chemin absolu, separateur /), par exemple "*/Telechargements/*".
+exclure = []
+
 [mise_a_jour]
 # Branche de diffusion suivie par mettre-a-jour.cmd et par le bandeau « Une mise a jour est disponible ».
 branche = "main"
