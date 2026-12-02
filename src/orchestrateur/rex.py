@@ -6,7 +6,7 @@ conversation et la fiche, recense irritants et détours, affine les skills perso
 projet, et consigne ce qu'il a modifié dans les « Traces » de la tâche.
 Persistance : `<donnees>/etat/rex.json` (`tache → {date, issue}`), écrit AVANT le tour.
 Frontières : écoute `Vault.apres_statut` ; ne pose aucun statut, ne déclenche ni revue, ni
-propagation, ni autre REX ; lance le harnais par `roles.lancer` (sémaphore et journal du moteur).
+propagation, ni autre REX ; lance le harnais par `tour_role.executer` (sémaphore et journal du moteur).
 Invariants portés : INV-REX-1.
 """
 
@@ -17,18 +17,14 @@ import datetime as dt
 import json
 import logging
 import re
-from contextlib import aclosing
-from dataclasses import asdict
 from pathlib import Path
 
-from . import depot, executant, fiches, langues
+from . import depot, executant, fiches, langues, synchro_config, tour_role
 from .roles import Choix
 from .vault import NonTrouve
 
 log = logging.getLogger(__name__)
 MESSAGES_MIN = 4          # en deçà, la conversation est triviale : aucun REX
-EFFORT = "high"           # ajouté au modèle (`modèle@effort`) pour les harnais qui le comprennent
-HARNAIS_EFFORT = ("claude", "codex")
 ROLE = "rex"
 CONSIGNE = """Tu conduis la passe de REX (retour d'expérience) d'une tâche que l'utilisateur vient de valider.
 Tu relis la conversation et la fiche, puis tu améliores l'outillage qui a servi : skills perso
@@ -152,14 +148,7 @@ class Rex:
 
     def choix(self) -> Choix | None:
         """Famille opus (rôle `rex` réglable) ; l'effort s'ajoute au modèle des harnais qui le comprennent."""
-        c = self.m.roles.choisir(ROLE)
-        if c is None:
-            return None
-
-        def effort(h: str, m: str) -> str:
-            return f"{m}@{EFFORT}" if m and "@" not in m and h in HARNAIS_EFFORT else m
-        return Choix(c.harnais, effort(c.harnais, c.modele),
-                     tuple((h, effort(h, m)) for h, m in c.repli), c.secours)
+        return tour_role.choisir(self.m, ROLE)
 
     def message(self, ident: str) -> str:
         t, f = self.m.vault.tache(ident), self.m.vault.tache(ident).fiche
@@ -198,32 +187,7 @@ class Rex:
             choix = self.choix()
             if choix is None:
                 raise RuntimeError(langues.t("serveur.rex.sans_moteur"))
-            moteur = choix.harnais
-            env = {"ORCH_TACHE": ident, "ORCH_SAUTS": "0", "ORCH_PERSONA": ROLE,
-                   "ORCH_URL": f"http://127.0.0.1:{self.m.config.port}"}
-            courant = {"h": None}
-
-            def sur_harnais(h, nom: str) -> None:
-                nonlocal moteur
-                courant["h"], moteur = h, nom
-            async with self.m._sem:
-                with self.m._journal(f"{ident}@{ROLE}") as journal:
-                    flux = self.m.roles.lancer(ROLE, choix, self.message(ident), consigne=CONSIGNE, env=env,
-                                               sur_harnais=sur_harnais)
-                    try:
-                        async with aclosing(flux), asyncio.timeout(self.m.config.moteur.duree_max_s or None):
-                            async for ev in flux:
-                                journal.write(json.dumps(ev.brut or asdict(ev), ensure_ascii=False) + "\n")
-                                journal.flush()
-                                if ev.type == "fin":
-                                    final = ev.texte
-                                elif ev.type == "erreur":
-                                    erreur = ev.texte or "erreur du harnais"
-                    finally:
-                        if courant["h"]:
-                            await asyncio.shield(courant["h"].arreter())
-        except TimeoutError:
-            erreur = "durée maximale du tour dépassée"
+            final, erreur, moteur = await tour_role.executer(self.m, ident, ROLE, choix, self.message(ident), CONSIGNE)
         except Exception as e:  # noqa: BLE001 — le serveur survit à tout échec de REX
             erreur = f"{type(e).__name__}: {e}"
         finally:
@@ -239,6 +203,7 @@ class Rex:
 
     def _tracer(self, ident: str, r: dict) -> None:
         self._noter(ident, "fait")
+        synchro_config.apres_ecriture(langues.t("serveur.synchro.rex", tache=ident))  # INV-SYNCCFG-1
         ligne = langues.t("serveur.rex.trace", date=dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
                           bilan=r["bilan"] or "—", modifie="; ".join(r["modifie"]) or "—",
                           propose=len(r["propose"]))
@@ -247,3 +212,5 @@ class Rex:
         except (NonTrouve, OSError) as e:
             log.warning("trace du REX non écrite (%s) : %s", ident, e)
         self.m.publier("arbre")
+        if r["modifie"]:
+            tour_role.apres_ecriture(f"rex:{ident}")

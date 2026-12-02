@@ -6,6 +6,7 @@ import { h } from './dom.js';
 import { api, post } from './api.js';
 import { erreur, ouvrir } from './store.js';
 import { formulaire } from './dialogue.js';
+import { mentions } from './md.js';
 
 export const NATURES = ['developpement', 'operation', 'pilotage'];
 export const libelleNature = (g) => (g ? t(`lignes.nature_${g}`) : t('lignes.nature_aucune'));
@@ -42,7 +43,7 @@ export function carteLignes(tk, recharger) {
   };
   const item = (l, i) => h('li', { class: l.fait ? 'fait' : '', 'data-ligne': i },
     h('input', { type: 'checkbox', checked: l.fait ? true : null, 'aria-label': l.texte, onchange: () => geste(`${base}/basculer`, { index: i }) }),
-    h('span', { class: 'ligne-texte' }, l.texte),
+    mentions(h('span', { class: 'ligne-texte' }), l.texte, tk.id),
     h('span', { class: 'ligne-meta' }, `${l.date} · ${l.auteur === 'ia' ? t('lignes.par_ia') : t('lignes.par_moi')}`),
     l.lien ? h('span', { class: 'ligne-lien' }, l.lien) : null,
     h('button', { class: 'btn petit', type: 'button', title: t('lignes.promouvoir_titre'), 'data-promouvoir': i,

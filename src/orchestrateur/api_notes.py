@@ -4,7 +4,8 @@ non liées et graphe du second cerveau.
 Rôle : traduire HTTP en appels à `notes.py` et `index_notes.py`, hors de la boucle d'événements.
 Frontières : aucune logique de chemin ni d'écriture ici ; la garde INV-API-1 reste celle d'`api.py`.
 Invariants portés : INV-NOTE-1 (tout chemin client passe par `notes.chemin_sur`),
-INV-NOTE-2 (409 avec la version courante), INV-NOTE-3 (déplacement tout ou rien),
+INV-NOTE-2 (409 avec la version courante), INV-NOTE-3 (déplacement tout ou rien), INV-ARCHIVISTE-1
+(propositions de rangement, refus d'un agent),
 INV-VERROU-1 (note d'une tâche ou d'un conteneur occupé : 409 sauf `forcer`), INV-GRAPHE-1
 (l'index est assuré avant de servir le graphe : une écriture le périme).
 """
@@ -18,7 +19,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
-from . import langues, notes, notes_chat
+from . import archiviste, langues, notes, notes_chat
 from .config import Config
 from .graphe import PLAFOND, Graphe
 from .index_notes import IndexNotes
@@ -52,6 +53,18 @@ class CorpsNoteIA(BaseModel):
     chemin: str
     action: str
     consigne: str = ""
+
+
+class CorpsArchiviste(BaseModel):
+    chemin: str
+    message: str = ""
+    historique: list[dict] = []  # INV-ARCHIVISTE-1 : la discussion, renvoyée par le client à chaque échange
+
+
+class CorpsRediger(BaseModel):
+    chemin: str
+    frontmatter: dict = {}
+    liens: list[str] = []
 
 
 class CorpsNoteDeplacer(BaseModel):
@@ -218,6 +231,25 @@ def routes(config: Config, vault: Vault, publier, verrou) -> APIRouter:
             raise Conflit(langues.t("serveur.notes_chat.refus_agent"))
         n = await asyncio.to_thread(lire, c.chemin)
         return await notes_chat.proposer(verrou, n["chemin"], n["contenu"], c.action, c.consigne)
+
+    def humain(request: Request) -> None:
+        if request.headers.get("x-orch-tache"):  # INV-ARCHIVISTE-1 : geste de l'utilisateur, jamais d'un agent
+            raise Conflit(langues.t("serveur.archiviste.refus_agent"))
+
+    @r.post("/note/archiviste")
+    async def note_archiviste(c: CorpsArchiviste, request: Request):
+        humain(request)
+        n = await asyncio.to_thread(lire, c.chemin)
+        return await archiviste.discuter(verrou, index, motifs, config.archiviste.regles, n, c.message,
+                                         c.historique)
+
+    @r.post("/note/archiviste/rediger")
+    async def note_archiviste_rediger(c: CorpsRediger, request: Request):
+        # Calcul seul : l'écriture reste le PUT /note de l'utilisateur (INV-NOTE-2, annulable).
+        humain(request)
+        n = await asyncio.to_thread(lire, c.chemin)
+        return {"chemin": n["chemin"], "mtime_ns": n["mtime_ns"],
+                "contenu": archiviste.rediger(n, index, motifs, c.frontmatter, c.liens)}
 
     @r.get("/recherche")
     async def recherche(q: str = "", limite: int = 30, dossier: str = ""):

@@ -6,6 +6,7 @@ import { S, emit, erreur, titreTache } from './store.js';
 import { post } from './api.js';
 import { t } from './langues.js';
 import { garnir } from './garnir.js';
+import { mentions } from './md.js';
 
 const LONG = 140;
 const gras = (x) => h('b', null, x);
@@ -40,6 +41,7 @@ export function description(p, court = false) { // court : la phrase seule, le d
     case 'etiquette': return garnir(t('propositions.etiquette'), { tache, valeur: gras(p.valeur) });
     case 'renommer': return garnir(t('propositions.renommer'), { tache, valeur: gras(p.valeur) });
     case 'tache': return garnir(t('propositions.tache'), { valeur: gras(p.valeur), tache });
+    case 'skill': return garnir(t('propositions.skill', { n: p.taches?.length || 0 }), { valeur: gras(p.valeur) }); // INV-SKILLAUTO-1
     case 'perimetre': {
       const v = String(p.valeur ?? '');
       if (v.length <= LONG) return garnir(t('propositions.perimetre', { texte: v }), { tache });
@@ -59,6 +61,13 @@ async function trancher(p, action) {
   } catch (e) { erreur(e.message); emit('recharger'); } // 409 : la proposition reste en attente, le message explique pourquoi
 }
 export const enAttente = () => S.props.filter((p) => p.etat === 'en_attente');
+// INV-SKILLAUTO-1 : aperçu du SKILL.md proposé et des tâches où la répétition a été vue, avant tout geste.
+const apercuSkill = (p, agir) => h('div', { class: 'prop-skill' },
+  h('p', null, t('propositions.skill_sources')), h('ul', null, ...(p.titres || p.taches || []).map((x) => h('li', null, x))),
+  h('pre', { class: 'prop-skill-md' }, p.contenu || ''),
+  h('p', { class: 'prop-skill-btns' },
+    h('button', { type: 'button', class: 'btn primaire petit', 'data-creer-skill': '', onclick: () => agir(p, 'accepter') }, t('propositions.creer_skill')), ' ',
+    h('button', { type: 'button', class: 'btn petit', onclick: () => agir(p, 'refuser') }, t('propositions.refuser'))));
 const long = (p) => (p.type === 'perimetre' && String(p.valeur ?? '').length > LONG ? h('p', null, p.valeur)
   : p.type === 'rattacher' && p.taches?.length > 1 ? h('ul', null, ...(p.titres || p.taches).map((x) => h('li', null, x))) : null);
 // Bouton d'icône posé dans un <summary> : le clic agit sans replier ni déplier.
@@ -70,15 +79,15 @@ const sansRepli = (f) => (e) => { e.preventDefault(); e.stopPropagation(); f(); 
 export function ligneProposition(p, agir = trancher, classe = 'prop', extra = null) {
   const de = p.de || t('propositions.agent');
   const survol = [p.motif, t('propositions.par_agent', { de }) + (p.cree ? t('propositions.il_y_a', { duree: depuis(p.cree) }) : '')].filter(Boolean).join('\n');
-  const plus = long(p);
+  const plus = p.type === 'skill' ? apercuSkill(p, agir) : long(p);
   return h('li', { class: classe, 'data-n': p.n, title: p.motif || null },
     h('details', { class: 'prop-d' },
       h('summary', { title: survol },
         h('span', { class: 'prop-txt' }, description(p, true)),
         h('span', { class: 'prop-btns' },
-          icone('accepter', t('propositions.accepter'), '✓', () => agir(p, 'accepter')),
+          icone('accepter', t(p.type === 'skill' ? 'propositions.creer_skill' : 'propositions.accepter'), '✓', () => agir(p, 'accepter')),
           icone('refuser', t('propositions.refuser'), '✕', () => agir(p, 'refuser')))),
-      p.motif ? h('p', { class: 'prop-motif' }, p.motif) : null, plus,
+      p.motif ? mentions(h('p', { class: 'prop-motif' }), p.motif, p.tache) : null, plus,
       h('p', { class: 'prop-meta' }, survol.split('\n').pop())),
     extra);
 }

@@ -1,6 +1,6 @@
 """Moteurs par rôle : quel harnais et quel modèle pour un tour assistant ou temporaire.
 
-Rôle : résoudre `[moteurs_par_role]` (conseil, persona, jardinage, mandat, fiche, tri, notes ; `tache` reste le
+Rôle : résoudre `[moteurs_par_role]` (conseil, persona, jardinage, mandat, fiche, tri, notes, archiviste ; `tache` reste le
 travail principal, inchangé), lancer un tour avec repli journalisé, compter les tours par harnais et par rôle.
 Frontières : n'écrit ni dans le vault ni dans le journal d'un tour (les appelants journalisent les
 événements, y compris l'événement `repli`) ; ne connaît aucun format de harnais.
@@ -29,7 +29,7 @@ QUOTA = echecs.QUOTA  # INV-QUOTA-1 : une seule reconnaissance du quota (« usag
 PANNE_S = 600  # un harnais en erreur de quota est évité d'emblée pendant ce délai
 ASSISTANTS = tuple(r for r in ROLES if r != "tache")
 # Rôle sans section dans `config.toml` : réglage par défaut (INV-EXECUTANT-3 : outil de rédaction économique).
-DEFAUTS = {"notes": ConfigRole(famille="rapide"), "rex": ConfigRole(famille="opus")}
+DEFAUTS = {"notes": ConfigRole(famille="rapide"), "archiviste": ConfigRole(famille="sonnet"), "rex": ConfigRole(famille="opus"), "skill": ConfigRole(famille="opus")}
 
 
 @dataclass

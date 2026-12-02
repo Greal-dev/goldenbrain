@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from conftest import ecrire, scenario_ok
+from conftest import ecrire, scenario_ok, tache_md
 from orchestrateur import controle
 from orchestrateur.moteur import Moteur
 
@@ -141,3 +141,76 @@ def test_argv_sans_shell_et_interprete_du_serveur():
     import sys
     a = controle.argv('{python} "scripts/check.py" --vite')
     assert a[0] == sys.executable and a[1:] == ["scripts/check.py", "--vite"]
+
+
+def _contextes(racine, parent: str, fils: str):
+    """Projet Alpha (parent) et sous-conteneur Sous (fils) portant une tâche `fille`."""
+    pre = "---\ntype: contexte\ncasquette: C1\n"
+    ecrire(racine, "Projets/C1-Alpha/contexte.md", f"{pre}nom: Alpha\n{parent}---\n")
+    ecrire(racine, "Projets/C1-Alpha/Sous/contexte.md", f"{pre}nom: Sous\nparent: C1 > C1-Alpha\n{fils}---\n")
+    ecrire(racine, "Projets/C1-Alpha/Sous/taches/fille.md", tache_md(titre="Fille"))
+
+
+@pytest.fixture
+def vault_imbrique(vault):
+    vault.cfg.taches.append("Projets/*/*/taches/*.md")
+    return vault
+
+
+def test_duree_heritee_du_conteneur_parent(racine, vault_imbrique):
+    _contextes(racine, "controle_duree_s: 5400\n", "")
+    assert controle.duree(vault_imbrique, "fille", 1800) == 5400
+
+
+def test_duree_du_conteneur_le_plus_proche_prioritaire(racine, vault_imbrique):
+    _contextes(racine, "controle_duree_s: 5400\n", "controle_duree_s: 3000\n")
+    assert controle.duree(vault_imbrique, "fille", 1800) == 3000
+
+
+def test_duree_illisible_repli_sur_le_reglage_global(racine, vault_imbrique, caplog):
+    _contextes(racine, "controle_duree_s: 5400\n", "controle_duree_s: bientot\n")
+    assert controle.duree(vault_imbrique, "fille", 1800) == 1800
+    assert "illisible" in caplog.text
+
+
+def test_duree_absente_reglage_global(racine, vault_imbrique):
+    _contextes(racine, "", "")
+    assert controle.duree(vault_imbrique, "fille", 1234) == 1234
+
+
+def test_duree_bornee_entre_60_s_et_4_h(racine, vault_imbrique):
+    _contextes(racine, "controle_duree_s: 5\n", "")
+    assert controle.duree(vault_imbrique, "fille", 1800) == 60
+    _contextes(racine, "controle_duree_s: 999999\n", "")
+    assert controle.duree(vault_imbrique, "fille", 1800) == 4 * 3600
+
+
+def test_delai_depasse_dit_duree_derniere_ligne_et_remede(racine, config, vault, faux, depot_git):
+    (depot_git / "lent.py").write_text(
+        "import time\nprint('etape 7 sur 9', flush=True)\ntime.sleep(30)\n", encoding="utf-8")
+    declarer(racine, depot_git, '"{python} lent.py"')
+    config.moteur.controle_duree_s = 2
+    m = tour(config, vault, faux)
+    cause = m.controle_vue("mere")["verdict"]["cause"]
+    assert "(2 s)" in cause and "etape 7 sur 9" in cause and "controle_duree_s:" in cause
+
+
+def test_attente_de_poste_non_comptee_dans_la_duree(racine, config, vault, faux, depot_git):
+    (depot_git / "court.py").write_text("import time\ntime.sleep(1.5)\n", encoding="utf-8")
+    declarer(racine, depot_git, '"{python} court.py"')
+    config.moteur.controle_duree_s = 3
+    faux.scenario = scenario_ok(rendu=rendu())
+
+    async def scenario():
+        m = Moteur(config, vault, {"faux": faux})
+        m.INTERVALLE_CONTROLE_S = 0.05
+        m.poste.demander("autre", "épreuve")  # le poste est tenu : le contrôle attend son tour
+        m.soumettre("mere", "go")
+        await asyncio.sleep(3.5)  # plus que la durée maximale : si l'attente comptait, il serait tué
+        m.poste.rendre("autre")
+        while any(not b.done() for b in m.boucles.values()):
+            await asyncio.gather(*m.boucles.values(), return_exceptions=True)
+        return m
+
+    m = asyncio.run(scenario())
+    assert m.controle_vue("mere")["verdict"]["verdict"] == "reussi"

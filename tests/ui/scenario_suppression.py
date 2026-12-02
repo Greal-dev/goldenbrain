@@ -41,7 +41,7 @@ def test_supprimer_projet_annexe_rangee(page, serveur):
     univers.ecrire(serveur.vault, "Projets/C1-SupprProj/pieces/contrat.md", "# Contrat\n")
     _ECRITS.append(serveur.vault / "Archives" / "supprimes")
     charger(page)
-    ligne(page, "SupprProj").locator(".titre").click()
+    ligne(page, "SupprProj").locator(".titre").click(position={"x": 4, "y": 4})
     page.click("[data-id=supprimer-projet]")
     dlg = page.locator(DLG)
     dlg.wait_for(timeout=10000)

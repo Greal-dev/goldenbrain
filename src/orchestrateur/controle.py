@@ -3,7 +3,7 @@
 Rôle : un projet déclare `controle: <commande>` dans son `contexte.md` (le conteneur le plus proche
 l'emporte, comme `depot:`). Quand l'agent déclare `terminee`, le moteur lance cette commande une
 fois, dans le dossier de travail de la tâche (ou le sous-dossier `controle_dossier:` de la fiche,
-borné à ce dossier), sous réservation du poste ; il conserve verdict, date, référence de l'état
+borné à ce dossier), sous réservation du poste (durée : `controle_duree_s:`, même héritage) ; il conserve verdict, date, référence de l'état
 vérifié et journal (`<donnees>/etat/controles.json`, reflet `controle:` dans le frontmatter).
 Frontières : aucune boucle de réparation (l'échec rend la main, il ne relance pas l'agent) ; aucune
 commande lue ailleurs que dans la clé `controle:` d'un contexte ; jamais de shell ; le succès ne pose
@@ -32,6 +32,7 @@ from .propositions import lire_liste, maintenant
 from .vault import NonTrouve
 
 log = logging.getLogger(__name__)
+DUREE_MIN_S, DUREE_MAX_S = 60, 4 * 3600  # INV-CONTROLE-1 : bornes de `controle_duree_s:`
 NATURES_SANS_FIN = ("permanente", "recurrente", "pilotage", "routine")  # INV-EXEC-7 : jamais de fin, donc pas de contrôle
 
 
@@ -41,6 +42,34 @@ def declare(vault, ident: str) -> tuple[str, str] | None:
         if (cmd := str(fm.get("controle") or "").strip()):
             return cmd, c
     return None
+
+
+def duree(vault, ident: str, defaut: int) -> int:
+    """INV-CONTROLE-1 : durée maximale en secondes. `controle_duree_s:` du conteneur le plus proche qui
+    la porte (bornée à 60 s..4 h) ; illisible : avertissement et réglage général `defaut`."""
+    for c, fm in depot.contextes(vault, ident):
+        if (v := fm.get("controle_duree_s")) is None or v == "":
+            continue
+        try:
+            if isinstance(v, bool):
+                raise ValueError(v)
+            return max(DUREE_MIN_S, min(DUREE_MAX_S, int(v)))
+        except (TypeError, ValueError):
+            log.warning("controle_duree_s illisible dans %s (%r) : réglage général", c, v)
+            return defaut
+    return defaut
+
+
+def _derniere_ligne(journal: Path) -> str:
+    """Dernière ligne non vide du journal (fin du fichier seulement) ; vide si rien."""
+    try:
+        with open(journal, "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 4096))
+            lignes = f.read().decode("utf-8", errors="replace").splitlines()
+    except OSError:
+        return ""
+    return next((x.strip()[:300] for x in reversed(lignes) if x.strip()), "")
 
 
 def argv(commande: str) -> list[str]:
@@ -105,7 +134,8 @@ async def executer(commande: str, dossier: Path, journal: Path, delai_s: int) ->
             code = await asyncio.wait_for(p.proc.wait(), delai_s or None)
         except TimeoutError:
             await p.arreter()
-            return False, langues.t("serveur.controle.duree_max", delai=delai_s)
+            return False, langues.t("serveur.controle.duree_max", delai=delai_s,
+                                    derniere=_derniere_ligne(journal) or langues.t("serveur.controle.aucun"))
         except OSError as e:
             return False, langues.t("serveur.controle.non_lancee", erreur=e)
         finally:
@@ -216,7 +246,9 @@ class MixinControle(MixinPoste):
             jdir = self.config.donnees / "journal" / now.strftime("%Y-%m-%d")
             jdir.mkdir(parents=True, exist_ok=True)
             journal = jdir / f"{ident}-controle-{now.strftime('%H%M%S')}.log"
-            ok, cause = await executer(commande, dossier, journal, self.config.moteur.controle_duree_s)
+            # INV-CONTROLE-1 : le chronomètre court dans `executer`, donc après l'obtention du poste.
+            ok, cause = await executer(commande, dossier, journal,
+                                       duree(self.vault, ident, self.config.moteur.controle_duree_s))
             # Référence prise après : un artefact du contrôle lui-même ne rend pas le verdict périmé.
             ref = await asyncio.to_thread(reference, dossier)
         finally:

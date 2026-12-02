@@ -17,7 +17,7 @@ from pathlib import Path
 from .config_compactage import ConfigCompactage  # noqa: F401  (réexport)
 from .config_distant import ConfigDistant, ConfigExecuteurs  # noqa: F401  (réexport)
 from .apprendre import ConfigApprendre
-from .config_lecteur import ConfigLecteur; from .config_rangement import ConfigRangement; from .config_messagerie import ConfigMessagerie  # noqa: E702
+from .config_lecteur import ConfigLecteur; from .config_rangement import ConfigRangement; from .config_messagerie import ConfigMessagerie; from .config_synchro import ConfigSynchro  # noqa: E702
 from .consigne_tri import TRI
 from .config_economie import FAMILLES_MODELE, POSITIONS, ConfigEconomie  # noqa: F401  (réexport)
 from .etoile import ConfigEtoile
@@ -177,6 +177,7 @@ class ConfigValidation:
     revue_harnais: str = ""  # INV-VALID-2 : revue IA de la validation automatique ; vide = autre harnais
     revue_modele: str = ""   # vide = autre modèle
     rex: bool = True         # INV-REX-1 : passe de REX à chaque tâche validée (dérogation : `rex: non` en tâche)
+    lecons: bool = True      # INV-LECON-1 : leçon à chaud sur une correction humaine (dérogation : `lecons: non`)
 
     def __post_init__(self):
         if self.mode not in ("humain", "persona"):
@@ -194,6 +195,11 @@ class ConfigNotes:
     # Motifs (fnmatch, chemins relatifs `/`) exclus en plus de .git, .obsidian, .claude, .trash.
     exclure: list[str] = field(default_factory=list)
     ttl_s: float = 5  # âge maximal de l'index des notes avant un balayage incrémental (secondes)
+
+
+@dataclass
+class ConfigArchiviste:
+    regles: list[str] = field(default_factory=list)  # INV-ARCHIVISTE-1 : documents de règles, relatifs au vault
 
 
 @dataclass
@@ -268,7 +274,7 @@ class ConfigTelegram:
     transcription_fichier: str = ""  # vide = <donnees>/etat/transcription.cle (DPAPI)
 
 
-ROLES = ("tache", "conseil", "persona", "jardinage", "mandat", "fiche", "tri", "notes", "rex")
+ROLES = ("tache", "conseil", "persona", "jardinage", "mandat", "fiche", "tri", "notes", "rex", "skill", "archiviste")
 # Ordre des moteurs par famille de modèle : Antigravity d'abord, Claude Code ensuite.
 CREDITS_DEFAUT = {f: ["agy", "claude"] for f in FAMILLES_MODELE}
 
@@ -371,6 +377,7 @@ class Config:
     validation: ConfigValidation = field(default_factory=ConfigValidation)
     equipe: ConfigEquipe = field(default_factory=ConfigEquipe)
     notes: ConfigNotes = field(default_factory=ConfigNotes)
+    archiviste: ConfigArchiviste = field(default_factory=ConfigArchiviste)
     documents: ConfigDocuments = field(default_factory=ConfigDocuments)
     alignement: ConfigAlignement = field(default_factory=ConfigAlignement)
     conseil: ConfigConseil = field(default_factory=ConfigConseil)
@@ -389,6 +396,7 @@ class Config:
     rangement: ConfigRangement = field(default_factory=ConfigRangement)
     lecteur: ConfigLecteur = field(default_factory=ConfigLecteur)
     prudence: ConfigPrudence = field(default_factory=ConfigPrudence)  # INV-PRUDENCE-1
+    synchro_config: ConfigSynchro = field(default_factory=ConfigSynchro)  # INV-SYNCCFG-1
     moteurs_par_role: dict[str, ConfigRole] = field(default_factory=dict)
     telegram: ConfigTelegram = field(default_factory=ConfigTelegram); messagerie: ConfigMessagerie = field(default_factory=ConfigMessagerie)  # noqa: E702
     credits: dict[str, list[str]] = field(default_factory=lambda: {k: list(v) for k, v in CREDITS_DEFAUT.items()})
@@ -456,7 +464,8 @@ def charger(chemin: Path | str | None = None) -> Config:
         agents_cc=ConfigAgentsCC(**brut.get("agents_cc", {})),
         validation=ConfigValidation(**brut.get("validation", {})),
         equipe=ConfigEquipe(**brut.get("equipe", {})),
-        notes=ConfigNotes(**brut.get("notes", {})), documents=ConfigDocuments(**brut.get("documents", {})),
+        notes=ConfigNotes(**brut.get("notes", {})), archiviste=ConfigArchiviste(**brut.get("archiviste", {})),
+        documents=ConfigDocuments(**brut.get("documents", {})),
         alignement=ConfigAlignement(**brut.get("alignement", {})),
         conseil=ConfigConseil(**brut.get("conseil", {})),
         transformations=ConfigTransformations(**brut.get("transformations", {})),
@@ -473,7 +482,7 @@ def charger(chemin: Path | str | None = None) -> Config:
         apprendre=ConfigApprendre(**brut.get("apprendre", {})),
         rangement=ConfigRangement(**brut.get("rangement", {})),
         lecteur=ConfigLecteur(**brut.get("lecteur", {})),
-        prudence=ConfigPrudence(**brut.get("prudence", {})),
+        prudence=ConfigPrudence(**brut.get("prudence", {})), synchro_config=ConfigSynchro(**brut.get("synchro_config", {})),
         moteurs_par_role=_roles(brut.get("moteurs_par_role", {})),
         credits=_credits(brut.get("credits", {})),
         telegram=ConfigTelegram(**brut.get("telegram", {})), messagerie=ConfigMessagerie(**brut.get("messagerie", {})),

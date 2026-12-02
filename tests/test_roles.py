@@ -52,7 +52,7 @@ def test_exemple_rapide_sur_gemini_jugement_sur_sonnet_par_agy_travail_sur_claud
     c = cfg_mod.charger(cfg_mod.RACINE_DEPOT / "config.exemple.toml")
     assert {r: x.famille for r, x in c.moteurs_par_role.items()} == {
         "conseil": "rapide", "jardinage": "rapide", "fiche": "rapide", "persona": "sonnet", "mandat": "sonnet", "tri": "rapide",
-        "notes": "rapide"}
+        "notes": "rapide", "archiviste": "sonnet"}
     assert c.credits == {"rapide": ["agy", "claude"], "sonnet": ["agy", "claude"], "opus": ["agy", "claude"]}
     r = roles.Roles(c, {})
     assert r.choisir("conseil") == roles.Choix("agy", "gemini-3.8-flash-medium", (("claude", "haiku"),))

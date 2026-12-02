@@ -140,8 +140,8 @@ def creer_app(config: Config, moteur: Moteur | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def cycle(_: FastAPI):
-        # INV-JARD-1, INV-AGENTSCC-1, INV-ROUTINE-3, INV-CHAINE-4 : planificateurs de fond, arrêtés avec le serveur.
-        fond = [asyncio.create_task(b()) for b in (jardinier.boucle, moteur.agents_cc.boucle, moteur.routines.boucle, moteur.chaines.boucle)]
+        # INV-JARD-1, INV-AGENTSCC-1, INV-ROUTINE-3, INV-CHAINE-4, INV-LECON-1, INV-SKILLAUTO-1, INV-SYNCCFG-1 : planificateurs de fond, arrêtés avec le serveur.
+        fond = [asyncio.create_task(b()) for b in (jardinier.boucle, moteur.agents_cc.boucle, moteur.routines.boucle, moteur.chaines.boucle, moteur.lecons.boucle, moteur.repetitions.boucle, api_consignes.boucle_synchro)]
         moteur.vigie.demarrer()
         # INV-EXEC-1 : tours coupés par l'arrêt, repris une fois ; INV-EXEC-10 : un tour repris d'office
         # n'est pas aussi relancé par un réveil sur quota (jamais les deux).

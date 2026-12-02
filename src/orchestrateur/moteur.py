@@ -225,7 +225,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
             contexte=str(self.vault.racine / t.conteneur / self.config.vault.contexte),
             soeurs=", ".join(soeurs) or "aucune", equipe=(self.revues.equipe.consigne() if self.config.interface.actif("equipe")
                     else "aucun persona actif."),
-            orch=f'"{Path(sys.executable).as_posix()}" "{(RACINE_DEPOT / "orch.py").as_posix()}"')) + "\n" + langues.consigne_langue() + self.reprise_auto.consigne(ident) + apprendre.consigne(self.config, t.fm) + etiquettes.texte_tour(etiquettes.vue(self.vault, self.etiquettes, ident))  # INV-APPRENDRE-1, INV-ETIQUETTE-3
+            orch=f'"{Path(sys.executable).as_posix()}" "{(RACINE_DEPOT / "orch.py").as_posix()}"')) + "\n" + langues.consigne_langue() + self.reprise_auto.consigne(ident) + apprendre.consigne(self.config, t.fm) + etiquettes.texte_tour(etiquettes.vue(self.vault, self.etiquettes, ident)) + documents.consigne(self, ident)  # INV-APPRENDRE-1, INV-ETIQUETTE-3, INV-DOCS-1
 
     def _journal(self, ident: str):
         # INV-EXEC-4 : un journal brut par tour.

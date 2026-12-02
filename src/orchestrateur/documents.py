@@ -1,4 +1,4 @@
-"""Documents liés : par tâche, les documents qu'elle a créés, modifiés, consultés après une recherche, ou qu'on y a liés.
+"""Documents liés : par tâche, les documents qu'elle a créés, modifiés, consultés, ou qu'on y a liés.
 
 Rôle : tenir un registre par tâche (hors du vault), l'alimenter au point unique où le moteur reçoit les événements
 d'outils d'un tour (`observer`), par les traces déclarées (`tracer`, et les lignes `## Traces` relues) et par le geste
@@ -20,21 +20,23 @@ import json
 import logging
 import os
 import tempfile
+import time
 import webbrowser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from . import arbre, depot, fiches, langues, livrables, resultat
+from . import arbre, depot, documents_notes, fiches, langues, livrables, resultat, sessions
 from .vault import Conflit, ErreurOrch, Invalide, NonTrouve
 
 log = logging.getLogger(__name__)
 
-RANG = {"consulte": 0, "modifie": 1, "cree": 2, "manuel": 3}  # une nature ne descend jamais (le geste humain prime)
-RECHERCHE = {"Grep", "Glob", "LS"}
+RANG = {"consulte": 0, "cite": 1, "modifie": 2, "cree": 3, "manuel": 4}  # une nature ne descend jamais (le geste humain prime)
+MENTION_MAX = 15  # documents cités au début d'un tour ; le reste par `orch documents`
+BUDGET_RATTRAPAGE_S, OCTETS_RATTRAPAGE = 2.0, 20_000_000  # INV-DOCS-1 : relecture unique, bornée en temps et en taille
 LECTURE = {"Read": "file_path", "NotebookRead": "notebook_path"}
 ECRITURE = {"Write": "file_path", "Edit": "file_path", "MultiEdit": "file_path", "NotebookEdit": "notebook_path"}
 FIXES = {"node_modules", "__pycache__", "venv"}  # en plus de tout dossier caché (.git, .claude, .venv…)
-_etat: dict[str, dict] = {}  # par tâche : {"tour", "recherche", "depot", "dernier"} — remis à zéro à chaque tour
+_etat: dict[str, dict] = {}  # par tâche : {"tour", "depot", "dernier"} — remis à zéro à chaque tour
 
 
 def maintenant() -> str:
@@ -64,8 +66,9 @@ def _temporaires(conf) -> list[str]:
     return conf.temporaires if conf.temporaires is not None else ["/tmp", "/var/tmp", tempfile.gettempdir()]
 
 
-def est_document(config, chemin: str, racine_vault, dossier_depot: str | None = None) -> bool:
-    """INV-DOCS-1 : extension de contenu, hors dépôt de code, dossier caché, node_modules, temporaire et notes du vault.
+def est_document(config, chemin: str, racine_vault, dossier_depot: str | None = None, ecrit: bool = False) -> bool:
+    """INV-DOCS-1 : extension de contenu, hors dépôt de code, dossier caché, node_modules, temporaire, fichier de pilotage
+    (`documents_notes.ecarte` ; `ecrit` : la tâche a écrit le fichier, `contexte.md` compte alors).
     Ne touche pas au disque (aucune lecture : appelée à chaque événement d'outil)."""
     conf = config.documents
     p = os.path.normpath(chemin)
@@ -74,8 +77,10 @@ def est_document(config, chemin: str, racine_vault, dossier_depot: str | None = 
     parts = Path(p).parts[1:-1]
     if any(x.startswith(".") or x in FIXES for x in parts) or Path(p).name.startswith("."):
         return False
+    if documents_notes.ecarte(config, p, racine_vault, ecrit):
+        return False  # INV-DOCS-1 : pilotage et configuration ne sont pas des artefacts
     if _sous(p, str(racine_vault)):
-        return not p.lower().endswith(".md")  # une note du vault vit dans l'onglet Notes (tâches comprises)
+        return True
     if dossier_depot and _sous(p, dossier_depot):
         return False
     if any(_sous(p, t) for t in _temporaires(conf)):
@@ -156,11 +161,14 @@ def _noter(rec: dict, chemin: str, nature: str, date: str, auto: bool) -> bool:
     return True
 
 
-def noter(moteur, ident: str, chemins: list[tuple[str, str]], auto: bool = True) -> bool:
-    """Ajoute ou élève (jamais n'abaisse) des entrées `(chemin, nature)` ; écrit et publie seulement si quelque chose change."""
+def noter(moteur, ident: str, chemins: list[tuple[str, str]], auto: bool = True, detecte: bool = False) -> bool:
+    """Ajoute ou élève (jamais n'abaisse) des entrées `(chemin, nature)` ; écrit et publie seulement si quelque chose change.
+    `detecte` : la détection a rempli le registre, la tâche n'a donc plus rien à rattraper (INV-DOCS-1)."""
     rec = lire(moteur.config, ident)
     quand = maintenant()
-    change = False
+    change = detecte and not rec.get("detecte")
+    if detecte:
+        rec["detecte"] = True
     for chemin, nature in chemins:
         change = _noter(rec, chemin, nature, quand, auto) or change
     if change:
@@ -182,17 +190,15 @@ def _absolu(chemin, base: str | None) -> str | None:
     return os.path.normpath(p)
 
 
-def _gestes(brut: dict, etat: dict) -> list[tuple[str, str]]:
-    """(chemin brut, nature) d'un événement Claude (`tool_use`) ou Codex (`file_change`) ; pose `recherche`."""
+def _gestes(brut: dict) -> list[tuple[str, str]]:
+    """(chemin brut, nature) d'un événement Claude (`tool_use`) ou Codex (`file_change`)."""
     sortie = []
     if brut.get("type") == "assistant":
         for b in (brut.get("message") or {}).get("content") or []:
             if not isinstance(b, dict) or b.get("type") != "tool_use":
                 continue
             nom, entree = b.get("name"), b.get("input") if isinstance(b.get("input"), dict) else {}
-            if nom in RECHERCHE:
-                etat["recherche"] = True
-            elif nom in LECTURE and etat["recherche"]:
+            if nom in LECTURE:
                 sortie.append((entree.get(LECTURE[nom]), "consulte"))
             elif nom in ECRITURE:
                 sortie.append((entree.get(ECRITURE[nom]), "ecrit" if nom == "Write" else "modifie"))
@@ -211,20 +217,74 @@ def observer(moteur, ident: str, brut, tour) -> None:
             return
         etat = _etat.get(ident)
         if etat is None or etat["tour"] is not tour:
-            etat = _etat[ident] = {"tour": tour, "recherche": False, "depot": _depot(moteur.vault, ident), "dernier": None}
+            etat = _etat[ident] = {"tour": tour, "depot": _depot(moteur.vault, ident), "dernier": None}
         if etat["dernier"] is brut:
             return  # un message Claude porte plusieurs blocs : un événement par bloc, un seul examen
         etat["dernier"] = brut
         retenus = []
-        for brut_chemin, nature in _gestes(brut, etat):
+        for brut_chemin, nature in _gestes(brut):
             p = _absolu(brut_chemin, etat["depot"])
-            if p and est_document(moteur.config, p, moteur.vault.racine, etat["depot"]):
+            if p and est_document(moteur.config, p, moteur.vault.racine, etat["depot"], nature != "consulte"):
                 # Write : l'événement précède l'écriture, donc un fichier encore absent est une création.
                 retenus.append((p, nature if nature != "ecrit" else ("modifie" if os.path.exists(p) else "cree")))
         if retenus:
-            noter(moteur, ident, retenus)
+            noter(moteur, ident, retenus, detecte=True)
     except Exception:  # noqa: BLE001 — la détection ne fait jamais échouer un tour
         log.exception("documents liés : événement ignoré (%s)", ident)
+
+
+def _relire(moteur, ident: str, fin: float) -> list[tuple[str, str]] | None:
+    """Gestes d'outils de la conversation archivée (journaux du fil) ; None si rien à relire. Bornée en octets et en temps."""
+    fichiers = sessions._journaux(moteur.config.donnees, ident)
+    if not fichiers:
+        return None
+    base, retenus, lus = _depot(moteur.vault, ident), [], 0
+    for f in fichiers:
+        precedente = None
+        for ligne in f.read_text("utf-8", errors="replace").splitlines():
+            lus += len(ligne)
+            if lus > OCTETS_RATTRAPAGE or time.monotonic() > fin:
+                return retenus
+            if ligne == precedente or '"tool_use"' not in ligne and '"file_change"' not in ligne:
+                continue
+            precedente = ligne
+            try:
+                brut = json.loads(ligne)
+            except ValueError:
+                continue
+            for chemin, nature in _gestes(brut) if isinstance(brut, dict) else []:
+                p = _absolu(chemin, base)
+                if p and est_document(moteur.config, p, moteur.vault.racine, base, nature != "consulte"):
+                    retenus.append((p, "cree" if nature == "ecrit" else nature))  # un Write rejoué ne dit pas s'il créait
+    return retenus
+
+
+def rattraper(moteur, ident: str, rec: dict, fin: float) -> None:
+    """INV-DOCS-1 : une tâche dont la détection n'a jamais rien noté relit UNE fois sa conversation archivée ; `rattrape`
+    évite de recommencer. Échec ou absence de journal : silence, registre inchangé."""
+    if rec.get("rattrape") or rec.get("detecte") or time.monotonic() > fin:
+        return
+    try:
+        gestes = _relire(moteur, ident, fin)
+        if gestes is None:
+            return
+        quand = maintenant()
+        for chemin, nature in gestes:
+            _noter(rec, chemin, nature, quand, True)
+        rec["rattrape"] = True
+        _ecrire(moteur, rec)
+    except Exception:  # noqa: BLE001 — le rattrapage ne fait jamais échouer un relevé
+        log.exception("documents liés : rattrapage ignoré (%s)", ident)
+
+
+def consigne(moteur, ident: str) -> str:
+    """INV-DOCS-1 : mention de début de tour (consigne du tour, jamais un message du fil) des documents
+    liés à la tâche, chemins seuls, 15 au plus ; vide quand il n'y en a pas. Une erreur ne touche jamais le tour."""
+    try:
+        chemins = [x["chemin"] for x in releve(moteur, ident)["documents"] if x["existe"] is not False]
+    except Exception:  # noqa: BLE001
+        return ""
+    return "\n" + langues.t("serveur.documents.consigne", n=len(chemins), id=ident, chemins=", ".join(chemins[:MENTION_MAX])) if chemins else ""
 
 
 def tracer(moteur, ident: str, chemins: list[str]) -> None:
@@ -333,11 +393,14 @@ def releve(moteur, de: str, distant: bool = False, de_tache: bool = False) -> di
     vault = moteur.vault
     portee = [_tache(vault, de)] if de_tache and _tache(vault, de) else _portee(vault, de)
     connus = {t.id for t in portee}
-    groupes = []
+    groupes, fin = [], time.monotonic() + BUDGET_RATTRAPAGE_S
     for t in portee:
         rec = lire(moteur.config, t.id)
+        rattraper(moteur, t.id, rec, fin)
         retires = {cle(x) for x in rec["retires"]}
-        groupes.append((t.id, t.titre, False, _fusion(rec["entrees"] + _traces(moteur, t, retires))))
+        d = _depot(vault, t.id)
+        citees = documents_notes.cites(moteur, t, retires, lambda p: est_document(moteur.config, p, vault.racine, d, True))
+        groupes.append((t.id, t.titre, False, _fusion(rec["entrees"] + _traces(moteur, t, retires) + citees)))
     if not de_tache:
         taches = vault.index()[0]
         vivantes = set(taches) | set(getattr(taches, "archivees", {}))

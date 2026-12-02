@@ -22,7 +22,7 @@ def test_bouton_terminal_dans_l_en_tete_du_projet(page, serveur):
     page.route("**/api/pilotage/natif", servir)
     page.goto(page.url_serveur + "/")
     assert page.locator("[data-pilotage-natif]").is_hidden()  # vue d'ensemble : aucun projet choisi
-    page.click(".ligne.t-conteneur >> text=Projet piloté")
+    page.click(".ligne.t-conteneur >> text=Projet piloté", position={"x": 4, "y": 4})
     bouton = page.locator("[data-pilotage-natif]")
     bouton.wait_for()
     assert bouton.inner_text() == "Terminal" and bouton.get_attribute("title")

@@ -185,6 +185,14 @@ familles = { rapide = "gemini-3.8-flash-medium", sonnet = "claude-sonnet-5-5-med
 # ex. "Projets/Outillage") ; vide = conteneur d'arrivée (`[vault] arrivee`).
 conteneur = ""
 
+[synchro_config]
+# Configuration des assistants (consignes globales, agents, règles, hooks, commandes, skills, mémoires) tenue
+# identique sur tous vos postes par un dépôt git PRIVÉ (Consignes et skills → « Synchroniser »).
+# depot = "https://github.com/<compte>/<depot-prive>"   # git doit savoir s'y connecter seul (gh auth, clé ssh)
+# dossier = ""                       # clone local ; vide = etat/synchro-config du dossier des données
+depot = ""
+actif = false
+
 [m365]
 # Connaissance d'entreprise Microsoft 365 Copilot (`orch m365`, lecture seule) : docs/M365.md.
 actif = false
@@ -245,6 +253,9 @@ famille = "sonnet"
 famille = "rapide"
 [moteurs_par_role.notes]              # bouton « IA » du panneau Notes (résumer, corriger, synthétiser)
 famille = "rapide"
+[moteurs_par_role.archiviste]         # « Ranger avec l'archiviste » (vue Notes) : du jugement
+famille = "sonnet"
+# Sans section : `rex` (REX et leçons à chaud) et `skill` (rédaction d'un skill proposé) partent en famille opus.
 
 # Mode « Apprendre » (Réglages) : l'agent explique ce qu'il fait en termes simples et clôt par « Ce que vous pouvez
 # retenir ». Une tâche peut le forcer (`apprendre: oui`) ou le couper (`apprendre: non`) dans son frontmatter.
@@ -345,6 +356,7 @@ boucles_max = 2
 revue_harnais = ""
 revue_modele = ""
 rex = true   # INV-REX-1 : passe de REX à chaque tâche validée (dérogation par tâche : `rex: non`)
+lecons = true   # INV-LECON-1 : leçon à chaud quand vous corrigez un agent (dérogation par tâche : `lecons: non`)
 # Reglages par contexte.md (pas ici) : validation: manuelle|automatique, validation_accord, validation_echantillon (N, defaut 5),
 # validation_exclusions: [mots] (mots ENTIERS, accents ignores ; "deploi*" ouvre la fin du mot ; remplace la liste par defaut),
 # validation_exemptions: [expressions] (retirees du titre avant la recherche ; defaut : "garde de publication").
@@ -365,6 +377,11 @@ apres = ""
 exclure = []
 # Age maximal de l index des notes avant un nouveau balayage (secondes).
 ttl_s = 5
+
+[archiviste]
+# « Ranger avec l'archiviste » : documents de regles de rangement du vault, chemins relatifs a sa racine,
+# lus a chaque echange (tronques a un budget borne). Exemple : ["_regles/rangement.md", "_regles/index.md"].
+regles = []
 
 [documents]
 # Onglet « Documents liés » : extensions retenues quand un agent cree, modifie ou consulte un fichier.

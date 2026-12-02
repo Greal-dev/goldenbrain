@@ -5,7 +5,8 @@ tour en cours, ou sans l'option, c'est l'envoi ordinaire (`Moteur.soumettre`).
 Frontières : arrête par `Moteur.arreter` (jamais un second chemin d'arrêt), soumet par
 `Moteur.soumettre` ; aucune écriture vault directe ; pas de HTTP hors de `recevoir`.
 Invariants portés : INV-ENVOI-1 (interruption sur geste humain seulement, message jamais perdu,
-file conservée derrière, même conversation), INV-EXEC-5, INV-NATIF-1, INV-SESSION-1.
+file conservée derrière, même conversation), INV-EXEC-5, INV-NATIF-1, INV-SESSION-1, INV-LECON-1
+(message humain signalé à la leçon à chaud après sa mise en file).
 """
 
 from __future__ import annotations
@@ -27,13 +28,22 @@ class Interdit(ErreurOrch):
 
 async def recevoir(moteur, ident: str, c, request) -> dict:
     """Route des messages : envoi ordinaire, ou immédiat si `c.maintenant`."""
+    agent = bool(c.de or request.headers.get("x-orch-tache") or request.headers.get(api_executeurs.ENTETE))
+    statut, interrompt = moteur.vault.tache(ident).statut, bool(c.maintenant) and ident in moteur.tours
     if not c.maintenant:
-        return {"etat_execution": moteur.soumettre(ident, c.texte, c.de, c.sauts,  # INV-EXEC-11 : humain sans `de`
-                                                   c.harnais, c.modele, humain=not c.de)}
+        etat = moteur.soumettre(ident, c.texte, c.de, c.sauts,  # INV-EXEC-11 : humain sans `de`
+                                c.harnais, c.modele, humain=not c.de)
     # INV-ENVOI-1, INV-EXEC-5 : interrompre le travail d'un agent est un geste humain ; un agent reçoit 403.
-    if c.de or request.headers.get("x-orch-tache") or request.headers.get(api_executeurs.ENTETE):
+    elif agent:
         raise Interdit(langues.t("serveur.envoi_immediat.humain_seul"))
-    return {"etat_execution": await envoyer_maintenant(moteur, ident, c.texte, c.harnais, c.modele)}
+    else:
+        etat = await envoyer_maintenant(moteur, ident, c.texte, c.harnais, c.modele)
+    if not agent and (lecons := getattr(moteur, "lecons", None)):  # INV-LECON-1 : après la mise en file, jamais avant
+        try:
+            lecons.message_humain(ident, c.texte, interrompt, statut)
+        except Exception:  # noqa: BLE001 — une leçon manquée n'empêche jamais l'envoi
+            log.exception("leçon à chaud de %s", ident)
+    return {"etat_execution": etat}
 
 
 async def envoyer_maintenant(moteur, ident: str, texte: str, harnais: str | None = None,

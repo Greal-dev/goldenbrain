@@ -4,6 +4,7 @@ import asyncio
 import os
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -74,7 +75,33 @@ def test_verrou_check_ui_sort_non_nul_si_un_autre_vit():
         # UTF-8 forcé côté fils : sous Windows il écrit dans la page de code locale (illisible en UTF-8).
         r = subprocess.run([sys.executable, "scripts/check_ui.py"], cwd=racine, capture_output=True,
                            text=True, encoding="utf-8", timeout=60,
-                           env={**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"})
+                           env={**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8",
+                                "CHECK_UI_ATTENTE_S": "0"})
     finally:
         tenu.close()
     assert r.returncode != 0 and "autre exemplaire" in r.stdout
+
+
+def test_verrou_attend_la_liberation_jusqu_a_l_echeance():
+    nom = f"test-{os.getpid()}-{time.time_ns()}"
+    tenu = verrou.prendre(nom)
+    assert verrou.prendre(nom, attente=0.3, pas=0.05) is None  # échéance passée : rien
+    threading.Timer(0.2, tenu.close).start()
+    repris = verrou.prendre(nom, attente=10, pas=0.05)
+    assert repris is not None
+    repris.close()
+
+
+def test_verrou_le_demandeur_ordinaire_cede_le_tour_au_prioritaire():
+    nom = f"test-{os.getpid()}-{time.time_ns()}"
+    marque = verrou._verrouiller(f"{nom}-prioritaire")  # la CI attend son tour
+    try:
+        assert verrou.prendre(nom, attente=0.2, pas=0.05) is None
+        prioritaire = verrou.prendre(nom, prioritaire=True)
+        assert prioritaire is not None
+        prioritaire.close()
+    finally:
+        marque.close()
+    libre = verrou.prendre(nom)  # marque rendue : la voie est libre
+    assert libre is not None
+    libre.close()

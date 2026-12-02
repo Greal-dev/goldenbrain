@@ -1,6 +1,7 @@
 // Rôle : accueil d'un nouvel arrivant — parcours en 3 écrans (choisir, relire, valider) qui reprend ses projets et ses conversations.
 // Frontières : GET /api/accueil, POST /api/accueil/{proposer,valider,plus-tard} (poste seulement, INV-ACCUEIL-1). Rien n'est écrit avant
 // l'écran 3 (INV-ACCUEIL-2) : les corrections (renommer, décocher, glisser-déposer) ne vivent que dans le plan en mémoire du navigateur.
+// Étape facultative « Synchroniser ma configuration » : panneau de synchro.js, qui n'agit que sur ses propres boutons (INV-SYNCCFG-1).
 // INV-WEB-1 : aucun HTML injecté, tout passe par h(). Ouvert à la première arrivée (arbre vide) ou par « Relancer l'accueil » (Réglages).
 import { h, remplacer } from './dom.js';
 import { api, post } from './api.js';
@@ -78,10 +79,18 @@ function ecranChoisir() {
     source('conversations', t('accueil.conversations'), h('div', null, harnais)),
     source('vault', t('accueil.vault'), h('div', { class: 'note' }, t('accueil.vault_note', { vault: E.vault })), E.obsidian ? h('div', { class: 'note', 'data-id': 'accueil-obsidian' }, t('accueil.obsidian')) : null),
     h('p', { class: 'note' }, t('accueil.agenda')),
+    synchroAccueil(),
     h('div', { class: 'ac-actions' },
       h('button', { class: 'btn', type: 'button', 'data-id': 'accueil-plus-tard', onclick: async () => { try { await post('/accueil/plus-tard', {}); } catch (e) { erreur(e.message); } fermer(); } }, t('accueil.plus_tard')),
       h('button', { class: 'btn primaire', type: 'button', 'data-id': 'accueil-proposer', onclick: proposer }, t('accueil.proposer'))),
   ];
+}
+
+// Étape facultative (INV-SYNCCFG-1 ; module chargé à l'ouverture : le premier affichage n'en paie rien) : la même configuration des assistants sur tous vos ordinateurs, par un dépôt privé.
+function synchroAccueil() {
+  const zone = h('div');
+  return h('details', { class: 'ac-source', 'data-id': 'accueil-synchro', ontoggle: (e) => { if (e.target.open && !zone.childNodes.length) import('./synchro.js').then((m) => m.dessinerSynchro(zone)); } },
+    h('summary', null, h('b', null, t('synchro.accueil_titre'))), zone);
 }
 
 async function proposer() {

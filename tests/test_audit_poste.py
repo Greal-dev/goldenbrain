@@ -176,8 +176,10 @@ def test_arret_du_tour_tue_aussi_le_navigateur_detache_dans_son_propre_groupe(tm
                   "start_new_session=True); open(sys.argv[1],'w',encoding='utf-8').write(str(p.pid)); import time; time.sleep(60)")
 
     def vivant(pid):
+        # « Z » (zombie) et « X » (en cours de démontage) sont morts : le SIGKILL a porté (CI rouge du 02/12,
+        # survivant disparu au relevé suivant).
         try:
-            return open(f"/proc/{pid}/stat", encoding="utf-8").read().rpartition(")")[2].split()[0] != "Z"
+            return open(f"/proc/{pid}/stat", encoding="utf-8").read().rpartition(")")[2].split()[0] not in ("Z", "X")
         except OSError:
             return False
 
@@ -212,6 +214,8 @@ def test_arret_du_tour_tue_aussi_le_navigateur_detache_dans_son_propre_groupe(tm
         echeance = time.monotonic() + 30
         while vivant(detache) and time.monotonic() < echeance:
             await asyncio.sleep(0.05)
+        if vivant(detache):  # poste saturé : dernier délai de grâce avant de conclure à un survivant
+            await asyncio.sleep(5)
         try:
             assert not vivant(detache), ("le processus détaché a survécu à l'arrêt du tour\n"
                                          f"fils={proc.pid} détaché={detache} detachés calculés={detaches_vus}\n"

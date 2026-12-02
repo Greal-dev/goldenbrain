@@ -7,12 +7,13 @@
 import { h, remplacer } from './dom.js';
 import { api, post } from './api.js';
 import { erreur, on, ouvrirNote } from './store.js';
+import { ouvrirFichier } from './lecteur.js';
 import { formulaire } from './dialogue.js';
 import { deroulant } from './deroulant.js';
 import { t } from './langues.js';
 
 const enc = encodeURIComponent;
-const NATURES = { cree: 'documents.cree', modifie: 'documents.modifie', consulte: 'documents.consulte', manuel: 'documents.manuel' };
+const NATURES = { cree: 'documents.cree', modifie: 'documents.modifie', consulte: 'documents.consulte', cite: 'documents.cite', manuel: 'documents.manuel' };
 const vivants = new Set(); // vues affichées, relues sur l'événement `documents`
 let ecoute = false, minuteur = 0;
 
@@ -21,12 +22,15 @@ function surEvenement() {
   minuteur = setTimeout(() => { for (const v of [...vivants]) if (v.el.isConnected) v.recharger(); else vivants.delete(v); }, 800);
 }
 
+// Lecteur intégré d'abord (INV-LECTEUR-1) ; format illisible ou chemin refusé : la route des documents liés (application du poste).
 async function ouvrirDoc(de, x) {
-  if (x.note) { ouvrirNote(x.note); return; }
-  try {
-    const r = await post('/documents/ouvrir', { de, chemin: x.chemin });
-    if (r.note) ouvrirNote(r.note); else erreur(r.message, 'info');
-  } catch (e) { erreur(e.message); }
+  const poste = async () => {
+    try {
+      const r = await post('/documents/ouvrir', { de, chemin: x.chemin });
+      if (r.note) ouvrirNote(r.note); else erreur(r.message, 'info');
+    } catch (e) { erreur(e.message); }
+  };
+  if (!(await ouvrirFichier(x.chemin, false, poste))) await poste();
 }
 
 async function retirer(x, apres) {

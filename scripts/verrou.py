@@ -3,16 +3,19 @@
 Rôle : empêcher deux `check_ui.py` simultanés (≈ 1,4 Go en pic). Frontières : fichier sous
 `tempfile.gettempdir()` ; `fcntl.flock` sous POSIX, `msvcrt.locking` sous Windows. Le verrou tombe
 avec le processus (même tué) : aucun fichier périmé à nettoyer.
+Attente : `prendre(nom, attente=s)` réessaie jusqu'à l'échéance. Un demandeur prioritaire (la CI
+locale) tient pendant son attente la marque `<nom>-prioritaire` ; les autres lui cèdent le tour, sans
+quoi les portes des agents, enchaînées, ne laissaient jamais passer la CI (02/12).
 """
 
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 
-def prendre(nom: str):
-    chemin = Path(tempfile.gettempdir()) / f"goldenbrain-{nom}.verrou"
-    fichier = open(chemin, "a+", encoding="utf-8")
+def _verrouiller(nom: str):
+    fichier = open(Path(tempfile.gettempdir()) / f"goldenbrain-{nom}.verrou", "a+", encoding="utf-8")
     try:
         if sys.platform == "win32":
             import msvcrt
@@ -24,3 +27,28 @@ def prendre(nom: str):
         fichier.close()
         return None
     return fichier
+
+
+def _tenu(nom: str) -> bool:
+    if (f := _verrouiller(nom)) is None:
+        return True
+    f.close()
+    return False
+
+
+def prendre(nom: str, attente: float = 0, prioritaire: bool = False, pas: float = 2):
+    """Verrou `nom`, ou None si un autre exemplaire le tient encore après `attente` secondes."""
+    echeance, marque = time.monotonic() + attente, None
+    try:
+        while True:
+            if prioritaire and marque is None:
+                marque = _verrouiller(f"{nom}-prioritaire")
+            if prioritaire or not _tenu(f"{nom}-prioritaire"):
+                if (fichier := _verrouiller(nom)) is not None:
+                    return fichier
+            if time.monotonic() >= echeance:
+                return None
+            time.sleep(pas)
+    finally:
+        if marque is not None:
+            marque.close()

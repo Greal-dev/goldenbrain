@@ -10,6 +10,9 @@ vault temporaire (`univers.py`) et le harnais factice « faux » (`harnais_facti
 Le journal du serveur (sorties standard et d'erreur) va dans `serveur.log` du dossier temporaire de la session,
 jamais dans un tuyau : non lu, un tuyau se remplit à 4 Ko et fige le serveur (`scenario_porte.py`).
 Prérequis : Playwright et son Chromium déjà installés dans le Python embarqué (rien n'est installé).
+Un seul exemplaire à la fois (`scripts/verrou.py`) : un second attend son tour au plus `CHECK_UI_ATTENTE_S`
+secondes (1800 par défaut ; 0 = échec aussitôt, code 3) ; la CI locale (`CHECK_UI_PRIORITAIRE=1`) passe devant.
+Le verrou vit dans le dossier temporaire : un `TMPDIR` différent donne un verrou différent.
 
 ## Écrire un scénario
 

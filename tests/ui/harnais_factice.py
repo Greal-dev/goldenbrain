@@ -106,6 +106,13 @@ class HarnaisFactice:
             await asyncio.to_thread(subprocess.run, [sys.executable, str(orch), "creer", m[1], "--conteneur", m[2],
                                      "--description", f"Tâche créée par le harnais factice : {m[1]}."],
                                     env={**os.environ, **env}, capture_output=True, timeout=60)
+        if "<arborescence>" in message:  # « Ranger avec l'archiviste » : révise sur « plutôt dans <dossier> »
+            m = re.findall(r"\[utilisateur\] plutôt dans (\S+)", message)
+            dossier = m[-1] if m else "Ressources/Archiviste"
+            props = {"emplacement": {"dossier": dossier, "nom": "", "motif": "thème de la note"}}
+            yield Evenement("fin", texte=f"<reponse>Je la range dans {dossier}.</reponse>"
+                                         f"<propositions>{json.dumps(props, ensure_ascii=False)}</propositions>")
+            return
         if m := re.search(r"<texte>\n(.*?)\n</texte>", message, re.S):  # bouton « IA » des notes
             yield Evenement("fin", texte=f"<proposition>## Points clés\n- synthèse de : {m[1]}</proposition>")
             return

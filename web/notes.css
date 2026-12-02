@@ -175,3 +175,10 @@ span.wl.a-creer { color: var(--c-bloque); border-bottom: 1px dashed var(--c-bloq
 .chat-saisie { display: flex; flex: 1 1 260px; gap: 6px; min-width: 0; }
 .chat-champ { flex: 1; min-width: 0; padding: 5px 9px; border: 1px solid var(--bord-fort); border-radius: 5px; background: var(--panneau-2); }
 @media (max-width: 700px) { .chat-note { padding: 6px 8px; } .chat-gestes .btn { flex: 1 1 auto; } }
+/* « Ranger avec l'archiviste » (INV-ARCHIVISTE-1) : discussion dans la zone de la barre IA. */
+.arch-fil { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
+.arch-moi { align-self: flex-end; max-width: 80%; margin: 0; padding: 4px 8px; border-radius: 6px; background: var(--panneau-2); }
+.arch-reponse { display: flex; flex-direction: column; gap: 6px; }
+.arch-carte { padding: 4px 8px; border: 1px solid var(--bord-fort); border-radius: 4px; }
+.arch-carte ul { margin: 4px 0; padding-left: 18px; }
+.arch-motif, .arch-fait { color: var(--texte-2); font-size: .9em; }

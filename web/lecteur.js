@@ -5,7 +5,7 @@
 // jamais injecté ici (le Markdown passe par md.js, qui échappe tout ; le HTML vit dans un <iframe sandbox> sans script).
 import { h, remplacer } from './dom.js';
 import { api, post } from './api.js';
-import { erreur } from './store.js';
+import { erreur, ouvrirNote } from './store.js';
 import { md } from './md.js';
 import { t } from './langues.js';
 
@@ -18,12 +18,13 @@ const taille = (o) => {
 };
 let ouvert = null, avant = '';
 
-/** Clic sur un lien de fichier : le serveur dit « lecteur » ou « application » ; rien n'est deviné ici. */
-export async function ouvrirFichier(chemin, signaler = false) {
+/** Clic sur un lien de fichier : le serveur dit « lecteur » ou « application » ; rien n'est deviné ici. `repli` : ce qui remplace
+ *  l'ouverture par l'application du poste quand le format n'est pas lisible (ex. la route des documents liés). */
+export async function ouvrirFichier(chemin, signaler = false, repli = null) {
   let i;
   try { i = await api(`/lecteur/info?chemin=${enc(chemin)}`); } catch (e) { if (signaler) erreur(e.message); return false; } // hors racines ou absent : l'appelant a son repli
   if (i.mode === 'dossier') await ouvrirDossier(i);
-  else if (i.mode === 'application') await ouvrirApplication(i);
+  else if (i.mode === 'application') await (repli ? repli() : ouvrirApplication(i));
   else await volet(i);
   return true;
 }
@@ -98,6 +99,7 @@ async function volet(i) {
       i.application ? bouton('lecteur.ouvrir_application', () => ouvrirApplication(i), { 'data-id': 'lecteur-appli' }) : null,
       i.application ? bouton('lecteur.afficher_dossier', async () => { try { erreur((await post('/lecteur/dossier', { chemin: i.chemin })).message, 'info'); } catch (e) { erreur(e.message); } }) : null,
       bouton('lecteur.copier_chemin', async () => { try { await navigator.clipboard.writeText(i.chemin); erreur(t('lecteur.chemin_copie'), 'info'); } catch { erreur(i.chemin, 'info'); } }),
+      i.vault && i.genre === 'md' ? bouton('lecteur.modifier_notes', () => { fermer(); ouvrirNote(i.vault); }, { 'data-id': 'lecteur-notes' }) : null, // INV-NOTE-1 : l'édition reste dans Notes
       bSource, bPlein,
       h('button', { class: 'btn petit lec-fermer', type: 'button', 'aria-label': t('lecteur.fermer'), title: t('lecteur.fermer'), onclick: fermer }, '×')));
   dlg.append(tete, corps);

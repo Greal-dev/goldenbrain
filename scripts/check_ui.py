@@ -5,6 +5,7 @@ temporaire et un harnais factice. Hors de la porte rapide : `scripts/check.py` n
 Frontières : aucune installation ; si Playwright ou son navigateur manque, échec explicite.
 """
 
+import os
 import shutil
 import subprocess
 import sys
@@ -17,8 +18,15 @@ import verrou  # noqa: E402
 
 
 def main() -> int:
-    # Une seule porte d'interface à la fois : deux exemplaires pèsent ≈ 1,4 Go en pic.
-    if (_verrou := verrou.prendre("check_ui")) is None:
+    # Une seule porte d'interface à la fois : deux exemplaires pèsent ≈ 1,4 Go en pic. On attend son
+    # tour (CHECK_UI_ATTENTE_S, 30 min par défaut) ; la CI (CHECK_UI_PRIORITAIRE=1) passe devant.
+    attente = float(os.environ.get("CHECK_UI_ATTENTE_S", 1800))
+    prioritaire = os.environ.get("CHECK_UI_PRIORITAIRE") == "1"
+    if (_verrou := verrou.prendre("check_ui", 0, prioritaire)) is None:
+        print(f"CHECK_UI : un autre exemplaire est en cours ; attente de son tour (au plus {attente:.0f} s)",
+              flush=True)
+        _verrou = verrou.prendre("check_ui", attente, prioritaire)
+    if _verrou is None:
         print("CHECK_UI : un autre exemplaire est déjà en cours ; attends sa fin")
         return 3
     try:

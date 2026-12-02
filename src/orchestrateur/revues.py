@@ -10,7 +10,7 @@ Invariants portés : INV-EQUIPE-1 (tour de persona compté, journalisé, jamais 
 écriture dans la tâche ; une revue ne déclenche pas de revue), INV-VALID-1 (tâche verrouillée
 jamais validée ni renvoyée automatiquement ; compteur persistant, remis à zéro par une
 validation), INV-EXEC-5 révisé (`cloture` : geste humain ou verdict du validateur),
-INV-EXECUTANT-1 (ni revue ni acte automatique sur une tâche « Moi »).
+INV-EXECUTANT-1 (ni revue ni acte automatique sur une tâche « Moi »), INV-LECON-1 (renvoi d'une tâche « fait »).
 """
 
 from __future__ import annotations
@@ -136,6 +136,9 @@ class Revues:
         if statut in ("cloture", "abandonne"):
             raise Conflit(langues.t("serveur.revues.renvoyer_close", statut=statut))
         self.m.soumettre(tache, texte)
+        if statut == "fait" and (lecons := getattr(self.m, "lecons", None)):  # INV-LECON-1 : l'agent la disait finie
+            with suppress(Exception):
+                lecons.signaler(tache, "renvoi", texte)
 
     def solliciter(self, tache: str, persona: str, question: str = "") -> None:
         self.m.vault.tache(tache)

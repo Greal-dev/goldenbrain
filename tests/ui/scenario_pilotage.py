@@ -10,7 +10,7 @@ def test_conversation_du_projet_cree_une_tache_visible_dans_l_arbre(page, serveu
                    "---\ntype: contexte\ncasquette: C1-Pro\nnom: Projet piloté\n---\n")
     univers.ecrire(serveur.vault, f"{PROJET}/taches/existante.md", univers.tache("Tâche existante"))
     page.goto(page.url_serveur + "/")
-    page.click(".ligne.t-conteneur >> text=Projet piloté")
+    page.click(".ligne.t-conteneur >> text=Projet piloté", position={"x": 4, "y": 4})
     bouton = page.locator("[data-pilotage]")
     bouton.wait_for()
     bouton.click()
@@ -32,7 +32,7 @@ def test_conversation_du_projet_cree_une_tache_visible_dans_l_arbre(page, serveu
     page.wait_for_selector(".ligne.t-tache >> text=Recette pilotée")
     assert page.locator(".ligne.t-tache >> text=Pilotage — Projet piloté").count() == 0
     # Revenir au projet : le bouton rouvre la même conversation au lieu d'en créer une autre.
-    page.click(".ligne.t-conteneur >> text=Projet piloté")
+    page.click(".ligne.t-conteneur >> text=Projet piloté", position={"x": 4, "y": 4})
     page.locator("[data-pilotage]").click()
     page.wait_for_selector(".d-titre >> text=Pilotage — Projet piloté")
     assert len(list((serveur.vault / PROJET / "taches").glob("*pilotage*"))) == 1

@@ -46,7 +46,7 @@ def test_telephone_liste_tache_message_et_decision(navigateur, serveur):
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
         # Toucher le projet puis la tâche : plein écran, panneaux Conversation et Notes empilés, sans onglet.
-        page.locator("#arbre .ligne", has_text="Tel").first.tap()
+        page.locator("#arbre .ligne", has_text="Tel").first.tap(position={"x": 8, "y": 8})
         expect(page.locator("#volet-gauche")).to_be_hidden()
         page.locator(".cl.t-tache", has_text="Tâche Téléphone").tap()
         expect(page.locator(".d-titre")).to_have_text("Tâche Téléphone")

@@ -7,7 +7,7 @@ import { api, post } from './api.js';
 import { rendreMd } from './md.js';
 import { voirDossier } from './notes.js';
 import { editer, enEdition, signalerChangement, enregistrementRecent } from './note-edition.js';
-import { nouvelleNote, deplacerNote, deplacerDisponible } from './note-gestes.js';
+import { nouvelleNote, deplacerNote, deplacerDisponible, neuves } from './note-gestes.js';
 import { reduire } from './transfo.js';
 import { creerChat } from './notes_chat.js';
 import { t } from './langues.js';
@@ -15,6 +15,7 @@ import { t } from './langues.js';
 const enc = encodeURIComponent;
 const FRONT = /^﻿?---[ \t]*\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/;
 let racine = null, note = null, chemin = null, ref = {}, ancien = null, chat = null;
+let report = null; // { chemin, chat } : la discussion de l'archiviste suit la note qu'il vient de déplacer
 
 const valeur = (v) => (Array.isArray(v) ? v.map(valeur).join(', ') : v && typeof v === 'object' ? JSON.stringify(v) : String(v ?? ''));
 
@@ -58,6 +59,9 @@ function barreLecture() {
     b(t('note_vue.modifier'), demarrerEdition, { titre: t('note_vue.modifier_titre') }),
     b(t('note_vue.nouvelle'), () => nouvelleNote(dossierDe(note.chemin)), { titre: t('note_vue.nouvelle_titre') }),
     deplacerDisponible() ? b(t('note_vue.deplacer'), surDeplacer) : null,
+    // INV-ARCHIVISTE-1 : mis en avant sur une note qu'on vient de créer.
+    h('button', { class: `btn petit${neuves.has(note.chemin) ? ' primaire' : ''}`, type: 'button', 'data-archiviste': 'ouvrir',
+      title: t('note_vue.archiviste_titre'), onclick: () => { neuves.delete(note.chemin); barreLecture(); chat.archiviste(); } }, t('note_vue.archiviste')),
     estContexte() ? b(t('note_vue.reduire'), surReduire, { titre: t('note_vue.reduire_titre') }) : null,
     estContexte() ? b(t('cascade.supprimer'), surSupprimer, { cls: 'danger', titre: t('cascade.supprimer_titre') }) : null,
     estContexte() ? reglageValidation() : null,
@@ -102,7 +106,7 @@ function mentions(n) {
 
 function afficher(defilement = 0) {
   ref = {};
-  chat ||= creerChat(() => note, (n) => { note = n; afficher(ref.defile?.scrollTop || 0); }, erreur); // une barre par note ouverte : sa proposition survit au rendu
+  chat ||= creerChat(() => note, (n) => { note = n; afficher(ref.defile?.scrollTop || 0); }, erreur, surDeplacee); // une barre par note ouverte : sa proposition survit au rendu
   ref.barre = h('div', { class: 'n-barre', role: 'toolbar', 'aria-label': t('note_vue.barre_aria') });
   ref.md = h('div', { class: 'md note-md' });
   ref.defile = h('div', { class: 'n-defile' }, proprietes(note), ref.md, entrants(note), mentions(note));
@@ -124,6 +128,13 @@ async function surDeplacer() {
   if (n) ouvrirNote(n.chemin);
 }
 
+function surDeplacee(n) {
+  ancien = note.chemin; // comme « Renommer / déplacer… » : l'ancien chemin signalé par SSE n'est pas une suppression
+  setTimeout(() => { ancien = null; }, 3000);
+  report = { chemin: n.chemin, chat };
+  ouvrirNote(n.chemin);
+}
+
 function absente(c, e) {
   return h('div', { class: 'note-absente' }, h('h2', null, t('note_vue.absente_titre')), h('p', null, h('code', null, c)),
     h('p', { class: 'vide' }, t('note_vue.absente_suite', { erreur: e.message })),
@@ -131,7 +142,7 @@ function absente(c, e) {
 }
 
 export async function dessinerNote(el, c) {
-  racine = el; chemin = c; note = null; chat = null;
+  racine = el; chemin = c; note = null; chat = report?.chemin === c ? report.chat : null; report = null;
   remplacer(el, h('p', { class: 'vide' }, t('note_vue.chargement')));
   try {
     const n = await api(`/vault/note?chemin=${enc(c)}`);

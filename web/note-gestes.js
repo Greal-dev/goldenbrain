@@ -9,6 +9,7 @@ import { t, tn } from './langues.js';
 const INTERDITS = '[^\\\\\\/:*?"<>\\|]+'; // \ / : * ? " < > | (forme compatible avec le drapeau v de l'attribut pattern)
 let deplacerIndisponible = false;
 export const deplacerDisponible = () => !deplacerIndisponible;
+export const neuves = new Set(); // notes créées ici : « Ranger avec l'archiviste » y est mis en avant (INV-ARCHIVISTE-1)
 
 export async function nouvelleNote(dossier = '', nom = '') {
   const v = await formulaire({
@@ -22,6 +23,7 @@ export async function nouvelleNote(dossier = '', nom = '') {
   try {
     const note = await post('/vault/note', { dossier: v.dossier.trim().replace(/^\/+|\/+$/g, ''), nom: v.nom.trim().replace(/\.md$/i, '') });
     emit('note-ecrite', note.chemin);
+    neuves.add(note.chemin);
     ouvrirNote(note.chemin, true);
     return note;
   } catch (e) { erreur(e.message); return null; }

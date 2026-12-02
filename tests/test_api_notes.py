@@ -197,7 +197,7 @@ def test_listage_n_attend_pas_un_rafraichissement_de_l_index(client):
     balayer = index._balayer
 
     def lent():
-        bloque.wait(5)
+        bloque.wait(30)
         sorti.set()
         return balayer()
 
@@ -208,7 +208,7 @@ def test_listage_n_attend_pas_un_rafraichissement_de_l_index(client):
     assert time.perf_counter() - debut < 1 and not sorti.is_set()
     assert {"nom": "Notes", "chemin": "Notes", "notes": 3} in d["dossiers"]
     bloque.set()
-    assert sorti.wait(5)
+    assert sorti.wait(30)  # poste chargé (CI rouge du 02/12) : le balayage de fond peut tarder
 
 
 # --- déplacer / renommer une note (INV-NOTE-3) --------------------------------------------

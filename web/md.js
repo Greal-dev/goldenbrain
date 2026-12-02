@@ -2,8 +2,12 @@
 // INV-WEB-1 : tout le texte est échappé AVANT toute balise ; seules les balises émises ici existent (aucun HTML de la source
 // n'est interprété) ; les URL sont limitées à http(s) (nouvel onglet, noopener) et à /api/vault/fichier.
 // Contexte `ctx` (facultatif) : { liens: Map(cible en minuscules -> chemin|null), depuis: dossier de la note }.
+// `noms` (zones de texte d'une tâche) : Map(nom de fichier en minuscules -> chemin|null si ambigu) tirée de ses Documents liés ;
+// elle active aussi la mise en lien d'un chemin relatif au vault cité en clair (INV-LECTEUR-1, INV-DOCS-1).
 // Avec `liens`, les wikilinks sont résolus sans appel ; sans, ils deviennent des ponts résolus au clic (ponts.js).
 import { t } from './langues.js';
+import { api } from './api.js';
+import { on } from './store.js';
 const ECH = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const echapper = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ECH[c]);
 const desech = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
@@ -39,6 +43,9 @@ function couperUrl(u) {
   }
   return [u, fin];
 }
+// Fichier cité sans racine : `etude.md` (nom seul) ou `Projets/X/etude.md` (relatif au vault) ; extensions limitées pour ne pas lier « v1.25 ».
+const FICHIER_NU = /(?<![\p{L}\p{N}_.\/\\:~@-])(?:[\p{L}\p{N}_.-]+\/)*[\p{L}\p{N}_-][\p{L}\p{N}_.-]*\.(?:md|pdf|txt|csv|tsv|json|html?|docx?|xlsx?|pptx?|png|jpe?g|svg|ya?ml|odt|ods)(?![\p{L}\p{N}_\/-])/giu;
+const FICHIER_ENTIER = new RegExp(`^(?:${FICHIER_NU.source})$`, 'iu');
 const lienFichier = (chemin, html) => `<a class="wl" href="#f=${encodeURIComponent(chemin)}" data-fichier="${echapper(chemin)}">${html}</a>`;
 const pont = (attrs, html) => `<a class="wl pont" href="#" ${attrs} title="${echapper(t('md.ouvrir_note'))}">${html}</a>`;
 const lienNote = (chemin, html) => `<a class="wl" href="#n=${encodeURIComponent(chemin)}" data-note="${echapper(chemin)}">${html}</a>`;
@@ -88,17 +95,21 @@ function imageMd(alt, url, ctx) {
   return chemin ? fichier(chemin, alt, '') : alt;
 }
 
-function inline(brut, ctx) {
+export function inline(brut, ctx) {
   const pile = [];
   const garder = (html) => `\u0000${pile.push(html) - 1}\u0000`;
   const abs = (s) => s.replace(ABS, (m) => garder(pont(`data-chemin="${echapper(relatifVault(desech(m)))}"`, m)));
   const url = (u) => { const [v, fin] = couperUrl(u); return garder(ext(/^www\./i.test(v) ? `https://${v}` : v, v)) + fin; };
+  // Nom seul : lié seulement s'il désigne sans ambiguïté un document de la tâche ; relatif au vault : résolu (ou refusé) au clic.
+  const resolu = (m) => (m.includes('/') ? m : ctx.noms.get(desech(m).toLowerCase()));
+  const fichiers = (s) => (ctx.noms ? s.replace(FICHIER_NU, (m) => { const c = resolu(m); return c ? garder(lienFichier(desech(c), m)) : m; }) : s);
   const chemins = (s) => s.replace(CHEMIN, (m) => garder(lienFichier(desech(m), m)));
   const code = (c) => {
     const nu = c.trim();
     if (/^(?:https?:\/\/|www\.)\S+$/i.test(nu)) return url(nu);
     if (CHEMIN_ENTIER.test(nu) && !ABS.test(nu)) return lienFichier(desech(nu), c);
     ABS.lastIndex = 0;
+    if (ctx.noms && FICHIER_ENTIER.test(nu)) { const r = resolu(nu); if (r) return lienFichier(desech(r), c); }
     return abs(c);
   };
   let x = echapper(brut).replace(/\u0000/g, '');
@@ -108,7 +119,7 @@ function inline(brut, ctx) {
   x = x.replace(/\[([^\]\n]+)\]\((&lt;[^)\n]+?&gt;|[^\s)]+)(?:\s+&quot;[^)]*&quot;)?\)/g, (_, a, u) => garder(lienMd(a, u, ctx)));
   x = x.replace(/&lt;(https?:\/\/[^\s<]+?)&gt;/gi, (_, u) => garder(ext(u, u))); // <https://…> (lien automatique Markdown)
   x = x.replace(URL_NUE, url);
-  x = chemins(abs(x));
+  x = fichiers(chemins(abs(x)));
   x = x.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
   x = x.replace(/~~([^~\n]+)~~/g, '<del>$1</del>');
   x = x.replace(/==([^=\n]+)==/g, '<mark>$1</mark>');
@@ -237,3 +248,33 @@ export function md(texte, ctx = {}) {
 }
 // Seul point d'écriture de HTML : la sortie de md() (déjà échappée).
 export function rendreMd(el, texte, ctx) { el.innerHTML = md(texte, ctx); return el; }
+
+// --- mentions dans les zones de texte d'une tâche (INV-LECTEUR-1, INV-DOCS-1) ---
+// Ici et non dans un module à part : un fichier de plus au premier affichage dépasse le budget de requêtes (scenario_reactivite).
+// Relevé « Documents liés » lu une fois par tâche (cache, invalidé par l'événement `documents`) pour résoudre un nom de fichier seul.
+const noms = new Map(), enCours = new Map(); // tâche -> Map(nom en minuscules -> chemin | null si ambigu)
+let ecoute = false;
+
+function table(r) {
+  const m = new Map();
+  for (const x of r.documents || []) {
+    const k = x.nom.toLowerCase();
+    m.set(k, m.has(k) && m.get(k) !== x.chemin ? null : x.chemin);
+  }
+  return m;
+}
+function charger(tache) {
+  if (!enCours.has(tache)) {
+    enCours.set(tache, api(`/documents?de=${encodeURIComponent(tache)}`).then(table, () => new Map()).then((m) => { noms.set(tache, m); enCours.delete(tache); }));
+  }
+  return enCours.get(tache);
+}
+
+/** Écrit `texte` dans `el` avec ses mentions en liens ; `bloc` : Markdown complet, sinon une ligne. Se redessine une fois le relevé reçu. */
+export function mentions(el, texte, tache, bloc = false) {
+  const rendre = () => { el.innerHTML = (bloc ? md : inline)(String(texte ?? ''), { noms: noms.get(tache) ?? new Map() }); }; // md()/inline() échappent tout (INV-WEB-1)
+  rendre();
+  if (!ecoute) { ecoute = true; on('documents', (e) => { if (e?.tache) noms.delete(e.tache); else noms.clear(); }); }
+  if (tache && !noms.has(tache)) charger(tache).then(rendre);
+  return el;
+}

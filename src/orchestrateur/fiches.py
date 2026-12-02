@@ -160,8 +160,9 @@ def _etendue(tete: list[str], cle: str) -> tuple[int, int] | None:
     return None
 
 
-def modifier_cles(texte: str, maj: dict) -> str:
-    """Pose (ou retire si None) des clés gérées ; tout le reste est restitué tel quel."""
+def modifier_cles(texte: str, maj: dict, libres: bool = False) -> str:
+    """Pose (ou retire si None) des clés gérées ; tout le reste est restitué tel quel.
+    `libres` : clés quelconques, pour le seul geste « Appliquer » de l'archiviste (INV-ARCHIVISTE-1)."""
     tete, ouverture, fermeture, corps = decouper(texte)
     eol = fin_de_ligne(texte)
     if tete is None:
@@ -170,7 +171,7 @@ def modifier_cles(texte: str, maj: dict) -> str:
             ouverture, corps = BOM + ouverture, texte[1:]
     tete = list(tete)
     for cle, val in maj.items():
-        if cle not in CLES_GEREES:
+        if not libres and cle not in CLES_GEREES:
             raise ValueError(f"clé non gérée : {cle}")  # INV-VAULT-1
         pos = _etendue(tete, cle)
         if pos is None:

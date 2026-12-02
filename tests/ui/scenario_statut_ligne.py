@@ -73,7 +73,7 @@ def test_statut_verrouille_inerte_et_refus_affiche_sur_la_ligne(page, serveur):
 def test_changer_le_statut_depuis_la_cascade(page, serveur):
     poser(serveur)
     charger(page)
-    page.locator("#arbre .ligne.t-conteneur .titre", has_text="StatutLigne").click()
+    page.locator("#arbre .ligne.t-conteneur .titre", has_text="StatutLigne").click(position={"x": 4, "y": 4})
     cible = rang(page, "Beta Statut")
     cible.locator(".st-chg").click()
     page.locator(".menu-statut").get_by_role("menuitemradio", name="Bloquée").click()

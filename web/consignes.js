@@ -1,6 +1,7 @@
 // Rôle : écran « Consignes et skills » (#consignes) — consignes de chaque assistant IA du poste (globales et règles), puis celles
 //        du dossier de travail de chaque projet, puis les skills perso et leurs fichiers ; lecture, modification manuelle après
 //        confirmation (copie de secours côté serveur), « Optimiser par IA » (tâche créée et lancée, suivie comme les autres).
+//        En tête, la synchronisation de cette configuration entre vos postes (synchro.js, INV-SYNCCFG-1) ; « Versions » par fichier.
 // Frontières : GET /api/consignes, GET|PUT /api/consignes/fichier, POST /api/consignes/optimiser (poste seulement, INV-CONSIGNES-1) ;
 //        l'accès à un projet passe par sa vue existante (en-tête : Note, Dossier de travail), jamais dupliquée ici.
 // INV-WEB-1 : tout passe par h().
@@ -11,6 +12,7 @@ import { t } from './langues.js';
 
 const enc = encodeURIComponent;
 let editeur = null;
+let branche = false; // poste branché sur le dépôt de configuration : chaque fichier montre ses versions
 
 async function optimiser(chemin) {
   if (!confirm(t('consignes.optimiser_confirmer', { cible: chemin }))) return;
@@ -49,7 +51,8 @@ function ligne(f, optimisable) {
   return h('li', { class: 'cs-fichier', 'data-id': 'cs-fichier', 'data-rel': f.rel },
     h('code', { title: f.chemin }, f.rel), ' ',
     garde ? h('span', { class: 'note' }, garde) : h('button', { class: 'btn petit', type: 'button', 'data-id': 'cs-ouvrir', onclick: () => ouvrirFichier(f.chemin) }, t('consignes.ouvrir')),
-    !garde && optimisable ? [' ', btnOptimiser(f.chemin)] : null);
+    !garde && optimisable ? [' ', btnOptimiser(f.chemin)] : null,
+    !garde && branche ? [' ', h('button', { class: 'btn petit', type: 'button', 'data-id': 'cs-versions', onclick: () => import('./synchro.js').then((m) => m.montrerVersions(f.chemin, editeur)) }, t('synchro.versions'))] : null);
 }
 
 const liste = (fichiers, optimisable) => (fichiers.length ? h('ul', { class: 'cs-liste' }, fichiers.map((f) => ligne(f, optimisable)))
@@ -85,7 +88,11 @@ function dessiner(corps, d) {
 export async function dessinerConsignes(zone) {
   editeur = h('section', { class: 'cs-editeur', 'data-id': 'cs-editeur', hidden: true });
   const corps = h('div', null, h('p', { class: 'note' }, t('consignes.lecture')));
+  const synchro = h('div');
   remplacer(zone, h('div', { class: 'consignes', 'data-id': 'consignes' },
-    h('h2', null, t('consignes.titre')), h('p', { class: 'note' }, t('consignes.aide')), editeur, corps));
+    h('h2', null, t('consignes.titre')), h('p', { class: 'note' }, t('consignes.aide')),
+    h('details', { class: 'cs-synchro', 'data-id': 'cs-synchro', ontoggle: (e) => { if (e.target.open && !synchro.childNodes.length) import('./synchro.js').then((m) => m.dessinerSynchro(synchro)); } },
+      h('summary', null, h('b', null, t('synchro.titre'))), synchro), editeur, corps));
+  try { branche = !!(await api('/consignes/synchro')).branche; } catch { branche = false; }
   try { dessiner(corps, await api('/consignes')); } catch { remplacer(corps, h('p', { class: 'note' }, t('consignes.poste_seulement'))); }
 }

@@ -2,19 +2,22 @@
 // Rôle : demander une proposition (POST /vault/note/ia), l'afficher ; une tâche s'ouvre dans le formulaire « Nouvelle tâche »
 // prérempli (titre, description liée à la note, projet déduit) ; une retouche s'applique par PUT /vault/note sur « Appliquer »
 // seulement, et reste annulable (réécriture de la version d'origine).
+// La même zone accueille la discussion de l'archiviste (`el.archiviste()`, archiviste.js, INV-ARCHIVISTE-1).
 // Frontières : rien n'est écrit sans geste ; le texte de la note ne part qu'au modèle du rôle `notes` (INV-NOTECHAT-1).
 import { h, remplacer } from './dom.js';
 import { api, post } from './api.js';
 import { rendreMd } from './md.js';
 import { difference } from './notes_ia.js';
+import { ouvrirArchiviste } from './archiviste.js';
 import { t } from './langues.js';
 
 const FRONT = /^﻿?---[ \t]*\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/;
 const GESTES = [['tache', t('notes_chat.tache')], ['reformuler', t('notes_chat.reformuler')], ['reorganiser', t('notes_chat.reorganiser')], ['resumer', t('notes_chat.resumer')]];
 const LIBELLE = Object.fromEntries([...GESTES, ['libre', t('notes_chat.libre')]]);
 
-// `etat()` : la note affichée { chemin, contenu, mtime_ns } ; `surNote(n)` : la note vient d'être réécrite ; `erreur(msg)`.
-export function creerChat(etat, surNote, erreur) {
+// `etat()` : la note affichée { chemin, contenu, mtime_ns } ; `surNote(n)` : la note vient d'être réécrite ; `erreur(msg)` ;
+// `surDeplacee(n)` : l'archiviste vient de la déplacer.
+export function creerChat(etat, surNote, erreur, surDeplacee) {
   const zone = h('div', { class: 'chat-zone', 'aria-live': 'polite' });
   const champ = h('input', { type: 'text', class: 'chat-champ', 'data-chat': 'consigne', maxlength: 2000,
     placeholder: t('notes_chat.placeholder'), 'aria-label': t('notes_chat.champ_aria') });
@@ -77,5 +80,7 @@ export function creerChat(etat, surNote, erreur) {
   const barre = h('div', { class: 'chat-barre', role: 'toolbar', 'aria-label': t('notes_chat.barre') },
     h('div', { class: 'chat-gestes' }, ...GESTES.map(([a, lib]) => h('button', { class: 'btn petit', type: 'button', 'data-chat-geste': a, onclick: () => lancer(a) }, lib))),
     h('div', { class: 'chat-saisie' }, champ, bouton(t('notes_chat.envoyer'), () => lancer('libre'), 'primaire')));
-  return h('div', { class: 'chat-note' }, zone, barre);
+  const el = h('div', { class: 'chat-note' }, zone, barre);
+  el.archiviste = () => { seq++; ouvrirArchiviste(zone, etat, surNote, surDeplacee, erreur, fermer); };
+  return el;
 }

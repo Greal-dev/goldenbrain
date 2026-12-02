@@ -16,7 +16,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-from . import arbre, depot, fiches, langues, reflexes
+from . import arbre, depot, fiches, langues, reflexes, synchro_config
 from .vault import ErreurOrch, Invalide
 
 MAX_OCTETS = 1_000_000  # au-delà : lecture seule, texte tronqué
@@ -104,11 +104,15 @@ def inventaire(vault) -> dict:
         # les règles restent bornées au dossier de l'assistant.
         fichiers = [_fiche(m / glob, racine, m / glob)] if (m / glob).is_file() else []
         if h in REGLES and (m / REGLES[h]).is_dir():
-            fichiers += [_fiche(f, racine) for f in sorted((m / REGLES[h]).rglob("*.md"))]
+            # INV-SYNCCFG-1 : un dossier de règles branché renvoie au clone ; sa cible devient sa racine.
+            fichiers += [_fiche(f, racine, m / REGLES[h]) for f in sorted((m / REGLES[h]).rglob("*.md"))]
         assistants.append({"id": h, "libelle": reflexes.LIBELLES[h], "racine": str(racine), "fichiers": fichiers})
         if h in SKILLS and (base := m / SKILLS[h]).is_dir():
             skills += [{"harnais": h, "libelle": reflexes.LIBELLES[h], "racine": str(base), **_skill(d)}
                        for d in sorted(base.iterdir()) if d.is_dir() and not d.name.startswith(".")]
+    if (s := synchro_config.courante()) and s.actif() and (d := s.dossier / "consignes").is_dir():  # INV-SYNCCFG-1 : sources communes
+        assistants.append({"id": "synchro", "libelle": langues.t("serveur.consignes.depot_config"), "racine": str(d),
+                           "fichiers": [_fiche(f, d) for f in sorted(d.glob("*.md"))]})
     return {"assistants": assistants, "projets": _projets(vault), "skills": skills}
 
 

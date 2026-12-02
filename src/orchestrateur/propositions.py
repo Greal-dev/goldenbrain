@@ -7,7 +7,8 @@ pas de HTTP.
 Invariants portés : INV-EXEC-5 (une proposition n'est exécutée que sur geste humain), INV-RAPPROCHEMENT-1,
 INV-PLAFOND-1 et INV-INTEG-2 (une tâche ou un ticket accepté passe les mêmes gardes que `orch creer`),
 INV-LIEN-2 (un lien `alimente` vers une tâche permanente est posé d'office), INV-PROP-1 (gestes de
-routine appliqués d'office, tracés et annulables), INV-LIGNES-1 (la tâche proposée par un agent devient une ligne de sa tâche).
+routine appliqués d'office, tracés et annulables), INV-LIGNES-1 (la tâche proposée par un agent devient une ligne de sa tâche),
+INV-SKILLAUTO-1 (un skill proposé attend toujours le geste humain ; son acceptation écrit le SKILL.md).
 """
 
 from __future__ import annotations
@@ -17,11 +18,11 @@ import json
 import logging
 from pathlib import Path
 
-from . import annulation, depot, etiquettes, fiches, langues, liens, lignes, rangement, rapprochement, rattachement, temps, transformations
+from . import annulation, depot, etiquettes, fiches, langues, liens, lignes, rangement, rapprochement, rattachement, repetitions, temps, transformations
 from .vault import Conflit, Invalide, NonTrouve, exiger_description, titre_valide
 
 TYPES_PROPOSITION = ("deplacer", "ticket", "projet", "lier", "operation", "tache", "perimetre", "echeance", "fermer",
-                     "renommer", "rattacher", "etiquette")
+                     "renommer", "rattacher", "etiquette", "skill")
 FERMETURES = ("cloture", "abandonne")  # statuts qu'une proposition « fermer » peut poser
 log = logging.getLogger(__name__)
 
@@ -103,6 +104,10 @@ class MixinPropositions:
                 raise Invalide(langues.t("serveur.propositions.motif_renommer"))
         if type_ == "deplacer":
             valeur = self._conteneur_canonique(str(valeur).strip())
+        if type_ == "skill":  # INV-SKILLAUTO-1 : jamais d'office, quelle que soit la politique ; contenu rédigé exigé
+            valeur, montrer = str(valeur).strip(), True
+            if not repetitions.NOM.match(valeur) or not str((annexe or {}).get("contenu") or "").strip():
+                raise Invalide(langues.t("serveur.repetitions.invalide"))
         if type_ == "rattacher":  # INV-RATTACHER-1 : refus immédiat, mêmes garde-fous qu'à l'acceptation
             valeur = str(valeur).strip()
             ids = rattachement.normaliser([tache, *((annexe or {}).get("taches") or [])])
@@ -204,6 +209,8 @@ class MixinPropositions:
                           else langues.t("serveur.propositions.deja_refusee"))
         if accepter and self._deja_fait(p["type"], p["tache"], p["valeur"], p.get("taches")):
             p["deja_fait"] = True  # geste déjà réalisé entre-temps : acceptée, sans erreur, mention discrète
+        elif accepter and p["type"] == "skill":  # INV-SKILLAUTO-1 : geste humain → SKILL.md écrit
+            repetitions.creer_skill(self, p)
         elif accepter:  # une exception laisse la proposition en attente (INV-EXEC-5)
             self._executer(p["type"], p["tache"], p["valeur"], p["motif"], p.get("taches"))
         return self.conclure(p, accepter)
@@ -253,6 +260,8 @@ class MixinPropositions:
                 return t.titre == valeur
             if type_ == "etiquette":
                 return valeur in etiquettes.de(t.fm)
+            if type_ == "skill":
+                return repetitions.existe(valeur)
             return type_ == "fermer" and t.statut == valeur
         except (NonTrouve, Invalide):
             return False  # le geste lui-même dira pourquoi il échoue

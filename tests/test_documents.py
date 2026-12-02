@@ -70,7 +70,7 @@ def test_detection_sur_les_evenements_d_outils_du_tour(moteur, faux, externe, ra
     (externe / "avant.pdf").write_bytes(b"x")
     ecrire(racine, f"{ALPHA}/annexe.pdf", "x")
     jouer(moteur, faux, [
-        claude(("Read", {"file_path": str(externe / "avant.pdf")})),  # lu sans recherche : pas retenu
+        claude(("Read", {"file_path": str(externe / "avant.pdf")})),  # lecture directe : consulté
         claude(("Write", {"file_path": str(externe / "neuf.xlsx")})),  # absent : créé
         claude(("Write", {"file_path": str(externe / "existant.docx")})),  # présent : modifié
         claude(("Edit", {"file_path": str(externe / "note.txt")})),
@@ -83,7 +83,7 @@ def test_detection_sur_les_evenements_d_outils_du_tour(moteur, faux, externe, ra
     ])
     docs = par_nom(releve_direct(moteur))
     assert {k: v["nature"] for k, v in docs.items()} == {
-        "neuf.xlsx": "cree", "existant.docx": "modifie", "note.txt": "modifie", "lu.pdf": "consulte", "annexe.pdf": "consulte"}
+        "neuf.xlsx": "cree", "existant.docx": "modifie", "note.txt": "modifie", "lu.pdf": "consulte", "annexe.pdf": "consulte", "avant.pdf": "consulte"}
     assert docs["lu.pdf"]["tache"] == "mere" and docs["lu.pdf"]["existe"] is True and docs["neuf.xlsx"]["existe"] is False
 
 

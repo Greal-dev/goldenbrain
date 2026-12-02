@@ -54,6 +54,7 @@ class CorpsAnnonce(BaseModel):
     memoire: dict = Field(default_factory=dict)
     prerequis: list[dict] | None = Field(None, max_length=40)  # état des étapes d'installation (INV-INSTALL-4)
     reparation: dict | None = None
+    synchro: dict | None = None  # INV-SYNCCFG-1 : état de la synchro de configuration de l'exécuteur
     places: int = Field(1, ge=1, le=32)
     tours: list[str] = Field(default_factory=list, max_length=200)
     depart: bool = False  # première annonce après le lancement de l'exécuteur

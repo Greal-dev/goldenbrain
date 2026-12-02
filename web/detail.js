@@ -1,7 +1,7 @@
 // Rôle : volet droit — tâche sélectionnée (en-tête, actions, fiche, corps, conversation, saisie).
 // Frontières : API HTTP + événements SSE relayés par app.js ; ne modifie jamais l'arbre lui-même.
 import { h, libelleStatut, nomLisible, pastille, remplacer, ajouter as ajouterDom } from './dom.js';
-import { rendreMd } from './md.js';
+import { mentions } from './md.js';
 import { S, on, emit, erreur, ouvrir, ouvrirVue, ouvrirNote, ouvrirGraphe, noeudTache } from './store.js';
 import { filVisible, simple } from './interface.js';
 import { cheminVaultTache } from './ponts.js';
@@ -237,16 +237,16 @@ const NON_INDIQUE = t('detail.non_indique');
 function dessinerFiche() {
   const f = tache.fiche || {};
   placerEncart(r.encart, tache);
-  const champ = (l, v) => h('div', { class: 'f-champ' }, h('dt', null, l), rendreMd(h('dd', { class: 'md' }), v || '—'));
+  const champ = (l, v) => h('div', { class: 'f-champ' }, h('dt', null, l), mentions(h('dd', { class: 'md' }), v || '—', tache.id, true));
   const st = f.sous_taches || [];
   remplacer(r.fiche, h('h3', null, t('detail.fiche')),
     ficheAbsente ? h('p', { class: 'note' }, t('detail.fiche_absente')) : '',
     h('dl', { class: 'f-grille' }, champ(t('detail.f_fait'), f.fait), champ(t('detail.f_resultat'), f.resultat || NON_INDIQUE), champ(t('detail.f_essai'), f.essai || NON_INDIQUE), champ(t('detail.f_situation'), f.situation), champ(t('detail.f_reste'), f.reste), champ(t('detail.f_prochain'), f.prochain_pas)),
-    f.retenir ? h('div', { class: 'f-retenir', 'data-id': 'fiche-retenir' }, h('h4', null, t('detail.retenir')), h('ul', null, f.retenir.split(/\s*;\s*/).filter(Boolean).map((p) => h('li', null, p)))) : '',
+    f.retenir ? h('div', { class: 'f-retenir', 'data-id': 'fiche-retenir' }, h('h4', null, t('detail.retenir')), h('ul', null, f.retenir.split(/\s*;\s*/).filter(Boolean).map((p) => mentions(h('li'), p, tache.id)))) : '',
     st.length ? h('div', { class: 'f-st' }, h('h4', null, t('detail.sous_taches')),
       h('ul', null, st.map((s) => h('li', { class: s.fait ? 'fait' : '' },
         h('input', { type: 'checkbox', checked: s.fait ? true : null, disabled: true, 'aria-label': s.fait ? t('detail.faite') : t('detail.a_faire') }),
-        rendreMd(h('span', { class: 'md' }), s.texte),
+        mentions(h('span', { class: 'md' }), s.texte, tache.id, true),
         h('button', { class: 'btn petit', type: 'button', title: t('detail.ticket_titre'), onclick: () => ticket(s.texte) }, t('detail.ticket')))))) : '');
 }
 function dessiner() {
@@ -255,7 +255,7 @@ function dessiner() {
   remplacer(r.liens, carteLiens(tache, appliquer));
   import('./etiquettes.js').then((m) => remplacer(r.etiq, m.carteEtiquettes(tache, appliquer))); // chargé à la demande : budget du premier affichage
   remplacer(r.revues, carteRevues(tache));
-  rendreMd(r.corpsMd, tache.corps || '');
+  mentions(r.corpsMd, tache.corps || '', tache.id, true);
   r.corps.hidden = !(tache.corps || '').trim();
   r.notes.dessiner(tache);
   r.pNotes.compte((tache.notes || []).length);

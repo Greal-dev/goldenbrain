@@ -16,6 +16,7 @@ import { info } from './info.js';
 import { reduire } from './transfo.js';
 import { nouvelleRoutine } from './routines.js';
 import { lancerChaine } from './chaines.js';
+import { ajouterEnfant, gestesEnfant } from './arbre.js'; // cycle voulu : appelés au clic seulement, jamais à l'évaluation
 
 const enc = encodeURIComponent;
 const norm = (s) => (s || '').normalize('NFD').replace(/\p{M}/g, '').toLowerCase();
@@ -164,13 +165,38 @@ function dialogueVers(n, idx, depuis) {
 // Ouvre « Déplacer vers… » pour un élément : nœud de l'arbre, ou nœud minimal d'une tâche absente de l'arbre filtré.
 export const deplacerVers = (n, depuis = null) => dialogueVers(n, indexer(), depuis);
 
+// INV-ARBRE-3 : « ＋ » d'une ligne — crée en enfant de CETTE ligne par le chemin unique `ajouterEnfant` ; un seul geste
+// possible = direct, sinon petit menu sous le bouton (Échap le ferme, le focus revient au bouton).
+function menuAjout(bouton, n, gestes) {
+  const fermer = () => { menu.remove(); document.removeEventListener('pointerdown', dehors, true); bouton.focus?.(); if (document.activeElement !== bouton) bouton.closest('[data-cle]')?.focus(); }; // bouton masqué hors survol : la ligne reprend le focus
+  const dehors = (e) => { if (!menu.contains(e.target)) fermer(); };
+  const item = (g) => h('button', { class: 'menu-item', role: 'menuitem', type: 'button', 'data-ajout': g,
+    onclick: () => { fermer(); ajouterEnfant(n, g); } }, t(`glisser.ajout_${g}`));
+  const menu = h('div', { class: 'menu-depot', role: 'menu', 'aria-label': t('glisser.ajouter', { titre: n.titre }),
+    onkeydown: (e) => {
+      const l = [...menu.querySelectorAll('.menu-item')], i = l.indexOf(document.activeElement);
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fermer(); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); l[(i + 1) % l.length].focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); l[(i - 1 + l.length) % l.length].focus(); }
+      else if (e.key === 'Tab') { e.preventDefault(); l[(i + (e.shiftKey ? -1 : 1) + l.length) % l.length].focus(); }
+    } }, gestes.map(item));
+  document.body.append(menu);
+  const r = bouton.getBoundingClientRect();
+  menu.style.left = `${Math.max(4, Math.min(r.left, innerWidth - menu.offsetWidth - 4))}px`;
+  menu.style.top = `${Math.max(4, Math.min(r.bottom, innerHeight - menu.offsetHeight - 4))}px`;
+  menu.querySelector('.menu-item').focus();
+  document.addEventListener('pointerdown', dehors, true);
+}
+
 // Boutons de ligne, visibles au survol et au focus (CSS) ; les clics sont captés par `brancher`.
 export function actionsLigne(n) {
   const projet = n.type === 'conteneur';
   const fixe = projet && !ouvert('alignement'); // le dossier d'un projet ne suit plus l'arbre : ni monter ni déplacer
-  if (!n.deplacable && !n.montable && !projet) return null;
-  const b = (act, glyphe, titre) => h('button', { type: 'button', class: 'act-ligne', 'data-act': act, tabindex: '-1', title: titre, 'aria-label': `${titre.split(' — ')[0]} : ${n.titre}` }, glyphe);
+  const ajout = gestesEnfant(n).length > 0;
+  if (!n.deplacable && !n.montable && !projet && !ajout) return null;
+  const b = (act, glyphe, titre) => h('button', { type: 'button', class: 'act-ligne', 'data-act': act, tabindex: act === 'ajout' ? '0' : '-1', title: titre, 'aria-label': act === 'ajout' ? titre : `${titre.split(' — ')[0]} : ${n.titre}` }, glyphe);
   return h('span', { class: 'actions-ligne' },
+    ajout ? b('ajout', '＋', t('glisser.ajouter', { titre: n.titre })) : null,
     n.montable && !fixe ? b('monter', '↰', t('glisser.monter')) : null,
     n.deplacable && !fixe ? b('vers', '↳', t('glisser.vers')) : null,
     projet && ouvert('transformations') ? b('reduire', '⊟', t('glisser.reduire')) : null,
@@ -235,9 +261,14 @@ export function brancher(cont, defile, haut = 0) {
     const titre = cont.querySelector(`[data-cle="${CSS.escape(k)}"] .titre`)?.textContent;
     return type === 'conteneur' && titre ? { n: { type, id: id.join(':'), titre } } : null;
   };
-  const agir = (act, k) => {
+  const agir = (act, k, bouton) => {
     const idx = indexer(), en = idx.get(k) ?? neuf(k);
     if (!en) return;
+    if (act === 'ajout') {
+      const gestes = gestesEnfant(en.n);
+      if (gestes.length === 1) ajouterEnfant(en.n, gestes[0]); else if (gestes.length) menuAjout(bouton, en.n, gestes);
+      return;
+    }
     if (act === 'routine' && en.n.type === 'conteneur') { nouvelleRoutine(en.n.id); return; }
     if (act === 'chaine' && en.n.type === 'conteneur') { lancerChaine(en.n.id); return; }
     if (en.n.type !== 'tache' && !ouvert('alignement') && act !== 'reduire') return;
@@ -250,7 +281,7 @@ export function brancher(cont, defile, haut = 0) {
     const b = e.target.closest?.('.act-ligne');
     if (!b) return;
     e.stopPropagation(); e.preventDefault();
-    agir(b.dataset.act, ligneDe(b)?.dataset.cle);
+    agir(b.dataset.act, ligneDe(b)?.dataset.cle, b);
   }, true);
   cont.addEventListener('keydown', (e) => {
     const row = document.activeElement;

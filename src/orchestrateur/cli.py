@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import cli_chaines, cli_etiquettes, cli_liens, cli_lignes, cli_reflexes
+from . import cli_chaines, cli_documents, cli_etiquettes, cli_liens, cli_lignes, cli_reflexes
 from .cli_divers import _agents_cc, _m365, natif  # noqa: F401  (réexportés : `orch natif`, `m365`, `agents-cc`)
 from .cli_erreurs import ErreurCli, ParseurFr
 
@@ -219,7 +219,7 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("message")
     d.add_argument("--rouvrir", action="store_true", help="la tâche est close : la rouvrir en lui écrivant (sinon refusé)")
     sous.add_parser("chercher", help="tâches dont le titre, la fiche ou la place contiennent tous les mots").add_argument("mots")
-    for m in (cli_reflexes, cli_chaines, cli_lignes, cli_etiquettes, cli_liens): m.ajouter(sous)  # reflexes, tracer, chaine, ligne, lier : INV-REFLEXES-1, INV-TRACE-1, INV-CHAINE-3, INV-LIEN-3
+    for m in (cli_reflexes, cli_chaines, cli_lignes, cli_etiquettes, cli_liens, cli_documents): m.ajouter(sous)  # reflexes, tracer, chaine, ligne, lier : INV-REFLEXES-1, INV-TRACE-1, INV-CHAINE-3, INV-LIEN-3
     de = sous.add_parser("deleguer", help="confier un travail à une tâche enfant, lancée par GoldenBrain")
     de.add_argument("titre")
     de.add_argument("brief", help="objectif, contexte utile, livrable attendu")
@@ -296,7 +296,7 @@ def main(argv: list[str] | None = None) -> int:
     ms.add_argument("--source", default="", help="contexte : sharePoint, oneDriveBusiness, externalItem")
     ms.add_argument("--nombre", type=int, default=10, help="contexte : extraits au plus (1-25)")
     ex = sous.add_parser("executeur", help="faire de ce PC un exécuteur d'un GoldenBrain chef")
-    ex.add_argument("action", nargs="?", choices=["installer"], default=None, help="installer : assistant d'installation des prérequis, étape par étape, avec accord")
+    ex.add_argument("action", nargs="?", choices=["installer", "brancher-config", "debrancher-config"], default=None, help="installer : assistant d'installation des prérequis, avec accord ; brancher-config / debrancher-config : configuration des assistants synchronisée avec le chef (INV-SYNCCFG-1)")
     ex.add_argument("--harnais", default="claude", help="installer : harnais à installer, séparés par des virgules (claude, codex, copilot, opencode, agy)")
     ex.add_argument("--verifier", action="store_true", help="installer : seulement l'état de ce PC, rien n'est lancé")
     ex.add_argument("--serveur", default="", help="adresse du chef, ex. http://100.64.0.1:8300 (omise : celle de l'appairage)")
@@ -341,14 +341,14 @@ def main(argv: list[str] | None = None) -> int:
     if a.commande == "executeur":
         from . import executeur  # harnais importés tard : la commande des agents reste légère
         return executeur.main(a.serveur, a.jeton or os.environ.get("ORCH_JETON_EXECUTEUR", ""),
-                              a.depots, a.places, a.code)
+                              a.depots, a.places, a.code, a.action)
     source = os.environ.get("ORCH_TACHE", "")
     try:
         sauts = int(os.environ.get("ORCH_SAUTS") or 0) + 1
     except ValueError:
         sauts = 1
     try:
-        if m := next((m for m in (cli_reflexes, cli_chaines, cli_lignes, cli_etiquettes, cli_liens) if a.commande in m.COMMANDES), None):
+        if m := next((m for m in (cli_reflexes, cli_chaines, cli_lignes, cli_etiquettes, cli_liens, cli_documents) if a.commande in m.COMMANDES), None):
             sortie = m.executer(a, appeler, _q, source)
         elif a.commande == "arbre":
             sortie = rendre_arbre(appeler("GET", "/arbre")["noeuds"]) or ["(aucune tâche ouverte)"]

@@ -12,7 +12,8 @@ INV-DISTANT-4 (renvoi des événements après coupure ; tour abandonné quand le
 plus), INV-APPAIRAGE-1 (le jeton reçu en échange d'un code n'est jamais affiché ; il vit dans un
 fichier du dossier personnel, lisible du seul utilisateur), INV-INSTALL-4 (état des prérequis annoncé ;
 une réparation ne lance que l'étape du catalogue local dont la commande est l'accord reçu),
-INV-PRUDENCE-1 (prudence du poste principal, reçue avec chaque tour).
+INV-PRUDENCE-1 (prudence du poste principal, reçue avec chaque tour), INV-SYNCCFG-1 (même synchro de la
+configuration des assistants que le chef, s'il y a git ; sinon signalé au chef).
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -29,7 +31,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import poste_ram, prudence
+from . import poste_ram, prudence, synchro_config
+from .config_synchro import ConfigSynchro
 from .harnais import HARNAIS, Evenement
 from .harnais.processus import resoudre
 
@@ -38,6 +41,7 @@ RACINE = Path(__file__).resolve().parents[2]
 URL_DEPOT = re.compile(r"(https://|git@)[A-Za-z0-9._@:/~+-]+")
 NOM_DEPOT = re.compile(r"[A-Za-z0-9._-]{1,100}")
 LIAISON = Path.home() / ".goldenbrain-executeur.json"   # {serveur, jeton} gardés après appairage
+SYNCHRO = Path.home() / ".goldenbrain-executeur-synchro"  # clone et état de la synchro de configuration
 
 
 def orch_local() -> str:
@@ -148,6 +152,7 @@ class Executeur:
         self.prerequis: list[dict] = []
         self.plan_a = 0.0
         self.reparation: dict | None = None   # résultat de la dernière réparation, rendu au chef
+        self.depot_config, self.synchro_etat, self.synchro_a = "", {}, 0.0   # INV-SYNCCFG-1
 
     # --- annonce et ordres -----------------------------------------------------------------
     async def diagnostiquer(self, force: bool = False) -> None:
@@ -181,6 +186,8 @@ class Executeur:
             corps["prerequis"] = self.prerequis
         if self.reparation:
             corps["reparation"] = self.reparation
+        if self.synchro_etat:
+            corps["synchro"] = self.synchro_etat
         code, r = await self.http("POST", "/api/executeurs/annonce", corps)
         if code == 401:
             raise JetonRefuse("jeton refusé par le chef")
@@ -189,6 +196,7 @@ class Executeur:
                 self.reparation = None   # rendu une fois au chef
             self.depart = False
             self.intervalle = r.get("intervalle") or self.intervalle
+            self.depot_config = str((r.get("synchro_config") or {}).get("depot") or "")
             for i in r.get("abandonner") or []:
                 await self.abandonner(i)
 
@@ -297,12 +305,35 @@ class Executeur:
                 if fini:
                     return
 
+    def _synchro(self) -> synchro_config.Synchro:
+        return synchro_config.Synchro(ConfigSynchro(depot=self.depot_config, actif=True), SYNCHRO / "depot",
+                                      SYNCHRO / "etat.json")
+
+    async def synchroniser_config(self) -> None:
+        """INV-SYNCCFG-1 : au plus une passe par minute ; branchement seulement si demandé sur ce PC."""
+        if not self.depot_config or (self.synchro_a and time.monotonic() - self.synchro_a < synchro_config.VEILLE_S):
+            return
+        if not shutil.which("git"):
+            self.synchro_etat = {"etat": "sans_git"}
+            return
+        recuperer = not self.synchro_a or time.monotonic() - self.synchro_a >= synchro_config.RECUPERATION_S
+        self.synchro_a = time.monotonic()
+        s = self._synchro()
+        try:
+            if (SYNCHRO / "brancher").exists() and not s.etat().get("branche"):
+                await asyncio.to_thread(s.brancher)
+        except (synchro_config.ErreurSynchro, OSError) as e:
+            log.warning("branchement de la configuration : %s", e)
+        p = await asyncio.to_thread(s.tenter, recuperer, "Synchronisation de l'exécuteur") or s.public()
+        self.synchro_etat = {"etat": p["etat"], "erreur": p["erreur"], "derniere": p["derniere"]}
+
     # --- boucles ---------------------------------------------------------------------------
     async def tourner(self) -> None:
         async def annonces():
             while True:
                 try:
                     await self.annoncer()
+                    await self.synchroniser_config()
                 except OSError as e:
                     log.warning("chef injoignable : %s", e)
                 await asyncio.sleep(self.intervalle)
@@ -315,7 +346,16 @@ class Executeur:
                 await asyncio.sleep(5)
 
 
-def main(serveur: str, jeton: str, depots: str | None, places: int, code: str = "") -> int:
+def main(serveur: str, jeton: str, depots: str | None, places: int, code: str = "", action: str | None = None) -> int:
+    if action == "brancher-config":  # INV-SYNCCFG-1 : geste explicite ; le branchement suit la première passe
+        SYNCHRO.mkdir(parents=True, exist_ok=True)
+        (SYNCHRO / "brancher").write_text("1\n", encoding="utf-8")
+        print(f"configuration des assistants : branchée au dépôt du chef dès la prochaine passe ({SYNCHRO})")
+    elif action == "debrancher-config":
+        (SYNCHRO / "brancher").unlink(missing_ok=True)
+        synchro_config.Synchro(ConfigSynchro(), SYNCHRO / "depot", SYNCHRO / "etat.json").debrancher()
+        print("configuration des assistants : copies locales indépendantes rétablies")
+        return 0
     if code:  # INV-APPAIRAGE-1 : le code est échangé contre le jeton, qui n'est jamais affiché
         if not serveur:
             print("--serveur requis avec --code", file=sys.stderr)

@@ -73,6 +73,7 @@ class Executeur:
     places: int = 1
     prerequis: list = field(default_factory=list)  # état des étapes de l'assistant d'installation (INV-INSTALL-4)
     reparation: dict | None = None  # résultat de la dernière réparation demandée
+    synchro: dict = field(default_factory=dict)  # INV-SYNCCFG-1 : état de la synchro de configuration de ce PC
     ecoute: int = 0               # relevés (long-poll) en cours : signe de vie continu
     ordres: deque = field(default_factory=deque)
     evt: asyncio.Event | None = None
@@ -183,6 +184,8 @@ class Executeurs:
             e.reparation = {k: (str(v)[:600] if v is not None else None) for k, v in corps["reparation"].items()
                             if k in ("etape", "etat", "code", "message")}
             self.m.publier("executeurs")
+        if isinstance(corps.get("synchro"), dict):
+            e.synchro = {k: str(v)[:300] for k, v in corps["synchro"].items() if k in ("etat", "erreur", "derniere")}
         tenus = {str(x) for x in corps.get("tours") or []}
         self._perdus(nom, tenus, bool(corps.get("depart")))
         for t in self.tours.values():
@@ -190,7 +193,8 @@ class Executeurs:
                 t.attente = False
         if revenu:
             self.m.publier("executeurs")
-        return {"intervalle": self.INTERVALLE_S,
+        s = self.m.config.synchro_config  # INV-SYNCCFG-1 : l'exécuteur suit le même dépôt de configuration
+        return {"intervalle": self.INTERVALLE_S, "synchro_config": {"depot": s.depot} if s.actif and s.depot else {},
                 "abandonner": sorted(i for i in tenus if i not in self.tours or self.tours[i].fini)}
 
     def reparer(self, nom: str, etape: str, accord: str) -> None:
@@ -378,6 +382,7 @@ class Executeurs:
                            "harnais": e.harnais if e else [], "memoire": e.memoire if e else {},
                            "places": e.places if e else 0, "tours": tours,
                            "prerequis": e.prerequis if e else [], "reparation": e.reparation if e else None,
+                           "synchro": e.synchro if e else {},
                            "attente": [i for i, lieu in self.lieux.items() if lieu == nom
                                        and not any(t.tache == i for t in self.tours.values() if not t.fini)]})
         return sortie

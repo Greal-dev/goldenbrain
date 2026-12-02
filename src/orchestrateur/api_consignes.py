@@ -4,7 +4,9 @@ Rôle : traduire HTTP en gestes de `consignes` ; « Optimiser » crée et lance 
 conteneur réglé (`[consignes] conteneur`, à défaut l'arrivée). Frontières : aucune décision de fichier ici ;
 routes réservées au poste (`api_appareils.POSTE_SEUL`) et refusées à tout agent (en-tête de tâche ou jeton
 d'exécuteur), lecture comprise : un fichier de consignes peut citer des chemins et des usages personnels.
-Invariants portés : INV-CONSIGNES-1, INV-EXEC-5.
+La synchronisation entre postes (`api_synchro`) est incluse sous ce routeur, donc sous les mêmes gardes ;
+une écriture réussie la déclenche (`synchro_config.apres_ecriture`).
+Invariants portés : INV-CONSIGNES-1, INV-EXEC-5, INV-SYNCCFG-1.
 """
 
 from __future__ import annotations
@@ -14,7 +16,9 @@ import asyncio
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
-from . import api_executeurs, consignes, langues
+from . import api_executeurs, api_synchro, consignes, langues, synchro_config
+
+boucle_synchro = synchro_config.boucle  # INV-SYNCCFG-1 : planificateur de fond, lancé avec le serveur
 
 
 class CorpsFichier(BaseModel):
@@ -46,7 +50,9 @@ def routes(config, moteur) -> APIRouter:
 
     @r.put("/fichier")
     async def ecrire(c: CorpsFichier):
-        return await asyncio.to_thread(consignes.ecrire, vault, c.chemin, c.texte, config.donnees)
+        fait = await asyncio.to_thread(consignes.ecrire, vault, c.chemin, c.texte, config.donnees)
+        synchro_config.apres_ecriture(langues.t("serveur.synchro.ecriture", fichier=fait["rel"]))
+        return fait
 
     @r.post("/optimiser", status_code=201)
     async def optimiser(c: CorpsOptimiser):
@@ -55,4 +61,5 @@ def routes(config, moteur) -> APIRouter:
                              lancer=True, mission=o["mission"])
         return {"id": ident, "titre": o["titre"]}
 
+    r.include_router(api_synchro.routes(config, moteur))
     return r
