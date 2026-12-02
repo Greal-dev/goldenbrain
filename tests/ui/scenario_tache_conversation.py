@@ -110,7 +110,7 @@ def test_quota_epuise_tache_en_pause_reprendre_maintenant_puis_arreter(page, ser
     page.get_by_role("button", name="Reprendre maintenant").click()  # relance aussitôt : échoue encore (factice)
     expect(page.locator(".msg.systeme")).to_have_count(2, timeout=10000)
     expect(page.locator(".d-une .etat.en_pause")).to_be_visible()
-    page.get_by_role("button", name="Arrêter").click()  # annule le réveil
+    page.get_by_role("button", name="Arrêter", exact=True).click()  # annule le réveil
     expect(page.locator(".d-une .etat.en_pause")).to_have_count(0)
     expect(page.get_by_role("button", name="Reprendre maintenant")).to_have_count(0)
     assert not page.erreurs, page.erreurs
@@ -120,7 +120,7 @@ def test_tour_interrompu_affiche_relancer_et_reprend_la_session(page, serveur):
     # Anomalie A3 de la recette du 15/11 : un tour interrompu n'offrait aucun moyen de relancer.
     _ouvrir(page, serveur, "C1-ConvRelance", {"cr-un": ("Un CR", "")}, "Un CR")
     _envoyer(page, "[lent 60] travaille longtemps")
-    page.get_by_role("button", name="Arrêter").click()
+    page.get_by_role("button", name="Arrêter", exact=True).click()
     expect(page.locator(".d-une .etat.interrompu")).to_have_attribute("data-main", "humain")  # pastille « Action humaine nécessaire » (renvoyer)
     page.get_by_role("button", name="Relancer").click()
     page.wait_for_selector("text=en bonne voie", timeout=10000)  # le tour repris a rendu sa fiche

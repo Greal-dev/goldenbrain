@@ -87,9 +87,13 @@ function squelette() {
   r.envoyer = h('button', { class: 'btn primaire', type: 'submit' }, t('detail.envoyer'));
   // INV-ENVOI-1 : pendant un tour seulement ; interrompt la séance et repart aussitôt avec le message (Ctrl+Maj+Entrée).
   r.maintenant = h('button', { class: 'btn', type: 'button', 'data-id': 'envoyer-maintenant', hidden: true, title: t('detail.envoyer_maintenant_titre'), onclick: () => envoyer(true) }, t('detail.envoyer_maintenant'));
+  // INV-ENVOI-1 : même condition que le bouton d'en-tête ; même fonction `arreter` (chemin unique d'arrêt).
+  r.arret = h('button', { class: 'btn danger', type: 'button', hidden: true, 'data-id': 'composeur-arreter', title: t('detail.arreter_composeur_titre'), onclick: arreter }, '■ ' + t('detail.arreter'));
   r.rappel = h('button', { class: 'rappel', type: 'button', onclick: () => { montrerDetails(); r.tete.querySelector('.moteur select')?.focus(); } });
-  const form = h('form', { class: 'composer' }, h('div', { class: 'c-ligne' }, r.ta, h('div', { class: 'c-col' }, r.rappel, r.envoyer, r.maintenant)), r.note);
+  const form = h('form', { class: 'composer' }, h('div', { class: 'c-ligne' }, r.ta, h('div', { class: 'c-col' }, r.rappel, r.envoyer, h('div', { class: 'c-sec' }, r.maintenant, r.arret))), r.note);
   form.addEventListener('submit', (e) => { e.preventDefault(); envoyer(); });
+  // Échap n'arrête que depuis une saisie vide, hors menu ou dialogue ouvert (qui le gardent pour fermer).
+  r.ta.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !r.ta.value && !r.arret.hidden && !e.defaultPrevented && !document.querySelector('dialog[open], [role=menu]:not([hidden]), .deroulant:not([hidden]):not(.epingle)')) { e.preventDefault(); arreter(); } });
   r.ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); envoyer(e.shiftKey); } });
   // INV-EXECUTANT-2 : deux panneaux réductibles, côte à côte (empilés sur écran étroit), sans onglet.
   r.notes = creerNotes(() => rafraichir(), erreur);
@@ -219,6 +223,7 @@ function dessinerTete() {
     ? t('detail.terminal')
     : actif(tk) ? t('detail.tour_en_cours_msg') : '';
   r.maintenant.hidden = tk.etat_execution !== 'en_cours'; // INV-ENVOI-1
+  r.arret.hidden = !(actif(tk) || tk.etat_execution === 'en_pause');
   r.rappel.textContent = choixMoteur ? t('detail.moteur_modifie', { moteur: libelleMoteur(tk.harnais, modeleDe(tk)) }) : `⚙ ${libelleMoteur(tk.harnais, modeleDe(tk))}`;
   r.rappel.title = t('detail.moteur_titre');
   majVie();

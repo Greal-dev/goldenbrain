@@ -28,6 +28,7 @@ export function elMsg(m, classes = '') {
   return h('article', { class: `msg ${u ? 'user' : 'agent'}${classes ? ` ${classes}` : ''}` },
     h('header', null, h('b', null, u ? (moi ? t('conversation.vous') : 'GoldenBrain') : t('conversation.agent')), m.horodatage ? h('time', null, heure(m.horodatage)) : null,
       // INV-RETOUR-1 : un message envoyé par GoldenBrain (relié à son tour) se modifie ; detail.js porte le geste.
+      m.interrompu ? h('span', { class: 'interrompu' }, '■ ' + t('conversation.interrompu')) : null,
       moi && m.tour ? h('button', { type: 'button', class: 'msg-modifier', 'data-tour': m.tour, title: t('conversation.modifier_titre') }, t('conversation.modifier')) : null),
     m.texte ? rendreMd(h('div', { class: 'md' }), m.texte) : null,
     (m.outils || []).length ? h('div', { class: 'outils' }, resumeOutils(m.outils)) : null,

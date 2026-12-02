@@ -6,7 +6,7 @@ import asyncio
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, envoi_immediat
+from orchestrateur import api, envoi_immediat, fil
 from orchestrateur.harnais import Evenement
 from orchestrateur.moteur import Moteur
 from orchestrateur.vault import Conflit
@@ -170,3 +170,28 @@ def test_un_agent_ne_peut_pas_interrompre(client, faux):
 def test_option_maintenant_par_l_api_sans_tour(client, faux):
     r = client.post("/api/taches/mere/messages", headers=H, json={"texte": "bonjour", "maintenant": True})
     assert r.status_code == 202 and r.json()["etat_execution"] in ("en_file", "en_cours")
+
+
+def test_mention_partie_au_harnais_mais_absente_de_l_affichage(config, vault, faux):
+    async def scenario():
+        m = Moteur(config, vault, {"faux": faux})
+        await tour_long(m, vault, faux)
+        await envoi_immediat.envoyer_maintenant(m, "mere", "change de cap")
+        await finir(m)
+    asyncio.run(scenario())
+    envoye = faux.lances[1]["message"]
+    assert MENTION in envoye  # le modèle la reçoit
+    vus = [x for x in fil.classer([{"role": "utilisateur", "texte": envoye, "outils": []}], "mere") if not x["etape"]]
+    assert [x["texte"] for x in vus] == ["change de cap"] and vus[0]["interrompu"]
+
+
+def test_arret_demande_efface_au_depart_du_tour_suivant(config, vault, faux):
+    async def scenario():
+        m = Moteur(config, vault, {"faux": faux})
+        await tour_long(m, vault, faux)
+        await envoi_immediat.envoyer_maintenant(m, "mere", "change de cap")
+        await finir(m)
+        return m
+    m = asyncio.run(scenario())
+    assert [i["cause"] for i in m.incidents.liste if i["tache"] == "mere"] == ["arret"]  # tracé dans la vue Incidents
+    assert m.incidents.dernier("mere") is None  # mais plus dans le bandeau ni l'en-tête

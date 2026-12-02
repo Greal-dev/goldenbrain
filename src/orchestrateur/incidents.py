@@ -5,7 +5,7 @@ introuvable, non connecté, durée maximale, arrêt manuel, redémarrage, autre)
 `etat/incidents.json`, les exposer (bandeau de la tâche, vue Incidents).
 Frontières : n'agit sur rien ; les appelants (fin de tour, réseau, bascule, revues) disent ce
 qu'ils ont fait. Aucune écriture vault.
-Invariants portés : INV-INCIDENT-1 (tout échec ou arrêt d'un tour laisse un incident lisible).
+Invariants portés : INV-INCIDENT-1 (tout échec ou arrêt d'un tour laisse un incident lisible), INV-ENVOI-1 (l'arrêt demandé est levé au tour suivant).
 """
 
 from __future__ import annotations
@@ -92,9 +92,10 @@ class Incidents:
         self.m.publier("incident", tache=ident)
         return inc
 
-    def clore(self, ident: str) -> None:
-        """Tour abouti : les incidents de la tâche quittent son bandeau (la vue Incidents les garde)."""
-        ouverts = [i for i in self.liste if i["tache"] == ident and not i.get("clos")]
+    def clore(self, ident: str, causes: tuple[str, ...] = ()) -> None:
+        """Tour abouti : les incidents de la tâche quittent son bandeau (la vue Incidents les garde).
+        `causes` : ne lever que celles-là (INV-ENVOI-1 : l'arrêt demandé ne survit pas au tour suivant)."""
+        ouverts = [i for i in self.liste if i["tache"] == ident and not i.get("clos") and (not causes or i["cause"] in causes)]
         for i in ouverts:
             i["clos"] = True
         if ouverts:

@@ -162,3 +162,12 @@ def test_no_response_requested_jamais_reponse_finale():
     msgs = [_u("Fais-le"), _a("C'est fait."), _a("No response requested.")]
     assert _visibles(msgs) == ["Fais-le", "C'est fait."]
     assert _visibles([_u("Fais-le"), _a("No response requested.")]) == ["Fais-le"]
+
+
+def test_mention_d_interruption_absente_de_l_affichage_dans_les_quatre_langues():
+    for mention in fil._mentions():
+        sortie = fil.classer([_u(f"{mention}\nChange de cap"), _a("Reçu.")], ID)
+        visibles = [m for m in sortie if not m["etape"]]
+        assert [m["texte"] for m in visibles] == ["Change de cap", "Reçu."]
+        assert visibles[0]["interrompu"] is True
+        assert any(m.get("technique") and mention in m["texte"] for m in sortie)  # rien n'est supprimé (INV-VAULT-1)

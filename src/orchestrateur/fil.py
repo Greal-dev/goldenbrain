@@ -4,10 +4,12 @@ Rôle : classer chaque message de la conversation (clé `etape`) au seul point q
 (`api_retour`) ; l'interface, le compagnon et la console ne font qu'appliquer ce classement.
 Frontières : fonction pure sur les messages déjà lus ; aucune E/S, rien n'est écrit (INV-VAULT-1) :
 un préambule technique est détaché en message d'étape, jamais retiré.
-Invariants portés : INV-FIL-1.
+Invariants portés : INV-FIL-1, INV-ENVOI-1.
 """
 
 from __future__ import annotations
+
+from . import langues
 
 # INV-FIL-1 : messages que le harnais ou GoldenBrain envoient pour que le MÊME travail continue
 # (résumé de compactage, relance automatique, corps d'un skill, légende d'image) : masqués, et le
@@ -24,6 +26,12 @@ PREAMBULES = (("[Pilotage de « ", "\n\n---\n\n"),
               ("[GoldenBrain — tu travailles sur l'exécuteur", "]\n\n"),
               *((x, "[Instruction Telegram]\n") for x in (
                   "[Résumé du fil précédent]", "[Dernière tâche évoquée]", "[Tâches proches de l'instruction]")))
+
+# INV-FIL-1, INV-ENVOI-1 : mention que « Envoyer maintenant » colle devant le message (au modèle, pas à
+# l'écran) ; écrite dans la langue d'alors, donc reconnue dans les quatre. Le message reste visible, marqué `interrompu`.
+def _mentions() -> tuple[str, ...]:
+    return tuple(langues.dictionnaire(c)["serveur.envoi_immediat.mention"] for c in langues.LANGUES)
+
 
 ORDRES_COMPACTAGE = ("/compact",)
 # INV-FIL-1 : réponse du harnais à un message vide ou à un hook : jamais une réponse finale.
@@ -50,18 +58,19 @@ def _aparte(sortie: list[dict], i: int, ident: str) -> bool:
 
 def _detacher(m: dict) -> list[dict]:
     """Sépare les préambules techniques en tête d'un message de l'utilisateur (étape) du reste."""
-    texte, tete = m.get("texte") or "", ""
+    texte, tete, interrompu = m.get("texte") or "", "", False
     retire = True
     while retire:
         retire = False
-        for debut, fin in PREAMBULES:
+        for debut, fin in (*PREAMBULES, *((x, "\n") for x in _mentions())):
             if texte.startswith(debut) and (i := texte.find(fin, len(debut))) >= 0:
                 tete, texte, retire = tete + texte[:i + len(fin)], texte[i + len(fin):], True
+                interrompu = interrompu or fin == "\n"
     if not tete:
         return [m]
     pre = {"role": m["role"], "texte": tete.strip(), "outils": [], "horodatage": m.get("horodatage", ""),
            "secondaire": False, "technique": True}
-    return [pre, {**m, "texte": texte}] if texte.strip() else [{**m, **pre}]
+    return [pre, {**m, "texte": texte, **({"interrompu": True} if interrompu else {})}] if texte.strip() else [{**m, **pre}]
 
 
 def classer(messages: list[dict], ident: str) -> list[dict]:

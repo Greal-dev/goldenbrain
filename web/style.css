@@ -190,6 +190,7 @@ code, pre { font-family: var(--mono); font-size: 12px; }
 .msg.systeme.remontee, .msg.systeme.regroupe { background: var(--panneau-2); }
 .msg header { display: flex; gap: 8px; font-size: 11.5px; color: var(--texte-2); margin-bottom: 2px; }
 .msg header b { color: var(--texte); }
+.msg header .interrompu { color: var(--danger); font-style: italic; }
 .outils { font-family: var(--mono); font-size: 11.5px; color: var(--texte-2); margin-top: 3px; overflow-wrap: anywhere; }
 .composer { flex: none; padding: 10px 20px 12px; border-top: 1px solid var(--bord); background: var(--panneau); }
 .c-ligne { display: flex; gap: 10px; align-items: flex-end; }
@@ -325,6 +326,8 @@ code, pre { font-family: var(--mono); font-size: 12px; }
 .a-valider { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 5px 10px; border: 1px solid var(--c-terminee); border-radius: 5px; background: color-mix(in srgb, var(--c-terminee) 12%, var(--panneau)); font-weight: 600; }
 .a-valider span { margin-right: auto; }
 .c-col { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.c-sec { display: flex; gap: 4px; }
+.c-sec[hidden], .c-sec:not(:has(:not([hidden]))) { display: none; }
 .rappel { border: 0; background: none; padding: 1px 2px; color: var(--texte-2); font-size: 11.5px; max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rappel:hover { color: var(--texte); text-decoration: underline; }
 .revues-carte { background: var(--panneau); border: 1px solid var(--bord); border-radius: 6px; padding: 8px 14px 10px; }

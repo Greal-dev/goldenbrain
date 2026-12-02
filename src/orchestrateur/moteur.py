@@ -255,7 +255,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
             if envoi.mandat:
                 self.mandats.demarrer(ident)
             self.actifs[ident] = reprise.enregistrement(ident, envoi)
-            self.interrompus.pop(ident, None)
+            self.interrompus.pop(ident, None); self.incidents.clore(ident, ("arret",))  # INV-ENVOI-1 : « Arrêt demandé » levé au départ du tour suivant
             self.attente.pop(ident, None)
             self._sauver_actifs()
             self.publier("tour_debut", tache=ident)
