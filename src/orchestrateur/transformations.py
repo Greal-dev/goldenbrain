@@ -20,6 +20,7 @@ import logging
 import os
 import posixpath
 import re
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -182,6 +183,18 @@ def _lieu(vault, dans: str, prefixe: str = "") -> tuple[str, str, str]:
         return dans, (prefixe if racine else casquette_normalisee(nom)) or "?", f"{prefixe}-" if racine else ""
 
 
+class ExisteDeja(Conflit):
+    """Un frère porte déjà ce nom (casse et accents ignorés) ; `rel` le désigne pour l'ouvrir."""
+
+    def __init__(self, message: str, rel: str):
+        super().__init__(message)
+        self.rel = rel
+
+
+def _plat(nom: str) -> str:
+    return unicodedata.normalize("NFKD", nom).encode("ascii", "ignore").decode().casefold()
+
+
 def creer_conteneur(vault, dans: str, nom: str, prefixe: str = "") -> str:
     """Projet vide (`contexte.md` + `taches/`) né dans le dossier du conteneur `dans`, dont il
     hérite la casquette, ou dans le dossier d'une casquette (« ＋ Nouveau projet » de l'arbre) ;
@@ -193,8 +206,14 @@ def creer_conteneur(vault, dans: str, nom: str, prefixe: str = "") -> str:
     if not _couvert(f"{rel}/taches/x.md", vault.cfg.taches):
         raise Conflit(langues.t("serveur.transformations.projet_invisible", chemin=f"{rel}/taches"))
     dossier = vault.racine / rel
-    if dossier.exists():
-        raise Conflit(langues.t("serveur.transformations.dossier_existe", chemin=rel))
+    # INV-ARBRE-4 : unicité parmi les frères sans égard à la casse ni aux accents, vérifiée avant toute écriture
+    # (un système de fichiers sensible à la casse laissait naître « SUbventions » à côté de « Subventions »).
+    cible = _plat(dossier.name)
+    frere = next((e for e in sorted((vault.racine / base).iterdir()) if _plat(e.name) == cible), None) \
+        if (vault.racine / base).is_dir() else None
+    if frere or dossier.exists():
+        existant = posixpath.join(base, frere.name) if frere else rel
+        raise ExisteDeja(langues.t("serveur.transformations.dossier_existe", chemin=existant), existant)
     (dossier / "taches").mkdir(parents=True)
     try:
         jour = aujourdhui()

@@ -198,6 +198,7 @@
  "arbre.liens.un": "{n} link",
  "arbre.logique_titre": "Logical placement: its folder is not stored here (folder not yet aligned, or it holds a code folder)",
  "arbre.ouvertes_titre": "{n} open",
+ "arbre.ouvrir_existant": "Open the existing one",
  "arbre.pause_titre": "Paused: usage allowance used up",
  "arbre.projet": "Project",
  "arbre.projet_titre": "New project in “{lieu}”",

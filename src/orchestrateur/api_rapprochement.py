@@ -162,7 +162,10 @@ def routes(moteur, index=None, tache=None) -> APIRouter:
 
     @racine.post("/api/conteneurs", status_code=201)
     async def nouveau_groupe(c: CorpsGroupe):
-        rel = transformations.creer_conteneur(vault, c.dans, c.nom, c.prefixe)
+        try:
+            rel = transformations.creer_conteneur(vault, c.dans, c.nom, c.prefixe)
+        except transformations.ExisteDeja as e:  # INV-ARBRE-4 : l'interface propose d'ouvrir l'existant
+            return JSONResponse({"detail": str(e), "existant": e.rel if e.rel in vault.index()[1] else None}, status_code=409)
         moteur.publier("arbre")
         return {"id": rel}
 

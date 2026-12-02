@@ -198,6 +198,7 @@
  "arbre.liens.un": "{n} Verknüpfung",
  "arbre.logique_titre": "Logische Zuordnung: Der zugehörige Ordner liegt nicht hier (Ordner noch nicht angeglichen oder enthält einen Code-Ordner)",
  "arbre.ouvertes_titre": "{n} offen",
+ "arbre.ouvrir_existant": "Vorhandenes öffnen",
  "arbre.pause_titre": "Pausiert: Nutzungskontingent aufgebraucht",
  "arbre.projet": "Projekt",
  "arbre.projet_titre": "Neues Projekt in „{lieu}“",

@@ -218,7 +218,10 @@ def rendre(vault, toutes: bool, etat) -> list[dict]:
         kids = [x for k in racines[ident] if (x := noeud_tache(k, {k}))] \
             if n.type == "conteneur" else []
         kids += [x for e in s.ordonnes(n) if (x := noeud(e))]
-        if not kids:
+        # INV-ARBRE-4 : projets et opérations restent affichés même vides ou aux tâches toutes closes ;
+        # seules les tâches sont filtrées par « Ouvertes / Toutes ».
+        # (un dossier sans `contexte.md` ni tâche à afficher n'est pas un projet : « _meta » reste omis)
+        if not kids and (n.type == "casquette" or (n.type == "conteneur" and not conts[ident].contexte)):
             return None
         sous_casquette = n.parent is None or s.noeuds[n.parent].type == "casquette"
         deplacable = n.type == "operation" or (n.type == "conteneur" and conts[ident].contexte)

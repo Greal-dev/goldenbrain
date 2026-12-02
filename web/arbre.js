@@ -1,6 +1,6 @@
 // Rôle : volet gauche — arbre repliable, filtres, clavier, glisser-déposer.
 // Pied de liste : « ＋ Nouveau projet » (casquette, projet) et « ＋ Nouvelle tâche » (projet, tâche-groupe), INV-ARBRE-3.
-// Frontières : lit S.arbre (plus les projets neufs encore vides) ; les déplacements et créations passent par l'API, appelée au clic
+// Frontières : lit S.arbre ; les déplacements et créations passent par l'API, appelée au clic
 // seulement (aucune requête au premier affichage) ; la tâche passe par le dialogue « Nouvelle tâche » (bandeau.js, évènement `nouvelle`).
 // Invariants portés : INV-ARBRE-2, INV-ARBRE-3.
 import { t, tn } from './langues.js';
@@ -52,7 +52,7 @@ function filtrer(ns, match, complet) {
   return r;
 }
 function arbreFiltre() {
-  let a = appliquer(greffer(S.arbre));
+  let a = appliquer(S.arbre);
   const q = norm(S.recherche.trim());
   if (q) a = filtrer(a, (n) => norm(`${n.titre} ${(n.etiquettes || []).map((m) => `#${m}`).join(' ')}`).includes(q), true);
   return a;
@@ -138,28 +138,10 @@ function ligne({ n, niveau }) {
 }
 
 const GESTES = { casquette: ['projet'], conteneur: ['projet', 'tache'], tache: ['tache'] };
-const neufs = new Map(); // clé du parent → projets créés ici, vides donc absents de l'arbre du serveur
-
-// INV-ARBRE-3 : l'arbre du serveur omet un conteneur sans tâche ; le projet neuf reste visible jusqu'à sa première tâche.
-function greffer(arbre) {
-  if (!neufs.size) return arbre;
-  const vus = new Set([...parcourir(arbre)].map(cleNoeud));
-  for (const [k, l] of neufs) {
-    const reste = l.filter((n) => !vus.has(cleNoeud(n)));
-    if (reste.length) neufs.set(k, reste); else neufs.delete(k);
-  }
-  const g = (ns) => ns.map((n) => {
-    const plus = neufs.get(cleNoeud(n));
-    return plus || n.enfants?.length ? { ...n, enfants: [...g(n.enfants || []), ...(plus || [])] } : n;
-  });
-  return g(arbre);
-}
-
-const estNeuf = (n) => !!n?.neuf;
 
 function pied(n, niveau, vu) {
   const gestes = GESTES[n.type];
-  if (!gestes || n.neuf) return null;
+  if (!gestes) return null;
   return h('div', { class: `pied${vu ? ' vu' : ''}${gardes.has(cleNoeud(n)) ? ' garde' : ''}`, 'data-pour': cleNoeud(n), style: `padding-left:${26 + niveau * 14}px` },
     gestes.map((g) => h('button', { type: 'button', class: 'btn-pied', 'data-ajout': g,
       onclick: () => ajouterEnfant(n, g) }, t(`arbre.ajout_${g}`))));
@@ -202,10 +184,17 @@ async function nouveauProjet(n) {
   if (!nom) return;
   try {
     const { id } = await post('/conteneurs', { nom, ...(n.type === 'casquette' ? await lieuCasquette(n) : { dans: n.id }) });
-    const k = cleNoeud(n);
-    neufs.set(k, [...(neufs.get(k) || []), { id, type: 'conteneur', titre: nom, enfants: [], ouvertes: 0, neuf: true }]);
-    emit('deplier', k);
-  } catch (e) { erreur(e.message); }
+    await montrer(`conteneur:${id}`);
+  } catch (e) {
+    if (e.statut !== 409 || !e.corps?.existant) erreur(e.message);
+    else if (await formulaire({ titre: nom, texte: e.message, valider: t('arbre.ouvrir_existant') })) await montrer(`conteneur:${e.corps.existant}`);
+  }
+}
+
+// INV-ARBRE-4 : le projet neuf (ou l'existant d'un refus) se déplie, se sélectionne et se fait défiler dans l'arbre relu.
+async function montrer(k) {
+  S.arbre = (await api(`/arbre?toutes=${S.toutes ? 1 : 0}`)).noeuds;
+  ouvrirVue('cascade', k);
 }
 
 export function dessiner() {
@@ -276,7 +265,7 @@ function surTouche(e) {
       return;
     case 'Enter': case ' ':
       e.preventDefault();
-      if (estNeuf(n)) nouvelleTache(n); else if (n.type === 'tache') ouvrir(n.id); else if (e.key === 'Enter' && n.mot) ouvrirVue('etiquette', n.mot); else if (e.key === 'Enter' && n.type !== 'groupe') ouvrirVue('cascade', cle(n)); else basculer(n);
+      if (n.type === 'tache') ouvrir(n.id); else if (e.key === 'Enter' && n.mot) ouvrirVue('etiquette', n.mot); else if (e.key === 'Enter' && n.type !== 'groupe') ouvrirVue('cascade', cle(n)); else basculer(n);
   }
 }
 
@@ -301,7 +290,7 @@ export function initArbre() {
   const relacher = (k) => {
     const n = k && k === appui ? noeudDe(cont.querySelector(`.ligne[data-cle="${CSS.escape(k)}"]`)) : null;
     appui = null;
-    if (!n || estNeuf(n)) return;
+    if (!n) return;
     basculeAt = performance.now();
     cleFocus = k;
     basculer(n);
@@ -319,11 +308,11 @@ export function initArbre() {
     const row = e.target.closest('.ligne');
     const n = noeudDe(row);
     if (!n || e.target.closest('.st-chg, .st-refus')) return;
-    if (!estNeuf(n) && e.target.closest('.chev:not(.vide)') && performance.now() - basculeAt < 1000) return; // déjà basculé à l'appui
+    if (e.target.closest('.chev:not(.vide)') && performance.now() - basculeAt < 1000) return; // déjà basculé à l'appui
     cleFocus = cle(n);
     const puce = e.target.closest('.etiq[data-etiquette]'); // INV-ETIQUETTE-4 : clic sur une puce = vue de l'étiquette
     if (puce) { ouvrirVue('etiquette', puce.dataset.etiquette); return; }
-    if (estNeuf(n)) nouvelleTache(n); else if (e.target.classList.contains('chev')) basculer(n); else if (n.type === 'tache') ouvrir(n.id); else if (n.mot) ouvrirVue('etiquette', n.mot); else if (n.type === 'groupe') basculer(n); else ouvrirVue('cascade', cle(n));
+    if (e.target.classList.contains('chev')) basculer(n); else if (n.type === 'tache') ouvrir(n.id); else if (n.mot) ouvrirVue('etiquette', n.mot); else if (n.type === 'groupe') basculer(n); else ouvrirVue('cascade', cle(n));
     row.focus?.();
   });
   brancher(cont, cont);

@@ -198,6 +198,7 @@
  "arbre.liens.un": "{n} lien",
  "arbre.logique_titre": "Rattachement logique : son dossier n’est pas rangé ici (dossier pas encore aligné, ou contenant un dépôt git)",
  "arbre.ouvertes_titre": "{n} ouverte(s)",
+ "arbre.ouvrir_existant": "Ouvrir l'existant",
  "arbre.pause_titre": "En pause : crédit d’utilisation épuisé",
  "arbre.projet": "Projet",
  "arbre.projet_titre": "Nouveau projet dans « {lieu} »",

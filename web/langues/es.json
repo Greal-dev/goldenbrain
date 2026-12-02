@@ -198,6 +198,7 @@
  "arbre.liens.un": "{n} vínculo",
  "arbre.logique_titre": "Ubicación lógica: su carpeta no está guardada aquí (carpeta aún sin alinear, o contiene una carpeta de código)",
  "arbre.ouvertes_titre": "{n} abierta(s)",
+ "arbre.ouvrir_existant": "Abrir el existente",
  "arbre.pause_titre": "En pausa: crédito de uso agotado",
  "arbre.projet": "Proyecto",
  "arbre.projet_titre": "Nuevo proyecto en «{lieu}»",

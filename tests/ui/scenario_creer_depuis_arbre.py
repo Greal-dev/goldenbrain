@@ -3,7 +3,7 @@ le dialogue « Nouvelle tâche » tient dans la fenêtre, bouton « Créer » vi
 
 import univers
 from aides_arbre import nettoyer_vault  # noqa: F401  (fixture autouse)
-from aides_arbre import _ECRITS, charger, ligne
+from aides_arbre import _ECRITS, charger, deplier_tout, ligne
 
 CAS = "Casquettes/C7-Ajout"
 
@@ -36,9 +36,8 @@ def test_nouveau_projet_sous_une_casquette(page, serveur):
     assert rep.value.status == 201 and rep.value.json()["id"] == f"{CAS}/Roman-AJ"
     page.wait_for_selector("#arbre .ligne.t-conteneur .titre:text-is('Roman AJ')")
     assert (serveur.vault / CAS / "Roman-AJ/contexte.md").is_file()
-    # Projet neuf, vide : un clic propose sa première tâche, emplacement pré-choisi.
-    ligne(page, "Roman AJ").click()
-    assert page.locator("dialog[open] select[name=conteneur]").input_value() == f"{CAS}/Roman-AJ"
+    # Projet neuf, vide : relu du serveur, déplié et sélectionné (INV-ARBRE-4).
+    assert ligne(page, "Roman AJ").get_attribute("aria-selected") == "true"
     assert not page.erreurs, page.erreurs
 
 
@@ -118,3 +117,62 @@ def test_bouton_reduire_d_un_projet_neuf_ouvre_le_dialogue_et_envoie(page, serve
     assert rep.value.request.post_data_json["conteneur"] == f"{CAS}/Vide-AJ"
     page.wait_for_selector("#info-geste:not([hidden]), #banniere:not([hidden])")  # le résultat se dit, réussi ou refusé
 
+
+
+def test_sous_projet_vide_visible_en_ouvertes_et_projet_aux_taches_closes_aussi(page, serveur):
+    # Incident (02/12) : un sous-projet tout juste créé, vide, disparaissait aussitôt du mode « Ouvertes ».
+    _univers(serveur)
+    univers.ecrire(serveur.vault, f"{CAS}/Clos-aj/contexte.md", "---\ntype: contexte\ncasquette: C7\nnom: Clos AJ\n---\n")
+    univers.ecrire(serveur.vault, f"{CAS}/Clos-aj/taches/aj-close.md", univers.tache("Close AJ", statut="fait"))
+    charger(page)
+    page.set_viewport_size({"width": 1366, "height": 690})
+    _pied(page, ligne(page, "Mère AJ")).locator("[data-ajout=projet]").click()
+    page.fill("dialog[open] input[name=nom]", "Subventions AJ")
+    page.click("dialog[open] .primaire")
+    nouveau = ligne(page, "Subventions AJ")
+    nouveau.wait_for()
+    assert nouveau.get_attribute("aria-selected") == "true"
+    zone, boite = page.locator("#arbre").bounding_box(), nouveau.bounding_box()
+    assert zone["y"] <= boite["y"] and boite["y"] + boite["height"] <= zone["y"] + zone["height"]  # défilé jusqu'à lui
+    assert page.locator("#vue-ouvertes").get_attribute("aria-pressed") == "true"
+    page.reload()
+    page.wait_for_selector("#arbre .ligne")
+    deplier_tout(page)
+    assert ligne(page, "Subventions AJ").count() == 1  # toujours là en « Ouvertes », vide
+    # Un clic, puis Entrée, sur un projet vide ouvre sa vue (jamais le dialogue de création d'une tâche).
+    for geste in ("clic", "entree"):
+        page.locator("#arbre .ligne .titre", has_text="Mère AJ").click()  # quitte la vue du projet
+        rangee = ligne(page, "Subventions AJ")
+        if geste == "clic":
+            rangee.locator(".titre").click(position={"x": 4, "y": 4})
+        else:
+            rangee.focus()
+            page.keyboard.press("Enter")
+        page.wait_for_selector(".casc-outils [data-ajout=tache]")
+        assert page.locator(".casc-outils [data-ajout=projet]").is_visible()
+        assert page.locator(".casc-outils", has_text="Conversation").count() == 1
+        assert page.locator("dialog[open]").count() == 0, geste
+        assert ligne(page, "Subventions AJ").get_attribute("aria-selected") == "true"
+    assert ligne(page, "Clos AJ").count() == 1 and ligne(page, "Close AJ").count() == 0  # projet clos visible, tâche masquée
+    page.click("#vue-toutes")
+    page.wait_for_function("document.querySelector('#vue-toutes').getAttribute('aria-pressed') === 'true'")
+    ligne(page, "Clos AJ").locator(".chev:not(.vide)").wait_for()  # l'arbre relu porte la tâche close
+    deplier_tout(page)
+    page.wait_for_selector("#arbre .ligne .titre:text-is('Close AJ')")
+    assert not page.erreurs, page.erreurs
+
+
+def test_doublon_de_casse_propose_d_ouvrir_l_existant_sans_creer_de_dossier(page, serveur):
+    _univers(serveur)
+    charger(page)
+    _pied(page, ligne(page, "Mère AJ")).locator("[data-ajout=projet]").click()
+    page.fill("dialog[open] input[name=nom]", "Doublon AJ")
+    page.click("dialog[open] .primaire")
+    ligne(page, "Doublon AJ").wait_for()
+    _pied(page, ligne(page, "Mère AJ")).locator("[data-ajout=projet]").click()
+    page.fill("dialog[open] input[name=nom]", "DOUBLON aj")
+    page.click("dialog[open] .primaire")
+    page.locator("dialog[open] .primaire", has_text="Ouvrir").click()
+    assert ligne(page, "Doublon AJ").get_attribute("aria-selected") == "true"
+    assert [d.name for d in (serveur.vault / CAS / "Ecrits-aj").iterdir() if d.is_dir()].count("DOUBLON-aj") == 0
+    assert [e for e in page.erreurs if "409" not in e] == []  # le 409 du doublon est le refus attendu

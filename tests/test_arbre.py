@@ -151,7 +151,7 @@ def test_conteneur_sous_conteneur_porte_ses_taches_et_ses_sous_elements(tmp_path
     })
     tg = trouver(vt.arbre(False), "Projets/Atelier")
     assert [e["id"] for e in tg["enfants"]] == [
-        "tg", "Projets/ORION", "operation:C1/Atelier > Chantier"]
+        "tg", "Projets/ORION", "Projets/Vide", "operation:C1/Atelier > Chantier"]  # INV-ARBRE-4
     assert tg["ouvertes"] == 4
     orion = tg["enfants"][1]
     assert [e["id"] for e in orion["enfants"]] == ["ti", "Projets/Sub"]
