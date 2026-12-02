@@ -143,9 +143,10 @@ def etat(moteur, ident: str, t) -> str:
     return "bloquee" if t.statut == "bloque" else "a_faire"
 
 
-def selection(moteur, maintenant: dt.datetime | None = None) -> list[dict]:
-    """Lignes de la vue « Récent » : ouvertes étiquetées, puis terminées dont l'humain a écrit depuis `TERMINEES_JOURS`
-    (la clôture retire l'étiquette) ; routines exclues ; chaque groupe du plus récent au plus ancien."""
+def selection(moteur, maintenant: dt.datetime | None = None, terminees: bool = False) -> list[dict]:
+    """Lignes de la vue « Récent » : ouvertes étiquetées (dont `fait` à valider) ; avec `terminees`, puis closes dont
+    l'humain a écrit depuis `TERMINEES_JOURS` (la clôture retire l'étiquette) ; routines exclues ; chaque groupe du plus
+    récent au plus ancien. INV-RECENT-2 : les closes sont absentes par défaut, avant toute borne de longueur."""
     v, humains, exclues = moteur.vault, _lire(moteur), _exclues(moteur)
     limite = (maintenant or dt.datetime.now()) - dt.timedelta(days=TERMINEES_JOURS)
     lignes = []
@@ -153,6 +154,8 @@ def selection(moteur, maintenant: dt.datetime | None = None) -> list[dict]:
         if t.pilotage or routines.est_routine(t):
             continue
         ouverte, i = v.ouverte(t), _instant(humains.get(k))
+        if not ouverte and not terminees:
+            continue
         recente = i and i >= limite and (k not in exclues or humains[k] > exclues[k])
         if (ouverte and MOT in etiquettes.de(t.fm)) or (not ouverte and recente):
             lignes.append({"id": k, "tache": t, "quand": quand(t, humains, k), "etat": etat(moteur, k, t), "ouverte": ouverte})

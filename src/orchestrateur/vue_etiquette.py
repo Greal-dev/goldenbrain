@@ -40,21 +40,21 @@ def _jour(v) -> dt.date | None:
         return None
 
 
-def _recent(moteur) -> dict:
+def _recent(moteur, terminees: bool = False) -> dict:
     """Vue « Récent » (INV-RECENT-2) : liste plate sans routine, du dernier message humain le plus récent au plus ancien."""
     vault = moteur.vault
     parents = vault._parents(vault.index()[0])
     lignes = [{"id": x["id"], "titre": x["tache"].titre, "statut": x["tache"].statut, "etat": x["etat"], "ouverte": x["ouverte"],
                "fil": vault.fil_ariane(x["id"], parents)[-3:], "dernier": x["quand"].isoformat(timespec="seconds"),
                "autres": [m for m in etiquettes.de(x["tache"].fm) if m != recent.MOT], "routine": None}
-              for x in recent.selection(moteur)]
+              for x in recent.selection(moteur, terminees=terminees)]
     return {"mot": recent.MOT, "consigne": moteur.etiquettes.consigne(recent.MOT), "taches": lignes[:recent.MAX_LIGNES]}
 
 
-def assembler(moteur, mot: str) -> dict:
+def assembler(moteur, mot: str, terminees: bool = False) -> dict:
     mot = etiquettes.normaliser(mot)
     if mot == recent.MOT:
-        return _recent(moteur)
+        return _recent(moteur, terminees)
     vault = moteur.vault
     taches = vault.index()[0]
     parents = vault._parents(taches)

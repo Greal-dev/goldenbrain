@@ -57,3 +57,30 @@ def test_pastille_vue_et_non_prioritaire(page, serveur):
     page.wait_for_selector('[data-id="etiq-ligne"], .vide')
     assert page.locator(ligne).count() == 0
     assert not page.erreurs, page.erreurs
+
+
+def test_recent_masque_les_closes_et_la_bascule_les_montre(page, serveur):
+    """INV-RECENT-2 à 1366×690 : closes absentes par défaut, « Afficher les terminées » les réintègre en bas, choix mémorisé."""
+    import datetime as dt
+    import json
+    _ECRITS.append(serveur.vault / "Projets" / "C2-Bs")
+    univers.ecrire(serveur.vault, "Projets/C2-Bs/contexte.md", "---\ntype: contexte\ncasquette: C2-Patrimoine\nnom: Bs\n---\n")
+    univers.ecrire(serveur.vault, "Projets/C2-Bs/taches/bs-ouverte.md", univers.tache("Bascule ouverte", extra="etiquettes: [recent]\ncreated: 2027-01-05\n"))
+    univers.ecrire(serveur.vault, "Projets/C2-Bs/taches/bs-close.md", univers.tache("Bascule close", statut="cloture"))
+    (serveur.dossier / "etat").mkdir(exist_ok=True)
+    hier = (dt.datetime.now() - dt.timedelta(days=1)).isoformat(timespec="seconds")
+    (serveur.dossier / "etat" / "humain.json").write_text(json.dumps({"humain": {"bs-close": hier}}), encoding="utf-8")
+    page.set_viewport_size({"width": 1366, "height": 690})
+    page.goto(page.url_serveur + "/")
+    expect(page.locator("#n-recent")).not_to_have_text("0")  # le bandeau est branché : le clic ne se perd pas
+    page.click("#btn-recent")
+    page.wait_for_selector('[data-id="etiq-ligne"][data-tache="bs-ouverte"]')
+    assert page.locator('[data-id="etiq-ligne"][data-tache="bs-close"]').count() == 0
+    page.check('[data-id="recent-terminees"]')
+    page.wait_for_selector('[data-id="etiq-ligne"][data-tache="bs-close"]')
+    expect(page.locator('[data-id="etiq-ligne"][data-tache="bs-close"]')).to_contain_text("Terminée")
+    page.reload()
+    page.wait_for_selector('[data-id="etiq-ligne"][data-tache="bs-close"]')  # mémorisé par poste
+    page.uncheck('[data-id="recent-terminees"]')
+    page.wait_for_selector('[data-id="etiq-ligne"][data-tache="bs-close"]', state="detached")
+    assert not page.erreurs, page.erreurs

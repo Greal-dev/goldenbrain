@@ -72,8 +72,8 @@ def routes(moteur, tache) -> APIRouter:
                                etiquettes.connues(moteur.vault.index()[0], moteur.etiquettes).items()]}
 
     @r.get("/api/etiquettes/{mot}/vue")
-    async def vue_par_etiquette(mot: str):
-        return vue_etiquette.assembler(moteur, mot)
+    async def vue_par_etiquette(mot: str, terminees: bool = False):
+        return vue_etiquette.assembler(moteur, mot, terminees)
 
     @r.get("/api/etiquettes/{mot}/candidates")
     async def candidates(mot: str):

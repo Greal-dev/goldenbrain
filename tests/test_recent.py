@@ -114,7 +114,7 @@ def test_pastille_et_vue_listent_les_recentes(client):
 
 # --- INV-RECENT-2 : vue « Récent » en liste, triée par dernier message humain, statut lisible ---
 
-def _monde(client, vault, racine, humains=None, **taches):
+def _monde(client, vault, racine, humains=None, terminees=False, **taches):
     """Écrit des tâches `recent` (nom → (statut, created)) et les dates de dernier message humain ; retourne la vue."""
     for nom, (statut, created) in taches.items():
         ecrire(racine, f"Projets/C1-Alpha/taches/{nom}.md", tache_md(statut=statut, titre=nom, extra=f"etiquettes: [recent]\ncreated: {created}\n"))
@@ -123,7 +123,7 @@ def _monde(client, vault, racine, humains=None, **taches):
         f = recent._fichier(client.app.state.moteur)
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps({"humain": humains}), encoding="utf-8")
-    return client.get("/api/etiquettes/recent/vue").json()["taches"]
+    return client.get("/api/etiquettes/recent/vue", params={"terminees": terminees}).json()["taches"]
 
 
 def _ids(taches):
@@ -163,7 +163,7 @@ def test_statuts_lisibles_et_terminees_recentes_en_bas(client, vault, racine):
     hier, vieux = (dt.datetime.now() - dt.timedelta(days=d) for d in (1, 10))
     ecrire(racine, "Projets/C1-Alpha/taches/vf.md", tache_md(statut="fait", titre="vf"))  # sans session : terminée
     ecrire(racine, "Projets/C1-Alpha/taches/vg.md", tache_md(statut="fait", titre="vg"))
-    t = _monde(client, vault, racine, {"vf": hier.isoformat(), "vg": vieux.isoformat(), "va": "2026-11-20T10:00:00"},
+    t = _monde(client, vault, racine, {"vf": hier.isoformat(), "vg": vieux.isoformat(), "va": "2026-11-20T10:00:00"}, terminees=True,
                va=("a-faire", "2026-11-01"), vb=("retour-humain", "2026-11-02"), vc=("bloque", "2026-11-03"), vd=("en-cours", "2026-11-04"))
     etats = {x["id"]: x["etat"] for x in t}
     assert etats["va"] == "a_faire" and etats["vb"] == "attend" and etats["vc"] == "bloquee" and etats["vd"] == "en_cours"
@@ -200,3 +200,37 @@ def test_non_prioritaire_par_un_agent_n_exclut_rien(client, vault):
     inactif(client, "mere")
     assert client.post("/api/taches/mere/etiquettes", headers=HA, json={"retirer": ["recent"]}).status_code == 409  # refus : rien d'écrit
     assert recent._exclues(client.app.state.moteur) == {}
+
+
+def test_recent_n_affiche_pas_les_taches_cloturees(client, vault, racine):
+    """INV-RECENT-2 : symptôme « plein de tâches terminées dans Récent » ; clôturées et abandonnées absentes par défaut,
+    `fait` à valider (avec session) visible, bascule : les closes reviennent en bas avec leur statut."""
+    hier = (dt.datetime.now() - dt.timedelta(days=1)).isoformat()
+    ecrire(racine, "Projets/C1-Alpha/taches/cl1.md", tache_md(statut="cloture", titre="cl1"))
+    ecrire(racine, "Projets/C1-Alpha/taches/ab1.md", tache_md(statut="abandonne", titre="ab1"))
+    ecrire(racine, "Projets/C1-Alpha/taches/fv1.md", tache_md(statut="fait", titre="fv1", extra="etiquettes: [recent]\nsession: s1\n"))
+    t = _monde(client, vault, racine, {"cl1": hier, "ab1": hier, "fv1": "2026-11-01T10:00:00"}, vo=("a-faire", "2026-11-01"))
+    ids = _ids(t)
+    assert "cl1" not in ids and "ab1" not in ids and {"vo", "fv1"} <= set(ids)
+    avec = client.get("/api/etiquettes/recent/vue", params={"terminees": True}).json()["taches"]
+    par_id = {x["id"]: x for x in avec}
+    assert par_id["cl1"]["statut"] == "cloture" and par_id["ab1"]["statut"] == "abandonne" and par_id["cl1"]["etat"] == "terminee"
+    assert {x["id"] for x in avec[-2:]} == {"cl1", "ab1"}
+
+
+def test_limite_de_la_vue_recent_s_applique_apres_le_filtre(client, vault, racine, monkeypatch):
+    """Des closes plus récentes n'évincent pas les ouvertes quand la borne est atteinte."""
+    hier = (dt.datetime.now() - dt.timedelta(days=1)).isoformat()
+    monkeypatch.setattr(recent, "MAX_LIGNES", 3)
+    for i in range(4):
+        ecrire(racine, f"Projets/C1-Alpha/taches/lc{i}.md", tache_md(statut="cloture", titre=f"lc{i}"))
+    t = _monde(client, vault, racine, {f"lc{i}": hier for i in range(4)}, vo1=("a-faire", "2026-10-01"), vo2=("a-faire", "2026-10-02"))
+    assert {"vo1", "vo2"} <= {x["id"] for x in t} and not any(x["id"].startswith("lc") for x in t)
+
+
+def test_compagnon_n_affiche_pas_les_taches_cloturees(client, vault, racine):
+    hier = (dt.datetime.now() - dt.timedelta(days=1)).isoformat()
+    ecrire(racine, "Projets/C1-Alpha/taches/cc1.md", tache_md(statut="cloture", titre="cc1"))
+    _monde(client, vault, racine, {"cc1": hier}, vo=("a-faire", "2026-11-01"))
+    ids = [x["tache"] for x in client.get("/api/compagnon/instantane").json()["recentes"]]
+    assert "vo" in ids and "cc1" not in ids

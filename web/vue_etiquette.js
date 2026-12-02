@@ -10,6 +10,9 @@ import { ouvrir, ouvrirVue, erreur } from './store.js';
 import { charger, pret } from './paresseux.js';
 
 const enc = encodeURIComponent;
+const CLE_TERMINEES = 'orch.recent.terminees';
+const terminees = () => { try { return localStorage.getItem(CLE_TERMINEES) === '1'; } catch { return false; } };
+function basculerTerminees(on) { try { localStorage.setItem(CLE_TERMINEES, on ? '1' : '0'); } catch { /* stockage refusé : vaut pour cet affichage seulement */ } recharger(); }
 let coque = null, mot = null, version = 0, bilan = '', panneau = null;
 
 function trouver() {
@@ -76,6 +79,8 @@ function dessiner(d) {
       h('button', { class: 'btn', type: 'button', 'data-id': 'etiq-nouvelle', onclick: nouvelle }, t('etiq_trouver.nouvelle'))),
     panneau?.isConnected ? panneau : null, // fermé (retiré) : il ne revient pas au prochain dessin
     routines.length ? h('p', null, h('button', { class: 'btn primaire', type: 'button', 'data-id': 'etiq-tout-lancer', onclick: () => toutLancer(routines) }, t('vue_etiquette.tout_lancer', { n: routines.length })), bilan ? h('span', { class: 'tr-raison', 'data-id': 'etiq-bilan', role: 'status' }, ` ${bilan}`) : null) : null,
+    d.mot === 'recent' ? h('label', { class: 'aide' }, h('input', { type: 'checkbox', 'data-id': 'recent-terminees', checked: terminees(),
+      onchange: (e) => basculerTerminees(e.target.checked) }), ' ', t('recent.afficher_terminees')) : null,
     d.taches.length ? h('ul', { class: 'au-liste' }, d.taches.map(d.mot === 'recent' ? ligneRecent : ligne)) : h('p', { class: 'vide' }, t('vue_etiquette.vide')),
     h('p', { class: 'aide' }, tn('lot.n_taches', d.taches.length)));
   if (!panneau?.isConnected && pret('etiquette_trouver')?.prendre(d.mot)) trouver(); // étiquette tout juste créée : étape 2 d'emblée
@@ -85,7 +90,7 @@ async function recharger() {
   if (!coque?.isConnected) return;
   const moi = ++version;
   try {
-    const d = await api(`/etiquettes/${enc(mot)}/vue`);
+    const d = await api(`/etiquettes/${enc(mot)}/vue${mot === 'recent' && terminees() ? '?terminees=true' : ''}`);
     if (moi === version && coque.isConnected) dessiner(d);
   } catch (e) { erreur(e.message); }
 }
