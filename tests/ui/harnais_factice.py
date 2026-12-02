@@ -148,6 +148,17 @@ class HarnaisFactice:
             raise NotImplementedError
         if session.startswith("s-fidele"):
             return list(self.HISTOIRE.get(session, []))[-limite:]
+        if session == "s-echos":  # fil réel réécrit (scenario_fil.py) : narration, compactage en plein tour, écho d'`orch dire`
+            return [Message(r, x, o, f"2026-11-12T10:0{i}:00") for i, (r, x, o) in enumerate([
+                ("utilisateur", "[Pilotage de « Fil » — état de la descendance]\n\nDescendance :\n- une tâche\n\n---\n\nTrie les créneaux par jour", []),
+                ("assistant", "Je regarde la requête des créneaux.", ["Read"]),
+                ("utilisateur", "This session is being continued from a previous conversation that ran out of context.", []),
+                ("assistant", "", ["Edit"]),
+                ("assistant", "Les créneaux sont triés par jour.", []),
+                ("utilisateur", "[Message de la tâche fl-un]\nCréneaux triés (écho)", []),
+                ("assistant", "Ce message est l'écho de mon propre envoi.", []),
+                ("utilisateur", "[Le contexte de cette conversation vient d'être compacté. Relis ta fiche.]\n\nEt les heures ?", []),
+                ("assistant", "Les heures aussi.", [])])]
         if session == "s-long":  # fil de 200 messages (tests/ui/charge.py) : texte markdown, outils, échanges alternés
             return [Message("utilisateur" if i % 2 == 0 else "assistant",
                             f"Message {i}\n\n" + "Un paragraphe de **texte** avec du `code` et une [liste](#) :\n\n- point un\n- point deux\n- point trois\n\n" * 2,

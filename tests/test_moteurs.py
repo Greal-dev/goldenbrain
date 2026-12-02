@@ -179,6 +179,7 @@ def test_derivation_refusee_si_le_harnais_ne_sait_pas_deriver(config, vault, fau
 
 # --- journaux et conversation reconstruite ------------------------------------------------
 def test_relire_journaux_d_un_flux_codex_reel(tmp_path):
+    """La narration d'avant l'outil reste un message à part (INV-FIL-1 : étape, pas réponse finale)."""
     jour = tmp_path / "journal" / "2026-11-13"
     jour.mkdir(parents=True)
     lignes = (DONNEES / "codex-derive-outil.jsonl").read_text("utf-8").splitlines()
@@ -189,7 +190,7 @@ def test_relire_journaux_d_un_flux_codex_reel(tmp_path):
     (jour / "t-b-110000.jsonl").write_text(tete, encoding="utf-8")  # autre tâche : ignorée
     msgs = sessions.relire_journaux(tmp_path, "t", 200, {"codex": HarnaisCodex})
     assert [(x.role, x.texte, len(x.outils)) for x in msgs] == [
-        ("utilisateur", "fais", 0), ("assistant", "J’exécute `echo salut`.\n\nok", 1)]
+        ("utilisateur", "fais", 0), ("assistant", "J’exécute `echo salut`.", 1), ("assistant", "ok", 0)]
     assert msgs[0].horodatage == "2026-11-13T11:00:00"
     assert sessions.relire_journaux(tmp_path / "rien", "t", 10, {}) == []
 

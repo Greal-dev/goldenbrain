@@ -22,6 +22,7 @@
 .btn-etapes[aria-pressed="true"] .sw { background: var(--accent); }
 .btn-etapes[aria-pressed="true"] .sw::after { left: 13px; }
 .conv.masque .tour-c .etape, .conv.masque .tour-c .final .outils { display: none; }
+.conv.masque > .msg.etape { display: none; } /* INV-FIL-1 : préambule masqué hors tour */
 .conv.masque .tour-c.deplie .etape, .conv.masque .tour-c.deplie .final .outils { display: block; }
 .conv.masque .tour-c.deplie .etape { margin-left: 14px; border-style: dashed; background: var(--panneau-2); }
 .conv:not(.masque) .etapes-n, .conv:not(.masque) .activite { display: none; }

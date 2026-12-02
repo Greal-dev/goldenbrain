@@ -87,7 +87,8 @@ def test_creer_lancer_et_conversation(client, faux):
     assert faux.lances[0]["message"] == "fais"
     conv = client.get(f"/api/taches/{ident}/conversation").json()
     assert conv == [{"role": "assistant", "texte": "bonjour s-1", "outils": ["Read"],
-                     "horodatage": "2026-11-12T10:00:00", "secondaire": False, "dernier": True}]  # INV-RETOUR-1 : « Répondre à partir d’ici »
+                     "horodatage": "2026-11-12T10:00:00", "secondaire": False, "dernier": True,
+                     "etape": False}]  # INV-RETOUR-1 : « Répondre à partir d’ici »
     assert client.get("/api/taches/mere/conversation").json() == []
 
 

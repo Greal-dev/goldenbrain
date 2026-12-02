@@ -6,7 +6,7 @@ Rendu : l'échange (Vous / Agent / GoldenBrain) en texte normal ; les étapes (o
 intermédiaires) en gris atténué, indentées, tronquées, masquables par /etapes comme dans le chat.
 Couleurs par séquences ANSI, repli en texte brut si le terminal ne les gère pas.
 Frontières : stdlib seule ; client de l'API (`cli.appeler`), n'importe ni moteur ni vault.
-Invariants portés : INV-CONSOLE-1 (un seul chemin d'envoi, la vue ne possède pas le tour).
+Invariants portés : INV-CONSOLE-1, INV-FIL-1 (un seul chemin d'envoi, la vue ne possède pas le tour).
 """
 
 from __future__ import annotations
@@ -75,17 +75,16 @@ def _qui(m: dict) -> str:
 
 
 def rendre_historique(msgs: list[dict], r: Rendu) -> list[str]:
-    """Même découpage que le chat : un tour = les messages de l'agent entre deux messages d'une autre
-    source ; sa réponse = son dernier message non secondaire qui porte du texte ; le reste = étapes."""
+    """Même découpage que le chat, classé par le serveur (INV-FIL-1, clé `etape`) : un tour = les
+    messages de l'agent et les messages masqués entre deux messages visibles ; sa réponse = son
+    message de l'agent qui n'est pas une étape ; le reste = étapes."""
     sortie: list[str] = []
     tour: list[dict] = []
 
     def vider() -> None:
         if not tour:
             return
-        avec_texte = [m for m in tour if (m.get("texte") or "").strip()]
-        final = next((m for m in reversed(avec_texte) if not m.get("secondaire")),
-                     avec_texte[-1] if avec_texte else None)
+        final = next((m for m in tour if m["role"] == "assistant" and not m.get("etape")), None)
         etapes = [x for m in tour
                   for x in ([m["texte"]] if m is not final and (m.get("texte") or "").strip() else [])
                   + list(m.get("outils") or [])]
@@ -98,7 +97,7 @@ def rendre_historique(msgs: list[dict], r: Rendu) -> list[str]:
         tour.clear()
 
     for m in msgs:
-        if m["role"] == "assistant":
+        if m["role"] == "assistant" or m.get("etape"):
             tour.append(m)
             continue
         vider()

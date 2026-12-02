@@ -3,7 +3,7 @@
 Rôle : `GET /api/taches/{id}/conversation` (messages reliés à leur tour), plan et exécution de
 « Modifier » (`GET|POST /api/taches/{id}/modifier`), versions archivées (`/versions`).
 Frontières : la logique vit dans `retour` (et `points` pour git) ; aucune écriture vault ici.
-Invariants portés : INV-RETOUR-1, INV-RETOUR-2, INV-RETOUR-3, INV-EXEC-7, INV-EXEC-8.
+Invariants portés : INV-FIL-1, INV-RETOUR-1, INV-RETOUR-2, INV-RETOUR-3, INV-EXEC-7, INV-EXEC-8.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from dataclasses import asdict
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from . import fiches, retour, sessions
+from . import fiches, fil, retour, sessions
 from .moteur import session_valide
 
 
@@ -53,7 +53,8 @@ async def conversation(config, moteur, harnais_de, ident: str, limite: int = 200
             for m in messages):
         messages.append(en_cours)
     # INV-RETOUR-1 : chaque message envoyé par GoldenBrain est relié à son tour (« Modifier »).
-    return retour.annoter(messages, await asyncio.to_thread(retour.lister, config.donnees, ident))
+    messages = retour.annoter(messages, await asyncio.to_thread(retour.lister, config.donnees, ident))
+    return fil.classer(messages, ident)  # INV-FIL-1 : après annoter, le message détaché garde son tour
 
 
 def _public(p: dict) -> dict:
@@ -86,6 +87,7 @@ def routes(config, moteur, harnais_de) -> APIRouter:
     @r.get("/versions/{n}")
     async def version(ident: str, n: int):
         h = harnais_de(ident)[2]
-        return await asyncio.to_thread(retour.version, config.donnees, ident, n, moteur.registre, h)
+        v = await asyncio.to_thread(retour.version, config.donnees, ident, n, moteur.registre, h)
+        return {**v, "messages": fil.classer(v["messages"], ident)}  # INV-FIL-1
 
     return r

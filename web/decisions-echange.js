@@ -18,7 +18,7 @@ async function terminer(tache) {
   try {
     if (actif((await api(`/taches/${encodeURIComponent(tache)}`)).etat_execution)) return; // un tour antérieur vient de finir : le nôtre suit
     const msgs = await api(`/taches/${encodeURIComponent(tache)}/conversation?limite=50`);
-    const m = [...msgs].reverse().find((x) => x.role !== 'utilisateur' && x.role !== 'systeme' && x.texte?.trim());
+    const m = [...msgs].reverse().find((x) => x.role === 'assistant' && !x.etape && x.texte?.trim()); // INV-FIL-1 : la réponse finale
     e.reponse = m ? { ...m, dernier: false, suite: '' } : null;
   } catch (x) { erreur(x.message); e.reponse = null; }
   e.etat = 'fini';

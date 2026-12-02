@@ -37,4 +37,7 @@
 .tr-tete { display: flex; align-items: center; gap: 4px; }
 .tr-tete .co-retour { margin: 0; min-width: 44px; font-size: 22px; }
 .tr-conv { flex: 1; min-height: 0; overflow-y: auto; }
+/* INV-FIL-1 : le compagnon montre ce que montre Échanges par défaut ; le compteur d'un tour déplie ses étapes. */
+.tr-conv > .msg.etape, .tr-conv .tour-c:not(.deplie) .etape, .tr-conv .tour-c:not(.deplie) .final .outils { display: none; }
+.tr-conv .tour-c.deplie .etape { margin-left: 14px; border-style: dashed; background: var(--panneau-2); }
 .tr-saisie { position: sticky; bottom: 0; margin: 0 -12px; }

@@ -8,7 +8,7 @@ import pytest
 import uvicorn
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, cli, console
+from orchestrateur import api, cli, console, fil
 from orchestrateur.harnais import Evenement
 from orchestrateur.moteur import Moteur
 
@@ -93,11 +93,11 @@ def test_console_tache_inconnue_code_1(serveur, capsys):
 
 
 def test_historique_distingue_l_echange_des_etapes():
-    msgs = [{"role": "utilisateur", "texte": "[Message de la tâche t]\nx", "horodatage": "2026-11-15T10:42:00"},
+    msgs = fil.classer([{"role": "utilisateur", "texte": "[Message de la tâche t]\nx", "horodatage": "2026-11-15T10:42:00"},
             {"role": "utilisateur", "texte": "fais-le", "horodatage": "2026-11-15T10:43:00"},
             {"role": "assistant", "texte": "je lis le dépôt", "outils": ["Bash git status"]},
             {"role": "assistant", "texte": "C'est fait.", "outils": ["Edit a.py"],
-             "horodatage": "2026-11-15T10:45:00"}]
+             "horodatage": "2026-11-15T10:45:00"}], "t2")  # INV-FIL-1 : classé par le serveur
     masque = console.rendre_historique(msgs, console.Rendu())
     assert masque[0] == "── GoldenBrain · 10:42" and masque[2] == "── Vous · 10:43"
     assert masque[4:] == ["   (3 étapes masquées — /etapes)", "── Agent · 10:45", "C'est fait."]

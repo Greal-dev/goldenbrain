@@ -4,7 +4,7 @@ Rôle : `etat/sessions.json` (`tache -> {harnais: session}`) pour qu'un changeme
 n'oublie pas l'ancienne conversation ; texte du préambule ; reconstruction d'une conversation à
 partir des journaux d'une tâche quand le harnais n'a pas de transcript lisible.
 Frontières : aucune écriture vault ; ne lance aucun harnais.
-Invariants portés : INV-ECO-1 (imposition du moteur choisi à la main) ; lit les journaux d’INV-EXEC-4.
+Invariants portés : INV-ECO-1 (imposition du moteur choisi à la main) ; lit les journaux d’INV-EXEC-4 ; INV-FIL-1 (un texte après un outil ouvre un message).
 """
 
 from __future__ import annotations
@@ -178,7 +178,9 @@ def relire_journaux(donnees: Path, ident: str, limite: int, registre: dict) -> l
             for ev in evs:
                 if ev.type not in ("texte", "outil"):
                     continue
-                if courant is None:
+                # INV-FIL-1 : un texte écrit après un outil ouvre un message, comme dans un transcript ;
+                # sinon la narration du tour se fondrait dans sa réponse finale.
+                if courant is None or (ev.type == "texte" and courant.outils):
                     courant = Message("assistant", "", [], "")
                     messages.append(courant)
                 if ev.type == "texte":

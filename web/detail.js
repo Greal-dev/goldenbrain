@@ -17,7 +17,7 @@ import { blocEconomie } from './economie.js';
 import { selecteurApprendre } from './apprendre.js';
 import { modifierMessage, blocVersions } from './modifier.js';
 import { selecteurExecution, motifExecution } from './execution.js';
-import { elMsg, rendreConversation, nbTours, evenementDirect, groupeDirect, etapesAffichees, memoriserEtapes } from './conversation.js';
+import { elMsg, rendreConversation, nbTours, ouvreEchange, evenementDirect, groupeDirect, etapesAffichees, memoriserEtapes } from './conversation.js';
 import { deplacerVers } from './glisser.js';
 import { promouvoir as promouvoirTache } from './transfo.js';
 import { editeurTemps } from './temps.js';
@@ -277,7 +277,7 @@ function basculerEtapes() {
   const v = !etapesAffichees();
   memoriserEtapes(v);
   const d = r.defile, haut = d.getBoundingClientRect().top, bas = d.getBoundingClientRect().bottom;
-  const us = [...r.conv.querySelectorAll('.msg.user')];
+  const us = [...r.conv.querySelectorAll('.msg.user:not(.etape)')];
   const ancre = us.find((x) => { const b = x.getBoundingClientRect(); return b.bottom > haut && b.top < bas; }) ?? us.findLast((x) => x.getBoundingClientRect().bottom <= haut);
   const avant = ancre?.getBoundingClientRect().top;
   r.conv.classList.toggle('masque', !v);
@@ -293,7 +293,7 @@ const PREMIERS = 30; // messages rendus avant le reste de l'historique
 function afficherConv(l, initial) {
   const contenu = (x, n0 = 0) => (x.length || direct ? rendreConversation(x, direct, deplies, n0) : h('p', { class: 'vide' }, t('detail.aucun_echange')));
   let k = l.length - PREMIERS;
-  while (initial && k > 0 && l[k].role !== 'utilisateur' && l[k].role !== 'systeme') k--; // coupe au début d'un échange
+  while (initial && k > 0 && !ouvreEchange(l[k])) k--; // coupe au début d'un échange (INV-FIL-1 : jamais sur un message masqué)
   if (!initial || k <= 0) { remplacer(r.conv, contenu(l)); return; }
   const debut = l.slice(0, k), conv = r.conv, courant = id;
   remplacer(conv, contenu(l.slice(k), nbTours(debut)));
