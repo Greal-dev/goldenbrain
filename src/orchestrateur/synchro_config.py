@@ -174,6 +174,7 @@ class Synchro:
                     self.recupere_a = time.monotonic()
                     self.git("fetch", "--quiet", "--prune", "origin")
                     self._integrer(e)
+                    br.lier_skills(self.maison(), self.dossier)  # skills reçus ou retirés à l'instant
                 if not e["bloques"]:
                     self._envoyer()
                 e.update(resultat="en_retard" if e["bloques"] else "a_jour",

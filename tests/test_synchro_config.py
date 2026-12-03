@@ -1,9 +1,11 @@
 """Synchronisation de la configuration (INV-SYNCCFG-1) : deux postes simulés branchés sur un dépôt nu local —
 aller-retour, conflit sans écrasement, mémoires traduites d'un OS à l'autre, exclusions et anti-secret bloquant,
-lien de skill consigné et non copié, retour à une version, réseau absent, jonction Windows simulée, débrancher."""
+skills exposés à plat (un lien par skill), lien de skill consigné et non copié, retour à une version, réseau
+absent, jonction Windows simulée, débrancher."""
 
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -59,7 +61,8 @@ def suivis(distant):
 def test_aller_retour_sans_conflit(tmp_path, distant):
     a, ma = poste(tmp_path, "A", distant, skill="alpha")
     assert a.brancher()["etat"] == "a_jour"
-    assert (ma / ".claude/skills").is_symlink() and os.path.realpath(ma / ".claude/skills") == str((a.dossier / "skills").resolve())
+    assert not (ma / ".claude/skills").is_symlink() and (ma / ".claude/skills/alpha").is_symlink()
+    assert os.path.realpath(ma / ".claude/skills/alpha") == str((a.dossier / "skills/alpha").resolve())
     assert br.ENTETE_IMPORT in (ma / ".claude/CLAUDE.md").read_text(encoding="utf-8")
     assert "# Global" in (a.dossier / "consignes/claude.md").read_text(encoding="utf-8")
     assert (ma / ".codex/AGENTS.md").is_symlink() and "# Codex" in (ma / ".codex/AGENTS.md").read_text(encoding="utf-8")
@@ -161,10 +164,110 @@ def test_lien_de_skill_consigne_et_non_copie(tmp_path, distant):
     a.brancher()
     assert (ma / ".claude/skills/ext/SKILL.md").is_file()  # toujours installé sur A, par le clone
     assert not [x for x in suivis(distant) if x.startswith("skills/ext/")]
+    assert os.path.realpath(ma / ".claude/skills/ext") == str((externe / "ext").resolve())
     liens = reg.lire_liens(git("--git-dir", str(distant), "show", "main:liens.toml").encode("utf-8"))
     assert liens == [{"chemin": "skills/ext", "cible": str(externe / "ext"), "depot": "https://example.org/skills.git"}]
     b, _ = poste(tmp_path, "B", distant, skill="b")
     assert b.brancher()["liens"] == [{**liens[0], "present": False}]  # « à installer » sur B
+
+
+def ranger(tmp_path, distant, fichiers):
+    """Un autre poste écrit dans le dépôt des skills rangés en `skills/<dossier>/<nom>` (None : retiré)."""
+    t = tmp_path / "auteur"
+    if not t.exists():
+        git("clone", "--quiet", str(distant), str(t))
+    else:
+        git("pull", "--quiet", cwd=t)
+    for rel, texte in fichiers.items():
+        if texte is None:
+            shutil.move(t / rel, tmp_path / f"retire-{Path(rel).name}")
+        else:
+            ecrire(t, rel, texte)
+    git("add", "-A", cwd=t)
+    git("commit", "--quiet", "-m", "rangement", cwd=t)
+    git("push", "--quiet", "origin", "HEAD:main", cwd=t)
+
+
+def liens_de(dossier):
+    return {x.name for x in dossier.iterdir() if x.is_symlink()}
+
+
+RANGE = {"skills/general/alpha/SKILL.md": "Alpha\n", "skills/metier/beta/SKILL.md": "Beta\n",
+         "skills/CATALOGUE.md": "Carte\n", "skills/synced/distant/SKILL.md": "Jamais relié\n"}
+
+
+def test_un_lien_par_skill_range_en_dossiers(tmp_path, distant):
+    ranger(tmp_path, distant, RANGE)
+    a, ma = poste(tmp_path, "A", distant, skill="local")
+    ecrire(ma, ".claude/skills/synced/web/SKILL.md", "claude.ai\n")
+    ecrire(ma, ".claude/skills/alpha/SKILL.md", "Alpha du poste\n")
+    ecrire(ma, ".codex/skills/.system/x/SKILL.md", "livré par Codex\n")
+    ecrire(ma, ".codex/skills/de-codex/SKILL.md", "Codex\n")
+    etat = a.brancher()
+    attendus = {"alpha", "beta", "local", "de-codex"}
+    for dossier in (ma / ".claude/skills", ma / ".codex/skills"):
+        assert not dossier.is_symlink() and liens_de(dossier) == attendus
+    assert os.path.realpath(ma / ".claude/skills/beta") == str((a.dossier / "skills/metier/beta").resolve())
+    # Absent du dépôt : intégré (dans general/) avant son lien ; différent : conflit, l'original en sauvegarde.
+    assert {"skills/general/local/SKILL.md", "skills/general/de-codex/SKILL.md"} <= suivis(distant)
+    assert [c["chemin"] for c in etat["conflits"]] == ["skills/general/alpha/SKILL.md"]
+    assert a.voir("skills/general/alpha/SKILL.md")["poste"] == "Alpha du poste\n"
+    # `synced/` et `.system` restent des dossiers réels du poste, absents du dépôt.
+    assert not (ma / ".claude/skills/synced").is_symlink() and (ma / ".claude/skills/synced/web/SKILL.md").is_file()
+    assert (ma / ".codex/skills/.system/x/SKILL.md").is_file()
+    assert not [x for x in suivis(distant) if x.startswith("skills/synced/web") or ".system" in x]
+    # Le chemin à plat du poste se traduit vers le rangement du dépôt (historique d'un fichier).
+    assert reg.vers_depot(ma / ".claude/skills/beta/SKILL.md", ma, a.dossier) == "skills/metier/beta/SKILL.md"
+
+
+def test_skill_ajoute_retire_ou_deplace_dans_le_depot(tmp_path, distant):
+    ranger(tmp_path, distant, RANGE)
+    a, ma = poste(tmp_path, "A", distant, skill="local")
+    a.brancher()
+    skills = ma / ".claude/skills"
+    ranger(tmp_path, distant, {"skills/metier/gamma/SKILL.md": "Gamma\n", "skills/metier/beta": None})
+    a.passe(True)
+    assert liens_de(skills) == {"alpha", "gamma", "local"} and not os.path.lexists(skills / "beta")
+    ranger(tmp_path, distant, {"skills/metier/alpha/SKILL.md": "Alpha\n", "skills/general/alpha": None})
+    a.passe(True)
+    assert os.path.realpath(skills / "alpha") == str((a.dossier / "skills/metier/alpha").resolve())
+    # Créé sur le poste après le branchement : intégré puis relié à la passe suivante, fichiers d'abord.
+    ecrire(ma, ".claude/skills/neuf/SKILL.md", "Neuf\n")
+    ecrire(ma, ".claude/skills/brouillon/notes.md", "pas encore un skill\n")
+    a.passe()
+    assert (skills / "neuf").is_symlink() and "skills/general/neuf/SKILL.md" in suivis(distant)
+    assert (ma / ".codex/skills/neuf/SKILL.md").is_file() and not (skills / "brouillon").is_symlink()
+    # Un lien remplacé par un dossier réel : repris, et la sauvegarde ne s'écrase pas.
+    for tour in ("un", "deux"):
+        (skills / "neuf").unlink()
+        ecrire(ma, ".claude/skills/neuf/SKILL.md", f"{tour}\n")
+        a.passe()
+        a.resoudre("skills/general/neuf/SKILL.md", "poste")
+        assert (skills / "neuf").is_symlink() and (skills / "neuf/SKILL.md").read_text(encoding="utf-8") == f"{tour}\n"
+    assert len(list(Path(a.etat()["sauvegarde"]).glob(".claude/skills/neuf*"))) == 3  # première intégration et les deux reprises
+
+
+def test_ancien_lien_du_dossier_entier_remplace(tmp_path, distant):
+    a, ma = poste(tmp_path, "A", distant)
+    a.brancher()
+    skills = ma / ".claude/skills"
+    (skills / "commun").unlink()
+    skills.rmdir()
+    os.symlink(a.dossier / "skills", skills, target_is_directory=True)
+    ecrire(skills, "synced/x/SKILL.md", "claude.ai\n")  # écrit sous l'ancien lien, donc dans le clone
+    a.passe()
+    assert not skills.is_symlink() and liens_de(skills) == {"commun"}
+    assert not (skills / "synced").is_symlink() and (skills / "synced/x/SKILL.md").read_text("utf-8") == "claude.ai\n"
+
+
+def test_skill_installe_par_lien_deja_dans_le_depot(tmp_path, distant):
+    ranger(tmp_path, distant, {"skills/metier/lot/SKILL.md": "Dépôt\n"})
+    externe = ecrire(tmp_path / "lot-externe", "lot/SKILL.md", "Ancien lot\n").parent
+    a, ma = poste(tmp_path, "A", distant)
+    os.symlink(externe, ma / ".claude/skills/lot", target_is_directory=True)
+    a.brancher()
+    assert (ma / ".claude/skills/lot/SKILL.md").read_text(encoding="utf-8") == "Dépôt\n"
+    assert (externe / "SKILL.md").read_text(encoding="utf-8") == "Ancien lot\n"  # l'autre dépôt reste intact
 
 
 def test_retour_a_une_version(tmp_path, distant):
@@ -248,6 +351,28 @@ def test_jonction_windows_simulee(tmp_path, monkeypatch):
     assert appels == [["cmd", "/c", "mklink", "/J", str(lien), str(cible)]]
 
 
+def test_une_jonction_par_skill_sous_windows_simule(tmp_path, distant, monkeypatch):
+    jonctions, vrai_run = [], subprocess.run
+
+    def faux_run(cmd, *args, **kw):
+        if cmd[0] != "cmd":
+            return vrai_run(cmd, *args, **kw)
+        jonctions.append(Path(cmd[-2]))
+        os.symlink(cmd[-1], cmd[-2], target_is_directory=True)
+        return subprocess.CompletedProcess(cmd, 0, b"", b"")
+    ranger(tmp_path, distant, RANGE)
+    a, ma = poste(tmp_path, "A", distant, skill="local")
+    monkeypatch.setattr(br, "SYSTEME", "nt")
+    monkeypatch.setattr(br.subprocess, "run", faux_run)
+    a.brancher()
+    skills = ma / ".claude/skills"
+    assert {p.name for p in jonctions if p.parent == skills} == {"alpha", "beta", "local"}
+    assert skills not in jonctions and not skills.is_symlink()
+    jonctions.clear()
+    a.passe()
+    assert not jonctions  # une passe sans changement ne refait rien
+
+
 @pytest.mark.skipif(os.name != "nt", reason="jonction réelle : Windows seulement")
 def test_jonction_windows_reelle(tmp_path):
     cible = tmp_path / "c"
@@ -260,7 +385,8 @@ def test_debrancher_rend_des_copies_independantes(tmp_path, distant):
     a, ma = poste(tmp_path, "A", distant)
     a.brancher()
     assert a.debrancher()["branche"] is False
-    assert not (ma / ".claude/skills").is_symlink() and (ma / ".claude/skills/commun/SKILL.md").is_file()
+    assert not (ma / ".claude/skills").is_symlink() and not (ma / ".claude/skills/commun").is_symlink()
+    assert (ma / ".claude/skills/commun/SKILL.md").is_file()
     assert (ma / ".claude/CLAUDE.md").read_text(encoding="utf-8") == "# Global\n"
     assert not (ma / ".codex/AGENTS.md").is_symlink()
 
@@ -285,3 +411,17 @@ def test_adresse_changee_sous_un_poste_branche_ne_deplace_rien(tmp_path, distant
     etat = a.passe(True)
     assert etat["etat"] == "en_retard" and "débranchez" in etat["erreur"]
     assert (ma / ".claude/skills/commun/SKILL.md").is_file()  # les liens visent toujours le même clone
+
+
+def test_noms_jamais_relies(tmp_path):
+    for rel in ("skills/general/a&b/SKILL.md", "skills/general/todos/SKILL.md", "skills/general/sain/SKILL.md"):
+        (tmp_path / rel).parent.mkdir(parents=True)
+        (tmp_path / rel).write_text("x", encoding="utf-8")
+    assert list(reg.skills_clone(tmp_path)) == ["sain"]
+
+
+def test_nouveau_skill_homonyme_d_un_dossier_de_rangement(tmp_path):
+    (tmp_path / "skills" / "dev" / "beta").mkdir(parents=True)
+    (tmp_path / "skills" / "dev" / "beta" / "SKILL.md").write_text("x", encoding="utf-8")
+    assert reg.nouveau_skill(tmp_path, "dev") == "skills/general/dev"
+    assert reg.nouveau_skill(tmp_path, "seul") == "skills/seul"

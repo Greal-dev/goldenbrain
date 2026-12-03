@@ -55,7 +55,7 @@ def test_brancher_conflit_et_choix(page, serveur, depot, tmp_path):
     bloc.locator('[data-id="sy-verifier"]').click()
     bloc.locator('[data-id="sy-brancher"]').click()
     expect(bloc.locator('[data-id="sy-etat"]')).to_have_attribute("data-etat", "a_jour")
-    assert (serveur.home / ".claude" / "skills").is_symlink()
+    assert (serveur.home / ".claude" / "skills" / NOM).is_symlink()
     # Un autre poste modifie le même skill et l'envoie ; ce poste le modifie aussi : conflit, rien d'écrasé.
     autre = tmp_path / "autre"
     git("clone", "--quiet", str(depot), str(autre))
