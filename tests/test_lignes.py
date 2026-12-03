@@ -146,6 +146,49 @@ def test_nouveau_groupe_cree_le_regroupement_et_y_range(client):
     assert groupe["titre"] == "Développement — chantier" and groupe["parent"] == "chantier" and groupe["genre"] == "developpement"
 
 
+def test_creation_apres_regroupement_lance_la_tache_avec_sa_demande(client, faux):
+    client.put("/api/execution", headers=H, json={"noeud": ALPHA, "reglage": "regroupee"})
+    for i in range(10):
+        client.post("/api/taches", json={"titre": f"Tache numero{i} zz{i}", "conteneur": ALPHA, "forcer": True}, headers=H)
+    corps = {"titre": "Etudier voyage à Paris", "description": "Choisir les dates et décider du budget",
+             "conteneur": ALPHA, "lancer": True}
+    assert client.post("/api/taches", json=corps, headers=H).status_code == 409
+    r = client.post("/api/taches", json={**corps, "groupe": "Pilotage — Alpha"}, headers=H)
+    assert r.status_code == 201
+    d = client.get(f"/api/taches/{r.json()['id']}").json()
+    assert d["statut"] != "a-faire"  # INV-PLAFOND-2 : la coquille de rangement ne capte pas le lancement
+    assert len(faux.lances) == 1 and "décider du budget" in str(faux.lances[0])
+
+
+def test_tache_rangee_sous_regroupement_n_herite_pas_du_genre_pilotage(client):
+    for i in range(10):
+        client.post("/api/taches", json={"titre": f"Tache numero{i} zz{i}", "conteneur": ALPHA, "forcer": True}, headers=H)
+    corps = {"titre": "Etudier voyage à Paris", "description": "Choisir les dates et décider du budget", "conteneur": ALPHA}
+    r = client.post("/api/taches", json={**corps, "groupe": "Pilotage — Alpha"}, headers=H)
+    tache = client.get(f"/api/taches/{r.json()['id']}").json()
+    groupe = client.get(f"/api/taches/{tache['parent']}").json()
+    assert groupe["genre"] == "pilotage" and not tache.get("genre")
+
+
+def test_plafond_du_parent_ne_compte_pas_les_taches_closes(client, racine):
+    for i in range(12):
+        ecrire(racine, f"{ALPHA}/taches/close{i}.md", tache_md(statut="abandonne" if i % 2 else "fait", titre=f"Close numero{i} zz{i}"))
+    r = client.post("/api/taches", json={"titre": "Etudier voyage à Paris", "conteneur": ALPHA}, headers=H)
+    assert r.status_code == 201, r.text
+
+
+def test_regroupement_existant_est_reutilise_au_lieu_d_un_doublon(client, vault):
+    for i in range(10):
+        client.post("/api/taches", json={"titre": f"Tache numero{i} zz{i}", "conteneur": ALPHA, "forcer": True}, headers=H)
+    ids = []
+    for titre in ("Voyage à Paris", "Visite du musée"):
+        r = client.post("/api/taches", json={"titre": titre, "conteneur": ALPHA, "groupe": "Pilotage — Alpha"}, headers=H)
+        assert r.status_code == 201
+        ids.append(client.get(f"/api/taches/{r.json()['id']}").json()["parent"])
+    assert ids[0] == ids[1]
+    assert sum(t.titre == "Pilotage — Alpha" for t in vault.index()[0].values()) == 1
+
+
 def test_pas_de_melange_des_natures_sous_un_meme_parent(client):
     remplir(client, 2)  # deux tâches de pilotage sous « mere »
     r = client.post("/api/taches", json={"titre": "Corriger le bug du module", "parent": "chantier"}, headers=H)

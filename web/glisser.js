@@ -16,6 +16,10 @@ import { info } from './info.js';
 import { reduire } from './transfo.js';
 import { nouvelleRoutine } from './routines.js';
 import { lancerChaine } from './chaines.js';
+// conversion.js chargé au premier geste seulement : budget de requêtes du premier affichage
+const convertir = (n, g) => import('./conversion.js').then((m) => m.convertir(n, g));
+// Même règle que conversion.js : `vide` est calculé par le serveur (INV-CONVERSION-1).
+const gestesConversion = (n) => (n?.type === 'tache' ? ['en_projet'] : n?.type === 'conteneur' && n.vide ? ['en_tache'] : []);
 import { ajouterEnfant, gestesEnfant } from './arbre.js'; // cycle voulu : appelés au clic seulement, jamais à l'évaluation
 
 const enc = encodeURIComponent;
@@ -167,11 +171,13 @@ export const deplacerVers = (n, depuis = null) => dialogueVers(n, indexer(), dep
 
 // INV-ARBRE-3 : « ＋ » d'une ligne — crée en enfant de CETTE ligne par le chemin unique `ajouterEnfant` ; un seul geste
 // possible = direct, sinon petit menu sous le bouton (Échap le ferme, le focus revient au bouton).
+// INV-CONVERSION-1 : le même menu porte « Transformer en projet / en tâche » (gestes `en_*`), aussi au clic droit.
 function menuAjout(bouton, n, gestes) {
   const fermer = () => { menu.remove(); document.removeEventListener('pointerdown', dehors, true); bouton.focus?.(); if (document.activeElement !== bouton) bouton.closest('[data-cle]')?.focus(); }; // bouton masqué hors survol : la ligne reprend le focus
   const dehors = (e) => { if (!menu.contains(e.target)) fermer(); };
+  const conv = (g) => g.startsWith('en_');
   const item = (g) => h('button', { class: 'menu-item', role: 'menuitem', type: 'button', 'data-ajout': g,
-    onclick: () => { fermer(); ajouterEnfant(n, g); } }, t(`glisser.ajout_${g}`));
+    onclick: () => { fermer(); if (conv(g)) convertir(n, g); else ajouterEnfant(n, g); } }, t(conv(g) ? `conversion.${g}` : `glisser.ajout_${g}`));
   const menu = h('div', { class: 'menu-depot', role: 'menu', 'aria-label': t('glisser.ajouter', { titre: n.titre }),
     onkeydown: (e) => {
       const l = [...menu.querySelectorAll('.menu-item')], i = l.indexOf(document.activeElement);
@@ -266,7 +272,8 @@ export function brancher(cont, defile, haut = 0) {
     if (!en) return;
     if (act === 'ajout') {
       const gestes = gestesEnfant(en.n);
-      if (gestes.length === 1) ajouterEnfant(en.n, gestes[0]); else if (gestes.length) menuAjout(bouton, en.n, gestes);
+      // Le ＋ d'une tâche reste direct (INV-ARBRE-3) ; celui d'un projet vide offre aussi « Transformer en tâche ».
+      if (gestes.length === 1) ajouterEnfant(en.n, gestes[0]); else if (gestes.length) menuAjout(bouton, en.n, [...gestes, ...gestesConversion(en.n)]);
       return;
     }
     if (act === 'routine' && en.n.type === 'conteneur') { nouvelleRoutine(en.n.id); return; }
@@ -283,6 +290,14 @@ export function brancher(cont, defile, haut = 0) {
     e.stopPropagation(); e.preventDefault();
     agir(b.dataset.act, ligneDe(b)?.dataset.cle, b);
   }, true);
+  // Clic droit sur une ligne : créer en enfant ou transformer (INV-CONVERSION-1), menu sous la ligne.
+  cont.addEventListener('contextmenu', (e) => {
+    const row = ligneDe(e.target), k = row?.dataset.cle, en = k && (indexer().get(k) ?? neuf(k));
+    const gestes = en ? [...gestesEnfant(en.n), ...gestesConversion(en.n)] : [];
+    if (!gestes.length) return;
+    e.preventDefault();
+    menuAjout(row, en.n, gestes);
+  });
   cont.addEventListener('keydown', (e) => {
     const row = document.activeElement;
     if (!row?.matches?.('[data-cle]') || !cont.contains(row) || e.ctrlKey || e.altKey || e.metaKey) return;

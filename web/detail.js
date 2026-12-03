@@ -217,6 +217,7 @@ function dessinerTete() {
       b(t('detail.ouvrir_note'), () => ouvrirNote(cheminVaultTache(tk)), { cls: 'f-notes', titre: t('detail.ouvrir_note_titre') }),
       b(t('detail.graphe'), () => ouvrirGraphe(tk.id), { cls: 'f-notes', titre: t('detail.graphe_titre') }),
       b(t('detail.solliciter'), demanderAvis, { cls: 'f-equipe', titre: t('detail.solliciter_titre') }), b(t('detail.deriver'), deriver), routine ? null : b(t('detail.routine'), async () => { if (await convertirEnRoutine(tk.id)) { emit('recharger'); rafraichir(); } }, { titre: t('detail.routine_titre') }), b(t('detail.promouvoir'), promouvoir, { cls: 'f-transformations', titre: t('detail.promouvoir_titre') }),
+      tk.frontmatter?.nature === 'pilotage' ? null : b(t('conversion.en_projet'), () => import('./conversion.js').then((m) => m.enProjet(tk)), { titre: t('conversion.en_projet_aide') }), // INV-CONVERSION-1
       b(t('detail.console'), consoleGB, { titre: t('detail.console_titre') }),
       b(t('detail.supprimer'), () => import('./suppression.js').then((m) => m.supprimer({ tache: tk.id })), { cls: 'danger', titre: t('detail.supprimer_titre') })));  // INV-SUPPR-1 : geste rare, dans « Détails » seulement
   r.note.textContent = (S.etat.occupees || {})[id]?.terminal // INV-NATIF-1

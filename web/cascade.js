@@ -141,6 +141,8 @@ function entete(c, racines) {
   remplacer(ref.ajout, gestesEnfant(cont).map((g) => h('button', { class: 'btn petit', type: 'button', 'data-ajout': g, onclick: () => ajouterEnfant(cont, g, true) }, t(`cascade.ajout_${g}`))));
   ref.reduireBtn.hidden = cont?.type !== 'conteneur';
   ref.reduireBtn.onclick = cont?.type === 'conteneur' ? () => reduire(cont) : null;
+  ref.enTacheBtn.hidden = !(cont?.type === 'conteneur' && cont.vide); // INV-CONVERSION-1 : projet sans enfant seulement
+  ref.enTacheBtn.onclick = cont?.vide ? () => import('./conversion.js').then((m) => m.enTache(cont)) : null;
   ref.supprimerBtn.hidden = cont?.type !== 'conteneur'; // INV-SUPPR-1 : en-tête de la vue, jamais dans les lignes de l'arbre
   ref.supprimerBtn.onclick = cont?.type === 'conteneur' ? () => import('./suppression.js').then((m) => m.supprimer({ conteneur: cont.id })) : null;
   ref.titre.textContent = c ? nomLisible(c.at(-1).titre) : t('cascade.vue_ensemble');
@@ -342,6 +344,7 @@ function construire() {
     h('button', { type: 'button', 'data-vue': 'toutes', onclick: () => fixerToutes(true) }, t('cascade.toutes')));
   ref.noteBtn = h('button', { class: 'btn petit', type: 'button', hidden: true, title: t('cascade.note_titre') }, t('cascade.note_btn'));
   ref.reduireBtn = h('button', { class: 'btn petit', type: 'button', hidden: true, title: t('cascade.reduire_titre') }, t('cascade.reduire'));
+  ref.enTacheBtn = h('button', { class: 'btn petit', type: 'button', hidden: true, 'data-id': 'en-tache', title: t('conversion.en_tache_aide') }, t('conversion.en_tache'));
   ref.supprimerBtn = h('button', { class: 'btn petit', type: 'button', hidden: true, 'data-id': 'supprimer-projet', title: t('cascade.supprimer_titre') }, t('cascade.supprimer'));
   ref.ajout = h('span', { class: 'casc-ajout' });
   ref.chat = h('div', { class: 'casc-chat', hidden: true });
@@ -351,7 +354,7 @@ function construire() {
   ref.validation = h('span', { class: 'casc-validation' });
   ref.depot = h('span', { class: 'casc-depot' });
   ref.developpement = h('span', { class: 'casc-developpement' });
-  const outils = h('div', { class: 'casc-outils' }, ref.ajout, ref.chatBtn, ref.natifBtn, ref.execution, ref.validation, ref.depot, ref.developpement, ref.noteBtn, ref.reduireBtn, ref.supprimerBtn,
+  const outils = h('div', { class: 'casc-outils' }, ref.ajout, ref.chatBtn, ref.natifBtn, ref.execution, ref.validation, ref.depot, ref.developpement, ref.noteBtn, ref.reduireBtn, ref.enTacheBtn, ref.supprimerBtn,
     h('button', { class: 'btn petit', type: 'button', onclick: () => toutBasculer(true) }, t('cascade.replier')),
     h('button', { class: 'btn petit', type: 'button', onclick: () => toutBasculer(false) }, t('cascade.deplier')), bascule);
   coque = h('div', { class: 'casc' },

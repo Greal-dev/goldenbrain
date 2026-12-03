@@ -37,6 +37,16 @@ class CorpsComplement(BaseModel):
     sauts: int = 0
 
 
+def _groupe_existant(vault, titre: str, parent: str | None, conteneur: str | None) -> str | None:
+    """Tâche ouverte de même titre (casse et accents ignorés) directement sous `parent` (ou à la racine du projet)."""
+    from .recherche import normaliser  # import tardif : `recherche` importe `vault`
+    taches = vault.index()[0]
+    parents = vault._parents(taches)
+    voulu = normaliser(titre)
+    return next((k for k, t in taches.items() if vault.ouverte(t) and normaliser(t.titre) == voulu
+                 and (parents[k] == parent if parent else parents[k] is None and t.conteneur == conteneur)), None)
+
+
 def creer(moteur, tache, c, source: str | None):
     """POST /api/taches. `source` : tâche de l'agent appelant (en-tête de `orch`), jamais candidate."""
     mesure = rapprochement.Mesure(moteur.config.donnees)
@@ -81,13 +91,17 @@ def creer(moteur, tache, c, source: str | None):
         moteur.publier("arbre")
     parent, conteneur = c.parent, c.conteneur
     if c.groupe:  # le regroupement demandé naît sous le parent ; la tâche s'y range
-        parent = moteur.creer(c.groupe, langues.t("serveur.rangement.groupe_description", titre=c.titre),
-                              conteneur, parent)
-        if genre:
-            moteur.vault.modifier(parent, {"genre": genre})
+        if existant := _groupe_existant(moteur.vault, c.groupe, parent, conteneur):  # INV-PLAFOND-2 : jamais de doublon
+            parent = existant
+        else:
+            parent = moteur.creer(c.groupe, langues.t("serveur.rangement.groupe_description", titre=c.titre),
+                                  conteneur, parent)
+            # INV-PLAFOND-2 : le regroupement porte la nature et l'exécution par tâche (sinon un réglage
+            # `regroupee` du projet ferait travailler la coquille vide, la tâche restant « à faire »).
+            moteur.vault.modifier(parent, {"genre": genre or None, "execution": "par_tache"})
     ident = moteur.creer(c.titre, c.description, conteneur, parent, c.lancer,
                          c.harnais, c.modele, c.echeance, c.priorite, c.mission)
-    if genre:
+    if genre := (rangement.valide(c.genre) if c.groupe else genre):  # INV-PLAFOND-2 : sous un regroupement, jamais la nature déduite
         moteur.vault.modifier(ident, {"genre": genre})
     if not agent:
         recent.entrer(moteur.vault, ident)  # INV-RECENT-1 : création par l'utilisateur

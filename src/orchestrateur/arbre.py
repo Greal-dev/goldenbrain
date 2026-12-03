@@ -228,6 +228,8 @@ def rendre(vault, toutes: bool, etat) -> list[dict]:
         return {"id": ident, "type": n.type, "titre": n.titre,
                 "ouvertes": sum(x["ouvertes"] for x in kids), "enfants": kids,
                 "deplacable": deplacable, "montable": deplacable and not sous_casquette,
+                # INV-CONVERSION-1 : « Transformer en tâche » offert à un projet sans tâche (même close) ni sous-nœud
+                "vide": n.type == "conteneur" and conts[ident].contexte and not racines[ident] and not n.enfants,
                 "logique": ident in s.logiques}  # INV-ARBRE-2 : rattachement par `parent:` seul
 
     casquettes = sorted((n for n in s.noeuds.values() if n.type == "casquette"),

@@ -231,8 +231,9 @@ def creer_conteneur(vault, dans: str, nom: str, prefixe: str = "") -> str:
     return rel
 
 
-def creer_projet(vault, ident: str, nom: str) -> str:
-    """Projet né à la place de la tâche, dans le dossier de son conteneur ; tout ou rien."""
+def creer_projet(vault, ident: str, nom: str, conversation: str | None = None) -> str:
+    """Projet né à la place de la tâche, dans le dossier de son conteneur ; tout ou rien.
+    `conversation` (description recopiée dans `contexte.md`) : la tâche devient la conversation du projet."""
     t = vault.tache(ident)
     nom = (nom or "").strip() or t.titre
     taches = vault.index()[0]
@@ -243,8 +244,11 @@ def creer_projet(vault, ident: str, nom: str) -> str:
     rel = creer_conteneur(vault, t.conteneur, nom)
     try:
         ctx = vault.racine / rel / vault.cfg.contexte
-        fiches.ecrire_atomique(ctx, fiches.lire(ctx) + f"\nIssu de la tâche [[{ident}]]\n")
+        corps = f"\n{conversation}\n" if conversation else ""
+        fiches.ecrire_atomique(ctx, fiches.lire(ctx) + corps + f"\nIssu de la tâche [[{ident}]]\n")
         sans_parent = {k: {"parent": None} for k in [ident, *vault.enfants(ident)]}
+        if conversation is not None:  # INV-CONVERSION-1 : même fichier, même session, même journal
+            sans_parent[ident] |= {"nature": "pilotage", "pilote": rel}
         vault._deplacer(vault.descendance(ident), rel, sans_parent)
     except Exception:
         _defaire(vault, rel)

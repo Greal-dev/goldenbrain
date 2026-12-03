@@ -52,7 +52,9 @@ def test_plus_de_la_ligne_cree_un_sous_projet_dans_un_projet_a_longue_liste(page
 def test_plus_de_la_ligne_cree_un_sous_projet_dans_un_sous_projet_deplie(page, serveur):
     rangee = _ouvrir(page, serveur)
     _creer_sous_projet(page, ligne(page, "Sous LG"), "Petit LG", SOUS, profond=True)
-    assert not page.erreurs, page.erreurs
+    # Le refus 409 de la profondeur est attendu ; sa trace console n'arrive pas toujours avant l'assertion (instable en suite complète, 03/12).
+    autres = [e for e in page.erreurs if "409" not in e]
+    assert not autres, autres
 
 
 def test_plus_de_la_ligne_replie_ou_non_offre_tache_et_sous_projet(page, serveur):
