@@ -189,13 +189,48 @@ def test_regroupement_existant_est_reutilise_au_lieu_d_un_doublon(client, vault)
     assert sum(t.titre == "Pilotage — Alpha" for t in vault.index()[0].values()) == 1
 
 
-def test_pas_de_melange_des_natures_sous_un_meme_parent(client):
-    remplir(client, 2)  # deux tâches de pilotage sous « mere »
-    r = client.post("/api/taches", json={"titre": "Corriger le bug du module", "parent": "chantier"}, headers=H)
+AGENT = {**H, "X-Orch-Tache": "chantier"}
+BUG = {"titre": "Corriger le bug du module", "parent": "chantier"}
+
+
+def test_ecart_de_nature_reste_bloquant_pour_un_agent(client):
+    remplir(client, 2)  # deux tâches de pilotage sous « chantier »
+    r = client.post("/api/taches", json={**BUG, "description": "Reproduire puis corriger l'anomalie."}, headers=AGENT)
     assert r.status_code == 409 and r.json()["rangement"]["raison"] == "nature"
     # même nature, ou nature indéterminée : aucune friction
     assert client.post("/api/taches", json={"titre": "Décider du nom", "parent": "chantier"}, headers=H).status_code == 201
     assert client.post("/api/taches", json={"titre": "Quelque chose", "parent": "chantier"}, headers=H).status_code == 201
+
+
+def test_ecart_de_nature_ne_bloque_pas_une_creation_humaine(client, faux):
+    remplir(client, 2)
+    r = client.post("/api/taches", json={**BUG, "lancer": True}, headers=H)
+    assert r.status_code == 201, r.text
+    d = r.json()
+    assert d["parent"] == "chantier" and d["suggestion"]["genre"] == "developpement" and d["suggestion"]["groupe"]
+    assert len(faux.lances) == 1  # lancée sur place, la demande n'est pas détournée
+    assert "suggestion" not in client.post("/api/taches", json={"titre": "Décider du nom", "parent": "chantier"}, headers=H).json()
+
+
+def test_ranger_une_suggestion_reutilise_le_regroupement_existant(client, vault):
+    remplir(client, 2)
+    ids, nom = [], None
+    for titre in ("Corriger le bug du module", "Corriger le bug du parseur"):
+        d = client.post("/api/taches", json={**BUG, "titre": titre}, headers=H).json()
+        nom = nom or d["suggestion"]["groupe"]
+        r = client.post(f"/api/taches/{d['id']}/ranger", json={"groupe": nom}, headers=H)
+        assert r.status_code == 200, r.text
+        ids.append(client.get(f"/api/taches/{d['id']}").json()["parent"])
+    assert ids[0] == ids[1] != "chantier"
+    groupe = client.get(f"/api/taches/{ids[0]}").json()
+    assert groupe["parent"] == "chantier" and groupe["genre"] == "developpement"
+    assert sum(t.titre == groupe["titre"] for t in vault.index()[0].values()) == 1
+
+
+def test_plafond_de_dix_ouvertes_bloque_toujours_l_humain_malgre_l_ecart_de_nature(client):
+    remplir(client, 10)
+    r = client.post("/api/taches", json=BUG, headers=H)
+    assert r.status_code == 409 and r.json()["rangement"]["raison"] == "plafond"
 
 
 def test_reglage_natures_separees_et_plafond(client, config):

@@ -6,7 +6,8 @@ groupe seul ; `api.py` est plafonné à 500 lignes.
 Frontières : aucune ressemblance calculée ici (module `rapprochement`) ; la création reste `Moteur.creer`.
 Invariants portés : INV-RAPPROCHEMENT-1 (409 + `candidates` sur correspondance forte, sauf `forcer`),
 INV-RAPPROCHEMENT-2 (un complément est une création évitée), INV-INTEG-2 (lien d'office vers l'intégration),
-INV-PLAFOND-1 (un agent ne lève le rangement que par `hors_rangement`), INV-LIEN-3 (suggestions à lier,
+INV-PLAFOND-1 (un agent ne lève le rangement que par `hors_rangement`), INV-PLAFOND-3 (pour un humain, l'écart
+de nature est une `suggestion` de la réponse 201, appliquée après coup par POST /api/taches/{id}/ranger), INV-LIEN-3 (suggestions à lier,
 calculées à la demande ; lien vers une note écrit dans la section « Notes liées » du corps, frontmatter intact),
 INV-UNIQUE-1 (sous un périmètre en tâche unique, la création devient une ligne de la tâche unique), INV-UNIQUE-2.
 """
@@ -19,7 +20,7 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from . import etiquettes, fiches, langues, liens, notes, rangement, rapprochement, recent, tache_unique, transformations
+from . import etiquettes, fiches, langues, liens, notes, rangement, rapprochement, rattachement, recent, tache_unique, transformations
 from .api_temps import CorpsGroupe
 from .vault import Conflit, Invalide, NonTrouve, exiger_description
 
@@ -28,6 +29,10 @@ SECTION_NOTES = "Notes liées"  # nom de structure stable (comme « Traces ») :
 
 class CorpsNote(BaseModel):
     cible: str  # `[[Nom]]`, nom ou chemin d'une note du vault
+
+
+class CorpsRanger(BaseModel):
+    groupe: str  # titre du regroupement proposé par la `suggestion`
 
 
 class CorpsComplement(BaseModel):
@@ -45,6 +50,27 @@ def _groupe_existant(vault, titre: str, parent: str | None, conteneur: str | Non
     voulu = normaliser(titre)
     return next((k for k, t in taches.items() if vault.ouverte(t) and normaliser(t.titre) == voulu
                  and (parents[k] == parent if parent else parents[k] is None and t.conteneur == conteneur)), None)
+
+
+def _regroupement(moteur, groupe: str, titre: str, genre: str, parent: str | None, conteneur: str | None) -> str:
+    """Regroupement ouvert de même titre sous `parent` (jamais de doublon), sinon créé ; rend son identifiant."""
+    if existant := _groupe_existant(moteur.vault, groupe, parent, conteneur):  # INV-PLAFOND-2
+        return existant
+    ident = moteur.creer(groupe, langues.t("serveur.rangement.groupe_description", titre=titre), conteneur, parent)
+    # INV-PLAFOND-2 : le regroupement porte la nature et l'exécution par tâche (sinon un réglage
+    # `regroupee` du projet ferait travailler la coquille vide, la tâche restant « à faire »).
+    moteur.vault.modifier(ident, {"genre": genre or None, "execution": "par_tache"})
+    return ident
+
+
+def ranger(moteur, ident: str, groupe: str) -> None:
+    """INV-PLAFOND-3 : range après coup une tâche sous un regroupement (réutilisé s'il existe)."""
+    vault = moteur.vault
+    t = vault.tache(ident)
+    parent = vault._parents(vault.index()[0])[ident]
+    cible = _regroupement(moteur, groupe, t.titre, rangement.nature_de(t), parent, t.conteneur)
+    rattachement.appliquer(vault, moteur.config.rangement, moteur.occupation, [ident], cible)
+    moteur.publier("arbre")
 
 
 def creer(moteur, tache, c, source: str | None):
@@ -77,10 +103,14 @@ def creer(moteur, tache, c, source: str | None):
     # B3 : pour un agent, `forcer` (--nouvelle) ne lève que la proximité ; le rangement se dérogue par
     # `hors_rangement`. L'interface (ni `de` ni en-tête) garde un `forcer` complet : dérogation humaine.
     # INV-PLAFOND-1, INV-NATURE-1 ; un groupe neuf (`ng`) est vide : rien à y ranger autrement.
+    suggestion = None
     if not (c.hors_rangement if agent else c.forcer) and not c.groupe and not ng:
         rang = rangement.propositions(moteur.vault, moteur.config.rangement, c.titre, c.description,
                                       c.conteneur, c.parent, genre)
-        if rang:
+        if rang and rang["raison"] == "nature" and not agent:
+            # INV-PLAFOND-3 : la déduction de nature se trompe trop pour bloquer un humain ; elle suggère.
+            suggestion = {"genre": rang["genre"], "groupe": rang["propositions"][-1]["titre"]}
+        elif rang:
             return JSONResponse(status_code=409, content={
                 "detail": langues.t(f"serveur.api_rapprochement.rangement_{rang['raison']}",
                                     ouvertes=rang["ouvertes"], plafond=rang["plafond"]), "rangement": rang})
@@ -91,14 +121,7 @@ def creer(moteur, tache, c, source: str | None):
         moteur.publier("arbre")
     parent, conteneur = c.parent, c.conteneur
     if c.groupe:  # le regroupement demandé naît sous le parent ; la tâche s'y range
-        if existant := _groupe_existant(moteur.vault, c.groupe, parent, conteneur):  # INV-PLAFOND-2 : jamais de doublon
-            parent = existant
-        else:
-            parent = moteur.creer(c.groupe, langues.t("serveur.rangement.groupe_description", titre=c.titre),
-                                  conteneur, parent)
-            # INV-PLAFOND-2 : le regroupement porte la nature et l'exécution par tâche (sinon un réglage
-            # `regroupee` du projet ferait travailler la coquille vide, la tâche restant « à faire »).
-            moteur.vault.modifier(parent, {"genre": genre or None, "execution": "par_tache"})
+        parent = _regroupement(moteur, c.groupe, c.titre, genre, parent, conteneur)
     ident = moteur.creer(c.titre, c.description, conteneur, parent, c.lancer,
                          c.harnais, c.modele, c.echeance, c.priorite, c.mission)
     if genre := (rangement.valide(c.genre) if c.groupe else genre):  # INV-PLAFOND-2 : sous un regroupement, jamais la nature déduite
@@ -111,7 +134,7 @@ def creer(moteur, tache, c, source: str | None):
         etiquettes.appliquer(moteur.vault, ident, mots)
     liens.relier_integration(moteur.vault, ident)  # INV-INTEG-2 : UI, `orch creer`, `orch deleguer`
     mesure.creation(c.titre)
-    return tache(ident)
+    return {**tache(ident), "suggestion": suggestion} if suggestion else tache(ident)
 
 
 def _rel(vault, t) -> str:
@@ -173,6 +196,11 @@ def routes(moteur, index=None, tache=None) -> APIRouter:
     @r.get("/taches/{ident}/proches")
     async def proches_non_liees(ident: str):
         return await asyncio.to_thread(non_liees, vault, index, ident)
+
+    @racine.post("/api/taches/{ident}/ranger")
+    async def ranger_tache(ident: str, c: CorpsRanger):
+        await asyncio.to_thread(ranger, moteur, ident, c.groupe.strip())
+        return tache(ident) if tache else {"id": ident}
 
     @racine.post("/api/conteneurs", status_code=201)
     async def nouveau_groupe(c: CorpsGroupe):

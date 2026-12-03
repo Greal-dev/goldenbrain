@@ -14,7 +14,7 @@ import { PRIORITES } from './temps.js';
 import { dessinerAlertes } from './vigie.js';
 import { ouvrirGuide } from './guide.js';
 import { galerieModeles } from './modeles.js';
-import { dialogueRangement } from './lignes.js';
+import { dialogueRangement, libelleNature } from './lignes.js';
 import { deroulant } from './deroulant.js';
 let sug = null; // suggestions.js, chargé à l'ouverture du formulaire : budget du premier affichage (INV-LIEN-3)
 
@@ -219,6 +219,11 @@ export async function nouvelleTache(pre = {}) {
     }
     if (nt.liens) await sug.poserLiens(nt.id, choix); // tâche créée (vue complète) ; une ligne ou un complément ne rend que son id
     if (nt.tache_unique) erreur(t('developpement.ligne_ajoutee', { titre: nt.titre }), 'info'); // INV-UNIQUE-1 : la demande est une ligne
+    if (nt.suggestion) { // INV-PLAFOND-3 : écart de nature, jamais bloquant pour l'utilisateur
+      erreur(t('lignes.suggestion_nature', { nature: libelleNature(nt.suggestion.genre) }), 'info', { libelle: t('lignes.ranger'), fn: async () => {
+        try { await post(`/taches/${encodeURIComponent(nt.id)}/ranger`, { groupe: nt.suggestion.groupe }); emit('recharger'); } catch (e) { erreur(e.message); }
+      } });
+    }
     emit('recharger');
     ouvrir(nt.id);
     return { id: nt.id, lancer: v.lancer && !corps.lancer, description: corps.description || '' };
