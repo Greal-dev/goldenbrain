@@ -1,5 +1,5 @@
 // Rôle : écran « Consignes et skills » (#consignes) — consignes de chaque assistant IA du poste (globales et règles), puis celles
-//        du dossier de travail de chaque projet, puis les skills perso et leurs fichiers ; lecture, modification manuelle après
+//        du dossier de travail de chaque projet, puis les skills perso par famille (recherche instantanée) et leurs fichiers ; lecture, modification manuelle après
 //        confirmation (copie de secours côté serveur), « Optimiser par IA » (tâche créée et lancée, suivie comme les autres).
 //        En tête, la synchronisation de cette configuration entre vos postes (synchro.js, INV-SYNCCFG-1) ; « Versions » par fichier.
 // Frontières : GET /api/consignes, GET|PUT /api/consignes/fichier, POST /api/consignes/optimiser (poste seulement, INV-CONSIGNES-1) ;
@@ -59,11 +59,54 @@ const liste = (fichiers, optimisable) => (fichiers.length ? h('ul', { class: 'cs
   : h('p', { class: 'note' }, t('consignes.aucun_fichier')));
 
 function skill(s) {
+  const noms = s.libelles.join(', ');
   return h('details', { class: 'cs-skill', 'data-id': 'cs-skill', 'data-nom': s.nom },
-    h('summary', null, h('b', null, s.nom), ` — ${s.libelle}`, ' ', btnOptimiser(s.dossier)),
-    s.description ? h('p', { class: 'note' }, s.description) : null,
+    h('summary', null, h('b', null, s.nom), ` — ${noms}`, ' ', btnOptimiser(s.dossier)),
+    s.role ? h('p', { class: 'note', 'data-id': 'cs-role' }, s.role) : null,
+    s.declencheur ? h('p', { class: 'note', 'data-id': 'cs-declencheur' }, `${t('consignes.declencheur')} : ${s.declencheur}`) : null,
     h('div', { class: 'note' }, s.dossier),
     liste(s.fichiers, false));
+}
+
+// INV-CONSIGNES-2 : familles découvertes dans les données (aucune liste en dur) ; un skill lié depuis plusieurs assistants n'y figure qu'une fois.
+function familles(skills) {
+  const par = new Map();
+  for (const s of skills) {
+    const g = par.get(s.famille) || new Map();
+    par.set(s.famille, g);
+    const deja = g.get(s.nom);
+    if (deja) deja.libelles.push(s.libelle); else g.set(s.nom, { ...s, libelles: [s.libelle] });
+  }
+  return [...par].map(([famille, g]) => ({ famille, skills: [...g.values()].sort((a, b) => a.nom.localeCompare(b.nom)) }))
+    .sort((a, b) => (a.famille === '') - (b.famille === '') || a.famille.localeCompare(b.famille));
+}
+
+const cible = (s) => `${s.nom} ${s.role} ${s.declencheur}`.toLowerCase();
+
+function skillsParFamille(d) {
+  const groupes = familles(d.skills).map((g) => {
+    const els = g.skills.map((s) => ({ el: skill(s), texte: cible(s) }));
+    const nb = h('span', { 'data-id': 'cs-famille-nb' });
+    const det = h('details', { class: 'cs-famille', 'data-id': 'cs-famille', 'data-famille': g.famille },
+      h('summary', null, h('b', null, g.famille || t('consignes.autres')), ' ', nb),
+      g.famille ? null : h('p', { class: 'avertissement', 'data-id': 'cs-non-synchro' }, t('consignes.non_synchronise')),
+      els.map((x) => x.el));
+    return { det, nb, els, total: g.skills.length };
+  });
+  const filtrer = (q) => {
+    const mots = q.toLowerCase().split(/\s+/).filter(Boolean);
+    for (const g of groupes) {
+      let n = 0;
+      for (const { el, texte } of g.els) { const ok = mots.every((m) => texte.includes(m)); el.hidden = !ok; if (ok) n++; }
+      g.nb.textContent = mots.length ? `(${n}/${g.total})` : `(${g.total})`;
+      g.det.hidden = n === 0;
+      if (mots.length && n) g.det.open = true;
+    }
+  };
+  const champ = h('input', { type: 'search', class: 'cs-recherche', 'data-id': 'cs-recherche', placeholder: t('consignes.rechercher'),
+    'aria-label': t('consignes.rechercher'), oninput: () => filtrer(champ.value) });
+  filtrer('');
+  return h('div', { 'data-id': 'cs-skills' }, d.skills.length ? [champ, groupes.map((g) => g.det)] : h('p', { class: 'note' }, t('consignes.aucun_skill')));
 }
 
 function projet(p) {
@@ -82,7 +125,7 @@ function dessiner(corps, d) {
     h('h3', null, t('consignes.projets')), h('p', { class: 'note' }, t('consignes.projets_aide')),
     d.projets.length ? h('ul', { class: 'cs-liste' }, d.projets.map(projet)) : h('p', { class: 'note' }, t('consignes.aucun_projet')),
     h('h3', null, t('consignes.skills')),
-    d.skills.length ? d.skills.map(skill) : h('p', { class: 'note' }, t('consignes.aucun_skill')));
+    skillsParFamille(d));
 }
 
 export async function dessinerConsignes(zone) {

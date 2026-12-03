@@ -32,6 +32,7 @@ def test_ouvrir_deplier_editer_optimiser(page, serveur, poste):
     page.click("#btn-consignes")
     expect(page.locator('[data-id="consignes"]')).to_be_visible()
     expect(page.locator('[data-id="cs-assistant-claude"]')).to_contain_text("CLAUDE.md")
+    page.locator('[data-id="cs-famille"][data-famille=""] > summary').click()  # INV-CONSIGNES-2 : skill local seul → « Autres »
     skill = page.locator(f'[data-id="cs-skill"][data-nom="{NOM}"]')
     skill.locator("summary").click()
     expect(skill.locator('[data-rel="scripts/lancer.sh"]')).to_be_visible()
@@ -46,4 +47,33 @@ def test_ouvrir_deplier_editer_optimiser(page, serveur, poste):
     skill.locator('summary [data-id="cs-optimiser"]').click()
     expect(page.locator("#banniere")).to_contain_text(f"Tâche lancée : Optimiser le skill « {NOM} »")
     assert list(serveur.vault.rglob(f"*optimiser-le-skill-{NOM}*.md"))
+    assert not page.erreurs, page.erreurs
+
+
+def test_skills_par_famille_et_recherche(page, serveur, poste, tmp_path):
+    """INV-CONSIGNES-2 : sections repliables par famille (découvertes), skill local en « Autres » signalé, recherche instantanée."""
+    clone = tmp_path / "clone" / "skills"
+    for fam, nom in [("general", "sk-alpha"), ("nouvelle", "sk-beta")]:
+        (clone / fam / nom).mkdir(parents=True)
+        (clone / fam / nom / "SKILL.md").write_text(f"---\nname: {nom}\ndescription: Role {nom}\n---\n", encoding="utf-8")
+        (poste / "skills" / nom).symlink_to(clone / fam / nom, target_is_directory=True)
+    (clone / "CATALOGUE.md").write_text("| Skill | Rôle | Déclencheur | Origine | Dossier |\n|---|---|---|---|---|\n"
+                                        "| `sk-alpha` | Rôle catalogue | sur demande alpha | debian | general |\n", encoding="utf-8")
+    page.set_viewport_size({"width": 1366, "height": 690})
+    page.goto(page.url_serveur + "/#consignes")
+    expect(page.locator('[data-id="cs-famille"][data-famille="general"] [data-id="cs-famille-nb"]')).to_have_text("(1)")
+    expect(page.locator('[data-id="cs-famille"][data-famille="nouvelle"]')).to_be_visible()
+    autres = page.locator('[data-id="cs-famille"][data-famille=""]')
+    expect(autres).to_contain_text("Autres (ce poste seulement)")
+    expect(autres.locator('[data-id="cs-non-synchro"]')).to_be_hidden()
+    autres.locator("> summary").click()
+    expect(autres.locator('[data-id="cs-non-synchro"]')).to_be_visible()
+    page.fill('[data-id="cs-recherche"]', "alpha")
+    expect(page.locator('[data-id="cs-famille"][data-famille="nouvelle"]')).to_be_hidden()
+    alpha = page.locator('[data-id="cs-skill"][data-nom="sk-alpha"]')
+    alpha.locator("summary").click()
+    expect(alpha.locator('[data-id="cs-role"]')).to_have_text("Rôle catalogue")
+    expect(alpha.locator('[data-id="cs-declencheur"]')).to_contain_text("sur demande alpha")
+    page.fill('[data-id="cs-recherche"]', "")
+    expect(page.locator('[data-id="cs-famille"][data-famille="nouvelle"]')).to_be_visible()
     assert not page.erreurs, page.erreurs

@@ -197,3 +197,33 @@ def test_fichier_global_en_lien_vers_des_dotfiles_admis(vault, maison, tmp_path,
     assert vrai.read_text(encoding="utf-8") == "# Retouché\n" and (maison / ".claude/CLAUDE.md").is_symlink()
     with pytest.raises(consignes.Invalide):  # `..` toujours refusé, même sous une racine admise
         consignes.lire(vault, str(maison / ".claude/skills/../CLAUDE.md"))
+
+
+@pytest.fixture
+def clone(maison, tmp_path):
+    """Faux clone de configuration (familles + catalogue) exposé à plat par liens dans le faux ~/.claude."""
+    c = tmp_path / "clone" / "skills"
+    for fam, nom, desc in [("general", "alpha", "Desc alpha"), ("avant-vente", "beta", "Desc beta"), ("nouvelle", "gamma", "Desc gamma")]:
+        ecrire(c, f"{fam}/{nom}/SKILL.md", f"---\nname: {nom}\ndescription: {desc}\n---\n")
+        (maison / ".claude/skills" / nom).symlink_to(c / fam / nom, target_is_directory=True)
+    ecrire(c, "CATALOGUE.md", "# Catalogue\n\n| Skill | Rôle | Déclencheur | Origine | Dossier |\n|---|---|---|---|---|\n"
+           "| `alpha` | Rôle du catalogue | quand on dit alpha | debian | general |\n| `beta` | Rôle beta | — | debian | avant-vente |\n")
+    return c
+
+
+def test_familles_deduites_des_liens_et_famille_nouvelle_decouverte(vault, clone):
+    inv = consignes.inventaire(vault)
+    assert {s["nom"]: s["famille"] for s in inv["skills"]} == {"alpha": "general", "beta": "avant-vente", "gamma": "nouvelle", "revue": ""}
+    assert _skill(inv, "gamma")["synchro"]
+
+
+def test_skill_local_seul_classe_autres_et_signale(vault, clone):
+    s = _skill(consignes.inventaire(vault), "revue")
+    assert s["famille"] == "" and not s["synchro"] and s["role"] == "Relire du code"
+
+
+def test_catalogue_prioritaire_sur_la_description_sinon_description(vault, clone):
+    inv = consignes.inventaire(vault)
+    a = _skill(inv, "alpha")
+    assert (a["role"], a["declencheur"]) == ("Rôle du catalogue", "quand on dit alpha")
+    assert (_skill(inv, "beta")["declencheur"], _skill(inv, "gamma")["role"]) == ("", "Desc gamma")

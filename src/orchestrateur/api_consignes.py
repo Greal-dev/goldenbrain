@@ -3,10 +3,10 @@
 Rôle : traduire HTTP en gestes de `consignes` ; « Optimiser » crée et lance une tâche par le moteur, dans le
 conteneur réglé (`[consignes] conteneur`, à défaut l'arrivée). Frontières : aucune décision de fichier ici ;
 routes réservées au poste (`api_appareils.POSTE_SEUL`) et refusées à tout agent (en-tête de tâche ou jeton
-d'exécuteur), lecture comprise : un fichier de consignes peut citer des chemins et des usages personnels.
+d'exécuteur), lecture comprise — sauf le branchement par un agent local (INV-SYNCCFG-3) : un fichier de consignes peut citer des chemins et des usages personnels.
 La synchronisation entre postes (`api_synchro`) est incluse sous ce routeur, donc sous les mêmes gardes ;
 une écriture réussie la déclenche (`synchro_config.apres_ecriture`).
-Invariants portés : INV-CONSIGNES-1, INV-EXEC-5, INV-SYNCCFG-1.
+Invariants portés : INV-CONSIGNES-1, INV-EXEC-5, INV-SYNCCFG-1, INV-SYNCCFG-3.
 """
 
 from __future__ import annotations
@@ -19,6 +19,8 @@ from pydantic import BaseModel, Field
 from . import api_executeurs, api_synchro, consignes, langues, synchro_config
 
 boucle_synchro = synchro_config.boucle  # INV-SYNCCFG-1 : planificateur de fond, lancé avec le serveur
+# INV-SYNCCFG-3 : seules routes de synchronisation ouvertes à un agent local (ni jeton, ni conflit, ni fichier).
+AGENT_SYNCHRO = frozenset(f"/api/consignes/synchro{s}" for s in ("", "/acces", "/brancher", "/debrancher"))
 
 
 class CorpsFichier(BaseModel):
@@ -32,7 +34,11 @@ class CorpsOptimiser(BaseModel):
 
 def routes(config, moteur) -> APIRouter:
     def humain(request: Request) -> None:
-        # INV-CONSIGNES-1, INV-EXEC-5 : un agent ne relit ni ne réécrit les consignes qui le gouvernent.
+        # INV-CONSIGNES-1, INV-EXEC-5 : un agent ne relit ni ne réécrit les consignes qui le gouvernent ;
+        # INV-SYNCCFG-3 : un agent local peut lire l'état, synchroniser, vérifier l'accès, brancher, débrancher.
+        if (request.headers.get("x-orch-tache") and request.url.path in AGENT_SYNCHRO
+                and not request.headers.get(api_executeurs.ENTETE) and not api_executeurs.distante(config, request)):
+            return
         if (request.headers.get("x-orch-tache") or request.headers.get(api_executeurs.ENTETE)
                 or api_executeurs.distante(config, request)):
             raise consignes.Refus(langues.t("serveur.consignes.humain_seul"))

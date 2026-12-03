@@ -45,6 +45,14 @@ let deplies = new Set(); // tours dont les étapes ont été dépliées à la ma
 let choixMoteur = null; // {harnais, modele} choisis dans l'en-tête depuis le dernier message : repris par le prochain envoi
 let r = {}; // références DOM de la tâche ouverte
 const enc = encodeURIComponent;
+// INV-URGENT-1 : le bandeau porte la sortie (« Détacher », « Terminé ») ; la fiche ne propose que d'y entrer.
+function boutonUrgence(tk, b, id) {
+  if (tk.frontmatter?.urgent) return id === 'urgente-entete' ? h('span', { class: 'tag', 'data-id': 'urgente-marque', title: t('urgence.marquee_titre') }, t('urgence.marquee')) : null;
+  const e = b(t('urgence.marquer'), () => import('./urgences.js').then((m) => m.marquerUrgente(tk.id)), { titre: t('urgence.marquer_titre') });
+  e.dataset.id = id;
+  if (id === 'urgente-entete') { e.setAttribute('aria-label', t('urgence.marquer')); e.title = `${t('urgence.marquer')} — ${t('urgence.marquer_titre')}`; e.replaceChildren(h('span', { 'aria-hidden': 'true' }, '⚑')); } // icône : le titre de la tâche garde la place (CI rouge du 03/12)
+  return e;
+}
 const CLE_DETAILS = 'gb.detail-ouvert';
 let detOuvert = (() => { try { return localStorage.getItem(CLE_DETAILS) === '1'; } catch { return false; } })();
 // INV-DEROULANT-1 : « Détails » est un déroulant ; épinglé, il reste ouvert dans le flux et ce choix est mémorisé.
@@ -192,6 +200,7 @@ function dessinerTete() {
     tk.etat_execution === 'en_pause' ? b(t('detail.reprendre_maintenant'), reprendreMaintenant, { cls: 'primaire', titre: t('detail.reprendre_quota_titre') }) : null,
     actif(tk) || tk.etat_execution === 'en_pause' ? b(t('detail.arreter'), arreter, { cls: 'danger' }) : null,
     tk.etat_execution === 'interrompu' ? b(t('detail.relancer'), relancer, { cls: 'primaire', titre: t('detail.relancer_titre') }) : null,
+    boutonUrgence(tk, b, 'urgente-entete'), // INV-URGENT-1
     r.bascule);
   remplacer(r.detMeta,
     h('nav', { class: 'fil', 'aria-label': t('detail.fil') }, segmentsFil(tk)),
@@ -222,6 +231,7 @@ function dessinerTete() {
       b(t('detail.solliciter'), demanderAvis, { cls: 'f-equipe', titre: t('detail.solliciter_titre') }), b(t('detail.deriver'), deriver), routine ? null : b(t('detail.routine'), async () => { if (await convertirEnRoutine(tk.id)) { emit('recharger'); rafraichir(); } }, { titre: t('detail.routine_titre') }), b(t('detail.promouvoir'), promouvoir, { cls: 'f-transformations', titre: t('detail.promouvoir_titre') }),
       tk.frontmatter?.nature === 'pilotage' ? null : b(t('conversion.en_projet'), () => import('./conversion.js').then((m) => m.enProjet(tk)), { titre: t('conversion.en_projet_aide') }), // INV-CONVERSION-1
       b(t('detail.console'), consoleGB, { titre: t('detail.console_titre') }),
+      boutonUrgence(tk, b, 'urgente-details'), // INV-URGENT-1
       b(t('detail.supprimer'), () => import('./suppression.js').then((m) => m.supprimer({ tache: tk.id })), { cls: 'danger', titre: t('detail.supprimer_titre') })));  // INV-SUPPR-1 : geste rare, dans « Détails » seulement
   r.note.textContent = (S.etat.occupees || {})[id]?.terminal // INV-NATIF-1
     ? t('detail.terminal')

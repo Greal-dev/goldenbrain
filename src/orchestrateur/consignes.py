@@ -6,7 +6,7 @@ une copie de secours horodatée ; rédiger titre et mission de la tâche d'optim
 Frontières : ne lit ni n'écrit que les fichiers de l'inventaire, recalculé à chaque geste ; aucune route ici
 (`api_consignes.py`) ; ne lance rien (le moteur crée et lance la tâche) ; les skills de plugins tiers
 (`plugin:…`, hors des dossiers `skills/` perso) n'y entrent pas.
-Invariants portés : INV-CONSIGNES-1.
+Invariants portés : INV-CONSIGNES-1, INV-CONSIGNES-2.
 """
 
 from __future__ import annotations
@@ -65,12 +65,40 @@ def _arbre_skill(dossier: Path) -> list[Path]:
     return out
 
 
-def _skill(dossier: Path) -> dict:
+def _famille(dossier: Path) -> str:
+    """INV-CONSIGNES-2 : famille d'un skill exposé par la synchro, lue au chemin résolu `…/skills/<famille>/<nom>` ;
+    vide pour un skill du poste seul (dossier réel, ou lien hors d'un tel rangement)."""
+    if not (dossier.is_symlink() or dossier.is_junction()):
+        return ""
+    cible = dossier.resolve()
+    if cible.parent.parent.name != "skills":
+        return ""
+    if (c := synchro_config.courante()) and c.actif() and not _dans(cible, c.dossier):
+        return ""
+    return cible.parent.name
+
+
+def _catalogue(skills: Path, memo: dict) -> dict[str, tuple[str, str]]:
+    """INV-CONSIGNES-2 : `skills/CATALOGUE.md` du clone, lignes de tableau `| `nom` | rôle | déclencheur | … |`."""
+    if skills not in memo:
+        lignes = reflexes.lire(skills / "CATALOGUE.md").splitlines() if (skills / "CATALOGUE.md").is_file() else []
+        memo[skills] = {}
+        for ligne in lignes:
+            c = [x.strip() for x in ligne.strip().strip("|").split("|")]
+            if ligne.startswith("|") and len(c) >= 3 and c[0].startswith("`") and c[0].endswith("`"):
+                memo[skills][c[0].strip("`")] = (c[1], "" if c[2] in {"—", "-"} else c[2])
+    return memo[skills]
+
+
+def _skill(dossier: Path, memo: dict) -> dict:
     # INV-CONSIGNES-1 : un dossier de skill en lien symbolique est une installation voulue ; sa cible résolue
     # devient la racine de CE skill (`_dans` résout `dossier`) ; un lien intérieur qui en sort reste refusé.
     fichiers = [_fiche(f, dossier) for f in _arbre_skill(dossier)]
     fm = fiches.frontmatter(reflexes.lire(dossier / "SKILL.md"))
-    return {"nom": str(fm.get("name") or dossier.name), "description": str(fm.get("description") or ""),
+    famille, description = _famille(dossier), str(fm.get("description") or "")
+    role, declencheur = (_catalogue(dossier.resolve().parent.parent, memo).get(dossier.name) if famille else None) or ("", "")
+    return {"nom": str(fm.get("name") or dossier.name), "description": description, "famille": famille,
+            "synchro": bool(famille), "role": role or description, "declencheur": declencheur,
             "dossier": str(dossier), "fichiers": fichiers}
 
 
@@ -95,7 +123,7 @@ def _projets(vault) -> list[dict]:
 
 def inventaire(vault) -> dict:
     m = reflexes.maison()
-    assistants, skills = [], []
+    assistants, skills, memo = [], [], {}
     for h, (conf, glob, _) in reflexes.CIBLES.items():
         racine = m / conf
         if not racine.is_dir():
@@ -108,7 +136,7 @@ def inventaire(vault) -> dict:
             fichiers += [_fiche(f, racine, m / REGLES[h]) for f in sorted((m / REGLES[h]).rglob("*.md"))]
         assistants.append({"id": h, "libelle": reflexes.LIBELLES[h], "racine": str(racine), "fichiers": fichiers})
         if h in SKILLS and (base := m / SKILLS[h]).is_dir():
-            skills += [{"harnais": h, "libelle": reflexes.LIBELLES[h], "racine": str(base), **_skill(d)}
+            skills += [{"harnais": h, "libelle": reflexes.LIBELLES[h], "racine": str(base), **_skill(d, memo)}
                        for d in sorted(base.iterdir()) if d.is_dir() and not d.name.startswith(".")]
     if (s := synchro_config.courante()) and s.actif() and (d := s.dossier / "consignes").is_dir():  # INV-SYNCCFG-1 : sources communes
         assistants.append({"id": "synchro", "libelle": langues.t("serveur.consignes.depot_config"), "racine": str(d),

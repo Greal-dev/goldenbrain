@@ -20,6 +20,8 @@ import { lancerChaine } from './chaines.js';
 const convertir = (n, g) => import('./conversion.js').then((m) => m.convertir(n, g));
 // Même règle que conversion.js : `vide` est calculé par le serveur (INV-CONVERSION-1).
 const gestesConversion = (n) => (n?.type === 'tache' ? ['en_projet'] : n?.type === 'conteneur' && n.vide ? ['en_tache'] : []);
+// INV-URGENT-1 : « Marquer urgente » au clic droit d'une tâche pas encore urgente (la sortie vit dans le bandeau).
+const gestesUrgence = (n) => (n?.type === 'tache' && !S.etat.urgentes?.some((u) => u.id === n.id) ? ['urgente'] : []);
 import { ajouterEnfant, gestesEnfant } from './arbre.js'; // cycle voulu : appelés au clic seulement, jamais à l'évaluation
 
 const enc = encodeURIComponent;
@@ -177,7 +179,7 @@ function menuAjout(bouton, n, gestes) {
   const dehors = (e) => { if (!menu.contains(e.target)) fermer(); };
   const conv = (g) => g.startsWith('en_');
   const item = (g) => h('button', { class: 'menu-item', role: 'menuitem', type: 'button', 'data-ajout': g,
-    onclick: () => { fermer(); if (conv(g)) convertir(n, g); else ajouterEnfant(n, g); } }, t(conv(g) ? `conversion.${g}` : `glisser.ajout_${g}`));
+    onclick: () => { fermer(); if (g === 'urgente') import('./urgences.js').then((m) => m.marquerUrgente(n.id)); else if (conv(g)) convertir(n, g); else ajouterEnfant(n, g); } }, t(g === 'urgente' ? 'urgence.marquer' : conv(g) ? `conversion.${g}` : `glisser.ajout_${g}`));
   const menu = h('div', { class: 'menu-depot', role: 'menu', 'aria-label': t('glisser.ajouter', { titre: n.titre }),
     onkeydown: (e) => {
       const l = [...menu.querySelectorAll('.menu-item')], i = l.indexOf(document.activeElement);
@@ -293,7 +295,7 @@ export function brancher(cont, defile, haut = 0) {
   // Clic droit sur une ligne : créer en enfant ou transformer (INV-CONVERSION-1), menu sous la ligne.
   cont.addEventListener('contextmenu', (e) => {
     const row = ligneDe(e.target), k = row?.dataset.cle, en = k && (indexer().get(k) ?? neuf(k));
-    const gestes = en ? [...gestesEnfant(en.n), ...gestesConversion(en.n)] : [];
+    const gestes = en ? [...gestesEnfant(en.n), ...gestesConversion(en.n), ...gestesUrgence(en.n)] : [];
     if (!gestes.length) return;
     e.preventDefault();
     menuAjout(row, en.n, gestes);

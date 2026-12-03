@@ -91,11 +91,21 @@ def test_chaque_etat_d_acces(client, poste):
     assert client.post(f"{R}/acces", headers=H, json={"depot": "--upload-pack=x"}).status_code == 400
 
 
-def test_refuse_a_un_agent(client):
-    for methode, chemin, corps in (("get", R, None), ("post", f"{R}/jeton", {"depot": PRIVE, "jeton": JETON}),
-                                   ("post", f"{R}/brancher", {"depot": PRIVE})):
+def test_refuse_a_un_agent_le_jeton_et_les_conflits(client):
+    for methode, chemin, corps in (("post", f"{R}/jeton", {"depot": PRIVE, "jeton": JETON}),
+                                   ("post", f"{R}/connexion-gh", None), ("get", f"{R}/conflit", None),
+                                   ("post", f"{R}/revenir", {})):
         r = getattr(client, methode)(chemin, headers={**H, "X-Orch-Tache": "t"}, **({"json": corps} if corps else {}))
         assert r.status_code == 403 and JETON not in r.text
+
+
+def test_agent_local_branche_et_synchronise(client, poste):
+    # INV-SYNCCFG-3 : un agent local lit l'état, vérifie l'accès, branche ; un exécuteur distant, non.
+    agent = {**H, "X-Orch-Tache": "t"}
+    assert client.get(R, headers=agent).status_code == 200
+    assert client.post(f"{R}/acces", headers=agent, json={"depot": str(nu(poste))}).json()["acces"] == "vide"
+    assert client.post(f"{R}/brancher", headers={**agent, "X-Orch-Jeton": "j"},
+                       json={"depot": PRIVE}).status_code == 403
 
 
 def test_connexion_github_par_gh(client, poste):

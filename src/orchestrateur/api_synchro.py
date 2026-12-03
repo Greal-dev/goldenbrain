@@ -3,7 +3,7 @@ historique.
 
 Rôle : traduire HTTP en gestes de `synchro_config` / `synchro_acces` ; persister `[synchro_config]` (adresse,
 interrupteur) dans `config.toml`. Frontières : routeur inclus dans celui de `api_consignes` : mêmes gardes
-(poste seulement, refusé à un agent et à un appareil distant, INV-CONSIGNES-1) ; aucun jeton dans une réponse.
+(poste seulement, refusé à un agent et à un appareil distant, INV-CONSIGNES-1 ; branchement ouvert à un agent local, INV-SYNCCFG-3) ; aucun jeton dans une réponse.
 Invariants portés : INV-SYNCCFG-1, INV-SYNCCFG-2.
 """
 

@@ -14,3 +14,12 @@
 #bandeaux-plus[hidden] { display: none; }
 /* Au téléphone, cibles tactiles de 32 px dans le bandeau (44 px partout ailleurs) : une ligne de 40 px au plus. */
 @media (max-width: 480px) { #bandeaux > :not(#bandeaux-plus) { padding-right: 56px; padding-top: 2px; padding-bottom: 2px; } #bandeaux .btn, #bandeaux-plus { min-height: 32px; padding-top: 0; padding-bottom: 0; } }
+/* INV-URGENT-1 : tâches urgentes, au-dessus de l'en-tête, hors de la rotation ci-dessus ; en flux (flex: none) : le contenu réserve sa hauteur. */
+#urgences { flex: none; background: var(--c-attente); color: var(--sur-vif); font-size: 13px; }
+#urgences[hidden] { display: none; }
+#urgences .urgence { display: flex; align-items: center; gap: 8px; padding: 2px 10px; min-height: 28px; box-sizing: border-box; }
+#urgences .urg-marque { flex: none; font-weight: 700; }
+#urgences .urg-titre { flex: 1; min-width: 0; text-align: left; background: none; border: 0; color: inherit; font: inherit; font-weight: 600; padding: 0; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline; }
+#urgences .btn { flex: none; background: transparent; border-color: var(--sur-vif); color: var(--sur-vif); }
+#urgences [data-id=urgence-termine] { background: var(--sur-vif); color: #fff; }
+#urgences .urg-plus { display: block; width: 100%; text-align: left; padding: 1px 10px; background: none; border: 0; border-top: 1px solid rgba(27, 18, 5, .25); color: inherit; font: inherit; cursor: pointer; }
