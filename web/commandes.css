@@ -1,0 +1,6 @@
+/* Commandes du composeur (INV-COMMANDES-1) : menu au-dessus de la zone de saisie. */
+.composer { position: relative; }
+.cmd-menu { position: absolute; left: 20px; bottom: 100%; z-index: 40; min-width: 260px; max-width: calc(100% - 40px); background: var(--panneau); border: 1px solid var(--bord-fort); border-radius: 6px; box-shadow: var(--ombre); padding: 4px; font-size: 12px; }
+.cmd-item { display: block; width: 100%; text-align: left; padding: 5px 8px; border: 0; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
+.cmd-item.actif, .cmd-item:hover { background: var(--panneau-2); }
+.cmd-confirmation { margin-top: 4px; }

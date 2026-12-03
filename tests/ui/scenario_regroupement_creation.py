@@ -25,7 +25,6 @@ def test_creation_apres_regroupement_lance_la_tache_avec_sa_demande(page, serveu
         page.fill("input[name=titre]", "Etudier voyage à Paris rg")
         page.fill("textarea[name=description]", DEMANDE)
         page.select_option("select[name=conteneur]", cont)
-        page.check("input[name=lancer]")
         page.click(".dlg-actions .primaire")
         page.wait_for_selector("[data-geste=nouveau_groupe] button")
         with page.expect_response(lambda r: r.url.endswith("/api/taches") and r.request.method == "POST" and r.status == 201) as rep:

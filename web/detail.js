@@ -35,6 +35,7 @@ import { panneau, creerNotes } from './notes_tache.js';
 import { creerDocuments, onglets as ongletsNotes } from './documents.js';
 import { t } from './langues.js';
 import { brouillon } from './brouillon.js';
+import { commandes } from './commandes.js';
 import { voirResultat } from './resultat.js';
 import { pastilleMain, phraseMain, boutonIA, envoyerIA } from './main.js';
 import { placerEncart } from './encart_etat.js';
@@ -95,13 +96,14 @@ function squelette() {
   r.note = h('span', { class: 'note' });
   r.repere = h('span', { class: 'note', 'data-id': 'brouillon-repere', hidden: true }, t('detail.brouillon_enregistre'));
   r.brouillon = brouillon(r.ta, r.repere, id); // INV-BROUILLON-1
+  r.commandes = commandes(r.ta, () => id, () => { r.ta.value = ''; r.brouillon.effacer(); }); // INV-COMMANDES-1
   r.envoyer = h('button', { class: 'btn primaire', type: 'submit' }, t('detail.envoyer'));
   // INV-ENVOI-1 : pendant un tour seulement ; interrompt la séance et repart aussitôt avec le message (Ctrl+Maj+Entrée).
   r.maintenant = h('button', { class: 'btn', type: 'button', 'data-id': 'envoyer-maintenant', hidden: true, title: t('detail.envoyer_maintenant_titre'), onclick: () => envoyer(true) }, t('detail.envoyer_maintenant'));
   // INV-ENVOI-1 : même condition que le bouton d'en-tête ; même fonction `arreter` (chemin unique d'arrêt).
   r.arret = h('button', { class: 'btn danger', type: 'button', hidden: true, 'data-id': 'composeur-arreter', title: t('detail.arreter_composeur_titre'), onclick: arreter }, '■ ' + t('detail.arreter'));
   r.rappel = h('button', { class: 'rappel', type: 'button', onclick: () => { montrerDetails(); r.tete.querySelector('.moteur select')?.focus(); } });
-  const form = h('form', { class: 'composer' }, h('div', { class: 'c-ligne' }, r.ta, h('div', { class: 'c-col' }, r.rappel, r.envoyer, h('div', { class: 'c-sec' }, r.maintenant, r.arret))), r.note, r.repere);
+  const form = h('form', { class: 'composer' }, h('div', { class: 'c-ligne' }, r.ta, h('div', { class: 'c-col' }, r.rappel, r.envoyer, h('div', { class: 'c-sec' }, r.maintenant, r.arret))), r.note, r.repere, r.commandes.el);
   form.addEventListener('submit', (e) => { e.preventDefault(); envoyer(); });
   // Échap n'arrête que depuis une saisie vide, hors menu ou dialogue ouvert (qui le gardent pour fermer).
   r.ta.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !r.ta.value && !r.arret.hidden && !e.defaultPrevented && !document.querySelector('dialog[open], [role=menu]:not([hidden]), .deroulant:not([hidden]):not(.epingle)')) { e.preventDefault(); arreter(); } });
@@ -392,6 +394,7 @@ async function modifier(b) {
 async function envoyer(maintenant = false) {
   const texte = r.ta.value.trim();
   if (!texte) return;
+  if (await r.commandes.lancer(texte)) return; // INV-COMMANDES-1 : « /nom … » est une commande, pas un message
   if (humain(tache)) return; // INV-EXECUTANT-1 : aucun message à l'agent d'une tâche « Moi »
   r.envoyer.disabled = true; r.maintenant.disabled = true;
   const corps = { texte, ...(choixMoteur || {}), ...(maintenant ? { maintenant: true } : {}) }; // INV-ENVOI-1 : sans tour, le serveur fait un envoi ordinaire // harnais/modèle changés dans l'en-tête partent avec le message

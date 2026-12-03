@@ -68,3 +68,15 @@ def test_liens_cliquables_et_dossier_ouvert_dans_l_explorateur(page, serveur):
     page.click("#essai-liens a[data-fichier='/tmp/nulle-part-gb.txt']")
     page.wait_for_selector("text=hors des dossiers lisibles")
     assert not [e for e in page.erreurs if "403" not in e], page.erreurs  # le refus attendu se journalise en console
+
+
+def test_lien_markdown_a_chemin_absolu_ouvre_le_lecteur(page, serveur):
+    """Un agent conclut par `[x](/chemin/absolu/x.md)` : le lien ouvre le lecteur interne, pas du texte brut."""
+    _preparer(serveur)
+    chemin = str(serveur.vault / "Ressources" / "lecteur-ui" / "lisez.md")
+    page.goto(page.url_serveur + "/")
+    page.wait_for_selector(".ligne")
+    page.evaluate("""(t) => import('/md.js').then((m) => { const d = document.createElement('div'); d.id = 'essai-abs';
+      d.className = 'md'; document.body.prepend(d); m.rendreMd(d, t); })""", f"- [lisez.md]({chemin})")
+    page.click(f"#essai-abs a[data-fichier='{chemin}']")
+    page.wait_for_selector("dialog.lecteur[open] h3:has-text('Bonjour lecteur')")

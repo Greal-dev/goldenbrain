@@ -481,3 +481,8 @@ reception = "Inbox/telegram"
 conteneur = ""              # projet de la tâche « Tri des envois Telegram » ; vide = [vault] arrivee
 # Transcription des notes vocales (facultative), fournisseur compatible OpenAI :
 # transcription_url = "https://api.openai.com/v1/audio/transcriptions"   # clé : GOLDENBRAIN_TRANSCRIPTION_CLE
+
+# Commandes du composeur (`/` en début de message, INV-COMMANDES-1). rex_tache : identifiant de la tâche de développement
+# de GoldenBrain qui reçoit `/rex <texte>` (retour d'expérience, bug, évolution) ; vide = `/rex` refusé.
+[commandes]
+rex_tache = ""

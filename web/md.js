@@ -83,6 +83,11 @@ function wikilien(emb, interieur, ctx) {
 function lienMd(txt, url, ctx) {
   const u = desech(url.replace(/^&lt;|&gt;$/g, ''));
   if (/^https?:\/\//i.test(u)) return ext(echapper(u), txt);
+  // Cible absolue ou ~/… (lien d'un agent) : même lien que le chemin cité en clair ; le serveur juge des racines (INV-LECTEUR-1).
+  let cible = u;
+  try { cible = decodeURIComponent(u); } catch { /* tel quel */ }
+  if (CHEMIN_ENTIER.test(cible)) return lienFichier(cible, txt);
+  if (ctx.depuis === undefined && ctx.noms && FICHIER_ENTIER.test(cible) && cible.includes('/')) return lienFichier(cible, txt); // relatif au vault
   if (ctx.depuis === undefined || /^[a-z][a-z0-9+.-]*:/i.test(u) || u.startsWith('#')) return txt;
   const chemin = joindre(ctx.depuis, u);
   if (!chemin) return txt;

@@ -66,7 +66,7 @@ The full guide — first steps, every screen, troubleshooting, start at login wi
 
 ## Key features
 
-- **Tasks handed to AI assistants**: « Nouvelle tâche » (New task), a title, « Lancer tout de suite » (Launch now). Assistant and model are chosen per task; queue, priorities, prerequisites and a cap on simultaneous agents (fixed, or by free RAM).
+- **Tasks handed to AI assistants**: « Nouvelle tâche » (New task), a title; it starts on its own unless you tick « Garder pour moi (sans IA) » (Keep for me, no AI). Assistant and model are chosen per task; queue, priorities, prerequisites and a cap on simultaneous agents (fixed, or by free RAM).
 - **Conversation and Notes panes**: the task shows the agent's live conversation next to your own dated notes, which the agent reads but never writes. « Interface native du harnais » reopens the same conversation in a terminal.
 - **Me / AI**: a switch in the task header says who leads it. « Moi » (Me): no agent works on it; « IA » (AI): « Confier la suite » (Hand over) gives it back, with your notes as context.
 - **Second brain and graph**: browse, search and edit the whole vault; backlinks, unlinked mentions, local and global graph of notes, tasks and projects. A gardener agent proposes moves and links; nothing changes without your click.

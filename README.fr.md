@@ -66,7 +66,7 @@ Le guide complet — premiers pas, chaque écran, dépannage, démarrage à l'ou
 
 ## Fonctions clés
 
-- **Tâches confiées aux assistants IA** : « Nouvelle tâche », un titre, « Lancer tout de suite ». Assistant et modèle se choisissent par tâche ; file, priorités, prérequis et plafond d'agents simultanés (fixe, ou selon la mémoire libre).
+- **Tâches confiées aux assistants IA** : « Nouvelle tâche », un titre ; elle part seule, sauf si vous cochez « Garder pour moi (sans IA) ». Assistant et modèle se choisissent par tâche ; file, priorités, prérequis et plafond d'agents simultanés (fixe, ou selon la mémoire libre).
 - **Volets Conversation et Notes** : la tâche montre la conversation en direct de l'agent à côté de vos notes datées, que l'agent lit mais n'écrit jamais. « Interface native du harnais » rouvre la même conversation dans un terminal.
 - **Moi / IA** : un interrupteur dans l'en-tête de la tâche dit qui la mène. « Moi » : aucun agent n'y travaille ; « IA » : « Confier la suite » la rend à l'agent, avec vos notes pour contexte.
 - **Second cerveau et graphe** : parcourir, chercher et modifier tout le vault ; rétroliens, mentions non liées, graphe local et global des notes, tâches et projets. Un agent jardinier propose déplacements et liens ; rien ne change sans votre clic.

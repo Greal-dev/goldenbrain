@@ -159,7 +159,17 @@ function champsGroupe(options) {
 // et `parent` {id, titre} pour une sous-tâche (« ＋ Nouvelle tâche » de l'arbre) ; rien n'est créé avant « Créer ».
 // Rend {id, lancer} de la tâche créée (ou complétée), sinon rien ; `differer` : « Lancer » est rendu à l'appelant au lieu de partir
 // avec la création (page Email : le mail se range avant le premier tour, INV-MAIL-2) ; `encart` : texte rappelant le mail joint, en tête du dialogue.
+// INV-EXECUTANT-1 : par défaut la tâche est confiée à l'IA et lancée ; « Garder pour moi » la pose `humain`, sans tour.
+// Création refusée ou échouée : le dialogue se rouvre avec la saisie (le texte n'est jamais perdu).
 export async function nouvelleTache(pre = {}) {
+  for (;;) {
+    const r = await saisieTache(pre);
+    if (!r?.reprise) return r;
+    pre = { ...pre, ...r.reprise };
+  }
+}
+
+async function saisieTache(pre) {
   const parent = pre.parent || null;
   let conteneurs = [];
   const galerie = galerieModeles((m, carte) => {  // un modèle pré-remplit, rien n'est créé (INV-MODELES-1)
@@ -195,15 +205,19 @@ export async function nouvelleTache(pre = {}) {
       parent ? { nom: 'sous', label: t('bandeau.sous_tache'), lecture: true, valeur: parent.titre }
         : pre.verrou ? { nom: 'lieu', label: simple() ? t('bandeau.projet') : t('bandeau.emplacement'), lecture: true, valeur: lieux.find((l) => l.valeur === pre.conteneur)?.libelle || pre.conteneur }
         : { nom: 'conteneur', label: simple() ? t('bandeau.projet') : t('bandeau.emplacement'), type: 'select', options, valeur: pre.conteneur, sous: groupe.zone, surSaisie: (x) => { groupe.montrer(x === NOUVEAU); proches.maj(); } },
-      { nom: 'echeance', label: t('bandeau.echeance'), type: 'date' },
-      { nom: 'priorite', label: t('bandeau.priorite'), type: 'select', options: [{ valeur: '', libelle: t('bandeau.aucune') }, ...PRIORITES.map(([valeur, libelle]) => ({ valeur, libelle }))] },
-      { nom: 'lancer', label: t('bandeau.lancer'), type: 'checkbox' },
+      { nom: 'echeance', label: t('bandeau.echeance'), type: 'date', valeur: pre.echeance },
+      { nom: 'priorite', label: t('bandeau.priorite'), type: 'select', valeur: pre.priorite, options: [{ valeur: '', libelle: t('bandeau.aucune') }, ...PRIORITES.map(([valeur, libelle]) => ({ valeur, libelle }))] },
+      { nom: 'garder', label: t('bandeau.garder'), type: 'checkbox', valeur: pre.garder },
     ],
   });
   if (complete) { emit('recharger'); ouvrir(complete); return { id: complete, lancer: false }; }
   if (!v) return;
+  const reprise = { titre: v.titre, description: v.description, echeance: v.echeance, priorite: v.priorite, garder: v.garder, ...(v.conteneur && v.conteneur !== NOUVEAU && !pre.verrou && { conteneur: v.conteneur }) };
+  let nt;
   try {
-    const corps = { titre: v.titre.trim(), lancer: v.lancer && !pre.differer };
+    const corps = { titre: v.titre.trim(), lancer: !v.garder && !pre.differer };
+    if (v.garder) corps.executant = 'humain';
+    else corps.mission = [v.titre.trim(), v.description.trim()].filter(Boolean).join('\n\n');
     if (v.description.trim()) corps.description = v.description.trim();
     if (parent) corps.parent = parent.id;
     else if (v.conteneur === NOUVEAU) corps.nouveau_groupe = groupe.valeurs();
@@ -211,11 +225,10 @@ export async function nouvelleTache(pre = {}) {
     else if (v.conteneur) corps.conteneur = v.conteneur;
     if (v.echeance) corps.echeance = v.echeance;
     if (v.priorite) corps.priorite = v.priorite;
-    let nt;
     try { nt = await post('/taches', corps); } catch (e) {
       if (e.statut !== 409 || !(e.corps?.candidates || e.corps?.rangement)) throw e;
       nt = e.corps.candidates ? await confirmerDoublon(corps, e.corps.candidates) : await dialogueRangement(corps, e.corps.rangement);
-      if (!nt) return;
+      if (!nt) return { reprise };
     }
     if (nt.liens) await sug.poserLiens(nt.id, choix); // tâche créée (vue complète) ; une ligne ou un complément ne rend que son id
     if (nt.tache_unique) erreur(t('developpement.ligne_ajoutee', { titre: nt.titre }), 'info'); // INV-UNIQUE-1 : la demande est une ligne
@@ -226,8 +239,8 @@ export async function nouvelleTache(pre = {}) {
     }
     emit('recharger');
     ouvrir(nt.id);
-    return { id: nt.id, lancer: v.lancer && !corps.lancer, description: corps.description || '' };
-  } catch (e) { erreur(e.message); }
+    return { id: nt.id, lancer: !v.garder && !corps.lancer, description: corps.description || '' };
+  } catch (e) { erreur(e.message); return nt ? undefined : { reprise }; } // créée : rien à rejouer
 }
 
 // Correspondance forte au moment de créer : refus doux, « Créer quand même » ou « Compléter celle-ci ».

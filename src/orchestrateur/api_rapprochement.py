@@ -20,7 +20,7 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from . import etiquettes, fiches, langues, liens, notes, rangement, rapprochement, rattachement, recent, tache_unique, transformations
+from . import etiquettes, executant, fiches, langues, liens, notes, rangement, rapprochement, rattachement, recent, tache_unique, transformations
 from .api_temps import CorpsGroupe
 from .vault import Conflit, Invalide, NonTrouve, exiger_description
 
@@ -126,6 +126,8 @@ def creer(moteur, tache, c, source: str | None):
                          c.harnais, c.modele, c.echeance, c.priorite, c.mission)
     if genre := (rangement.valide(c.genre) if c.groupe else genre):  # INV-PLAFOND-2 : sous un regroupement, jamais la nature déduite
         moteur.vault.modifier(ident, {"genre": genre})
+    if c.executant and not agent:  # INV-EXECUTANT-1 : « Garder pour moi » — posé avant tout tour, `lancer` est alors faux
+        executant.poser(moteur, ident, c.executant)
     if not agent:
         recent.entrer(moteur.vault, ident)  # INV-RECENT-1 : création par l'utilisateur
     if mots:

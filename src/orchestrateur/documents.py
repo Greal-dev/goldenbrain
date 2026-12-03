@@ -19,13 +19,14 @@ import hashlib
 import json
 import logging
 import os
+import re
 import tempfile
 import time
 import webbrowser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from . import arbre, depot, documents_notes, fiches, langues, livrables, resultat, sessions
+from . import arbre, depot, documents_notes, fiches, langues, lecteur, livrables, resultat, sessions
 from .vault import Conflit, ErreurOrch, Invalide, NonTrouve
 
 log = logging.getLogger(__name__)
@@ -231,6 +232,32 @@ def observer(moteur, ident: str, brut, tour) -> None:
             noter(moteur, ident, retenus, detecte=True)
     except Exception:  # noqa: BLE001 — la détection ne fait jamais échouer un tour
         log.exception("documents liés : événement ignoré (%s)", ident)
+
+
+_LIEN_MD = re.compile(r"\]\((?:<([^>\n]+)>|([^)\s]+))\)")
+
+
+def observer_texte(moteur, ident: str, texte: str) -> None:
+    """Fichiers cités dans un message de l'agent (lien Markdown, chemin) : existants, sous une racine du lecteur et
+    « document » → nature `cite`. Test d'existence des seuls chemins cités, aucun balayage (INV-DOCS-1)."""
+    try:
+        if not texte or ("/" not in texte and "\\" not in texte):
+            return
+        racine = Path(moteur.vault.racine)
+        bruts = [a or b for a, b in _LIEN_MD.findall(texte)] + [b for b, _ in documents_notes._candidats(texte)]
+        depot_t, retenus = _depot(moteur.vault, ident), []
+        for brut in dict.fromkeys(bruts):
+            if not (p := documents_notes._resoudre(racine, brut, False)) or not est_document(moteur.config, p, racine, depot_t):
+                continue
+            try:
+                lecteur.resoudre(moteur, p)  # INV-LECTEUR-1 : le serveur seul juge des racines
+            except ErreurOrch:
+                continue
+            retenus.append((p, "cite"))
+        if retenus:
+            noter(moteur, ident, retenus)
+    except Exception:  # noqa: BLE001 — la détection ne fait jamais échouer un tour
+        log.exception("documents liés : texte ignoré (%s)", ident)
 
 
 def _relire(moteur, ident: str, fin: float) -> list[tuple[str, str]] | None:

@@ -66,7 +66,7 @@ La guía completa — primeros pasos, cada pantalla, resolución de problemas, a
 
 ## Funciones clave
 
-- **Tareas confiadas a asistentes de IA**: « Nouvelle tâche » (Nueva tarea), un título, « Lancer tout de suite » (Lanzar ya). Asistente y modelo se eligen por tarea; cola, prioridades, requisitos previos y un límite de agentes simultáneos (fijo, o según la memoria libre).
+- **Tareas confiadas a asistentes de IA**: « Nouvelle tâche » (Nueva tarea), un título; arranca sola, salvo que marque « Garder pour moi (sans IA) » (Guardar para mí, sin IA). Asistente y modelo se eligen por tarea; cola, prioridades, requisitos previos y un límite de agentes simultáneos (fijo, o según la memoria libre).
 - **Paneles Conversación y Notas**: la tarea muestra la conversación en directo del agente junto a sus notas fechadas, que el agente lee pero nunca escribe. « Interface native du harnais » reabre la misma conversación en un terminal.
 - **Yo / IA**: un interruptor en la cabecera de la tarea indica quién la lleva. « Moi » (Yo): ningún agente trabaja en ella; « IA »: « Confier la suite » (Ceder) se la devuelve al agente, con sus notas como contexto.
 - **Segundo cerebro y grafo**: recorrer, buscar y editar todo el vault; retroenlaces, menciones no enlazadas, grafo local y global de notas, tareas y proyectos. Un agente jardinero propone movimientos y enlaces; nada cambia sin su clic.

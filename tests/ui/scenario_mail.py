@@ -63,6 +63,7 @@ def test_lire_un_mail_et_en_faire_une_tache_a_payer(navigateur, srv):
     expect(dlg.locator(".dlg-texte")).to_contain_text("Facture électricité")
     dlg.locator('textarea[name="description"]').fill("Payer la facture avant vendredi.")
     dlg.locator('select[name="conteneur"]').select_option("Projets/C1-Alpha")
+    dlg.locator('input[name="garder"]').check()  # confiée à l'IA par défaut, la tâche se terminerait (« fait ») et ne serait plus associable
     dlg.locator(".primaire").click()
     expect(page).to_have_url(re.compile(r"#t=\d{4}-\d{2}-\d{2}-facture-electricite$"), timeout=10000)
 

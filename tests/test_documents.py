@@ -207,3 +207,16 @@ def test_ouvrir_poste_seul_et_refuse_aux_agents(client, moteur, externe, monkeyp
     f.unlink()
     assert client.post("/api/documents/ouvrir", json={"de": ALPHA, "chemin": str(f)}, headers=H).status_code == 409
     assert ouverts == [str(f)]
+
+
+# --- fichiers cités dans le texte d'un message de l'agent -----------------------------------------------------
+def test_fichier_cite_dans_un_message_entre_au_registre(moteur, faux, racine, externe):
+    ecrire(racine, f"{ALPHA}/etat.pdf", "x")
+    ecrire(racine, f"{ALPHA}/rapport.docx", "x")
+    (externe / "dehors.pdf").write_bytes(b"x")
+    texte = (f"- [etat.pdf]({racine / ALPHA / 'etat.pdf'})\n- {ALPHA}/rapport.docx\n- [absent]({racine / ALPHA / 'absent.pdf'})\n"
+             f"- [dehors]({externe / 'dehors.pdf'})\n- [web](https://exemple.org/a.pdf)")
+    jouer(moteur, faux, [Evenement("texte", texte=texte)])
+    jouer(moteur, faux, [Evenement("texte", texte=texte)])  # pas de doublon
+    docs = documents.releve(moteur, "mere")["documents"]
+    assert sorted((d["nom"], d["nature"]) for d in docs) == [("etat.pdf", "cite"), ("rapport.docx", "cite")]

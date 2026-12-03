@@ -66,7 +66,7 @@ Das vollständige Handbuch — erste Schritte, jeder Bildschirm, Fehlerbehebung,
 
 ## Wichtigste Funktionen
 
-- **Aufgaben an KI-Assistenten übertragen**: « Nouvelle tâche » (Neue Aufgabe), ein Titel, « Lancer tout de suite » (Sofort starten). Assistent und Modell werden pro Aufgabe gewählt; Warteschlange, Prioritäten, Voraussetzungen und eine Obergrenze gleichzeitiger Agenten (fest oder nach freiem Arbeitsspeicher).
+- **Aufgaben an KI-Assistenten übertragen**: « Nouvelle tâche » (Neue Aufgabe), ein Titel; sie startet von selbst, außer Sie haken « Garder pour moi (sans IA) » (Für mich behalten, ohne KI) an. Assistent und Modell werden pro Aufgabe gewählt; Warteschlange, Prioritäten, Voraussetzungen und eine Obergrenze gleichzeitiger Agenten (fest oder nach freiem Arbeitsspeicher).
 - **Bereiche Konversation und Notizen**: Die Aufgabe zeigt die Live-Konversation des Agenten neben Ihren datierten Notizen, die der Agent liest, aber nie schreibt. « Interface native du harnais » öffnet dieselbe Konversation erneut in einem Terminal.
 - **Ich / KI**: Ein Schalter im Kopf der Aufgabe sagt, wer sie führt. « Moi » (Ich): kein Agent arbeitet daran; « IA » (KI): « Confier la suite » (Übergeben) gibt sie mit Ihren Notizen als Kontext zurück.
 - **Zweites Gehirn und Graph**: den ganzen Vault durchsuchen, durchblättern und bearbeiten; Rückverweise, unverknüpfte Erwähnungen, lokaler und globaler Graph von Notizen, Aufgaben und Projekten. Ein Gärtner-Agent schlägt Verschiebungen und Verknüpfungen vor; nichts ändert sich ohne Ihren Klick.

@@ -29,6 +29,7 @@ class CorpsTache(BaseModel):
     parent: str | None = None
     lancer: bool = False
     mission: str = ""  # consigne du premier tour quand `lancer` (sinon la description)
+    executant: str | None = None  # INV-EXECUTANT-1 : « humain » pose la tâche « Moi » dès la création (geste de l'interface)
     harnais: str | None = None
     modele: str | None = None
     echeance: str | None = None

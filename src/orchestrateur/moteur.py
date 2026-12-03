@@ -307,7 +307,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
                             if ev.type == "session_perdue":  # INV-SESSION-1
                                 connue = None; self.vault.modifier(ident, {"session": None})
                             elif ev.type == "texte":
-                                tour.dernier = ev.texte[-300:]
+                                tour.dernier = ev.texte[-300:]; documents.observer_texte(self, ident, ev.texte)  # INV-DOCS-1
                                 self.publier("tour_texte", tache=ident,
                                              texte=fiches.sans_rendu(ev.texte))
                             elif ev.type == "outil":

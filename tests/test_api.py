@@ -92,6 +92,14 @@ def test_creer_lancer_et_conversation(client, faux):
     assert client.get("/api/taches/mere/conversation").json() == []
 
 
+def test_creer_garde_pour_moi_pose_humain_sans_tour(client, faux):
+    # INV-EXECUTANT-1 : « Garder pour moi » = executant humain dès la création, aucun tour soumis.
+    r = client.post("/api/taches", headers=H, json={"titre": "Pour moi seul", "description": "à faire",
+                                                     "conteneur": "Projets/C1-Alpha", "executant": "humain"})
+    assert r.status_code == 201 and r.json()["executant"] == "humain"
+    assert faux.lances == []
+
+
 def test_entrees_invalides_400(client):
     assert client.post("/api/taches", headers=H, json={}).status_code == 400
     assert client.post("/api/taches/mere/statut", headers=H,
