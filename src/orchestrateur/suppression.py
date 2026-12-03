@@ -23,7 +23,7 @@ import posixpath
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import arbre, fiches, langues, liens, references, transformations
+from . import arbre, brouillons, fiches, langues, liens, references, transformations
 from .vault import Conflit, Invalide, aujourdhui, nettoyer_lien
 
 MODES = ("supprimer", "deplacer")
@@ -327,6 +327,7 @@ def _oublier(moteur, ids: set[str]) -> None:
         moteur.files.pop(i, None)
         moteur.etats.pop(i, None)
         moteur.mandats.retirer(i)
+        brouillons.effacer(moteur.config, i)  # INV-BROUILLON-1 : le brouillon d'une tâche effacée part avec elle
         if routines and routines.etat.pop(i, None) is not None:
             routines._sauver()  # INV-ROUTINE-1 : le programme d'une routine effacée est retiré
     props = moteur.propositions

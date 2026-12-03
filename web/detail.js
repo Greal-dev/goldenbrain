@@ -34,6 +34,7 @@ import { deroulant } from './deroulant.js';
 import { panneau, creerNotes } from './notes_tache.js';
 import { creerDocuments, onglets as ongletsNotes } from './documents.js';
 import { t } from './langues.js';
+import { brouillon } from './brouillon.js';
 import { voirResultat } from './resultat.js';
 import { pastilleMain, phraseMain, boutonIA, envoyerIA } from './main.js';
 import { placerEncart } from './encart_etat.js';
@@ -84,13 +85,15 @@ function squelette() {
   r.bas = h('button', { class: 'btn petit retour-bas', type: 'button', hidden: true, onclick: () => descendre(true) }, t('detail.direct'));
   r.ta = h('textarea', { rows: 2, 'aria-label': t('detail.message_agent'), placeholder: t('detail.message_placeholder') });
   r.note = h('span', { class: 'note' });
+  r.repere = h('span', { class: 'note', 'data-id': 'brouillon-repere', hidden: true }, t('detail.brouillon_enregistre'));
+  r.brouillon = brouillon(r.ta, r.repere, id); // INV-BROUILLON-1
   r.envoyer = h('button', { class: 'btn primaire', type: 'submit' }, t('detail.envoyer'));
   // INV-ENVOI-1 : pendant un tour seulement ; interrompt la séance et repart aussitôt avec le message (Ctrl+Maj+Entrée).
   r.maintenant = h('button', { class: 'btn', type: 'button', 'data-id': 'envoyer-maintenant', hidden: true, title: t('detail.envoyer_maintenant_titre'), onclick: () => envoyer(true) }, t('detail.envoyer_maintenant'));
   // INV-ENVOI-1 : même condition que le bouton d'en-tête ; même fonction `arreter` (chemin unique d'arrêt).
   r.arret = h('button', { class: 'btn danger', type: 'button', hidden: true, 'data-id': 'composeur-arreter', title: t('detail.arreter_composeur_titre'), onclick: arreter }, '■ ' + t('detail.arreter'));
   r.rappel = h('button', { class: 'rappel', type: 'button', onclick: () => { montrerDetails(); r.tete.querySelector('.moteur select')?.focus(); } });
-  const form = h('form', { class: 'composer' }, h('div', { class: 'c-ligne' }, r.ta, h('div', { class: 'c-col' }, r.rappel, r.envoyer, h('div', { class: 'c-sec' }, r.maintenant, r.arret))), r.note);
+  const form = h('form', { class: 'composer' }, h('div', { class: 'c-ligne' }, r.ta, h('div', { class: 'c-col' }, r.rappel, r.envoyer, h('div', { class: 'c-sec' }, r.maintenant, r.arret))), r.note, r.repere);
   form.addEventListener('submit', (e) => { e.preventDefault(); envoyer(); });
   // Échap n'arrête que depuis une saisie vide, hors menu ou dialogue ouvert (qui le gardent pour fermer).
   r.ta.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !r.ta.value && !r.arret.hidden && !e.defaultPrevented && !document.querySelector('dialog[open], [role=menu]:not([hidden]), .deroulant:not([hidden]):not(.epingle)')) { e.preventDefault(); arreter(); } });
@@ -387,7 +390,7 @@ async function envoyer(maintenant = false) {
   const res = await agir(() => post(`/taches/${enc(id)}/messages`, corps));
   r.envoyer.disabled = false; r.maintenant.disabled = false;
   if (!res) return;
-  r.ta.value = ''; choixMoteur = null;
+  r.ta.value = ''; r.brouillon.effacer(); choixMoteur = null; // INV-BROUILLON-1 : le brouillon part avec le message, jamais avant
   // Écho : si la conversation relue pendant l'envoi porte déjà ce message (début de tour arrivé avant la réponse HTTP), ne pas l'ajouter une seconde fois.
   // Le tour que ce message déclenche peut avoir ouvert son groupe en direct avant la réponse HTTP : le message passe devant.
   if (r.conv.querySelectorAll('.msg.user').length === avant) ajouter(elMsg({ role: 'utilisateur', texte, outils: [], horodatage: new Date().toISOString() }), etaitActif ? null : r.conv.querySelector(':scope > .tour-c.live'));
@@ -466,6 +469,7 @@ export function initDetail(el) {
   on('message-envoye', (m) => { if (m.tache === id && r.conv) ajouter(elMsg({ role: 'utilisateur', texte: m.texte, outils: [], horodatage: new Date().toISOString() })); });
 }
 export async function ouvrirDetail(nouvelId) {
+  r.brouillon?.vider(); // INV-BROUILLON-1 : la frappe en attente est enregistrée sous la tâche quittée
   id = nouvelId; tache = null; instantane = ''; colle = true; ficheAbsente = false; choixMoteur = null; direct = false; deplies = new Set();
   squelette();
   remplacer(r.une, h('p', { class: 'vide' }, t('detail.chargement')));
