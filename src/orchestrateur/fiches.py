@@ -377,9 +377,9 @@ def analyser_rendu(texte: str) -> dict | None:
 
 
 def sans_rendu(texte: str) -> str:
-    """Retire les blocs `<fiche>` et `<decoupage>` d'un message : ils sont lus par le moteur
-    et affichés ailleurs (carte Fiche, tickets créés)."""
-    return re.sub(r"<(fiche|decoupage)>.*?</\1>", "", texte or "", flags=re.S).strip()
+    """Retire les blocs `<fiche>`, `<decoupage>` et `<registre>` d'un message : ils sont lus par le
+    moteur et affichés ailleurs (carte Fiche, tickets créés, Notes — INV-REGISTRE-1)."""
+    return re.sub(r"<(fiche|decoupage|registre)>.*?</\1>", "", texte or "", flags=re.S).strip()
 
 
 DECLARATIONS = ("en_cours", "en_attente", "terminee")

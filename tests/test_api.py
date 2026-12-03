@@ -66,7 +66,7 @@ def test_tache_forme_et_404(client):
     assert set(t) == {"id", "chemin", "titre", "conteneur", "fil_ariane", "fil", "frontmatter",
                       "statut", "genre", "genre_pose",
                       "statut_verrouille", "harnais", "session", "etat_execution", "reprise_auto", "attente_poste", "rang_poste", "pause_ram", "pause",
-                      "controle", "attente_prerequis", "rang_file", "execution", "executant", "notes", "signe", "raison_attente", "incident", "fiche",
+                      "controle", "attente_prerequis", "rang_file", "execution", "executant", "notes", "registre", "signe", "raison_attente", "incident", "fiche",
                       "corps", "main", "enfants", "parent", "liens", "revues", "renvois", "echeance", "priorite",
                       "retard", "dossier_travail", "dossier_travail_origine",
                       "etiquettes", "consignes_etiquettes", "liees_etiquette"}

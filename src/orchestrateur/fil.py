@@ -18,10 +18,11 @@ SUITE = ("This session is being continued from a previous conversation", "Your r
          "[GoldenBrain — conclus]", "[GoldenBrain — fiche manquante]", "[GoldenBrain — reprise",
          "Base directory for this skill:", "[Image: ")
 
-# INV-FIL-1 : en-têtes techniques collés devant un message (pilotage, rappel après compactage,
+# INV-FIL-1 : en-têtes techniques collés devant un message (pilotage, notes et registre, rappel après compactage,
 # exécuteur distant, contexte de l'assistant Telegram) : (début, fin incluse) ; détachés en étape,
 # le reste du message reste visible.
 PREAMBULES = (("[Pilotage de « ", "\n\n---\n\n"),
+              ("[Notes de travail de l'utilisateur sur « ", "puis seulement agis.\n\n---\n\n"),  # INV-EXECUTANT-2, INV-REGISTRE-1
               ("[Le contexte de cette conversation vient d'être compacté.", "]\n\n"),
               ("[GoldenBrain — tu travailles sur l'exécuteur", "]\n\n"),
               *((x, "[Instruction Telegram]\n") for x in (

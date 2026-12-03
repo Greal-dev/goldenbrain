@@ -2,11 +2,13 @@
 // Rôle : construire un panneau réductible (état mémorisé dans le navigateur) ; dessiner les notes datées
 // (Markdown, liens [[…]]), les ajouter et les modifier par les routes /notes.
 // Frontières : n'écrit que par l'API ; detail.js place les panneaux et relit la tâche après un geste.
-// Invariant porté : INV-EXECUTANT-2 (les notes sont l'espace de l'utilisateur ; l'agent les lit sans les écrire).
+// Invariants portés : INV-EXECUTANT-2 (les notes sont l'espace de l'utilisateur ; l'agent les lit sans les écrire),
+// INV-REGISTRE-1 (registre d'état en tête, hors des notes datées : registre.js).
 import { h, remplacer } from './dom.js';
 import { api, post } from './api.js';
 import { rendreMd } from './md.js';
 import { creerIA } from './notes_ia.js';
+import { creerRegistre } from './registre.js';
 import { t } from './langues.js';
 import { notesRepliees } from './discussion.js';
 import { intention } from './deroulant.js';
@@ -62,6 +64,7 @@ export function creerNotes(apres, erreur) {
   const ajouter = h('button', { class: 'btn primaire', type: 'submit' }, t('notes_tache.ajouter'));
   const form = h('form', { class: 'notes-ajout' }, ta, ajouter);
   let id = null, courante = null;
+  const registre = creerRegistre(apres, erreur);
   const ia = creerIA(liste, () => ({ id, notes: courante?.notes || [] }), apres, erreur);
   const geste = async (fn, bouton) => {
     bouton.disabled = true;
@@ -87,6 +90,7 @@ export function creerNotes(apres, erreur) {
 
   // Une relecture (tour d'agent, flux) ne détruit pas une note en cours d'édition, sauf geste explicite.
   function dessiner(tk, force = false) {
+    registre.dessiner(tk);
     if (!force && tk.id === id && liste.querySelector('.note-edition')) { courante = tk; return; }
     id = tk.id; courante = tk;
     const notes = tk.notes || [];
@@ -103,5 +107,5 @@ export function creerNotes(apres, erreur) {
       return li;
     })));
   }
-  return { el: h('div', { class: 'notes-panneau' }, ia.barre, ia.zone, liste, form), dessiner };
+  return { el: h('div', { class: 'notes-panneau' }, registre.el, ia.barre, ia.zone, liste, form), dessiner };
 }

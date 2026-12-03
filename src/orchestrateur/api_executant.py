@@ -1,10 +1,10 @@
-"""Routes du curseur « Moi / IA » d'une tâche : exécutant, notes de l'utilisateur, « Confier la suite ».
+"""Routes du curseur « Moi / IA » d'une tâche : exécutant, notes de l'utilisateur, registre d'état, « Confier la suite ».
 
-Rôle : traduire HTTP en appels à `executant.py`.
+Rôle : traduire HTTP en appels à `executant.py` et `registre.py`.
 Frontières : la garde des écritures d'agent est appelée par le middleware d'`api.py` ; aucune
 écriture vault ici (tout passe par `executant`, donc par `Vault`).
 Invariants portés : INV-EXECUTANT-1, INV-EXECUTANT-2, INV-EXECUTANT-3 (aucun agent n'écrit les notes : garde
-d'`api.py`), INV-VAULT-1 (par `Vault`).
+d'`api.py`), INV-REGISTRE-1 (gestes humains, garde de version), INV-VAULT-1 (par `Vault`).
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
-from . import api_main, executant, notes_ia
+from . import api_main, executant, notes_ia, registre
 
 
 class CorpsExecutant(BaseModel):
@@ -26,6 +26,11 @@ class CorpsNote(BaseModel):
 class CorpsNotesIA(BaseModel):
     action: str
     texte: str
+
+
+class CorpsRegistre(BaseModel):
+    texte: str = ""
+    version: str = ""  # version lue par l'humain : garde contre l'écrasement (INV-REGISTRE-1)
 
 
 class CorpsConfier(BaseModel):
@@ -47,6 +52,14 @@ def routes(moteur, tache) -> APIRouter:
     @r.put("/notes/{n}")
     async def modifier(ident: str, n: int, c: CorpsNote):
         return executant.modifier_note(moteur.vault, ident, n, c.texte)
+
+    @r.put("/registre")
+    async def registre_editer(ident: str, c: CorpsRegistre):
+        return {"registre": registre.editer(moteur.vault, ident, c.texte, c.version)}
+
+    @r.post("/registre/retablir")
+    async def registre_retablir(ident: str, c: CorpsRegistre):
+        return {"registre": registre.retablir(moteur.vault, ident, c.version)}
 
     @r.post("/notes/ia")
     async def notes_ia_proposer(ident: str, c: CorpsNotesIA):
