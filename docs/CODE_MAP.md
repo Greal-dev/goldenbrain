@@ -75,9 +75,12 @@ Les tests d'interface (`ui/`) se lancent à part : `python scripts/check_ui.py`.
 | `src/orchestrateur/config_synchro.py` | Réglage `[synchro_config]` : adresse du dépôt, clone, interrupteur. | INV-SYNCCFG-1 | `test_synchro_acces.py` |
 | `src/orchestrateur/api_synchro.py` | Routes `/api/consignes/synchro*` (accès, connexion, brancher, passes, conflits, versions) ; persistance de `[synchro_config]`. | INV-CONSIGNES-1, INV-SYNCCFG-1, INV-SYNCCFG-3, INV-SYNCCFG-2 | `test_synchro_acces.py`, `ui/scenario_synchro.py` |
 | `web/consignes.js` | Écran « Consignes et skills » : arborescence, skills par famille avec recherche, éditeur, Enregistrer (confirmation), Optimiser. | INV-CONSIGNES-1, INV-WEB-1 | `ui/scenario_consignes.py` |
+| `web/skills-vue.js` | Rendu partagé des skills par famille (sections avec compte, « Autres », recherche instantanée). | INV-CONSIGNES-2, INV-WEB-1 | `ui/scenario_consignes.py`, `ui/scenario_onglet_skills.py` |
+| `web/skills-onglet.js` | Onglet « Skills » du volet gauche : arborescence des skills, clic → `SKILL.md` dans l'éditeur Consignes ; poste seulement. | INV-CONSIGNES-1, INV-CONSIGNES-2 | `ui/scenario_onglet_skills.py` |
 | `web/synchro.js` | Panneau « Synchroniser ma configuration entre mes ordinateurs » (Consignes, accueil) et « Versions » d'un fichier. | INV-SYNCCFG-1, INV-SYNCCFG-2, INV-WEB-1 | `ui/scenario_synchro.py` |
 | `tests/test_consignes.py` | Consignes : inventaire, lecture, écriture et sauvegarde, refus (traversée, lien, binaire, secret, agent, appareil), tâche d'optimisation. | — | — |
 | `tests/ui/scenario_consignes.py` | Écran « Consignes et skills » à 1366×690 : ouvrir, déplier un skill, éditer et enregistrer, Optimiser → tâche créée, skills par famille et recherche. | INV-CONSIGNES-1, INV-CONSIGNES-2 | — |
+| `tests/ui/scenario_onglet_skills.py` | Onglet « Skills » du volet gauche : visible sans déborder, rien demandé avant ouverture, familles et comptes, recherche, clic → SKILL.md, clavier, mémorisation. | INV-CONSIGNES-1, INV-CONSIGNES-2 |  |
 | `tests/test_synchro_config.py` | Synchro de configuration : deux postes sur un dépôt nu, conflit, mémoires, exclusions, anti-secret, un lien par skill, liens, versions, réseau, jonction simulée, débrancher. | — | — |
 | `tests/test_synchro_acces.py` | Accès au dépôt (faux git, gh, gestionnaire par PATH), jeton jamais écrit ni renvoyé, refus agent, branchement par l'API, exécuteur. | — | — |
 | `tests/ui/scenario_synchro.py` | Synchro à 1366×690 : étape de l'accueil, brancher, conflit, voir les deux, garder l'autre. | INV-SYNCCFG-1, INV-SYNCCFG-2 | — |
@@ -414,7 +417,7 @@ Les tests d'interface (`ui/`) se lancent à part : `python scripts/check_ui.py`.
 | `web/notes-liees.js` | bloc « Notes liées » du détail d'une tâche (cite, mentionnée par, mentions non liées). | INV-NOTE-4 | `ui/scenario_graphe.py` |
 | `web/graphe.js` | volet droit — vue graphe en canvas (local, global filtré, recherche, clic d'ouverture). | INV-GRAPHE-2 | `ui/scenario_graphe.py` |
 | `web/notes.css` | Lots 5 et 6 — notes du vault, recherche, alignement. Mêmes variables de thème que style.css. | — | chargement par `ui/scenario_fumee.py` seulement |
-| `web/notes.js` | volet gauche, onglets « Tâches » / « Notes » / « Mails » et arborescence des dossiers du vault (un niveau par requête). | — | chargement par `ui/scenario_fumee.py` seulement |
+| `web/notes.js` | volet gauche, onglets « Tâches » / « Notes » / « Mails » / « Skills » et arborescence des dossiers du vault (un niveau par requête). | — | chargement par `ui/scenario_fumee.py` seulement |
 | `web/pilotage.js` | accès à la conversation d'un conteneur depuis sa vue en cascade (bouton « Conversation », premier message). | INV-PILOTAGE-1 | `ui/scenario_pilotage.py` |
 | `web/validation.js` | réglage « Validation » d'un projet (manuelle / automatique / intégrale) : sélecteur partagé par la note de contexte et l'en-tête de projet, mention des Réglages. | INV-VALID-2 | `ui/scenario_validation_auto.py` |
 | `web/developpement.js` | Réglage « Développement » de l'en-tête de projet, journal, aperçu et geste « Mutualiser », « Défaire la mutualisation ». | INV-UNIQUE-1, INV-UNIQUE-2, INV-EXEC-5 | `ui/scenario_tache_unique.py` |

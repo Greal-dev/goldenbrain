@@ -7,6 +7,12 @@
 .onglet[aria-selected="true"] { color: var(--texte); border-bottom-color: var(--accent); }
 .pan { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 #notes-arbre { flex: 1; overflow: auto; padding: 4px 0 24px; }
+/* Onglet « Skills » : liste du volet gauche (rendu des familles partagé avec l'écran Consignes) */
+#pan-skills { overflow: auto; padding: 4px 8px 24px; }
+.sk-ligne { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; border: 0; background: none; padding: 3px 6px; cursor: pointer; color: var(--texte); }
+.sk-ligne:hover { background: var(--survol); }
+.sk-ligne[hidden] { display: none; }
+.sk-ligne .note { font-size: 11.5px; overflow-wrap: anywhere; }
 #pan-notes .g-titre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 #pan-notes .btn { white-space: nowrap; }
 #notes-dossier { text-transform: none; letter-spacing: 0; color: var(--texte); font-weight: 600; }

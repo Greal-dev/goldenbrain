@@ -1,4 +1,4 @@
-// Rôle : volet gauche, onglets « Tâches » / « Notes » / « Mails » (le contenu de « Mails » : mail-volet.js) et arborescence des dossiers du vault (un niveau par requête).
+// Rôle : volet gauche, onglets « Tâches » / « Notes » / « Mails » / « Skills » (contenus : mail-volet.js, skills-onglet.js) et arborescence des dossiers du vault (un niveau par requête).
 // Frontières : API /vault/dossier ; ouvre une note par store.ouvrirNote, un dossier en tableau par store.ouvrirVue('base') ; ne rend jamais le contenu d'une note.
 // Performance : chaque dossier n'est lu qu'une fois (cache) ; l'événement SSE `note` relit seulement les dossiers ancêtres.
 import { h, $, remplacer, nomDe } from './dom.js';
@@ -151,21 +151,21 @@ export async function actualiser() {
   dessiner();
 }
 
-const ONGLETS = ['taches', 'notes', 'mails'];
+const ONGLETS = ['taches', 'notes', 'mails', 'skills'];
 // INV-MAIL-6 : la messagerie n'est lue qu'à l'ouverture de l'onglet « Mails » (module et requêtes à la demande).
 function voletMails() { if (S.onglet === 'mails') chargerEcran('mail-volet').then((m) => m.dessinerVoletMail($('#pan-mails')), (e) => erreur(e.message)); }
 
+// Poste seulement (INV-CONSIGNES-1) : l'onglet « Skills » ne lit /api/consignes qu'à son ouverture, jamais avant.
+function voletSkills() { if (S.onglet === 'skills') chargerEcran('skills-onglet').then((m) => m.dessinerOngletSkills($('#pan-skills')), (e) => erreur(e.message)); }
+
 function majOnglets() {
-  const n = S.onglet === 'notes', m = S.onglet === 'mails';
-  for (const [id, actif] of [['#onglet-taches', !n && !m], ['#onglet-notes', n], ['#onglet-mails', m]]) {
-    const b = $(id);
+  for (const id of ONGLETS) {
+    const actif = S.onglet === id, b = $(`#onglet-${id}`);
     b.setAttribute('aria-selected', String(actif));
     b.tabIndex = actif ? 0 : -1;
+    $(`#pan-${id}`).hidden = !actif;
   }
-  $('#pan-taches').hidden = n || m;
-  $('#pan-notes').hidden = !n;
-  $('#pan-mails').hidden = !m;
-  $('#volet-gauche').setAttribute('aria-label', t(n ? 'notes.volet_notes' : m ? 'notes.volet_mails' : 'notes.volet_taches'));
+  $('#volet-gauche').setAttribute('aria-label', t(`notes.volet_${S.onglet}`));
 }
 
 export function initNotes() {
@@ -178,7 +178,7 @@ export function initNotes() {
       fixerOnglet(o); $(`#onglet-${o}`).focus();
     }
   });
-  on('onglet', () => { majOnglets(); if (S.onglet === 'notes') charger('').then(completer).then(dessiner, (e) => erreur(e.message)); else voletMails(); });
+  on('onglet', () => { majOnglets(); if (S.onglet === 'notes') charger('').then(completer).then(dessiner, (e) => erreur(e.message)); else { voletMails(); voletSkills(); } });
   $('#btn-note-neuve').addEventListener('click', () => nouvelleNote(courant));
   $('#btn-note-actu').addEventListener('click', actualiser);
   $('#btn-graphe').addEventListener('click', () => ouvrirGraphe(null));
@@ -208,5 +208,6 @@ export function initNotes() {
   });
   majOnglets();
   voletMails();
+  voletSkills();
   if (S.onglet === 'notes' || noteOuverte()) charger('').then(completer).then(() => { if (noteOuverte()) reveler(S.note); else dessiner(); }, (e) => erreur(e.message));
 }

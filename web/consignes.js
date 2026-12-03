@@ -9,6 +9,7 @@ import { h, remplacer } from './dom.js';
 import { api, post } from './api.js';
 import { erreur, ouvrir, ouvrirVue } from './store.js';
 import { t } from './langues.js';
+import { skillsParFamille } from './skills-vue.js';
 
 const enc = encodeURIComponent;
 let editeur = null;
@@ -68,47 +69,6 @@ function skill(s) {
     liste(s.fichiers, false));
 }
 
-// INV-CONSIGNES-2 : familles découvertes dans les données (aucune liste en dur) ; un skill lié depuis plusieurs assistants n'y figure qu'une fois.
-function familles(skills) {
-  const par = new Map();
-  for (const s of skills) {
-    const g = par.get(s.famille) || new Map();
-    par.set(s.famille, g);
-    const deja = g.get(s.nom);
-    if (deja) deja.libelles.push(s.libelle); else g.set(s.nom, { ...s, libelles: [s.libelle] });
-  }
-  return [...par].map(([famille, g]) => ({ famille, skills: [...g.values()].sort((a, b) => a.nom.localeCompare(b.nom)) }))
-    .sort((a, b) => (a.famille === '') - (b.famille === '') || a.famille.localeCompare(b.famille));
-}
-
-const cible = (s) => `${s.nom} ${s.role} ${s.declencheur}`.toLowerCase();
-
-function skillsParFamille(d) {
-  const groupes = familles(d.skills).map((g) => {
-    const els = g.skills.map((s) => ({ el: skill(s), texte: cible(s) }));
-    const nb = h('span', { 'data-id': 'cs-famille-nb' });
-    const det = h('details', { class: 'cs-famille', 'data-id': 'cs-famille', 'data-famille': g.famille },
-      h('summary', null, h('b', null, g.famille || t('consignes.autres')), ' ', nb),
-      g.famille ? null : h('p', { class: 'avertissement', 'data-id': 'cs-non-synchro' }, t('consignes.non_synchronise')),
-      els.map((x) => x.el));
-    return { det, nb, els, total: g.skills.length };
-  });
-  const filtrer = (q) => {
-    const mots = q.toLowerCase().split(/\s+/).filter(Boolean);
-    for (const g of groupes) {
-      let n = 0;
-      for (const { el, texte } of g.els) { const ok = mots.every((m) => texte.includes(m)); el.hidden = !ok; if (ok) n++; }
-      g.nb.textContent = mots.length ? `(${n}/${g.total})` : `(${g.total})`;
-      g.det.hidden = n === 0;
-      if (mots.length && n) g.det.open = true;
-    }
-  };
-  const champ = h('input', { type: 'search', class: 'cs-recherche', 'data-id': 'cs-recherche', placeholder: t('consignes.rechercher'),
-    'aria-label': t('consignes.rechercher'), oninput: () => filtrer(champ.value) });
-  filtrer('');
-  return h('div', { 'data-id': 'cs-skills' }, d.skills.length ? [champ, groupes.map((g) => g.det)] : h('p', { class: 'note' }, t('consignes.aucun_skill')));
-}
-
 function projet(p) {
   return h('li', { class: 'cs-projet', 'data-id': 'cs-projet' },
     h('button', { class: 'b-lien', type: 'button', 'data-id': 'cs-voir-projet', title: t('consignes.voir_projet'),
@@ -125,7 +85,7 @@ function dessiner(corps, d) {
     h('h3', null, t('consignes.projets')), h('p', { class: 'note' }, t('consignes.projets_aide')),
     d.projets.length ? h('ul', { class: 'cs-liste' }, d.projets.map(projet)) : h('p', { class: 'note' }, t('consignes.aucun_projet')),
     h('h3', null, t('consignes.skills')),
-    skillsParFamille(d));
+    skillsParFamille(d, skill));
 }
 
 export async function dessinerConsignes(zone) {
@@ -137,5 +97,13 @@ export async function dessinerConsignes(zone) {
     h('details', { class: 'cs-synchro', 'data-id': 'cs-synchro', ontoggle: (e) => { if (e.target.open && !synchro.childNodes.length) import('./synchro.js').then((m) => m.dessinerSynchro(synchro)); } },
       h('summary', null, h('b', null, t('synchro.titre'))), synchro), editeur, corps));
   try { branche = !!(await api('/consignes/synchro')).branche; } catch { branche = false; }
-  try { dessiner(corps, await api('/consignes')); } catch { remplacer(corps, h('p', { class: 'note' }, t('consignes.poste_seulement'))); }
+  try { dessiner(corps, await api('/consignes')); } catch { remplacer(corps, h('p', { class: 'note' }, t('consignes.poste_seulement'))); return; }
+  if (demande) { const c = demande; demande = null; ouvrirFichier(c); }
+}
+// L'onglet « Skills » (skills-onglet.js) ouvre un fichier dans cet éditeur : tout de suite si l'écran est affiché, sinon à son prochain dessin.
+let demande = null;
+export function demander(chemin) {
+  if (editeur?.isConnected) { ouvrirFichier(chemin); return true; }
+  demande = chemin;
+  return false;
 }

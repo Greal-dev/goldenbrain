@@ -12,7 +12,7 @@ export const S = {
   toutes: false, selection: null, recherche: '', filtreAMoi: false,
   vue: 'cascade', portee: null, centre: null, filtres: new Set(), marque: null, // marque : clé du dernier élément déplacé (mise en évidence brève)
   // volet droit sans tâche : 'reglages' | 'cascade' (portée = "type:id" ou null) | 'aujourdhui' | 'compagnon' | 'decisions' | 'equipe' | 'note' (S.note = chemin) | 'recherche' (S.requete)
-  onglet: ['notes', 'mails'].includes(localStorage.getItem('orch.onglet')) ? localStorage.getItem('orch.onglet') : 'taches', note: null, requete: '',
+  onglet: ['notes', 'mails', 'skills'].includes(localStorage.getItem('orch.onglet')) ? localStorage.getItem('orch.onglet') : 'taches', note: null, requete: '',
   interface: null, // {mode, familles, propositions} : valeurs effectives du serveur (interface.js)
   garde: null, // () => bool : l'éditeur de note y refuse (ou fait confirmer) toute navigation qui perdrait des modifications
 };

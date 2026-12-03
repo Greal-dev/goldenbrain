@@ -32,9 +32,12 @@ def test_nature_posee_puis_auto(page, serveur):
     expect(sel).to_be_visible()
     sel.select_option("operation")
     expect(sel).to_have_value("operation")
-    expect(page.locator(".ligne .nature[data-nature=operation]")).to_have_count(1)
+    # Repère lu sur la ligne de CETTE tâche : le serveur est partagé, d'autres scénarios y laissent des tâches
+    # déduites « opération » (symptôme : compte attendu 1, trouvé 2 puis 3 selon l'ordre des scénarios).
+    pastille = ligne(page, "Rédiger la stratégie de communication").locator(".nature")
+    expect(pastille).to_have_attribute("data-nature", "operation")
     sel.select_option("")
-    expect(page.locator(".ligne .nature[data-nature=pilotage]")).to_have_count(1)
+    expect(pastille).to_have_attribute("data-nature", "pilotage")
     assert not page.erreurs, page.erreurs
 
 
