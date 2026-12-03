@@ -14,7 +14,7 @@ from orchestrateur import maj_auto
 from orchestrateur.config import ConfigMiseAJour
 from orchestrateur.moteur import Moteur
 from orchestrateur.vault import ErreurOrch, Invalide
-from test_mise_a_jour import depots, git, publier  # noqa: F401  (fixture `depots`)
+from test_mise_a_jour import commit, depots, git, publier  # noqa: F401  (fixture `depots`)
 
 C = ConfigMiseAJour()
 
@@ -253,3 +253,17 @@ def test_revenir_refuse_une_empreinte_invalide(depots):
     from orchestrateur import mise_a_jour
     with pytest.raises(ErreurOrch):
         mise_a_jour.revenir(depots[1], "--hard")
+
+
+def test_poste_de_developpement_abstention_dit_l_autre_depot_et_le_remede(tmp_path, depots):
+    """INV-MAJ-7 : la copie suit un autre dépôt que la source et la source a avancé : on le dit, avec le réglage."""
+    auto, faux, version, local, ailleurs = monter(tmp_path, depots)
+    publier(ailleurs)
+    git(tmp_path, "init", "-q", "--bare", "-b", "main", str(tmp_path / "travail.git"))
+    git(local, "remote", "add", "travail", str(tmp_path / "travail.git"))
+    commit(local, "dev.txt", "développement\n")
+    git(local, "push", "-q", "-u", "travail", "HEAD:main")
+    pas(auto)
+    inc = auto.vue()["incident"]
+    assert "travail" in inc["cause"] and "autre dépôt" in inc["cause"]
+    assert 'distant = "travail"' in inc["geste"] and version.appels == 0

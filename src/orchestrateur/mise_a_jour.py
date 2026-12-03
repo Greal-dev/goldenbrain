@@ -9,7 +9,8 @@ Source (INV-MAJ-5) : le dépôt officiel par défaut, quelle que soit l'origine 
 Canal (INV-MAJ-4) : « stable » suit `[mise_a_jour] branche`, « bêta » suit `beta` ; changer de canal
 bascule le checkout d'une branche de diffusion à l'autre, jamais depuis une autre branche.
 Invariants portés : INV-MAJ-1 (avance rapide seule, refus clair), INV-MAJ-2 (git sans shell), INV-MAJ-4,
-INV-MAJ-5 (source officielle), INV-MAJ-6 (copie modifiée : sauvegarde puis fusion, abandon sur conflit).
+INV-MAJ-5 (source officielle), INV-MAJ-6 (copie modifiée : sauvegarde puis fusion, abandon sur conflit),
+INV-MAJ-7 (copie qui suit un autre dépôt : dite, avec le remède `distant = "origin"`).
 """
 
 from __future__ import annotations
@@ -108,6 +109,17 @@ def source(depot, c: ConfigMiseAJour, creer: bool = True) -> ConfigMiseAJour:
     return c
 
 
+def _autre_depot(depot, c: ConfigMiseAJour, courante: str) -> str:
+    """INV-MAJ-7 : nom du distant que suit la branche courante quand ce n'est pas la source de mise à jour
+    ni le dépôt officiel (poste de développement : `origin` = dépôt de travail) ; « » sinon."""
+    try:
+        nom = _git(depot, "config", "--get", f"branch.{courante}.remote")
+        url = _git(depot, "config", "--get", f"remote.{nom}.url")
+    except ErreurOrch:  # HEAD détaché, ou branche sans suivi
+        return ""
+    return "" if nom == c.distant or not SUR.fullmatch(nom) or _adresse(url) == _adresse(DEPOT_OFFICIEL) else nom
+
+
 def etat(depot, c: ConfigMiseAJour, recuperer: bool = True, canaux: tuple[str, ...] = ()) -> dict:
     """Version locale, version distante, retard. `recuperer` : `git fetch` d'abord. `bascule` : le checkout
     est sur l'autre branche de diffusion (`canaux`) — le canal choisi attend d'être rejoint (INV-MAJ-4).
@@ -135,7 +147,8 @@ def etat(depot, c: ConfigMiseAJour, recuperer: bool = True, canaux: tuple[str, .
     bascule = courante != c.branche and courante in canaux
     return {"depot": True, "branche": c.branche, "distant": c.distant, "branche_courante": courante,
             "locale": locale, "distante": distante, "retard": max(retard, 1) if bascule else retard,
-            "avance": avance, "modifies": modifies, "bascule": bascule, "modifiee": bool(modifies or avance)}
+            "avance": avance, "modifies": modifies, "bascule": bascule, "modifiee": bool(modifies or avance),
+            "autre_depot": _autre_depot(depot, c, courante) if avance else ""}
 
 
 def _basculer(depot, c: ConfigMiseAJour) -> None:

@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import ecrire
+from test_demi_verrou import occuper_moteur
 from orchestrateur import api, fiches
 from orchestrateur.config import ConfigNotes
 from orchestrateur.moteur import Moteur
@@ -295,7 +296,7 @@ def test_deplacer_une_tache_permis_renommer_ou_tour_actif_409(client, racine):
     r = deplacer(client, "Projets/C1-Alpha/taches/petit.md", "Projets/C2-Beta/taches/renomme.md")
     assert r.status_code == 409 and "par son titre" in r.json()["detail"]
     moteur = client.app.state.moteur
-    moteur.etats["petit"] = "en_cours"
+    occuper_moteur(moteur, "petit")  # INV-VERROU-2 : un état seul est un fantôme
     r = deplacer(client, "Projets/C1-Alpha/taches/petit.md", "Projets/C2-Beta/taches/petit.md")
     assert r.status_code == 409 and r.json()["occupee"]["tache"] == "petit"  # INV-VERROU-1
     # INV-ALIGN-2 : `forcer` n'outrepasse pas le verrou dur de la note d'une tâche au travail.

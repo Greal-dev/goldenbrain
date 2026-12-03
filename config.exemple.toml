@@ -396,6 +396,8 @@ branche = "main"
 # Depot distant git d'ou elle est recuperee. "goldenbrain" = le depot officiel (ajoute s'il manque,
 # ou repris s'il est deja "origin"), meme depuis un fork ; le nom d'un autre distant (ex. "origin"
 # pour suivre son propre fork) est suivi tel quel.
+# Poste de developpement (la copie suit un autre depot que le public, ex. des centaines de commits
+# d'avance) : la mise a jour s'abstient et l'ecran de mise a jour le dit ; regler distant = "origin".
 distant = "goldenbrain"
 
 [etoile]

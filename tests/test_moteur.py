@@ -429,3 +429,32 @@ def test_session_invalide_recue_du_harnais_n_est_pas_ecrite(config, vault, faux)
     fin = next(e for e in executer(scenario()) if e["type"] == "tour_fin")
     assert "conversation" in fin["erreur"] and "session" not in vault.tache("mere").fm
     assert faux.arrets
+
+
+# --- INV-VERROU-2 : jamais d'occupation fantôme ---------------------------------------------
+
+def test_echec_de_la_demande_ne_laisse_pas_la_tache_occupee(config, vault, faux):
+    # Constaté le 01/12 : tâche « Bloquée » après échec, file retenue, `occupe()` vrai à jamais.
+    faux.scenario = [Evenement("session", session="s"), RuntimeError("plantage")]
+
+    async def scenario():
+        m = moteur(config, vault, faux)
+        m.soumettre("mere", "premier")
+        await finir(m)
+        return m
+
+    m = executer(scenario())
+    assert "mere" in m.retenus and list(m.files["mere"])  # la file reste retenue
+    assert m.occupation("mere") is None and m.occupees() == {} and not m.occupe()
+    assert m.etat_global()["occupees"] == {}
+
+
+def test_etat_sans_tour_ni_file_n_est_pas_une_occupation(config, vault, faux, caplog):
+    m = moteur(config, vault, faux)
+    m.etats["mere"] = "en_cours"  # reliquat : ni tour, ni file, ni boucle
+    m.etats["enfant"] = "en_file"
+    with caplog.at_level("WARNING"):
+        assert m.occupation("mere") is None
+        assert not m.occupe()
+    assert m.etats["mere"] == m.etats["enfant"] == "inactif"
+    assert "occupation fantôme de mere" in caplog.text

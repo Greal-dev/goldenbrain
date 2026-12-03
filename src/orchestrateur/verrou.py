@@ -6,16 +6,19 @@ humain sur une tâche occupée sauf confirmation (`demi_verrou`, 409 `Occupee`),
 touche un dossier déplacé ou un fichier réécrit (409 nommé) et tenir ces tâches à l'arrêt pendant
 l'application ; mélangé au `Moteur` (états, files, tours, revues, sémaphore, config).
 Frontières : ne déplace rien ; le plan (dossiers, fichiers) vient d'`Aligneur.perimetre`.
-Invariants portés : INV-VERROU-1, INV-ALIGN-2.
+Invariants portés : INV-VERROU-1, INV-VERROU-2, INV-ALIGN-2.
 """
 
 from __future__ import annotations
 
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 from . import langues
 from .vault import Conflit, NonTrouve
+
+log = logging.getLogger(__name__)
 
 
 class Occupee(Conflit):
@@ -53,10 +56,30 @@ class MixinVerrou:
         self._libere = asyncio.Event()
         self._libere.set()
 
+    def _file_vive(self, ident: str) -> bool:
+        # INV-VERROU-2 : la file retenue (INV-EXEC-11) attend un geste humain, aucun tour ne la
+        # consomme : ce n'est pas un agent au travail, et elle survit à un redémarrage (INV-EXEC-9).
+        return bool(self.files.get(ident)) and ident not in self.retenus
+
+    def _purger_fantome(self, ident: str) -> None:
+        # INV-VERROU-2 : « en_cours »/« en_file » sans tour, file vive, boucle ni terminal ne
+        # décrit rien ; laissé, il refuserait à jamais mise à jour et redémarrage.
+        if self.etats.get(ident) not in ("en_cours", "en_file") or self.natif.ouvert(ident):
+            return
+        boucle = self.boucles.get(ident)
+        if (any(t.tache == ident for t in list(self.tours.values())) or self._file_vive(ident)
+                or (boucle and not boucle.done())):
+            return
+        log.warning("occupation fantôme de %s (état %s, ni tour ni file) : oubliée", ident, self.etats[ident])
+        self.etats[ident] = "inactif"
+
     def occupe(self) -> bool:
         """Un tour tourne, attend en file, une revue est en suspens ou une tâche est ouverte au
         terminal (n'importe où)."""
-        return (bool(self.tours) or any(self.files.values()) or bool(self.natif.ouverts)
+        for i in list(self.etats):
+            self._purger_fantome(i)
+        return (bool(self.tours) or any(self._file_vive(i) for i in list(self.files))
+                or bool(self.natif.ouverts)
                 or any(e in ("en_cours", "en_file") for e in self.etats.values())
                 or any(not t.done() for t in self.revues._fond))
 
@@ -76,8 +99,9 @@ class MixinVerrou:
         revue = next((a for a in self.revues.avis.get(ident, []) if a.get("verdict") == "en_cours"),
                      None)
         cycle = self.revues.cycles.get(ident)
+        self._purger_fantome(ident)
         if not (tour or revue or self.etat_de(ident) in ("en_cours", "en_file")
-                or self.files.get(ident) or (cycle is not None and not cycle.done())):
+                or self._file_vive(ident) or (cycle is not None and not cycle.done())):
             return None
         try:
             t = self.vault.tache(ident)

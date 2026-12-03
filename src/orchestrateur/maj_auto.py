@@ -177,6 +177,10 @@ class MajAuto:
                 return  # rien à faire, ou version déjà tentée sans succès : jamais de boucle
             if e.get("modifiee"):  # INV-MAJ-6 : jamais la voie « à vos risques » ; on s'abstient, sans geler, et on le dit
                 self.etat["tentee"] = e["distante"]
+                if e.get("autre_depot"):  # INV-MAJ-7 : poste de développement, dit avec son remède
+                    d = e["autre_depot"]
+                    return self._abandon(langues.t("serveur.maj_auto.autre_depot", distant=d, commits=e.get("avance", 0)),
+                                         langues.t("serveur.maj_auto.autre_depot_geste", distant=d))
                 return self._abandon(langues.t("serveur.maj_auto.copie_modifiee", commits=e.get("avance", 0),
                                                fichiers=len(e.get("modifies") or [])),
                                      langues.t("serveur.maj_auto.copie_modifiee_geste"))

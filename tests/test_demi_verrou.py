@@ -22,8 +22,22 @@ def client(config, vault, faux):
         yield c
 
 
+class _BoucleVivante:
+    def done(self) -> bool:
+        return False
+
+    def cancel(self) -> None:
+        pass
+
+
+def occuper_moteur(m, ident: str, etat: str = "en_cours") -> None:
+    # INV-VERROU-2 : un état seul est un fantôme ; une boucle vivante l'étaye.
+    m.etats[ident] = etat
+    m.boucles[ident] = _BoucleVivante()
+
+
 def occuper(client, ident: str) -> None:
-    client.app.state.moteur.etats[ident] = "en_cours"
+    occuper_moteur(client.app.state.moteur, ident)
 
 
 def note(client, chemin: str) -> dict:
@@ -57,7 +71,7 @@ def test_occupation_none_puis_dict_pendant_un_tour(config, vault, faux):
 
 def test_occupees_sous_descendance_par_projet_et_par_parent(config, vault, faux):
     m = Moteur(config, vault, {"faux": faux})
-    m.etats["petit"] = "en_file"  # petit -> enfant -> mere, dans Projets/C1-Alpha
+    occuper_moteur(m, "petit", "en_file")  # petit -> enfant -> mere, dans Projets/C1-Alpha
     for noeud in ("petit", "enfant", "mere", "Projets/C1-Alpha", "casquette:C1"):
         assert [o["tache"] for o in m.occupees_sous(noeud)] == ["petit"], noeud
     assert m.occupees_sous("Projets/C2-Beta") == []

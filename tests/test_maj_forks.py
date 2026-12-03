@@ -214,3 +214,23 @@ def test_git_jamais_par_un_shell(forks, monkeypatch):
     monkeypatch.setattr(mise_a_jour.subprocess, "run", espion)
     mise_a_jour.appliquer(local, C, risque=True)
     assert any("merge" in a for a in vu) and not any("push" in a or "--hard" in a for a in vu)
+
+
+# --- INV-MAJ-7 : copie qui suit un autre dépôt (poste de développement) ---------------------------
+
+def test_copie_en_avance_sur_son_origin_dit_le_distant_a_regler(forks):
+    _, _, local, auteur = forks
+    modifier(local)
+    publier(auteur)
+    e = mise_a_jour.etat(local, C)
+    assert e["modifiee"] and e["autre_depot"] == "origin"
+    assert mise_a_jour.etat(local, ConfigMiseAJour(distant="origin"), recuperer=False)["autre_depot"] == ""
+
+
+def test_copie_non_modifiee_ou_origin_officiel_sans_autre_depot(forks):
+    _, _, local, auteur = forks
+    publier(auteur)
+    assert mise_a_jour.etat(local, C)["autre_depot"] == ""
+    git(local, "remote", "set-url", "origin", mise_a_jour.DEPOT_OFFICIEL)
+    modifier(local)
+    assert mise_a_jour.etat(local, C)["autre_depot"] == ""

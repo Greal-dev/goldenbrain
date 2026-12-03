@@ -1,6 +1,6 @@
 // Rôle : bandeau « Une mise à jour est disponible » (branche de diffusion en avance sur le dépôt local), son « Quoi de neuf » et geste « Mettre à jour ».
 // Copie modifiée (INV-MAJ-6) : le bandeau le dit et « Mettre à jour à vos risques » demande confirmation (sauvegarde, puis fusion).
-// Frontières : GET/POST /mise-a-jour ; le redémarrage et l'attente du retour sont ceux de version.js. INV-MAJ-1, INV-MAJ-6, INV-NOUV-1 (docs/ARCHITECTURE.md).
+// Frontières : GET/POST /mise-a-jour ; le redémarrage et l'attente du retour sont ceux de version.js. INV-MAJ-1, INV-MAJ-6, INV-MAJ-7, INV-NOUV-1 (docs/ARCHITECTURE.md).
 import { h, $, remplacer } from './dom.js';
 import { erreur } from './store.js';
 import { api, post } from './api.js';
@@ -21,7 +21,8 @@ function dessiner(e) {
   // INV-MAJ-4 : le canal a changé dans les Réglages ; « Mettre à jour » rejoint sa branche.
   const lieu = { distant: e.distant, branche: e.branche };
   const texte = e.bascule ? (e.canal === 'beta' ? t('maj.bascule_beta', lieu) : t('maj.bascule_stable', lieu)) : tn('maj.retard', n, lieu);
-  const avis = modifiee ? h('span', { class: 'maj-modifiee' }, t('maj.modifiee', modifications(e))) : null;
+  // INV-MAJ-7 : copie qui suit un autre dépôt que la source : le remède (`distant`) est dit, pas seulement « modifiée ».
+  const avis = modifiee ? h('span', { class: 'maj-modifiee' }, t('maj.modifiee', modifications(e)), e.autre_depot ? t('maj.autre_depot', { distant: e.autre_depot }) : null) : null;
   remplacer(zone, h('span', { class: 'maj-t' }, h('b', null, t('maj.disponible')), texte, avis, quoiDeNeuf(e.nouveautes)), bouton);
 }
 
