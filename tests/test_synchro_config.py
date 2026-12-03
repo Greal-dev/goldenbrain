@@ -3,6 +3,7 @@ aller-retour, conflit sans écrasement, mémoires traduites d'un OS à l'autre, 
 lien de skill consigné et non copié, retour à une version, réseau absent, jonction Windows simulée, débrancher."""
 
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -200,6 +201,23 @@ def test_import_reprend_les_lignes_ajoutees(tmp_path, distant):
     a.passe()
     assert "Nouvelle règle" in (a.dossier / "consignes/claude.md").read_text(encoding="utf-8")
     assert "Nouvelle règle" not in f.read_text(encoding="utf-8")
+
+
+def test_import_echappe_les_espaces_du_chemin(tmp_path, distant):
+    a, ma = poste(tmp_path, "Poste avec espace", distant)
+    a.brancher()
+    f = ma / ".claude/CLAUDE.md"
+    lignes = [x for x in f.read_text(encoding="utf-8").splitlines() if x.startswith("@")]
+    assert len(lignes) == 2 and all("\\ " in x and " " not in x.replace("\\ ", "") for x in lignes)
+    # Lecture de Claude Code : l'import s'arrête au premier espace non échappé.
+    lus = [re.match(r"@((?:[^\s\\]|\\ )+)", x)[1].replace("\\ ", " ") for x in lignes]
+    assert all(Path(x).is_file() for x in lus)
+    # Un fichier écrit avant l'échappement est réécrit, sans reprendre ses imports dans le spécifique.
+    attendu = f.read_bytes()
+    f.write_bytes(attendu.replace(b"\\ ", b" "))
+    a.passe()
+    assert f.read_bytes() == attendu
+    assert "@" not in (a.dossier / "consignes/claude.md").read_text(encoding="utf-8")
 
 
 def test_agregat_modifie_sur_place_est_un_conflit(tmp_path, distant):

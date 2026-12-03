@@ -77,7 +77,8 @@ def _conflit(e: dict, rel: str, genre: str, **extra) -> None:
 
 # --- textes de consignes -------------------------------------------------------------------------------
 def texte_import(h: str, clone: Path) -> bytes:
-    c = clone.as_posix()
+    # INV-SYNCCFG-1 : Claude Code arrête un import au premier espace non échappé, sans le signaler.
+    c = clone.as_posix().replace(" ", "\\ ")
     return f"{ENTETE_IMPORT}\n@{c}/{reg.COMMUNES}\n@{c}/{reg.specifique(h)}\n".encode("utf-8")
 
 
@@ -208,6 +209,7 @@ def _entretenir_import(h: str, f: Path, clone: Path) -> None:
     if actuel == attendu:
         return
     gardees = set(attendu.decode("utf-8").splitlines())
+    gardees |= {x.replace("\\ ", " ") for x in gardees}  # imports d'avant l'échappement : remplacés, pas repris
     ajout = [x for x in (actuel or b"").decode("utf-8", "replace").splitlines() if x.strip() and x not in gardees]
     if ajout:  # écrit dans le fichier global par un outil : rejoint le spécifique du harnais
         spec = clone / reg.specifique(h)
