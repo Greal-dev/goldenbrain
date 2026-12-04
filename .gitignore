@@ -2,6 +2,7 @@ config.toml
 journal/
 etat/
 equipe/
+lots/
 __pycache__/
 .pytest_cache/
 .claude/

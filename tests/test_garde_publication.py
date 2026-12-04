@@ -2,6 +2,7 @@
 
 import importlib.util
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -90,3 +91,13 @@ def test_adresse_du_depot_public_admise_mais_pas_le_motif_ailleurs(tmp_path, mon
         f"git clone https://{check.DEPOT_PUBLIC.pattern.replace(chr(92), '')}.git\nProjet : goldenbrain\n", "utf-8")
     erreurs = _garde(tmp_path, monkeypatch, "", "goldenbrain")
     assert erreurs == ["README.md:2 : motif personnel n°1 (INV-PUB-1)"]
+
+
+def test_controle_requis_reste_vert_apres_une_modification_en_bloc():
+    """Les données écrites dans le dossier du dépôt sont ignorées de git : la garde ne les relit pas (INV-PUB-1)."""
+    racine = Path(__file__).parents[1]
+    code = "".join(f.read_text(encoding="utf-8") for f in (racine / "src").rglob("*.py"))
+    dossiers = set(re.findall(r'(?:_dossier\(moteur, |donnees / )"([a-z_-]+)"', code))
+    assert "lots" in dossiers
+    for d in sorted(dossiers):
+        assert subprocess.run(["git", "-C", str(racine), "check-ignore", "-q", f"{d}/x.json"]).returncode == 0, d
