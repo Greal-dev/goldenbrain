@@ -17,7 +17,11 @@ def serveur(tmp_path_factory):
         univers.ecrire(vault, "Projets/C1-Cmd/contexte.md", "---\ntype: contexte\ncasquette: C1-Pro\nnom: Cmd\n---\n")
         univers.ecrire(vault, "Projets/C1-Cmd/taches/cmd-source.md", univers.tache("Tâche CMD source"))
         univers.ecrire(vault, "Projets/C1-Cmd/taches/cmd-dev.md", univers.tache("Développement CMD"))
-    for s in demarrer(tmp_path_factory.mktemp("commandes"), '\n[commandes]\nrex_tache = "cmd-dev"\n', avant=avant):
+        univers.ecrire(vault, "Projets/C1-Cmd/taches/cmd-claude.md", univers.tache("Tâche CMD Claude", extra="harnais: claude\n"))
+    dossier = tmp_path_factory.mktemp("commandes")
+    for s in demarrer(dossier, '\n[commandes]\nrex_tache = "cmd-dev"\n', avant=avant):
+        univers.ecrire(dossier / "home", ".claude/skills/competence-a/SKILL.md",  # poste factice (INV-PUB-1)
+                       "---\nname: competence-a\ndescription: Compétence factice A.\n---\nCorps.\n")
         yield s
 
 
@@ -56,3 +60,20 @@ def test_commande_inconnue_garde_le_texte(page, serveur):
     expect(page.locator(".erreur, [role=alert]").first).to_be_visible(timeout=5000)
     expect(page.locator(SAISIE)).to_have_value("/zzz bonjour")
     expect(page.locator(".cmd-confirmation")).to_be_hidden()
+
+
+def test_tache_claude_menu_en_deux_sections_et_goal_complete(page, serveur):
+    """INV-COMMANDES-2 : sections « GoldenBrain » puis « Claude Code » (commandes natives et skills du poste)."""
+    charger(page)
+    page.set_viewport_size({"width": 1366, "height": 690})
+    _ouvrir(page, "Tâche CMD Claude")
+    page.fill(SAISIE, "/")
+    expect(page.locator(f"{MENU} .cmd-section")).to_have_text(["GoldenBrain", "Claude Code"])
+    expect(page.locator(MENU)).to_contain_text("/goal <condition> | clear")
+    expect(page.locator(f"{MENU} [data-nom='competence-a']")).to_be_visible()
+    page.fill(SAISIE, "/go")
+    expect(page.locator(f"{MENU} .cmd-item")).to_have_count(1)
+    page.press(SAISIE, "Enter")
+    expect(page.locator(SAISIE)).to_have_value("/goal ")
+    expect(page.locator(MENU)).to_be_hidden()
+    assert not page.erreurs, page.erreurs

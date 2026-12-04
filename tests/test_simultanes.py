@@ -228,6 +228,21 @@ def test_optimiser_garde_la_marge_de_ram_et_le_processeur(config, vault, lent, p
     asyncio.run(scenario())
 
 
+def test_plafond_ne_lance_pas_un_agent_de_plus_quand_le_processeur_sature(config, vault, lent, poste):
+    async def scenario():
+        m = moteur(config, vault, lent, poste, plafond=90, cpu_max_pct=90)
+        poste.occuper(40)
+        poste.cpu = 95
+        await soumettre(m, "mere")
+        assert actifs(m) == []  # RAM libre mais processeur saturé : la file attend
+        poste.cpu = 10
+        m._sem.veiller_une_fois()
+        await laisser()
+        assert actifs(m) == ["mere"]
+        await m.fermer()
+    asyncio.run(scenario())
+
+
 def test_mesure_indisponible_retombe_sur_le_nombre_fixe(config, vault, lent, poste):
     async def scenario():
         poste.disponible = False

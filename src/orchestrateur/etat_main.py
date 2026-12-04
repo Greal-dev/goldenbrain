@@ -213,6 +213,8 @@ def _lire(m, t: Tache, ctx: Contexte, profond: bool) -> dict | None:
         return _etat("file", "quota", m.pause_de(t.id) or langues.t("detail.pause_quota"), reprise=m.pause_de(t.id) or "")
     if etat == reseau.ETAT:
         return _etat("file", "reseau", langues.t("serveur.main.file_reseau"))
+    if s in ("en-cours", "bloque") and (f := getattr(getattr(m, "vigie", None), "figees", None)) and f.abandonnee(t):
+        return _etat("humain", "abandon", langues.t("serveur.main.reprise_abandonnee"), "renvoyer", muette=True)  # INV-REPRISE-3
     if etat == "interrompu":
         if m.reprise_auto.attendue(t.id):
             return _etat("file", "reprise", langues.t("serveur.main.file_reprise"))

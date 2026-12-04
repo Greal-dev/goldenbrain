@@ -18,9 +18,9 @@ def test_md_rendu_puis_echap(page, serveur):
     page.goto(page.url_serveur + "/#f=" + quote("Ressources/lecteur-ui/lisez.md", safe=""))
     page.wait_for_selector("dialog.lecteur[open] h3:has-text('Bonjour lecteur')")
     assert page.locator("dialog.lecteur table").count() == 1
-    assert page.locator("dialog.lecteur details.lec-front").count() == 1  # frontmatter replié
-    page.click("[data-id=lecteur-source]")
-    page.wait_for_selector("dialog.lecteur pre.lec-pre:has-text('# Bonjour lecteur')")
+    assert page.locator("dialog.lecteur details.mv-props").count() == 1  # frontmatter replié
+    page.click("[data-id=md-source]")
+    page.wait_for_selector("dialog.lecteur pre.mv-pre:has-text('# Bonjour lecteur')")
     page.keyboard.press("Escape")
     page.wait_for_selector("dialog.lecteur", state="detached")
     assert not page.erreurs, page.erreurs

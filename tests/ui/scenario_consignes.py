@@ -37,6 +37,8 @@ def test_ouvrir_deplier_editer_optimiser(page, serveur, poste):
     skill.locator("summary").click()
     expect(skill.locator('[data-rel="scripts/lancer.sh"]')).to_be_visible()
     skill.locator('[data-rel="SKILL.md"] [data-id="cs-ouvrir"]').click()
+    expect(page.locator('[data-id="cs-editeur"] h3', has_text='Corps')).to_be_visible()  # INV-MDVUE-1 : lu mis en forme d'abord
+    page.click('[data-id="cs-editeur"] [data-id="md-source"]')  # puis « Source » pour modifier
     zone = page.locator('[data-id="cs-texte"]')
     expect(zone).to_have_value(f"---\nname: {NOM}\ndescription: Skill du scénario\n---\n# Corps\n")
     zone.fill(f"---\nname: {NOM}\ndescription: Skill du scénario\n---\n# Corps retouché\n")

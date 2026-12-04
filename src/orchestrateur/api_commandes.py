@@ -1,8 +1,8 @@
 """Routes `GET /api/commandes` et `POST /api/commandes/{nom}` : commandes `/` du composeur.
 
-Rôle : traduire HTTP en appel à `commandes` ; geste humain seulement.
+Rôle : traduire HTTP en appel à `commandes` ; geste humain seulement ; `?tache=` ajoute les commandes de son harnais.
 Frontières : aucune logique de commande ici ; poste et appareils appairés (garde ordinaire de `/api`).
-Invariants portés : INV-COMMANDES-1.
+Invariants portés : INV-COMMANDES-1, INV-COMMANDES-2.
 """
 
 from __future__ import annotations
@@ -27,9 +27,11 @@ def routes(moteur) -> APIRouter:
             raise Reserve(langues.t("serveur.commandes.agent_refuse"))
 
     @r.get("")
-    async def lister(request: Request):
+    async def lister(request: Request, tache: str = ""):
         humain(request)
-        return commandes.lister()
+        # INV-COMMANDES-2 : même harnais que celui qu'affiche la tâche (le sien, sinon celui par défaut).
+        harnais = str(moteur.vault.tache(tache).fm.get("harnais") or "") if tache else ""
+        return commandes.lister(harnais or moteur.config.moteur.harnais_defaut)
 
     @r.post("/{nom}")
     async def lancer(nom: str, c: CorpsCommande, request: Request):

@@ -1,0 +1,7 @@
+.mv-barre { display: flex; gap: 4px; margin-bottom: 8px; }
+.mv-barre .btn[aria-pressed="true"] { background: var(--accent, #3b6fd4); color: #fff; border-color: transparent; }
+.mv-pre { margin: 0; font: 13px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mv-props { margin-bottom: 10px; font-size: 12px; opacity: .85; }
+.mv-props summary { cursor: pointer; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.mv-props pre { margin: 6px 0 0; white-space: pre-wrap; }
+.mv [hidden] { display: none; }

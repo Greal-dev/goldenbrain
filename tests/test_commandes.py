@@ -79,3 +79,51 @@ def test_ajouter_une_commande_ne_demande_qu_une_entree_de_table(client, monkeypa
         "commandes.rex_description", "commandes.rex_confirmation", lambda m, s, t: {"echo": t}))
     assert lancer(client, "ping", "a").json() == {"echo": "a"}
     assert {c["nom"] for c in client.get("/api/commandes").json()} == {"rex", "ping"}
+
+
+# --- INV-COMMANDES-2 : commandes du harnais de la tâche -------------------------------------------------------------
+
+def _skill(maison, nom, description):
+    d = maison / ".claude" / "skills" / nom
+    d.mkdir(parents=True)
+    (d / "SKILL.md").write_text(f"---\nname: {nom}\ndescription: {description}\n---\nCorps.\n", encoding="utf-8")
+
+
+def test_menu_d_une_tache_claude_ajoute_ses_commandes_et_les_skills_du_poste(client, tmp_path, monkeypatch):
+    monkeypatch.setenv("ORCH_ACCUEIL_HOME", str(tmp_path / "poste"))
+    _skill(tmp_path / "poste", "competence-a", "Fait A.")
+    _skill(tmp_path / "poste", "rex", "Homonyme : la commande GoldenBrain prime.")
+    client.app.state.moteur.vault.modifier("mere", {"harnais": "claude"})
+    liste = client.get("/api/commandes?tache=mere").json()
+    assert [(c["groupe"], c["nom"]) for c in liste] == [("goldenbrain", "rex")] + [
+        ("claude", n) for n in ("goal", "compact", "context", "review", "security-review", "init", "competence-a")]
+    goal = next(c for c in liste if c["nom"] == "goal")
+    assert goal["argument"] == "<condition> | clear" and goal["description"] and goal["section"] == "Claude Code"
+    assert liste[0]["section"] == "GoldenBrain"
+
+
+def test_harnais_sans_commandes_connues_ne_liste_que_goldenbrain(client):
+    assert [c["nom"] for c in client.get("/api/commandes?tache=mere").json()] == ["rex"]  # harnais factice
+
+
+def test_une_commande_du_harnais_n_est_pas_interceptee_par_le_serveur(client, faux):
+    assert lancer(client, "goal", "finir").status_code == 404
+    assert faux.lances == []
+
+
+def test_goal_part_au_harnais_sans_rien_devant(client, faux, monkeypatch):
+    from orchestrateur import pilotage
+    monkeypatch.setattr(pilotage, "TACHES_MERES", True)  # « mere » a une enfant : ses messages ordinaires sont amorcés
+    monkeypatch.setitem(commandes.HARNAIS, "faux", {"goal": ("commandes.claude_goal", "<condition> | clear")})
+    for texte in ("/goal tous les tests passent", "ordinaire"):
+        assert client.post("/api/taches/mere/messages", headers=H, json={"texte": texte}).status_code < 300
+        attendre_inactif(client, "mere")
+    assert faux.lances[0]["message"] == "/goal tous les tests passent"
+    assert faux.lances[1]["message"].startswith("[Pilotage de") and faux.lances[1]["message"].endswith("ordinaire")
+
+
+def test_reconnaissance_d_une_commande_native(monkeypatch):
+    monkeypatch.setitem(commandes.HARNAIS, "faux", {"goal": ("commandes.claude_goal", "")})
+    assert commandes.native("faux", "/goal x") and commandes.native("faux", "/goal")
+    assert not commandes.native("faux", "/goals x") and not commandes.native("faux", " /goal x")
+    assert not commandes.native("faux", "/rex x") and not commandes.native("codex", "/goal x")

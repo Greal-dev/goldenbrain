@@ -102,7 +102,7 @@ class Creneaux:
         # seul démarrage par mesure, pour que la RAM du nouveau tour soit vue avant le suivant.
         return not (self.pauses or self.demarres or self.depasse(self.mesure, COUT_TOUR)
                     or (self.refroidir and not self.sous_relance(self.mesure))
-                    or (self.cfg.mode == "optimiser" and self.mesure.cpu >= self.cfg.cpu_max_pct))
+                    or self.mesure.cpu >= self.cfg.cpu_max_pct)  # INV-SIMULT-1 : garde processeur des deux modes régulés
 
     # --- sémaphore -----------------------------------------------------------------------
     def _demarrer_veille(self) -> asyncio.Event:

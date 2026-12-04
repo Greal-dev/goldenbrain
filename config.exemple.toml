@@ -78,6 +78,14 @@ silence_s = 300
 lectures_max = 30
 intervalle_s = 15
 
+# Tâches figées (INV-REPRISE-3) : une tâche IA restée « en cours » sans agent, interrompue sans reprise
+# ou en erreur est renvoyée seule à l'IA, avec le motif, delai_min minutes après sa dernière activité,
+# au plus max_par_jour fois sur 24 h ; au-delà, « reprise abandonnée, à regarder ».
+[reprise]
+auto = true
+max_par_jour = 3
+delai_min = 10
+
 # Coupures réseau (INV-RESEAU-1, 2) : un tour qui échoue sur une erreur réseau est confirmé par une sonde
 # (DNS + connexion TCP, rien n'est envoyé) puis gelé ; la sonde repart toutes les intervalle_court_s
 # pendant duree_courte_s, puis toutes les intervalle_long_s ; au retour, une reprise par tour.

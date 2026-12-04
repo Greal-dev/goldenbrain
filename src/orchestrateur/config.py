@@ -17,7 +17,7 @@ from pathlib import Path
 from .config_compactage import ConfigCompactage  # noqa: F401  (réexport)
 from .config_distant import ConfigDistant, ConfigExecuteurs  # noqa: F401  (réexport)
 from .apprendre import ConfigApprendre
-from .config_commandes import ConfigCommandes; from .config_dictee import ConfigDictee; from .config_lecteur import ConfigLecteur; from .config_rangement import ConfigRangement; from .config_messagerie import ConfigMessagerie; from .config_synchro import ConfigSynchro  # noqa: E702
+from .config_commandes import ConfigCommandes; from .config_dictee import ConfigDictee; from .config_lecteur import ConfigLecteur; from .config_rangement import ConfigRangement; from .config_messagerie import ConfigMessagerie; from .config_synchro import ConfigSynchro; from .config_reprise import ConfigReprise  # noqa: E702
 from .consigne_tri import TRI
 from .config_economie import FAMILLES_MODELE, POSITIONS, ConfigEconomie  # noqa: F401  (réexport)
 from .etoile import ConfigEtoile
@@ -387,6 +387,7 @@ class Config:
     etoile: ConfigEtoile = field(default_factory=ConfigEtoile)
     simultanes: ConfigSimultanes = field(default_factory=ConfigSimultanes)
     vigie: ConfigVigie = field(default_factory=ConfigVigie)
+    reprise: ConfigReprise = field(default_factory=ConfigReprise)  # INV-REPRISE-3
     reseau: ConfigReseau = field(default_factory=ConfigReseau)
     executeurs: ConfigExecuteurs = field(default_factory=ConfigExecuteurs)
     distant: ConfigDistant = field(default_factory=ConfigDistant)
@@ -475,7 +476,7 @@ def charger(chemin: Path | str | None = None) -> Config:
         interface=ConfigInterface(**brut.get("interface", {})),
         etoile=ConfigEtoile(**brut.get("etoile", {})),
         simultanes=ConfigSimultanes(**brut.get("simultanes", {})),
-        vigie=ConfigVigie(**brut.get("vigie", {})),
+        vigie=ConfigVigie(**brut.get("vigie", {})), reprise=ConfigReprise(**brut.get("reprise", {})),
         reseau=ConfigReseau(**brut.get("reseau", {})),
         executeurs=ConfigExecuteurs(**brut.get("executeurs", {})),
         distant=ConfigDistant(**brut.get("distant", {})),

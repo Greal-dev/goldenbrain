@@ -4,7 +4,7 @@
 import { h, remplacer, heure, dossierDe, nomDe } from './dom.js';
 import { S, on, ouvrir, ouvrirNote, ouvrirGraphe, erreur, chemin as cheminArbre } from './store.js';
 import { api, post } from './api.js';
-import { rendreMd } from './md.js';
+import { vueMd } from './md-vue.js';
 import { voirDossier } from './notes.js';
 import { editer, enEdition, signalerChangement, enregistrementRecent } from './note-edition.js';
 import { nouvelleNote, deplacerNote, deplacerDisponible, neuves } from './note-gestes.js';
@@ -13,7 +13,6 @@ import { creerChat } from './notes_chat.js';
 import { t } from './langues.js';
 
 const enc = encodeURIComponent;
-const FRONT = /^﻿?---[ \t]*\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/;
 let racine = null, note = null, chemin = null, ref = {}, ancien = null, chat = null;
 let report = null; // { chemin, chat } : la discussion de l'archiviste suit la note qu'il vient de déplacer
 
@@ -108,11 +107,10 @@ function afficher(defilement = 0) {
   ref = {};
   chat ||= creerChat(() => note, (n) => { note = n; afficher(ref.defile?.scrollTop || 0); }, erreur, surDeplacee); // une barre par note ouverte : sa proposition survit au rendu
   ref.barre = h('div', { class: 'n-barre', role: 'toolbar', 'aria-label': t('note_vue.barre_aria') });
-  ref.md = h('div', { class: 'md note-md' });
+  ref.md = vueMd({ cle: 'notes', texte: () => note.contenu, ctx: () => contexte(note), proprietes: false, classe: 'md note-md' }).el; // propriétés : encart ci-dessus
   ref.defile = h('div', { class: 'n-defile' }, proprietes(note), ref.md, entrants(note), mentions(note));
   ref.zone = h('div', { class: 'n-zone' }, ref.defile);
   remplacer(racine, h('div', { class: 'vue-note' }, h('div', { class: 'd-tete' }, fil(note), h('h2', { class: 'd-titre' }, note.titre || note.nom), ref.barre), ref.zone, chat));
-  rendreMd(ref.md, String(note.contenu || '').replace(FRONT, ''), contexte(note));
   barreLecture();
   ref.defile.scrollTop = defilement;
 }

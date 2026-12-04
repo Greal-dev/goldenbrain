@@ -22,7 +22,7 @@ import re
 import time
 from dataclasses import dataclass, field
 
-from . import diagnostic, echecs, langues, poste_ram
+from . import diagnostic, echecs, langues, poste_ram, reprise_figees
 from .propositions import maintenant
 from .simultanes import GO, pid_de
 from .vault import Conflit, Invalide
@@ -160,7 +160,7 @@ class Vigie:
                  arret=diagnostic.arreter):
         self.m, self.horloge, self.sonde, self.arret = moteur, horloge, sonde, arret
         self.signes: dict[str, Signe] = {}
-        self._taches: list[asyncio.Task] = []
+        self._taches: list[asyncio.Task] = []; self.figees = reprise_figees.RepriseFigees(moteur)  # INV-REPRISE-3
 
     @property
     def cfg(self):
@@ -302,6 +302,7 @@ class Vigie:
                 self.m.publier("vigie", tache=ident)
         for ident in [i for i in self.signes if i not in self.m.tours]:
             self.signes.pop(ident, None)
+        await self.figees.examiner_si_du()  # INV-REPRISE-3 : même veille, pas de second planificateur
 
     async def diagnostiquer(self, ident: str) -> dict:
         s = self._signe(ident)

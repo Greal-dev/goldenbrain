@@ -3,7 +3,8 @@
 Rôle : traduire le flux `stream-json` en `Evenement`, arrêter l'arbre de processus,
 lire `~/.claude/projects/*/<session>.jsonl`.
 Frontières : n'écrit pas dans le vault ; une instance par tour.
-Invariants portés : aucun en propre (INV-EXEC-3 repose sur l'événement `session` émis tôt).
+Invariants portés : INV-COMMANDES-2 (commande native rendue telle que tapée dans le fil) ; INV-EXEC-3 repose sur
+l'événement `session` émis tôt.
 """
 
 from __future__ import annotations
@@ -69,7 +70,20 @@ def _contexte(message) -> int | None:
     return total or None
 
 
-EFFORTS = ("low", "medium", "high", "xhigh", "max")
+_NOM = re.compile(r"<command-name>/?([\w:-]+)</command-name>")
+_ARGS = re.compile(r"<command-args>(.*?)</command-args>", re.S)
+_SORTIE = re.compile(r"<local-command-stdout>(.*?)</local-command-stdout>", re.S)
+
+
+def _commande(texte: str) -> str:
+    """INV-COMMANDES-2 : le transcript range « /goal x » en balises `<command-…>` ; le fil le rend tel que tapé."""
+    if not texte.lstrip().startswith(("<command-name>", "<command-message>")) or not (m := _NOM.search(texte)):
+        return texte
+    a = _ARGS.search(texte)
+    return f"/{m[1]} {a[1].strip() if a else ''}".rstrip()
+
+
+EFFORTS = ("low","medium", "high", "xhigh", "max")
 BRUIT_HARNAIS = ("Stop hook", "<task-notification", "<system-reminder", "[SYSTEM NOTIFICATION",
                  "<local-command", "<command-name", "<command-message", "Caveat: The messages below")
 
@@ -243,10 +257,15 @@ class HarnaisClaude:
                 brut = json.loads(ligne)
             except ValueError:
                 continue
+            if isinstance(brut, dict) and brut.get("subtype") == "local_command" and \
+                    (sortie := _SORTIE.search(str(brut.get("content") or ""))) and sortie[1].strip():
+                # INV-COMMANDES-2 : réponse d'une commande (/context…), rangée hors des messages de l'agent.
+                messages.append(Message("assistant", sortie[1].strip(), [], str(brut.get("timestamp") or "")))
+                continue
             if not isinstance(brut, dict) or brut.get("type") not in ("user", "assistant"):
                 continue
             blocs = _blocs((brut.get("message") or {}).get("content"))
-            textes = [b.get("text", "") for b in blocs if b.get("type") == "text"]
+            textes = [_commande(b.get("text", "")) for b in blocs if b.get("type") == "text"]
             outils = [str(b.get("name", "?")) for b in blocs if b.get("type") == "tool_use"]
             if not any(t.strip() for t in textes) and not outils:
                 continue  # message fait de seuls tool_result (ou de réflexion) : bruit

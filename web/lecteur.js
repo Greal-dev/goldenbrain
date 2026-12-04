@@ -6,7 +6,7 @@
 import { h, remplacer } from './dom.js';
 import { api, post } from './api.js';
 import { erreur, ouvrirNote } from './store.js';
-import { md } from './md.js';
+import { vueMd } from './md-vue.js';
 import { t } from './langues.js';
 
 const enc = encodeURIComponent;
@@ -76,21 +76,13 @@ export function mettreEnForme(ext, texte) {
   return texte;
 }
 
-// Frontmatter replié : `---` … `---` en tête du fichier.
-export function separerFrontmatter(texte) {
-  const m = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(texte);
-  return m ? { tete: m[1], corps: texte.slice(m[0].length) } : { tete: '', corps: texte };
-}
-
 // --- volet ---
 async function volet(i) {
   fermer();
   const dlg = h('dialog', { class: 'lecteur', 'data-id': 'lecteur', 'aria-label': t('lecteur.titre', { nom: i.nom }) });
   const corps = h('div', { class: 'lec-corps', 'data-id': 'lecteur-corps', 'data-genre': i.genre });
   const bouton = (cle, f, attrs = {}) => h('button', { class: 'btn petit', type: 'button', onclick: f, ...attrs }, t(cle));
-  const etat = { source: false, pleine: false };
-  let rendre = () => {};
-  const bSource = i.genre === 'md' ? bouton('lecteur.voir_source', () => { etat.source = !etat.source; bSource.textContent = t(etat.source ? 'lecteur.voir_rendu' : 'lecteur.voir_source'); rendre(); }, { 'data-id': 'lecteur-source' }) : null;
+  const etat = { pleine: false };
   const bPlein = bouton('lecteur.plein_ecran', () => { etat.pleine = !etat.pleine; dlg.classList.toggle('plein', etat.pleine); bPlein.setAttribute('aria-pressed', String(etat.pleine)); }, { 'data-id': 'lecteur-plein', 'aria-pressed': 'false' });
   const tete = h('header', { class: 'lec-tete' },
     h('div', { class: 'lec-id' }, h('b', { class: 'lec-nom' }, i.nom),
@@ -100,7 +92,7 @@ async function volet(i) {
       i.application ? bouton('lecteur.afficher_dossier', async () => { try { erreur((await post('/lecteur/dossier', { chemin: i.chemin })).message, 'info'); } catch (e) { erreur(e.message); } }) : null,
       bouton('lecteur.copier_chemin', async () => { try { await navigator.clipboard.writeText(i.chemin); erreur(t('lecteur.chemin_copie'), 'info'); } catch { erreur(i.chemin, 'info'); } }),
       i.vault && i.genre === 'md' ? bouton('lecteur.modifier_notes', () => { fermer(); ouvrirNote(i.vault); }, { 'data-id': 'lecteur-notes' }) : null, // INV-NOTE-1 : l'édition reste dans Notes
-      bSource, bPlein,
+      bPlein,
       h('button', { class: 'btn petit lec-fermer', type: 'button', 'aria-label': t('lecteur.fermer'), title: t('lecteur.fermer'), onclick: fermer }, '×')));
   dlg.append(tete, corps);
   dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('a.wl')) fermer(); }); // fond ou lien interne : on referme
@@ -111,7 +103,7 @@ async function volet(i) {
   ouvert = dlg;
   dlg.showModal();
   if (['html', 'image', 'pdf'].includes(i.genre)) corps.append(...cadre(i));
-  else rendre = await texte(i, corps, etat);
+  else await texte(i, corps);
 }
 
 function cadre(i) {
@@ -123,18 +115,17 @@ function cadre(i) {
   return [h('label', { class: 'case lec-externe' }, ext, ' ', t('lecteur.externe')), f];
 }
 
-async function texte(i, corps, etat) {
+async function texte(i, corps) {
   let tout = '', suite = true, debut = 0, occupe = false;
   const zone = h('div', { class: 'lec-texte' });
   const bSuite = h('button', { class: 'btn', type: 'button', 'data-id': 'lecteur-suite', hidden: true, onclick: () => page() }, t('lecteur.charger_suite'));
   corps.append(zone, bSuite);
+  // Un .md : vue partagée Mise en forme / Source (INV-MDVUE-1), créée une fois puis redessinée à chaque page lue.
+  const vue = i.genre === 'md' ? vueMd({ cle: 'lecteur', texte: () => tout, classe: 'note-corps lec-md',
+    ctx: () => ({ depuis: i.vault ? i.vault.split('/').slice(0, -1).join('/') : undefined }) }) : null;
   const dessiner = () => {
-    const { tete, corps: c } = i.genre === 'md' && !etat.source ? separerFrontmatter(tout) : { tete: '', corps: tout };
-    if (i.genre === 'md' && !etat.source) {
-      const el = h('div', { class: 'note-corps lec-md' });
-      el.innerHTML = md(c, { depuis: i.vault ? i.vault.split('/').slice(0, -1).join('/') : undefined }); // md() échappe tout (INV-WEB-1)
-      remplacer(zone, tete ? h('details', { class: 'lec-front' }, h('summary', null, t('lecteur.frontmatter')), h('pre', null, tete)) : null, el);
-    } else if (i.genre === 'csv') remplacer(zone, tableauCsv(lignesCsv(tout)));
+    if (vue) { vue.maj(); if (!vue.el.isConnected) remplacer(zone, vue.el); }
+    else if (i.genre === 'csv') remplacer(zone, tableauCsv(lignesCsv(tout)));
     else remplacer(zone, h('pre', { class: 'lec-pre' }, suite ? tout : mettreEnForme(i.ext, tout)));
     bSuite.hidden = !suite;
   };
@@ -148,7 +139,6 @@ async function texte(i, corps, etat) {
     } catch (e) { erreur(e.message); } finally { occupe = false; }
   }
   await page();
-  return dessiner;
 }
 
 export function fermer() {

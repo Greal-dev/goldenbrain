@@ -10,6 +10,7 @@ import { api, post } from './api.js';
 import { erreur, ouvrir, ouvrirVue } from './store.js';
 import { t } from './langues.js';
 import { skillsParFamille } from './skills-vue.js';
+import { vueMd } from './md-vue.js';
 
 const enc = encodeURIComponent;
 let editeur = null;
@@ -31,6 +32,7 @@ async function ouvrirFichier(chemin) {
   try { d = await api(`/consignes/fichier?chemin=${enc(chemin)}`); } catch (e) { erreur(e.message); return; }
   const zone = h('textarea', { class: 'cs-texte', 'data-id': 'cs-texte', rows: 18, spellcheck: 'false', readonly: d.lecture_seule, 'aria-label': d.rel });
   zone.value = d.texte;
+  const corps = /\.md$/i.test(d.chemin) ? vueMd({ cle: 'consignes', texte: () => zone.value, source: zone }).el : zone; // INV-MDVUE-1 : le textarea reste l'édition, le fichier est écrit entier
   const enregistrer = async () => {
     if (!confirm(t('consignes.confirmer', { fichier: d.chemin }))) return;
     try {
@@ -39,7 +41,7 @@ async function ouvrirFichier(chemin) {
     } catch (e) { erreur(e.message); }
   };
   remplacer(editeur, h('h3', null, d.rel), h('div', { class: 'note' }, d.chemin),
-    d.motif ? h('p', { class: 'avertissement', 'data-id': 'cs-motif' }, d.motif) : null, zone,
+    d.motif ? h('p', { class: 'avertissement', 'data-id': 'cs-motif' }, d.motif) : null, corps,
     h('div', { class: 'ac-actions' },
       d.lecture_seule ? null : h('button', { class: 'btn primaire', type: 'button', 'data-id': 'cs-enregistrer', onclick: enregistrer }, t('consignes.enregistrer')),
       h('button', { class: 'btn', type: 'button', 'data-id': 'cs-fermer', onclick: () => { editeur.hidden = true; } }, t('consignes.fermer'))));

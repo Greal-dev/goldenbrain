@@ -23,7 +23,7 @@ from collections import defaultdict, deque
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from . import (rex, apprendre, documents, etiquettes, assistant_absent, attente_muette, etat_main, instrumentation, agents_cc, langues, catalogue, codespace, decisions, depot, echecs, economie, executant, executeurs, fiches, incidents, liens, natif, ordonnancement, pilotage,
+from . import (rex, commandes, apprendre, documents, etiquettes, assistant_absent, attente_muette, etat_main, instrumentation, agents_cc, langues, catalogue, codespace, decisions, depot, echecs, economie, executant, executeurs, fiches, incidents, liens, natif, ordonnancement, pilotage,
                quota, registre, regroupement, reprise, reprise_auto, reseau, retour, session_perdue, sessions, simultanes, tache_unique, temps, transformations)
 from .propagation import MixinPropagation
 from .config import RACINE_DEPOT, Config
@@ -279,16 +279,16 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
                 await self.point_avant_tour(ident, tour.harnais, journal, choix)  # INV-RETOUR-1, INV-RETOUR-3
                 env = {"ORCH_TACHE": ident, "ORCH_SAUTS": str(envoi.sauts),
                        "ORCH_URL": f"http://127.0.0.1:{self.config.port}"}
-                texte = pilotage.amorcer(self, ident, envoi.texte)  # INV-PILOTAGE-2
-                texte = executant.amorcer(self, ident, texte, neuve=not session)  # INV-EXECUTANT-2
-                if deriver:
+                brut = commandes.native(nom, envoi.texte)  # INV-COMMANDES-2 : « /goal … » part seul, sans rien devant, sinon le harnais ne la reconnaît pas
+                texte = envoi.texte if brut else executant.amorcer(self, ident, pilotage.amorcer(self, ident, envoi.texte), neuve=not session)  # INV-PILOTAGE-2, INV-EXECUTANT-2
+                if deriver and not brut:
                     # La conversation dérivée hérite de la consigne de sa mère (figée par le
                     # harnais) : on lui dit qu'elle a changé de tâche (essai réel du 12/11).
                     texte = (f"[Conversation dérivée. Tu travailles désormais sur la tâche "
                              f"« {t.titre} » (id {ident}, fichier {t.chemin}). Ta fiche finale "
                              f"porte sur cette tâche, plus sur la précédente.]\n\n{texte}")
                 consigne = self._consigne(ident)
-                neuf = lambda: sessions.premier_message(texte, consigne, tour.harnais, self.sessions, t, nom, self.registre, self.config.harnais)  # noqa: E731
+                neuf = lambda: texte if brut else sessions.premier_message(texte, consigne, tour.harnais, self.sessions, t, nom, self.registre, self.config.harnais)  # noqa: E731
                 if not session:
                     texte = neuf()
                 try:
