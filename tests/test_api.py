@@ -240,7 +240,8 @@ def test_liens_routes(client):
     assert r.status_code == 200
     assert r.json()["liens"] == {"alimente": [{"id": "x", "titre": "X", "statut": "a-faire"}],
                                  "alimente_par": [], "prerequis": [], "requis_par": [],
-                                 "voir_aussi": [], "attend": [], "casses": []}  # INV-ATTENTE-1
+                                 "voir_aussi": [], "attend": [], "casses": [],  # INV-ATTENTE-1
+                                 "relais": [], "relais_de": [], "controle_par": [], "controle_de": []}  # INV-WORKFLOW-1
     assert client.get("/api/taches/x").json()["liens"]["alimente_par"][0]["id"] == "mere"
     assert client.post("/api/taches/mere/liens", headers=H,
                        json={"type": "alimente", "cible": "x"}).status_code == 409

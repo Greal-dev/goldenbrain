@@ -50,6 +50,7 @@ SECTIONS: dict[str, str] = {
     "lecteur-de-fichiers": "Lecteur de fichiers",
     "routines": "Routines",
     "chaines": "Chaînes",
+    "workflow": "Relais et contrôle entre tâches",
     "equipe": "Équipe",
     "consignes-et-skills": "Consignes et skills",
     "reglages": "Réglages",

@@ -1,7 +1,8 @@
 // Rôle : liens fonctionnels d'une tâche — carte « Liens » du volet droit, dialogue « Lier… » (recherche de la cible)
 // et rubrique « Proches non liées » (INV-LIEN-3 : repliée, calculée à l'ouverture seulement, rien de lié sans « Lier »).
 // Frontières : API seule (/liens, /liens/note, /recherche, /rapprochement/taches/{id}/proches) ; l'appelant redessine
-// à partir de la Tache renvoyée.
+// à partir de la Tache renvoyée. Relais et contrôle (INV-WORKFLOW-1) : mêmes routes ; leur état (livraisons, contrôle,
+// consigne) vient de `workflow.js`, chargé à la demande seulement si la tâche en porte.
 import { t, tn } from './langues.js';
 import { h, pastille, remplacer } from './dom.js';
 import { ouvrir, ouvrirNote, erreur } from './store.js';
@@ -12,6 +13,8 @@ export const TYPES_LIEN = [
   { valeur: 'alimente', libelle: t('liens.alimente'), aide: t('liens.alimente_aide') },
   { valeur: 'prerequis', libelle: t('liens.prerequis'), aide: t('liens.prerequis_aide') },
   { valeur: 'voir_aussi', libelle: t('liens.voir_aussi'), aide: t('liens.voir_aussi_aide') },
+  { valeur: 'relais', libelle: t('liens.relais'), aide: t('liens.relais_aide') },
+  { valeur: 'controle_par', libelle: t('liens.controle_par'), aide: t('liens.controle_par_aide') },
 ];
 
 export async function lier(source, type, cible) {
@@ -54,11 +57,24 @@ export function carteLiens(tache, surChangement) {
   const l = tache.liens || {};
   const [al, ap, va] = [l.alimente || [], l.alimente_par || [], l.voir_aussi || []];
   const [pr, rp] = [l.prerequis || [], l.requis_par || []];
+  const [re, rd, cp, cd] = [l.relais || [], l.relais_de || [], l.controle_par || [], l.controle_de || []];
+  const lierType = (type) => async () => { const r = await dialogueLier(tache, type); if (r) surChangement(r); };
+  // INV-REACTIVITE-1 : l'état du workflow (livraisons, contrôle, consigne) ne se charge que si la tâche en porte.
+  const flux = re.length + rd.length + cp.length + cd.length ? h('div', { class: 'liens-workflow', 'data-id': 'liens-workflow' }) : null;
+  if (flux) import('./workflow.js').then((m) => m.carteWorkflow(flux, tache, surChangement)).catch((e) => erreur(e.message));
   return h('section', { class: 'liens-carte', 'aria-label': t('liens.titre') },
     h('div', { class: 'liens-tete' }, h('h3', null, t('liens.titre')),
-      h('button', { class: 'btn petit', type: 'button', onclick: async () => { const r = await dialogueLier(tache); if (r) surChangement(r); } }, t('liens.lier'))),
+      h('button', { class: 'btn petit', type: 'button', onclick: lierType() }, t('liens.lier'))),
+    h('div', { class: 'liens-gestes' },
+      h('button', { class: 'btn-discret', type: 'button', 'data-id': 'passer-relais', onclick: lierType('relais') }, t('liens.passer_relais')),
+      h('button', { class: 'btn-discret', type: 'button', 'data-id': 'faire-controler', onclick: lierType('controle_par') }, t('liens.faire_controler'))),
     ligneAttend(l),
-    al.length + ap.length + va.length + pr.length + rp.length ? null : h('p', { class: 'vide' }, t('liens.aucun')),
+    al.length + ap.length + va.length + pr.length + rp.length + re.length + rd.length + cp.length + cd.length ? null : h('p', { class: 'vide' }, t('liens.aucun')),
+    groupe(t('liens.g_relais'), re, 'relais', tache.id, surChangement),
+    groupe(t('liens.g_relais_de'), rd, null, tache.id, surChangement),
+    groupe(t('liens.g_controle_par'), cp, 'controle_par', tache.id, surChangement),
+    groupe(t('liens.g_controle_de'), cd, null, tache.id, surChangement),
+    flux,
     groupe(t('liens.g_alimente'), al, 'alimente', tache.id, surChangement),
     groupe(t('liens.g_alimente_par'), ap, null, tache.id, surChangement),
     groupe(t('liens.g_prerequis'), pr, 'prerequis', tache.id, surChangement),
@@ -101,13 +117,13 @@ function prochesNonLiees(tache, surChangement) {
 }
 
 // Dialogue : type + recherche (combobox). Résout avec la Tache mise à jour, ou null.
-export function dialogueLier(source) {
+export function dialogueLier(source, type = TYPES_LIEN[0].valeur) {
   return new Promise((resolve) => {
     let cible = null, resultats = [], actif = -1, minuteur = 0, seq = 0, fait = false;
     const fin = (v) => { if (!fait) { fait = true; resolve(v); } };
     const radios = h('fieldset', { class: 'radios' }, h('legend', null, t('liens.type_lien')),
-      TYPES_LIEN.map((x, i) => h('label', { class: 'radio-aide' },
-        h('input', { type: 'radio', name: 'type', value: x.valeur, checked: i === 0 ? true : null }), ' ', h('b', null, x.libelle),
+      TYPES_LIEN.map((x) => h('label', { class: 'radio-aide' },
+        h('input', { type: 'radio', name: 'type', value: x.valeur, checked: x.valeur === type ? true : null }), ' ', h('b', null, x.libelle),
         h('span', { class: 'aide' }, x.aide))));
     const champ = h('input', { id: 'lier-q', type: 'text', role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'lier-liste',
       'aria-autocomplete': 'list', autocomplete: 'off', placeholder: t('liens.chercher') });

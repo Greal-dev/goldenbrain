@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import cli_chaines, cli_documents, cli_etiquettes, cli_liens, cli_lignes, cli_reflexes
+from . import cli_chaines, cli_documents, cli_etiquettes, cli_liens, cli_lignes, cli_reflexes, cli_workflow
 from .cli_divers import _agents_cc, _m365, natif  # noqa: F401  (réexportés : `orch natif`, `m365`, `agents-cc`)
 from .cli_erreurs import ErreurCli, ParseurFr
 
@@ -219,7 +219,7 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("message")
     d.add_argument("--rouvrir", action="store_true", help="la tâche est close : la rouvrir en lui écrivant (sinon refusé)")
     sous.add_parser("chercher", help="tâches dont le titre, la fiche ou la place contiennent tous les mots").add_argument("mots")
-    for m in (cli_reflexes, cli_chaines, cli_lignes, cli_etiquettes, cli_liens, cli_documents): m.ajouter(sous)  # reflexes, tracer, chaine, ligne, lier : INV-REFLEXES-1, INV-TRACE-1, INV-CHAINE-3, INV-LIEN-3
+    for m in (cli_reflexes, cli_chaines, cli_lignes, cli_etiquettes, cli_liens, cli_documents, cli_workflow): m.ajouter(sous)  # reflexes, tracer, chaine, ligne, lier, relais : INV-REFLEXES-1, INV-TRACE-1, INV-CHAINE-3, INV-LIEN-3, INV-WORKFLOW-1
     de = sous.add_parser("deleguer", help="confier un travail à une tâche enfant, lancée par GoldenBrain")
     de.add_argument("titre")
     de.add_argument("brief", help="objectif, contexte utile, livrable attendu")
@@ -348,7 +348,7 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError:
         sauts = 1
     try:
-        if m := next((m for m in (cli_reflexes, cli_chaines, cli_lignes, cli_etiquettes, cli_liens, cli_documents) if a.commande in m.COMMANDES), None):
+        if m := next((m for m in (cli_reflexes, cli_chaines, cli_lignes, cli_etiquettes, cli_liens, cli_documents, cli_workflow) if a.commande in m.COMMANDES), None):
             sortie = m.executer(a, appeler, _q, source)
         elif a.commande == "arbre":
             sortie = rendre_arbre(appeler("GET", "/arbre")["noeuds"]) or ["(aucune tâche ouverte)"]

@@ -18,7 +18,8 @@ def test_lien_cree_retire_et_alimente_par_calcule(vault):
     assert "alimente: [x]\n" in fiches.lire(vault.tache("mere").chemin)
     assert ref_ids(vault, "mere")["alimente"] == ["x"]
     assert ref_ids(vault, "x") == {"alimente": [], "alimente_par": ["mere"], "prerequis": [],
-                                 "requis_par": [], "voir_aussi": []}
+                                 "requis_par": [], "voir_aussi": [], "relais": [], "relais_de": [],
+                                 "controle_par": [], "controle_de": []}
     assert "alimente" not in vault.tache("x").fm  # « alimenté par » n'est jamais écrit
     liens.delier(vault, "mere", "alimente", "x")
     assert "alimente" not in fiches.lire(vault.tache("mere").chemin)  # clé retirée si vide

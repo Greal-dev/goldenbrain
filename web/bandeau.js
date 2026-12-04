@@ -76,6 +76,7 @@ export function dessinerBandeau() {
   $('#btn-decisions').setAttribute('aria-pressed', String(!S.selection && S.vue === 'decisions'));
   $('#btn-decisions').classList.toggle('alerte', (e.decisions || 0) > 0);
   $('#btn-equipe').setAttribute('aria-pressed', String(!S.selection && S.vue === 'equipe'));
+  $('#btn-workflow').setAttribute('aria-pressed', String(!S.selection && S.vue === 'workflow'));
   $('#btn-guide').setAttribute('aria-pressed', String(!S.selection && S.vue === 'guide'));
   $('#btn-props').classList.toggle('alerte', e.propositions > 0);
   dessinerPoste(e.poste);
@@ -300,6 +301,7 @@ export function initBandeau() {
   $('#btn-chaines').addEventListener('click', () => ouvrirChaines());
   $('#btn-recent').addEventListener('click', () => ouvrirVue('etiquette', 'recent'));
   $('#btn-equipe').addEventListener('click', () => ouvrirVue('equipe'));
+  $('#btn-workflow').addEventListener('click', () => ouvrirVue('workflow'));
   $('#btn-reglages').addEventListener('click', () => ouvrirVue('reglages'));
   $('#btn-guide').addEventListener('click', () => ouvrirGuide());
   $('#btn-mail').addEventListener('click', () => ouvrirVue('mail'));

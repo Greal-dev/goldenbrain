@@ -309,6 +309,12 @@ The vault is your **second brain**: ordinary notes (Markdown files) that GoldenB
 - **How to do it**: “Chains” button (at the top): list of models, built-in (“Réponse à un appel d'offres”, “Article ou contenu”) and personal ones, stored in `_meta/chaines/` of the vault; “New chain” or “Edit”: title, summary, shared context, watched folder and project (optional), then the phases (title, instructions, input documents, expected deliverable, AI assistant, AI model, “Human approval after this phase” box), which can be added, deleted and reordered; “Remove” (personal models, with confirmation). Manual start: “Start” in the list, or ⛓ on a project: model, project, folder to process, optional title. A parent task is created, with one task per phase; its detail shows the numbered phases with their state, a link to each, the chain state and any error. “Approve and continue” resumes after a phase with human approval; “Resume” restarts the failed phase.
 - **Good to know**: phases run one at a time, never in parallel. With a watched folder, each new subfolder starts the chain, without catching up on those already there. The AI may adapt the upcoming phases to the real folder (skip, add, duplicate, change instructions): every adjustment is shown in the detail, with its reason.
 
+### Hand-offs and reviews between tasks {#workflow}
+
+- **What it is for**: a task that, when it finishes, wakes the next one by itself (hand-off), or has its work checked by another task before being finished (review: a tester, a proofreader).
+- **How to do it**: on the task sheet, “Links” card: “Hand off to…” or “Have reviewed by…”, then pick the task. “Remove” deletes a link.
+- **Seeing the diagram**: “Workflow” button (below the top bar, next to “In progress”) or “View the workflow” on the card of a linked task. Tasks line up in columns, left to right: hand-off = solid arrow, review = dashed arrow with ✓ (orange waiting, green approved, red rejected), prerequisite = thin grey line. Each box shows the task state (same dots as the tree), an icon when it is a task “for you to do”, and the sentence of its hand; a click opens it. Wheel to zoom, drag (or finger) to pan, “Recenter” to see everything again; the screen updates by itself. When empty, the message explains how to set up a hand-off.
+
 ### Team {#equipe}
 
 - **What it is for**: experts (specialised viewpoints) who review finished tasks.

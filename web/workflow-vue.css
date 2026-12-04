@@ -1,0 +1,30 @@
+/* Écran « Workflow » : boîtes de tâches en couches, flèches SVG, zoom et déplacement par transformation (INV-WORKFLOW-7). */
+.vue-workflow { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.vue-workflow .wf-barre { display: flex; gap: 6px; align-items: center; }
+.vue-workflow .wf-legende { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .8rem; color: var(--texte-2); margin-top: 6px; }
+.wf-legende span { display: inline-flex; align-items: center; gap: 5px; }
+.wf-lg { display: inline-block; width: 24px; border-top: 2px solid var(--texte-2); }
+.wf-lg.controle { border-top-style: dashed; border-color: var(--c-attente); }
+.wf-lg.prerequis { border-top-width: 1px; border-color: var(--bord-fort); }
+.wf-pt { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c-attente); }
+.wf-pt.valide { background: var(--c-validee); } .wf-pt.refuse { background: var(--c-bloque); }
+.wf-vp { position: relative; flex: 1; min-height: 240px; overflow: hidden; touch-action: none; cursor: grab; user-select: none; }
+.wf-scene { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.wf-aretes { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.wf-arete { fill: none; stroke: var(--texte-2); stroke-width: 2; }
+.wf-arete.relais.declenche { stroke: var(--accent); }
+.wf-arete.controle { stroke: var(--c-attente); stroke-dasharray: 6 4; }
+.wf-arete.controle.valide { stroke: var(--c-validee); } .wf-arete.controle.refuse { stroke: var(--c-bloque); }
+.wf-arete.prerequis { stroke: var(--bord-fort); stroke-width: 1; }
+.wf-arete.wf-pointe { stroke-dasharray: none; stroke-width: 1; fill: var(--texte-2); }
+.wf-arete.relais.declenche.wf-pointe { fill: var(--accent); }
+.wf-arete.controle.wf-pointe { fill: var(--c-attente); } .wf-arete.controle.valide.wf-pointe { fill: var(--c-validee); } .wf-arete.controle.refuse.wf-pointe { fill: var(--c-bloque); }
+.wf-arete.prerequis.wf-pointe { fill: var(--bord-fort); }
+.wf-coche { stroke: none; font-size: 14px; font-weight: 700; fill: var(--c-attente); }
+.controle.valide .wf-coche { fill: var(--c-validee); } .controle.refuse .wf-coche { fill: var(--c-bloque); }
+.wf-noeud { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 10px; text-align: left; font: inherit; color: var(--texte); background: var(--panneau); border: 1px solid var(--bord-fort); border-radius: 8px; cursor: pointer; overflow: hidden; }
+.wf-noeud:hover, .wf-noeud:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.wf-ligne { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.wf-titre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 13px; }
+.wf-phrase { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--texte-2); }
+.wf-humain { flex: none; font-size: 12px; }

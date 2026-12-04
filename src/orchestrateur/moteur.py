@@ -24,7 +24,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from . import (rex, commandes, apprendre, documents, etiquettes, assistant_absent, attente_muette, etat_main, instrumentation, agents_cc, langues, catalogue, codespace, decisions, depot, echecs, economie, executant, executeurs, fiches, incidents, liens, natif, ordonnancement, pilotage,
-               quota, registre, regroupement, reprise, reprise_auto, reseau, retour, session_perdue, sessions, simultanes, tache_unique, temps, transformations)
+               quota, registre, regroupement, reprise, reprise_auto, reseau, retour, session_perdue, sessions, simultanes, tache_unique, temps, transformations, workflow)
 from .propagation import MixinPropagation
 from .config import RACINE_DEPOT, Config
 from .harnais import HARNAIS, Harnais
@@ -357,7 +357,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
         elif verdict := self.relance_fiche.juger(ident, final):  # INV-EXEC-12 : fiche absente ≠ question
             statut, erreur = ("en-cours", None) if verdict == "relancer" else ("bloque", MOTIF_FICHE)
         else:
-            statut = self._statut_controle(ident, self.vault.statut_declare(fiches.declaration(final)))
+            statut = workflow.intercepter(self, ident, self._statut_controle(ident, self.vault.statut_declare(fiches.declaration(final))))  # INV-WORKFLOW-3 : contrôlée, elle attend
         if not (tour and tour.arrete) and not session_perdue.session_absente(erreur): self.economie.issue(ident, statut, final)  # INV-ECO-1 : escalade
         terminee, echec, message_echec = False, None, None
         if erreur and not (tour and tour.arrete):

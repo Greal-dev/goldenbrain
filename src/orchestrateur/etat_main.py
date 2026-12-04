@@ -10,7 +10,8 @@ Frontières : lecture du moteur et du vault ; ne lance aucun tour et n'écrit ri
 Invariants portés : INV-MAIN-1 (quatre états et pas un de plus, motif et geste dits), INV-MAIN-4 (« À moi » =
 les tâches en `humain` hors « à confier », en trois catégories), INV-MAIN-6 (une tâche permanente ou un groupe
 sans travail propre est « terminé pour l'instant », jamais une alerte ; un groupe dit ses enfants), INV-MAIN-7
-(l'exécutant humain d'une tâche : « à faire par vous », « Confier à l'IA » jamais suggéré).
+(l'exécutant humain d'une tâche : « à faire par vous », « Confier à l'IA » jamais suggéré), INV-WORKFLOW-3 (« En
+attente de validation par … » : attente nommée ; plafond de refus : à regarder).
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ import re
 import unicodedata
 from collections import defaultdict
 
-from . import decisions, depot, echecs, langues, liens, reseau, temps
+from . import decisions, depot, echecs, langues, liens, reseau, temps, workflow
 from .vault import Tache
 
 ETATS = ("ia", "file", "humain", "termine")
@@ -119,6 +120,8 @@ def en_attente_legitime(m, ctx: Contexte, t: Tache) -> dict | None:
     réveil, routine, report. None si rien n'explique l'attente (= attente muette)."""
     if (att := m.attente_prerequis(t.id)):
         return _etat("file", "dependance", langues.t("serveur.main.file_dependance", titres=", ".join(p["titre"] for p in att)))
+    if (w := workflow.de(m)) and (par := w.attente_controle(t.id)):  # INV-WORKFLOW-3 : attente nommée
+        return _etat("file", "dependance", langues.t("serveur.main.file_controle", titres=", ".join(par)))
     if (actives := ctx.travaille_sous(t.id)):
         return _etat("file", "dependance", langues.t("serveur.main.file_enfants", titres=", ".join(ctx.taches[k].titre for k in actives[:3])))
     if pause := m.pause_de(t.id):
@@ -233,6 +236,8 @@ def _lire(m, t: Tache, ctx: Contexte, profond: bool) -> dict | None:
     if s == m.vault.retour:
         if livraison_a_integrer(m, ctx, t):
             return _etat("ia", "integration", langues.t("serveur.main.integration"))
+        if (w := workflow.de(m)) and (n := w.a_regarder(t.id)):  # INV-WORKFLOW-3 : plafond de refus atteint
+            return _etat("humain", "controle", langues.t("serveur.main.controle_plafond", n=n), "renvoyer")
         q = _question(m, t, profond)
         if q and not epuise:
             return _etat("humain", "repondre", q, "repondre")

@@ -22,7 +22,7 @@ import re
 import time
 from dataclasses import dataclass, field
 
-from . import diagnostic, echecs, langues, poste_ram, reprise_figees
+from . import diagnostic, echecs, langues, poste_ram, reprise_figees, workflow
 from .propositions import maintenant
 from .simultanes import GO, pid_de
 from .vault import Conflit, Invalide
@@ -160,7 +160,7 @@ class Vigie:
                  arret=diagnostic.arreter):
         self.m, self.horloge, self.sonde, self.arret = moteur, horloge, sonde, arret
         self.signes: dict[str, Signe] = {}
-        self._taches: list[asyncio.Task] = []; self.figees = reprise_figees.RepriseFigees(moteur)  # INV-REPRISE-3
+        self._taches: list[asyncio.Task] = []; self.figees = reprise_figees.RepriseFigees(moteur); self.workflow = workflow.Workflow(moteur)  # INV-REPRISE-3, INV-WORKFLOW-2
 
     @property
     def cfg(self):
@@ -200,6 +200,8 @@ class Vigie:
 
     def noter(self, e: dict) -> None:
         type_, ident = e.get("type"), e.get("tache")
+        if type_ in ("tour_debut", "tour_fin"):
+            self.workflow.noter(e)  # INV-WORKFLOW-2 : même écoute, ne lève jamais
         if type_ == "tour_fin":
             self.signes.pop(ident, None)
             return
@@ -303,6 +305,7 @@ class Vigie:
         for ident in [i for i in self.signes if i not in self.m.tours]:
             self.signes.pop(ident, None)
         await self.figees.examiner_si_du()  # INV-REPRISE-3 : même veille, pas de second planificateur
+        self.workflow.reconcilier()  # INV-WORKFLOW-2 : rattrapage sur la même veille
 
     async def diagnostiquer(self, ident: str) -> dict:
         s = self._signe(ident)

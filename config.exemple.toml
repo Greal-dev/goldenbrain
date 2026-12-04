@@ -86,6 +86,11 @@ auto = true
 max_par_jour = 3
 delai_min = 10
 
+# Workflow « push » (INV-WORKFLOW-3) : une tâche contrôlée dont le contrôleur refuse le travail est renvoyée
+# corriger au plus max_allers_retours fois ; au-delà, elle passe à l'humain (« à regarder »).
+[workflow]
+max_allers_retours = 3
+
 # Coupures réseau (INV-RESEAU-1, 2) : un tour qui échoue sur une erreur réseau est confirmé par une sonde
 # (DNS + connexion TCP, rien n'est envoyé) puis gelé ; la sonde repart toutes les intervalle_court_s
 # pendant duree_courte_s, puis toutes les intervalle_long_s ; au retour, une reprise par tour.

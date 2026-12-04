@@ -1,5 +1,5 @@
-"""Liens fonctionnels entre tâches : `alimente` (orienté), `prerequis` (orienté, bloquant) et
-`voir_aussi` (symétrique).
+"""Liens fonctionnels entre tâches : `alimente` (orienté), `prerequis` (orienté, bloquant),
+`voir_aussi` (symétrique), `relais` et `controle_par` (orientés : workflow « push », moteur dans `workflow`).
 
 Rôle : lire les deux clés (tolérant), calculer « alimenté par » et les voisins, contrôler et
 écrire un lien, compter les liens d'un nœud de l'arbre.
@@ -7,7 +7,8 @@ Frontières : n'écrit que par `Vault.modifier` (clés gérées, INV-VAULT-1) ; 
 Invariants portés : INV-VAULT-1 (liste en ligne, clé retirée si vide), INV-LIEN-1 (fournit au
 moteur les tâches alimentées), INV-ORDO-1 (`prerequis` stocké côté tâche qui attend ; aucun
 cycle de prérequis), INV-ATTENTE-1 (attente visible, déblocage consigné ; prérequis archivé = terminé, INV-UNIQUE-2), INV-INTEG-2 (lien d'office vers la tâche d'intégration du projet), INV-LIEN-3 (règle
-« lier plutôt que recopier » de la consigne des tours).
+« lier plutôt que recopier » de la consigne des tours), INV-WORKFLOW-1 (`relais` et `controle_par` stockés côté
+source ; aucun cycle entre eux).
 """
 
 from __future__ import annotations
@@ -17,7 +18,8 @@ import datetime as dt
 from . import depot, fiches, langues
 from .vault import Conflit, Invalide, NonTrouve, Tache, Vault, nettoyer_lien
 
-TYPES = ("alimente", "prerequis", "voir_aussi")
+TYPES = ("alimente", "prerequis", "voir_aussi", "relais", "controle_par")
+FLUX = ("relais", "controle_par")  # INV-WORKFLOW-1 : arêtes du workflow « push », sans cycle entre elles
 
 
 def ids(fm: dict, cle: str) -> list[str]:
@@ -71,6 +73,16 @@ def prerequis(taches: dict[str, Tache]) -> tuple[dict, dict]:
     return requiert, requis_par
 
 
+def flux(taches: dict[str, Tache], cle: str | None = None) -> dict[str, list[str]]:
+    """Aval du workflow (INV-WORKFLOW-1) : `relais` et `controle_par` (ou la seule `cle`), cibles existantes."""
+    aval: dict[str, list] = {}
+    for k, t in taches.items():
+        for c in (x for type_ in ((cle,) if cle else FLUX) for x in ids(t.fm, type_)):
+            if c in taches and c != k and c not in aval.setdefault(k, []):
+                aval[k].append(c)
+    return aval
+
+
 def refs(taches: dict[str, Tache], ident: str) -> dict:
     aval, amont, voisins = graphe(taches)
     requiert, requis_par = prerequis(taches)
@@ -78,7 +90,12 @@ def refs(taches: dict[str, Tache], ident: str) -> dict:
     def ref(k: str) -> dict:
         return {"id": k, "titre": taches[k].titre, "statut": taches[k].statut}
 
-    return {"alimente": [ref(k) for k in aval.get(ident, [])],
+    def entrant(cle: str) -> list[dict]:
+        return [ref(k) for k, cs in flux(taches, cle).items() if ident in cs]
+
+    return {"relais": [ref(k) for k in flux(taches, "relais").get(ident, [])], "relais_de": entrant("relais"),
+            "controle_par": [ref(k) for k in flux(taches, "controle_par").get(ident, [])],
+            "controle_de": entrant("controle_par"), "alimente": [ref(k) for k in aval.get(ident, [])],
             "alimente_par": [ref(k) for k in amont.get(ident, [])],
             "prerequis": [ref(k) for k in requiert.get(ident, [])],
             "requis_par": [ref(k) for k in requis_par.get(ident, [])],
@@ -164,6 +181,9 @@ def lier(vault: Vault, ident: str, type_: str, cible: str) -> None:
     if type_ == "prerequis" and _atteint(prerequis(taches := vault.index()[0])[0], cible, ident):
         # INV-ORDO-1 : deux tâches qui s'attendent ne démarreraient jamais.
         raise Conflit(langues.t("serveur.liens.cycle_prerequis", cible=taches[cible].titre, ident=taches[ident].titre))
+    if type_ in FLUX and _atteint(flux(taches := vault.index()[0]), cible, ident):
+        # INV-WORKFLOW-1 : un relais ou un contrôle qui reviendrait à sa source réveillerait les tâches sans fin.
+        raise Conflit(langues.t("serveur.liens.cycle_workflow", cible=taches[cible].titre, ident=taches[ident].titre))
     vault.modifier(ident, {type_: [*deja, cible]})
 
 

@@ -34,7 +34,7 @@ INVARIABLES = {"GoldenBrain", "Telegram", "Claude", "Codex", "Markdown", "Guide"
 PROJETS = {
     "C1-Orion": ("Orion", {
         "maquette": ("Orion website mockup", "en-cours", "priorite: haute\nharnais: faux\n"),
-        "export": ("Orion CSV export", "a-faire", "echeance: 2026-12-04\n"),
+        "export": ("Orion CSV export", "a-faire", "echeance: 2026-12-04\nprerequis: [maquette]\n"),
         "tests": ("Orion unit tests", "fait", ""),
     }),
     "C2-Vega": ("Vega", {
@@ -192,7 +192,7 @@ def _parcours(page, url: str, code: str) -> list[str]:
     page.evaluate("document.querySelectorAll('details').forEach((d) => { d.open = true; })")
     expect(page.locator("[data-id=signaler-anomalie]")).to_have_text(_dico(code)["signaler.anomalie"])  # INV-SIGNAL-1
     fuites += _fuites(page, motifs, "Réglages")
-    for hachure, attendu, nom in (("#decisions", ".decisions", "Décisions"), ("#equipe", ".equipe", "Équipe"),
+    for hachure, attendu, nom in (("#decisions", ".decisions", "Décisions"), ("#workflow", ".vue-workflow .wf-noeud", "Workflow"), ("#equipe", ".equipe", "Équipe"),
                                   ("#aujourdhui", ".aujourdhui", "Aujourd'hui"), ("#en-cours", "[data-id=travaux]", "En cours"),
                                   (f"#n={NOTE[0]}", ".vue-note .d-titre", "note")):
         _ecran(page, url, hachure, attendu)

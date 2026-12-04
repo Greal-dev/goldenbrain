@@ -134,7 +134,7 @@ function bannière() {
 // L'URL reflète le volet droit : #t=<tâche> · #n=<note> · #q=<recherche> · #g[=<centre>] (graphe) · #base=<dossier> · #equipe · #mail. Chaque navigation ajoute une entrée d'historique.
 const enc = encodeURIComponent;
 const dec = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
-const hashCourant = () => (S.selection ? `#t=${enc(S.selection)}` : S.vue === 'equipe' ? '#equipe' : S.vue === 'reglages' ? (pret('reglages')?.hashReglages() ?? location.hash) : S.vue === 'aujourdhui' ? '#aujourdhui' : S.vue === 'compagnon' ? '#compagnon' : S.vue === 'travail' ? (S.portee ? `#travail=${enc(S.portee)}` : '#travail') : S.vue === 'travaux' ? '#en-cours' : S.vue === 'etiquette' && S.portee ? `#etiquette=${enc(S.portee)}` : S.vue === 'decisions' ? '#decisions' : S.vue === 'mail' ? '#mail' : S.vue === 'consignes' ? (pret('consignes')?.hashConsignes() ?? '#consignes') : S.vue === 'guide' ? (pret('guide')?.hashGuide() ?? location.hash) : S.vue === 'note' && S.note ? `#n=${enc(S.note)}` : S.vue === 'base' ? `#base=${enc(S.portee ?? '')}`
+const hashCourant = () => (S.selection ? `#t=${enc(S.selection)}` : S.vue === 'equipe' ? '#equipe' : S.vue === 'reglages' ? (pret('reglages')?.hashReglages() ?? location.hash) : S.vue === 'aujourdhui' ? '#aujourdhui' : S.vue === 'compagnon' ? '#compagnon' : S.vue === 'travail' ? (S.portee ? `#travail=${enc(S.portee)}` : '#travail') : S.vue === 'travaux' ? '#en-cours' : S.vue === 'etiquette' && S.portee ? `#etiquette=${enc(S.portee)}` : S.vue === 'decisions' ? '#decisions' : S.vue === 'workflow' ? (S.portee ? `#workflow=${enc(S.portee)}` : '#workflow') : S.vue === 'mail' ? '#mail' : S.vue === 'consignes' ? (pret('consignes')?.hashConsignes() ?? '#consignes') : S.vue === 'guide' ? (pret('guide')?.hashGuide() ?? location.hash) : S.vue === 'note' && S.note ? `#n=${enc(S.note)}` : S.vue === 'base' ? `#base=${enc(S.portee ?? '')}`
   : S.vue === 'recherche' && S.requete ? `#q=${enc(S.requete)}` : S.vue === 'graphe' ? (S.centre ? `#g=${enc(S.centre)}` : '#g') : '');
 function pousserUrl(initial) {
   const hs = hashCourant();
@@ -163,6 +163,7 @@ function majVoletDroit() {
   else if (S.vue === 'consignes') ecran('consignes', (m) => m.dessinerConsignes(droit())); // INV-CONSIGNES-1
   else if (S.vue === 'note' && S.note) ecran('note-vue', (m) => m.dessinerNote(droit(), S.note), (m) => m.initNoteVue());
   else if (S.vue === 'base') ecran('base_table', (m) => m.dessinerBase(droit(), S.portee ?? '')); // INV-BASES-1
+  else if (S.vue === 'workflow') ecran('workflow-vue', (m) => m.dessinerWorkflow(droit(), S.portee)); // INV-WORKFLOW-7
   else if (S.vue === 'graphe') ecran('graphe', (m) => m.dessinerGraphe(droit(), S.centre));
   else if (S.vue === 'recherche') {
     const terme = S.requete;
@@ -191,7 +192,7 @@ function depuisUrl() {
   const m = /^#(t|n|q)=(.*)$/.exec(location.hash);
   const g = /^#g(?:=(.*))?$/.exec(location.hash);
   const v = m ? dec(m[2]) : '';
-  let ok = true, gd, rg, tv, ev, bs, cn;
+  let ok = true, gd, rg, tv, ev, bs, cn, wv;
   if (m && m[1] === 't' && v) { if (S.selection !== v) ok = ouvrir(v); }
   else if (m && m[1] !== 't' && !ouvert('notes')) { if (S.selection || S.vue !== 'cascade') ok = ouvrir(null); }
   else if (m && m[1] === 'n' && v) { if (S.vue !== 'note' || S.note !== v || S.selection) ok = ouvrirNote(v); }
@@ -206,6 +207,7 @@ function depuisUrl() {
     }, (e) => erreur(e.message));
   }
   else if (location.hash === '#decisions') { if (S.vue !== 'decisions' || S.selection) ok = ouvrirVue('decisions'); }
+  else if ((wv = /^#workflow(?:=(.+))?$/.exec(location.hash))) { const id = wv[1] ? dec(wv[1]) : null; if (S.vue !== 'workflow' || S.portee !== id || S.selection) ok = ouvrirVue('workflow', id); }
   else if (location.hash === '#mail') { if (S.vue !== 'mail' || S.selection) ok = ouvrirVue('mail'); }
   else if ((cn = /^#consignes(?:=(.*))?$/.exec(location.hash))) { // #consignes=<skill>/<fichier> ouvre ce fichier (consignes.js)
     charger('consignes').then((m) => { m.fixerSkill(dec(cn[1] || '')); if ((S.vue !== 'consignes' || S.selection) && !ouvrirVue('consignes')) history.pushState(null, '', hashCourant() || location.pathname + location.search); }, (e) => erreur(e.message));
@@ -261,6 +263,7 @@ async function demarrer() {
   else if ((ev0 = /^#etiquette=(.+)$/.exec(location.hash))) { S.vue = 'etiquette'; S.portee = dec(ev0[1]); }
   else if (location.hash === '#en-cours') S.vue = 'travaux';
   else if (location.hash === '#decisions') S.vue = 'decisions';
+  else if (/^#workflow(=|$)/.test(location.hash)) { S.vue = 'workflow'; S.portee = dec(location.hash.slice(10)) || null; }
   else if (location.hash === '#mail') S.vue = 'mail';
   else if (/^#consignes(=|$)/.test(location.hash)) { S.vue = 'consignes'; const sk = dec(location.hash.slice(11)); if (sk) charger('consignes').then((m) => m.fixerSkill(sk)); }
   else if (/^#base=/.test(location.hash) && !sansNotes) { S.vue = 'base'; S.portee = dec(location.hash.slice(6)); }

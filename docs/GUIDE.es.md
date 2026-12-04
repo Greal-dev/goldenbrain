@@ -309,6 +309,12 @@ El vault es su **segundo cerebro**: notas corrientes (archivos Markdown) que Gol
 - **Cómo se hace**: botón «Cadenas» (arriba): lista de modelos, incluidos («Réponse à un appel d'offres», «Article ou contenu») y personales, guardados en `_meta/chaines/` del vault; «Nueva cadena» o «Modificar»: título, resumen, contexto común, carpeta vigilada y proyecto (opcionales), y luego las fases (título, instrucciones, documentos de entrada, entregable esperado, asistente de IA, modelo de IA, casilla «Validación humana tras esta fase»), que se pueden añadir, eliminar y reordenar; «Quitar» (modelos personales, con confirmación). Inicio manual: «Iniciar» en la lista, o ⛓ en un proyecto: modelo, proyecto, carpeta a tratar, título opcional. Se crea una tarea madre, con una tarea por fase; su detalle muestra las fases numeradas con su estado, un enlace a cada una, el estado de la cadena y su posible error. «Validar y continuar» reanuda tras una fase con validación humana; «Reanudar» relanza la fase fallida.
 - **Conviene saber**: las fases se suceden una a una, nunca en paralelo. Con una carpeta vigilada, cada nueva subcarpeta inicia la cadena, sin recuperar las que ya existían. La IA puede adaptar las fases pendientes a la carpeta real (omitir, añadir, duplicar, cambiar una instrucción): cada ajuste se señala en el detalle, con su motivo.
 
+### Relevos y controles entre tareas {#workflow}
+
+- **Para qué sirve**: que una tarea, al terminar, despierte sola a la siguiente (relevo), o que otra tarea revise su trabajo antes de darla por terminada (control: un tester, un revisor).
+- **Cómo hacerlo**: en la ficha, tarjeta «Vínculos»: «Pasar el relevo a…» o «Hacer controlar por…», y elegir la tarea. «Quitar» elimina un vínculo.
+- **Ver el esquema**: botón «Flujo» (bajo la barra superior, junto a «En curso») o «Ver el flujo» en la ficha de una tarea vinculada. Las tareas se alinean en columnas, de izquierda a derecha: relevo = flecha continua, control = flecha discontinua con ✓ (naranja en espera, verde validado, rojo rechazado), requisito = línea fina gris. Cada caja muestra el estado de la tarea (los mismos puntos que el árbol), un icono si es una tarea «para usted» y la frase de su turno; un clic la abre. Rueda para hacer zoom, arrastrar (o el dedo) para desplazar, «Recentrar» para verlo todo; la pantalla se actualiza sola. Si está vacía, el mensaje explica cómo poner un relevo.
+
 ### Equipo {#equipe}
 
 - **Para qué sirve**: expertos (miradas especializadas) que revisan las tareas terminadas.
