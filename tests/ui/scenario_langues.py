@@ -48,7 +48,8 @@ AGENT = ["je lis le dossier", "Travail fait.", "lu le dossier", "en bonne voie",
          "bonjour s-faux", "Bonjour"]
 # Personas d'exemple : données écrites dans le dossier de l'équipe au premier démarrage, contenu de l'utilisateur.
 CONTENUS = [t for _, (n, ts) in PROJETS.items() for t in [n] + [x[0] for x in ts.values()]] + [NOTE[1], NOTE[2], "mockup"] + AGENT \
-    + [x for i, p in EXEMPLES.items() for x in (i, p["nom"], ", ".join(p.get("mots", [])))]
+    + [x for i, p in EXEMPLES.items() for x in (i, p["nom"], ", ".join(p.get("mots", [])))] \
+    + ["{fichier}", "{langue}"]  # jetons de la commande de dictée (INV-DICTEE-1) : du code, jamais traduits
 
 
 def _vault(vault: Path) -> None:
@@ -115,7 +116,7 @@ def _motifs(code: str) -> list[tuple[str, re.Pattern]]:
 
 def _texte(page) -> str:
     # Le code cité (identifiants, clés de configuration, statuts du vault) ne se traduit jamais : écarté.
-    texte, codes = page.evaluate("""() => [document.body.innerText + '\\n' + [...document.querySelectorAll('input[placeholder], textarea[placeholder]')]
+    texte, codes = page.evaluate("""() => [document.body.innerText + '\\n' + [...document.querySelectorAll('input[placeholder]:not([translate=no]), textarea[placeholder]:not([translate=no])')]
         .filter((e) => e.offsetParent).map((e) => e.placeholder).join('\\n'),
         [...document.querySelectorAll('code, pre, kbd')].map((e) => e.innerText).filter(Boolean)]""")
     for c in sorted({c.strip() for c in CONTENUS + codes} - {""}, key=len, reverse=True):

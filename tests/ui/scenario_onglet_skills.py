@@ -1,5 +1,5 @@
 """INV-CONSIGNES-2 : 4ᵉ onglet « Skills » du volet gauche — présent au poste sans déborder (1366×768 et 390×844), rien demandé à
-/api/consignes avant son ouverture, familles avec comptes, recherche instantanée, clic → SKILL.md dans l'éditeur Consignes.
+/api/consignes avant son ouverture, familles avec comptes, filtre, clic → SKILL.md mis en forme à droite, dans l'écran Consignes.
 Poste factice (`ORCH_ACCUEIL_HOME`) ; le serveur est partagé : le dossier `.claude` est retiré à la fin."""
 
 import shutil
@@ -43,9 +43,11 @@ def test_onglet_skills_arbre_recherche_et_ouverture(page, serveur, poste):
     expect(page.locator('[data-id="sk-famille"][data-famille=""]')).to_contain_text("Autres (ce poste seulement)")
     page.fill('[data-id="sk-recherche"]', "sk-onglet")
     expect(page.locator('[data-id="sk-famille"][data-famille=""] [data-id="sk-famille-nb"]')).to_have_text("(0/1)")
+    expect(page.locator('[data-id="sk-famille"][data-famille="general"]')).to_have_attribute("aria-expanded", "true")  # dépliée d'office
     page.locator('[data-id="sk-skill"][data-nom="sk-onglet"]').click(position={"x": 4, "y": 4})
     expect(page.locator('[data-id="consignes"]')).to_be_visible()
-    expect(page.locator('[data-id="cs-texte"]')).to_have_value("---\nname: sk-onglet\ndescription: Role onglet\n---\n# Corps onglet\n")
+    expect(page.locator('[data-id="sk-contenu"] [data-id="md-rendu"]')).to_contain_text("Corps onglet")  # à droite, mis en forme
+    assert page.evaluate("() => decodeURIComponent(location.hash)") == "#consignes=sk-onglet/SKILL.md"
     assert not page.erreurs, page.erreurs
 
 

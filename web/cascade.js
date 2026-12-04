@@ -8,7 +8,7 @@ import { h, remplacer, libelleStatut, nomLisible, majCourt, depuis, groupeStatut
 import { STATUTS_COURTS, statutsActifs, passeStatut, basculerStatut, effacerStatuts, comptesStatut } from './filtres.js';
 import { barreLot, caseLigne, caseTout, majLot, basculerSel } from './lot.js';
 import { deroulant } from './deroulant.js';
-import { S, on, ouvrir, ouvrirVue, ouvrirNote, parcourir, chemin, fixerToutes, cleNoeud as cle } from './store.js';
+import { S, on, emit, ouvrir, ouvrirVue, ouvrirNote, parcourir, chemin, fixerToutes, cleNoeud as cle } from './store.js';
 import { cheminContexte } from './ponts.js';
 import { majBascule, ajouterEnfant, gestesEnfant } from './arbre.js';
 import { brancher, actionsLigne } from './glisser.js';
@@ -145,7 +145,13 @@ function entete(c, racines) {
   ref.enTacheBtn.onclick = cont?.vide ? () => import('./conversion.js').then((m) => m.enTache(cont)) : null;
   ref.supprimerBtn.hidden = cont?.type !== 'conteneur'; // INV-SUPPR-1 : en-tête de la vue, jamais dans les lignes de l'arbre
   ref.supprimerBtn.onclick = cont?.type === 'conteneur' ? () => import('./suppression.js').then((m) => m.supprimer({ conteneur: cont.id })) : null;
-  ref.titre.textContent = c ? nomLisible(c.at(-1).titre) : t('cascade.vue_ensemble');
+  // INV-RENOMMER-3 : le titre d'un projet-dossier se renomme comme celui d'une tâche ; casquette et opération n'ont pas de `contexte.md`.
+  remplacer(ref.titre, h('h2', { class: 'casc-titre' }, c ? nomLisible(cont.titre) : t('cascade.vue_ensemble'))); // l'enveloppe reprend aussi le champ resté ouvert après l'enregistrement
+  ref.titreDe = cont?.id;
+  if (cont?.type === 'conteneur') { // module chargé à la demande : hors du premier affichage (INV-REACTIVITE-1)
+    import('./renommer.js').then(({ titreEditable }) => { if (ref.titreDe === cont.id) remplacer(ref.titre, titreEditable({ id: cont.id, titre: nomLisible(cont.titre) }, () => emit('recharger-arbre'), null,
+      { url: `/conteneurs/${encodeURIComponent(cont.id)}/renommer`, classe: 'casc-titre d-titre-editable', aide: 'renommer.aide_projet', champ: 'renommer.champ_projet' })); });
+  }
   majConversation(ref.chatBtn, ref.chat, cont, ref.natifBtn);
   majReglageConteneur(ref.execution, cont); // INV-REGROUPE-1
   // INV-VALID-2 ; module chargé au premier projet ouvert : budget de requêtes du premier affichage
@@ -309,7 +315,7 @@ function majEnteteTri() {
 function construire() {
   ref = {};
   ref.fil = h('nav', { class: 'fil casc-fil', 'aria-label': t('cascade.fil') });
-  ref.titre = h('h2', { class: 'casc-titre' });
+  ref.titre = h('span', { style: 'display:contents' }); // enveloppe du titre : remplacé à chaque en-tête
   ref.total = h('span', { class: 'casc-total' });
   ref.stBtn = h('button', { class: 'btn petit casc-st-btn', type: 'button', id: 'btn-statuts', title: t('cascade.filtre_statut_groupe') });
   const stPanneau = h('div', { class: 'panneau casc-st-panneau', id: 'panneau-statuts', hidden: true });

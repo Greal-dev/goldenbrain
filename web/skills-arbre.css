@@ -1,0 +1,35 @@
+/* Arborescence des skills (skills-vue.js) : onglet du volet gauche et écran « Consignes et skills » (contenu à droite). */
+.sk-outils { display: flex; gap: 6px; margin: 6px 0; }
+.sk-ul, .sk-groupe { list-style: none; margin: 0; padding: 0; }
+.sk-groupe { margin-left: 11px; padding-left: 4px; border-left: 1px solid var(--bord); }
+.sk-groupe[hidden], .sk-n[hidden], .sk-avert[hidden] { display: none; }
+.sk-n { outline: none; }
+.sk-rang { display: flex; align-items: flex-start; gap: 4px; padding: 3px 4px 3px 8px; border-radius: 4px; cursor: pointer; min-width: 0; }
+.sk-rang:hover { background: var(--survol); }
+.sk-n:focus-visible > .sk-rang { outline: 2px solid var(--accent); outline-offset: -2px; }
+.sk-n[aria-selected="true"] > .sk-rang { background: var(--survol); box-shadow: inset 3px 0 0 var(--accent); }
+.sk-n[aria-disabled="true"] > .sk-rang { cursor: default; opacity: .6; }
+.sk-chev { flex: none; width: 14px; color: var(--texte-2); text-align: center; }
+.sk-n[aria-expanded] > .sk-rang > .sk-chev::before { content: '▸'; display: inline-block; transition: transform .1s; }
+.sk-n[aria-expanded="true"] > .sk-rang > .sk-chev::before { transform: rotate(90deg); }
+.sk-rang .note { display: inline; }
+.sk-ariane > span { margin: 0 5px; }
+.sk-txt { display: flex; flex-direction: column; min-width: 0; }
+.sk-rang .sk-role { display: block; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sk-fichier .sk-nom, .sk-dossier .sk-nom { font-weight: 400; font-family: ui-monospace, monospace; font-size: 12.5px; overflow-wrap: anywhere; }
+.sk-avert { margin: 4px 0 4px 4px; padding: 4px 6px; font-size: 12px; }
+.sk-arbre-bloc mark { background: var(--accent); color: #fff; border-radius: 2px; padding: 0 1px; }
+.sk-arbre-bloc .cs-recherche { width: 100%; box-sizing: border-box; }
+.sk-onglet { padding-bottom: 8px; }
+/* Écran Consignes : arbre à gauche (défile seul), contenu à droite ; en largeur mobile, l'arbre passe au-dessus. */
+.sk-disposition { display: grid; grid-template-columns: minmax(200px, 290px) minmax(0, 1fr); gap: 12px; align-items: start; }
+.sk-disposition > .sk-arbre-bloc { position: sticky; top: 0; max-height: calc(100vh - 120px); overflow: auto; padding-right: 4px; }
+.sk-contenu { min-width: 0; padding: 8px 12px; border: 1px solid var(--bord); border-radius: 6px; background: var(--panneau); }
+.sk-ariane { display: flex; flex-wrap: wrap; align-items: center; margin: 0 0 6px; font-size: 12.5px; }
+.sk-ariane .b-lien { border: 0; background: none; padding: 0; cursor: pointer; color: var(--accent); }
+.sk-ariane .b-lien[aria-current="page"] { color: var(--texte); font-weight: 600; text-decoration: none; }
+.sk-contenu h4 { margin: 4px 0; }
+@media (max-width: 760px) {
+  .sk-disposition { grid-template-columns: minmax(0, 1fr); }
+  .sk-disposition > .sk-arbre-bloc { position: static; max-height: 50vh; }
+}

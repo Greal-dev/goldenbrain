@@ -1,3 +1,9 @@
-/* Bouton de dictée vocale du composeur (INV-DICTEE-1) : plein et pulsant tant que l'écoute dure. */
+/* Bouton de dictée vocale (INV-DICTEE-1) : plein et pulsant tant que l'écoute dure. */
 .btn.dictee.attente { opacity: .5; }
 .btn.dictee.ecoute { background: var(--danger); border-color: var(--danger); color: var(--panneau); animation: pulse 1s infinite alternate; }
+/* Micro flottant des autres zones de texte : superposé à droite DANS le champ, hors du flux (aucune hauteur ajoutée). */
+.btn.dictee-flottant { position: fixed; z-index: 1000; margin: 0; padding: 0 4px; min-height: 0; line-height: 1.4; font-size: 12px; opacity: .75; }
+.btn.dictee-flottant:hover, .btn.dictee-flottant.ecoute { opacity: 1; }
+.dictee-reglage .dictee-commande { width: 100%; font-family: var(--mono, monospace); }
+.dictee-reglage [data-etat="locale"] { color: var(--ok, inherit); }
+.dictee-reglage [data-etat="introuvable"], .dictee-reglage [data-etat="aucune"] { color: var(--danger); }

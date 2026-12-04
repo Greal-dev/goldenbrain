@@ -2,7 +2,7 @@
 le fichier ; proposition « renommer » acceptée depuis la page « Décisions » (INV-RENOMMER-2)."""
 
 from aides_arbre import nettoyer_vault  # noqa: F401  (fixture autouse)
-from aides_arbre import charger, ligne, projet
+from aides_arbre import charger, ligne, projet, rang
 from playwright.sync_api import expect
 
 H = {"X-Orchestrateur": "1"}
@@ -66,4 +66,33 @@ def test_renommer_enregistre_aussi_en_quittant_le_champ(page, serveur):
     page.locator("[data-id=titre-champ]").blur()
     expect(page.locator(".d-titre")).to_have_text("Titre modifié au pouce")
     assert "# Titre modifié au pouce" in fichier.read_text(encoding="utf-8")
+    assert not page.erreurs, page.erreurs
+
+
+def test_renommer_un_projet_dossier_depuis_sa_vue(page, serveur):
+    """INV-RENOMMER-3 : le titre de la vue d'un projet se renomme ; le dossier, l'identifiant et ses tâches ne bougent pas."""
+    projet(serveur, "C1-RenomPrj", {"pr-un": ("Tâche du projet PR", "")})
+    dossier = serveur.vault / "Projets" / "C1-RenomPrj"
+    charger(page)
+    ligne(page, "RenomPrj").locator(".titre").click(position={"x": 4, "y": 4})
+    titre = page.locator(".casc-titre")
+    expect(titre).to_have_text("RenomPrj")
+    titre.click()
+    champ = page.locator("[data-id=titre-champ]")
+    champ.fill("Abandonné")
+    champ.press("Escape")  # Échap annule : rien n'est écrit
+    expect(page.locator(".casc-titre")).to_have_text("RenomPrj")
+    assert "# Abandonné" not in (dossier / "contexte.md").read_text(encoding="utf-8")
+
+    page.locator(".casc-titre").click()
+    page.locator("[data-id=titre-champ]").fill("Projet rebaptisé PR")
+    page.locator("[data-id=titre-champ]").press("Enter")
+    expect(page.locator(".casc-titre")).to_have_text("Projet rebaptisé PR")
+    expect(ligne(page, "Projet rebaptisé PR")).to_be_visible()  # l'arbre suit
+    expect(page.locator(".fil [aria-current=location]")).to_have_text("Projet rebaptisé PR")  # fil d'Ariane
+    texte = (dossier / "contexte.md").read_text(encoding="utf-8")
+    assert "nom: RenomPrj" in texte and "# Projet rebaptisé PR" in texte  # frontmatter intact, titre posé
+    assert (dossier / "taches" / "pr-un.md").is_file() and not (serveur.vault / "Projets" / "C1-Projet rebaptisé PR").exists()
+    rang(page, "Tâche du projet PR").click()  # la tâche du projet reste ouvrable
+    expect(page.locator(".d-titre")).to_have_text("Tâche du projet PR")
     assert not page.erreurs, page.erreurs

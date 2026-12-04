@@ -32,13 +32,14 @@ def test_ouvrir_deplier_editer_optimiser(page, serveur, poste):
     page.click("#btn-consignes")
     expect(page.locator('[data-id="consignes"]')).to_be_visible()
     expect(page.locator('[data-id="cs-assistant-claude"]')).to_contain_text("CLAUDE.md")
-    page.locator('[data-id="cs-famille"][data-famille=""] > summary').click()  # INV-CONSIGNES-2 : skill local seul → « Autres »
+    page.locator('[data-id="cs-famille"][data-famille=""] > .sk-rang').click()  # INV-CONSIGNES-2 : skill local seul → « Autres »
     skill = page.locator(f'[data-id="cs-skill"][data-nom="{NOM}"]')
-    skill.locator("summary").click()
+    skill.locator("> .sk-rang").click()
+    skill.locator('[data-noeud$="/scripts"] > .sk-rang').click()
     expect(skill.locator('[data-rel="scripts/lancer.sh"]')).to_be_visible()
-    skill.locator('[data-rel="SKILL.md"] [data-id="cs-ouvrir"]').click()
-    expect(page.locator('[data-id="cs-editeur"] h3', has_text='Corps')).to_be_visible()  # INV-MDVUE-1 : lu mis en forme d'abord
-    page.click('[data-id="cs-editeur"] [data-id="md-source"]')  # puis « Source » pour modifier
+    contenu = page.locator('[data-id="sk-contenu"]')
+    expect(contenu.locator('[data-id="md-rendu"]')).to_contain_text('Corps')  # INV-MDVUE-1 : lu mis en forme d'abord
+    page.click('[data-id="sk-contenu"] [data-id="md-source"]')  # puis « Source » pour modifier
     zone = page.locator('[data-id="cs-texte"]')
     expect(zone).to_have_value(f"---\nname: {NOM}\ndescription: Skill du scénario\n---\n# Corps\n")
     zone.fill(f"---\nname: {NOM}\ndescription: Skill du scénario\n---\n# Corps retouché\n")
@@ -46,7 +47,7 @@ def test_ouvrir_deplier_editer_optimiser(page, serveur, poste):
     expect(page.locator("#banniere")).to_contain_text("Enregistré")
     assert "# Corps retouché" in (poste / "skills" / NOM / "SKILL.md").read_text(encoding="utf-8")
     assert list((serveur.dossier / "etat" / "consignes-sauvegardes").glob(f"*-{NOM}-SKILL.md"))
-    skill.locator('summary [data-id="cs-optimiser"]').click()
+    contenu.locator('[data-id="cs-optimiser"]').click()
     expect(page.locator("#banniere")).to_contain_text(f"Tâche lancée : Optimiser le skill « {NOM} »")
     assert list(serveur.vault.rglob(f"*optimiser-le-skill-{NOM}*.md"))
     assert not page.erreurs, page.erreurs
@@ -68,14 +69,14 @@ def test_skills_par_famille_et_recherche(page, serveur, poste, tmp_path):
     autres = page.locator('[data-id="cs-famille"][data-famille=""]')
     expect(autres).to_contain_text("Autres (ce poste seulement)")
     expect(autres.locator('[data-id="cs-non-synchro"]')).to_be_hidden()
-    autres.locator("> summary").click()
+    autres.locator("> .sk-rang").click()
     expect(autres.locator('[data-id="cs-non-synchro"]')).to_be_visible()
     page.fill('[data-id="cs-recherche"]', "alpha")
     expect(page.locator('[data-id="cs-famille"][data-famille="nouvelle"]')).to_be_hidden()
     alpha = page.locator('[data-id="cs-skill"][data-nom="sk-alpha"]')
-    alpha.locator("summary").click()
-    expect(alpha.locator('[data-id="cs-role"]')).to_have_text("Rôle catalogue")
-    expect(alpha.locator('[data-id="cs-declencheur"]')).to_contain_text("sur demande alpha")
+    expect(alpha.locator(".sk-role")).to_have_text("Rôle catalogue")
+    page.fill('[data-id="cs-recherche"]', "sur demande alpha")  # le déclencheur du catalogue se filtre aussi
+    expect(alpha).to_be_visible()
     page.fill('[data-id="cs-recherche"]', "")
     expect(page.locator('[data-id="cs-famille"][data-famille="nouvelle"]')).to_be_visible()
     assert not page.erreurs, page.erreurs

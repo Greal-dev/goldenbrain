@@ -3,6 +3,7 @@ ou une routine, sortie à la clôture et par « Non prioritaire », retour à la
 
 import datetime as dt
 import json
+import os
 import time
 
 import pytest
@@ -234,3 +235,66 @@ def test_compagnon_n_affiche_pas_les_taches_cloturees(client, vault, racine):
     _monde(client, vault, racine, {"cc1": hier}, vo=("a-faire", "2026-11-01"))
     ids = [x["tache"] for x in client.get("/api/compagnon/instantane").json()["recentes"]]
     assert "vo" in ids and "cc1" not in ids
+
+
+# --- INV-RECENT-3 : fenêtre `[recents] jours` ---
+
+def _age(racine, nom, jours):
+    """Fiche `recent` dont la création et la dernière écriture remontent à `jours` jours."""
+    d = dt.datetime.now() - dt.timedelta(days=jours)
+    f = racine / f"Projets/C1-Alpha/taches/{nom}.md"
+    ecrire(racine, f"Projets/C1-Alpha/taches/{nom}.md", tache_md(titre=nom, extra=f"etiquettes: [recent]\ncreated: {d.date()}\nupdated: {d.date()}\n"))
+    os.utime(f, (d.timestamp(), d.timestamp()))
+    return f
+
+
+def _presentes(client, vault):
+    vault._index = None
+    return {x["id"] for x in client.get("/api/etiquettes/recent/vue").json()["taches"]}
+
+
+def test_tache_creee_il_y_a_2_jours_reste_dans_recent(client, vault, racine):
+    _age(racine, "r2j", 2)
+    assert "r2j" in _presentes(client, vault)
+
+
+def test_tache_sans_activite_depuis_4_jours_sort_de_recent_mais_reste_dans_l_arbre(client, vault, racine):
+    _age(racine, "r4j", 4)
+    assert "r4j" not in _presentes(client, vault)
+    assert "r4j" in vault.index()[0]
+    assert client.get("/api/taches/r4j").status_code == 200
+    assert all(x["tache"] != "r4j" for x in client.get("/api/compagnon/instantane").json()["recentes"])
+
+
+def test_pastille_ne_compte_pas_les_taches_hors_fenetre(client, vault, racine):
+    avant = client.get("/api/etat").json()["recent"]
+    _age(racine, "r9j", 9)
+    vault._index = None
+    assert client.get("/api/etat").json()["recent"] == avant
+
+
+def test_activite_de_l_ia_sur_une_tache_ancienne_la_ramene(client, vault, racine):
+    f = _age(racine, "rancien", 10)
+    assert "rancien" not in _presentes(client, vault)
+    f.write_text(f.read_text(encoding="utf-8") + "\nRésultat du tour.\n", encoding="utf-8")  # mtime = maintenant
+    assert "rancien" in _presentes(client, vault)
+
+
+def test_message_humain_recent_sur_une_tache_ancienne_la_ramene(client, vault, racine):
+    _age(racine, "rhumain", 10)
+    assert "rhumain" not in _presentes(client, vault)
+    recent.noter_humain(client.app.state.moteur, "rhumain")
+    assert "rhumain" in _presentes(client, vault)
+
+
+def test_reglage_a_7_jours_garde_une_tache_de_4_jours(client, vault, racine, config):
+    _age(racine, "r4j", 4)
+    config.recents.jours = 7
+    assert "r4j" in _presentes(client, vault)
+
+
+def test_duree_hors_bornes_refusee():
+    from orchestrateur.config_recents import ConfigRecents
+    assert ConfigRecents().jours == 3
+    with pytest.raises(ValueError):
+        ConfigRecents(jours=0)

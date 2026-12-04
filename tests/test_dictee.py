@@ -3,11 +3,12 @@
 import json
 import shlex
 import sys
+import tomllib
 
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, dictee
+from orchestrateur import api, api_executeurs, dictee
 from orchestrateur.moteur import Moteur
 
 H = {"X-Orchestrateur": "1"}
@@ -89,3 +90,66 @@ def test_agent_refuse_403_en_lecture_et_en_ecriture(client, reglage):
     reglage()
     assert client.get("/api/dictee", headers={"X-Orch-Tache": "mere"}).status_code == 403
     assert envoyer(client, **{"X-Orch-Tache": "mere"}).status_code == 403
+
+
+# --- Section « Dictée » des Réglages : état, enregistrement dans config.toml, essai (INV-DICTEE-1) ---
+
+def test_reglage_dit_l_etat_puis_enregistre_la_commande_dans_config_toml(client, config, tmp_path):
+    config.chemin = tmp_path / "config.toml"
+    config.chemin.write_text("# mes réglages\n[dictee]\ncommande = \"\"\n\n[autre]\ncle = 1\n", encoding="utf-8")
+    assert client.get("/api/dictee/reglage").json() == {"commande": "", "locale": False, "programme": False}
+    commande = f"'{sys.executable}' -c 'print(1)' {{fichier}}"
+    r = client.put("/api/dictee/reglage", json={"commande": f"  {commande} "}, headers=H)
+    assert r.status_code == 200 and r.json() == {"commande": commande, "locale": True, "programme": True}
+    texte = config.chemin.read_text(encoding="utf-8")
+    assert texte.startswith("# mes réglages") and "[autre]\ncle = 1" in texte
+    assert tomllib.loads(texte)["dictee"]["commande"] == commande
+    assert client.get("/api/dictee").json() == {"locale": True}
+
+
+def test_reglage_programme_introuvable_est_signale(client):
+    r = client.put("/api/dictee/reglage", json={"commande": "programme-qui-n-existe-pas {fichier}"}, headers=H)
+    assert r.json() == {"commande": "programme-qui-n-existe-pas {fichier}", "locale": True, "programme": False}
+
+
+def test_reglage_refuse_guillemet_double_et_barre_inverse_sans_rien_ecrire(client, config, tmp_path):
+    config.chemin = tmp_path / "config.toml"
+    config.chemin.write_text("[dictee]\ncommande = \"\"\n", encoding="utf-8")
+    for mauvaise in ('"C:/a b/w.exe" {fichier}', "C:\\w\\w.exe {fichier}", "w {fichier}\nx = 1"):
+        assert client.put("/api/dictee/reglage", json={"commande": mauvaise}, headers=H).status_code == 400
+    assert config.chemin.read_text(encoding="utf-8") == "[dictee]\ncommande = \"\"\n"
+    assert config.dictee.commande == ""
+
+
+def test_tester_lance_la_commande_sur_une_seconde_de_silence(client, reglage):
+    journal = reglage()
+    r = client.post("/api/dictee/tester?langue=es", json={}, headers=H)  # vide : la commande enregistrée
+    assert r.status_code == 200 and r.json()["texte"] == "bonjour à tous" and r.json()["duree"] >= 0
+    vu = json.loads(journal.read_text(encoding="utf-8"))
+    assert vu["langue"] == "es" and vu["entete"] == "RIFF"
+
+
+def test_tester_une_commande_non_enregistree_sans_l_ecrire(client, config):
+    commande = shlex.join([sys.executable, "-c", "print('essai')", "{fichier}"])
+    r = client.post("/api/dictee/tester", json={"commande": commande}, headers=H)
+    assert r.json()["texte"] == "essai" and config.dictee.commande == ""
+
+
+def test_tester_en_echec_ou_sans_commande(client, reglage):
+    assert client.post("/api/dictee/tester", json={}, headers=H).status_code == 501
+    reglage("echec")
+    assert client.post("/api/dictee/tester", json={}, headers=H).status_code == 502
+
+
+def test_reglage_et_essai_refuses_a_un_agent_et_a_un_appareil_distant(client, config, monkeypatch):
+    agent = {**H, "X-Orch-Tache": "mere"}
+    assert client.get("/api/dictee/reglage", headers=agent).status_code == 403
+    assert client.put("/api/dictee/reglage", json={"commande": "x"}, headers=agent).status_code == 403
+    assert client.post("/api/dictee/tester", json={"commande": "x"}, headers=agent).status_code == 403
+    vus = []
+    monkeypatch.setattr(dictee, "tester", lambda *a: vus.append(a))
+    monkeypatch.setattr(api_executeurs, "distante", lambda config, request: True)  # admis par la garde des appareils
+    monkeypatch.setattr(api.api_appareils, "refus", lambda *a: None)
+    assert client.put("/api/dictee/reglage", json={"commande": "x"}, headers=H).status_code == 403
+    assert client.post("/api/dictee/tester", json={"commande": "x"}, headers=H).status_code == 403
+    assert config.dictee.commande == "" and not vus

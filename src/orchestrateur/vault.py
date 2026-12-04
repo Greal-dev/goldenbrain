@@ -204,7 +204,7 @@ class Vault:
             return c[1:]
         texte = fiches.lire(p)
         fm = fiches.frontmatter(texte)
-        titre = titre_de(texte, fm, p.stem)
+        titre = titre_de(texte, fm, "" if p.name == self.cfg.contexte else p.stem)  # INV-RENOMMER-3 : le titre d'un conteneur est son `# …`, vide sans lui
         self._cache[p] = (cle, fm, titre, fiches.lire_fiche(texte))
         return self._cache[p][1:]
 
@@ -262,15 +262,15 @@ class Vault:
     def _conteneur(self, ident: str, taches: dict[str, Tache]) -> Conteneur:
         ctx = self.racine / ident / self.cfg.contexte
         try:
-            fm, contexte = self._lire_meta(ctx)[0], True  # relu seulement si le fichier a changé
+            (fm, titre_ctx, _), contexte = self._lire_meta(ctx), True  # relu seulement si le fichier a changé
         except OSError:
-            fm, contexte = {}, False
+            fm, titre_ctx, contexte = {}, "", False
         cas = casquette_normalisee(fm.get("casquette"))
         if not cas:
             cas = next((c for t in taches.values() if t.conteneur == ident
                         and (c := casquette_normalisee(t.fm.get("casquette")))), None)
         chemin = segments(fm.get("parent"))
-        return Conteneur(ident, str(fm.get("nom") or ident.rsplit("/", 1)[-1]), cas or "?",
+        return Conteneur(ident, str(titre_ctx or fm.get("nom") or ident.rsplit("/", 1)[-1]), cas or "?",
                          " > ".join(chemin) or None, chemin, contexte,
                          fm.get("parent") is not None)
 

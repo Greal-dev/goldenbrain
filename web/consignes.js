@@ -9,11 +9,14 @@ import { h, remplacer } from './dom.js';
 import { api, post } from './api.js';
 import { erreur, ouvrir, ouvrirVue } from './store.js';
 import { t } from './langues.js';
-import { skillsParFamille } from './skills-vue.js';
+import { arbreSkills } from './skills-vue.js';
 import { vueMd } from './md-vue.js';
 
 const enc = encodeURIComponent;
 let editeur = null;
+let panneau = null; // contenu du skill ouvert dans l'arbre (à droite) ; `editeur` reste le volet des consignes
+let arbre = null;
+let voulue = ''; // `<skill>/<fichier>` ouvert ou à ouvrir, reflété dans l'adresse (#consignes=…)
 let branche = false; // poste branché sur le dépôt de configuration : chaque fichier montre ses versions
 
 async function optimiser(chemin) {
@@ -27,7 +30,12 @@ async function optimiser(chemin) {
 const btnOptimiser = (chemin) => h('button', { class: 'btn petit', type: 'button', 'data-id': 'cs-optimiser', title: t('consignes.optimiser_titre'),
   onclick: (e) => { e.preventDefault(); optimiser(chemin); } }, t('consignes.optimiser'));
 
-async function ouvrirFichier(chemin) {
+const ariane = (segments) => h('nav', { class: 'sk-ariane', 'data-id': 'sk-ariane', 'aria-label': t('consignes.ariane') },
+  segments.map((g, i) => [i ? h('span', { 'aria-hidden': 'true' }, ' › ') : null,
+    h('button', { class: 'b-lien', type: 'button', 'data-id': 'sk-ariane-seg', 'aria-current': i === segments.length - 1 ? 'page' : null,
+      onclick: () => arbre.atteindre(g.noeud) }, g.libelle)]));
+
+async function ouvrirFichier(chemin, skill = null, segments = null) {
   let d;
   try { d = await api(`/consignes/fichier?chemin=${enc(chemin)}`); } catch (e) { erreur(e.message); return; }
   const zone = h('textarea', { class: 'cs-texte', 'data-id': 'cs-texte', rows: 18, spellcheck: 'false', readonly: d.lecture_seule, 'aria-label': d.rel });
@@ -40,13 +48,23 @@ async function ouvrirFichier(chemin) {
       erreur(t('consignes.enregistre', { copie: r.sauvegarde }), 'info');
     } catch (e) { erreur(e.message); }
   };
-  remplacer(editeur, h('h3', null, d.rel), h('div', { class: 'note' }, d.chemin),
+  const zoneEd = skill ? panneau : editeur;
+  remplacer(zoneEd, skill ? [ariane(segments), btnOptimiser(skill.dossier)] : null, h(skill ? 'h4' : 'h3', null, d.rel), h('div', { class: 'note' }, d.chemin),
     d.motif ? h('p', { class: 'avertissement', 'data-id': 'cs-motif' }, d.motif) : null, corps,
     h('div', { class: 'ac-actions' },
       d.lecture_seule ? null : h('button', { class: 'btn primaire', type: 'button', 'data-id': 'cs-enregistrer', onclick: enregistrer }, t('consignes.enregistrer')),
-      h('button', { class: 'btn', type: 'button', 'data-id': 'cs-fermer', onclick: () => { editeur.hidden = true; } }, t('consignes.fermer'))));
+      skill ? null : h('button', { class: 'btn', type: 'button', 'data-id': 'cs-fermer', onclick: () => { editeur.hidden = true; } }, t('consignes.fermer'))));
+  if (skill) return;
   editeur.hidden = false;
   editeur.scrollIntoView({ block: 'nearest' });
+}
+
+const decouper = (v) => { const i = v.indexOf('/'); return i < 0 ? [v, 'SKILL.md'] : [v.slice(0, i), v.slice(i + 1)]; };
+export const hashConsignes = () => (voulue ? `#consignes=${enc(voulue)}` : '#consignes');
+function depuisArbre({ skill, fichier, segments }) {
+  voulue = `${skill.nom}/${fichier.rel}`;
+  if (location.hash.startsWith('#consignes')) history.replaceState(null, '', hashConsignes());
+  ouvrirFichier(fichier.chemin, skill, segments);
 }
 
 function ligne(f, optimisable) {
@@ -61,16 +79,6 @@ function ligne(f, optimisable) {
 const liste = (fichiers, optimisable) => (fichiers.length ? h('ul', { class: 'cs-liste' }, fichiers.map((f) => ligne(f, optimisable)))
   : h('p', { class: 'note' }, t('consignes.aucun_fichier')));
 
-function skill(s) {
-  const noms = s.libelles.join(', ');
-  return h('details', { class: 'cs-skill', 'data-id': 'cs-skill', 'data-nom': s.nom },
-    h('summary', null, h('b', null, s.nom), ` — ${noms}`, ' ', btnOptimiser(s.dossier)),
-    s.role ? h('p', { class: 'note', 'data-id': 'cs-role' }, s.role) : null,
-    s.declencheur ? h('p', { class: 'note', 'data-id': 'cs-declencheur' }, `${t('consignes.declencheur')} : ${s.declencheur}`) : null,
-    h('div', { class: 'note' }, s.dossier),
-    liste(s.fichiers, false));
-}
-
 function projet(p) {
   return h('li', { class: 'cs-projet', 'data-id': 'cs-projet' },
     h('button', { class: 'b-lien', type: 'button', 'data-id': 'cs-voir-projet', title: t('consignes.voir_projet'),
@@ -79,6 +87,8 @@ function projet(p) {
 }
 
 function dessiner(corps, d) {
+  panneau = h('section', { class: 'sk-contenu', 'data-id': 'sk-contenu', 'aria-live': 'polite' }, h('p', { class: 'note' }, t('consignes.choisir_skill')));
+  arbre = arbreSkills(d, { pref: 'cs', ouvrir: depuisArbre });
   remplacer(corps,
     h('h3', null, t('consignes.globales')),
     d.assistants.length ? d.assistants.map((a) => h('section', { class: 'cs-assistant', 'data-id': `cs-assistant-${a.id}` },
@@ -87,7 +97,7 @@ function dessiner(corps, d) {
     h('h3', null, t('consignes.projets')), h('p', { class: 'note' }, t('consignes.projets_aide')),
     d.projets.length ? h('ul', { class: 'cs-liste' }, d.projets.map(projet)) : h('p', { class: 'note' }, t('consignes.aucun_projet')),
     h('h3', null, t('consignes.skills')),
-    skillsParFamille(d, skill));
+    h('div', { class: 'sk-disposition', 'data-id': 'sk-disposition' }, arbre.el, panneau));
 }
 
 export async function dessinerConsignes(zone) {
@@ -100,12 +110,13 @@ export async function dessinerConsignes(zone) {
       h('summary', null, h('b', null, t('synchro.titre'))), synchro), editeur, corps));
   try { branche = !!(await api('/consignes/synchro')).branche; } catch { branche = false; }
   try { dessiner(corps, await api('/consignes')); } catch { remplacer(corps, h('p', { class: 'note' }, t('consignes.poste_seulement'))); return; }
-  if (demande) { const c = demande; demande = null; ouvrirFichier(c); }
+  if (voulue) { arbre.aller(...decouper(voulue)); arbre.el.scrollIntoView({ block: 'start' }); }
 }
-// L'onglet « Skills » (skills-onglet.js) ouvre un fichier dans cet éditeur : tout de suite si l'écran est affiché, sinon à son prochain dessin.
-let demande = null;
-export function demander(chemin) {
-  if (editeur?.isConnected) { ouvrirFichier(chemin); return true; }
-  demande = chemin;
-  return false;
+// L'onglet « Skills » (skills-onglet.js) et l'adresse (#consignes=<skill>/<fichier>) désignent un fichier : ouvert tout de suite si l'écran est
+// affiché, sinon à son prochain dessin.
+export function fixerSkill(v) {
+  voulue = v || '';
+  if (!voulue || !arbre?.el.isConnected) return false;
+  arbre.aller(...decouper(voulue));
+  return true;
 }

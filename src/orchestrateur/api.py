@@ -20,7 +20,7 @@ from pydantic import BaseModel
 
 from . import (api_lecteur, api_styles, api_compagnon, api_apprendre, api_accueil, api_lignes, api_livrables, api_documents, modeles, api_appareils, api_arbre, api_codespace, api_executeurs, api_installation, api_retour, api_rex, api_compactage, api_decisions,
                api_economie, api_etoile, api_executant, api_execution, api_feux, api_interface, api_maj, api_notes, api_pilotage, api_poste,
-               api_rapprochement, api_resultat, api_routines, api_simultanes, api_manager, api_telegram, api_temps, api_titre,
+               api_rapprochement, api_resultat, api_routines, api_simultanes, api_manager, api_telegram, api_temps, api_titre, api_conteneurs_titre,
                api_reflexes, api_travaux, api_validation, api_vigie, api_chaines, api_lots, api_etiquettes, api_bases, api_suppression, api_mail, api_prudence, api_developpement, api_consignes, api_conversion, api_brouillons, api_urgence, urgence, api_commandes, api_dictee)
 from .api_temps import CorpsTache
 from . import (appareils, codespace, conseil, console, decisions, depot, documents, envoi_immediat, etat_main, executant, geste, guide, langues, liens, recherche, regroupement,
@@ -233,7 +233,7 @@ def creer_app(config: Config, moteur: Moteur | None = None) -> FastAPI:
     @app.get("/api/etat")
     async def etat():
         return {**api_vigie.enrichir_etat(moteur.vigie, moteur.etat_global()),  # INV-VIGIE-1
-                "decisions": decisions.compter(moteur), "recent": recent.compter(vault), "urgentes": urgence.liste(vault),
+                "decisions": decisions.compter(moteur), "recent": recent.compter(moteur), "urgentes": urgence.liste(vault),
                 "version": await app.state.version.etat()}
 
     @app.post("/api/conseil")
@@ -463,7 +463,7 @@ def creer_app(config: Config, moteur: Moteur | None = None) -> FastAPI:
     app.state.index_notes = routeur_notes.index
     app.include_router(routeur_notes)
     routeur_arbre = api_arbre.routes(config, moteur, aligneur, routeur_notes.index)
-    app.include_router(api_titre.routes(vault, moteur.publier, tache)); app.include_router(api_temps.routes(vault, moteur.publier, tache, lambda: etat_main.humain_par_id(moteur)))  # INV-RENOMMER-1, INV-MAIN-4
+    app.include_router(api_titre.routes(vault, moteur.publier, tache)); app.include_router(api_conteneurs_titre.routes(vault, moteur.publier)); app.include_router(api_temps.routes(vault, moteur.publier, tache, lambda: etat_main.humain_par_id(moteur)))  # INV-RENOMMER-1, INV-MAIN-4
     app.include_router(api_rapprochement.routes(moteur, routeur_notes.index, tache))  # INV-LIEN-3
     app.include_router(api_codespace.routes(vault, moteur, tache))
     app.include_router(api_feux.routes(api_feux.FeuxVerts(moteur)))  # INV-FEU-1

@@ -340,6 +340,10 @@ propagation = true
 # "a-la-demande", "horaire" ou "quotidien" (le relevé se fait aussi à la demande : `orch agents-cc`).
 rythme = "quotidien"
 
+[recents]
+# Une tâche reste dans « Récent » tant que sa dernière activité (création, message, tour de l'IA) a moins de ce nombre de jours.
+jours = 3
+
 [jardinage]
 # Revue de cohérence de l'ensemble : "a-la-demande", "quotidien" ou "hebdomadaire".
 rythme = "a-la-demande"
@@ -495,9 +499,11 @@ conteneur = ""              # projet de la tâche « Tri des envois Telegram » 
 [commandes]
 rex_tache = ""
 
-# Dictée vocale du composeur (INV-DICTEE-1). commande : programme local de transcription, que GoldenBrain n installe pas ;
-# {fichier} (audio WAV 16 kHz mono) et {langue} (fr, en, de, es) sont remplacés, aucun shell, délai de 120 s, texte sur la
+# Dictée vocale de toute zone de saisie (INV-DICTEE-1). commande : programme local de transcription, que GoldenBrain n installe
+# pas ; {fichier} (audio WAV 16 kHz mono) et {langue} (fr, en, de, es) sont remplacés, aucun shell, délai de 120 s, texte sur la
 # sortie standard. Réglée, cette voie passe avant la reconnaissance du navigateur. Vide : reconnaissance du navigateur (Chrome).
+# Se règle aussi, et s éprouve (« Tester »), dans Réglages → Connexions → Dictée vocale ; installation : guide, « Dictée vocale :
+# installer whisper », ou scripts/installer_whisper.sh (Linux).
 # Exemple whisper.cpp : commande = "whisper-cli -m ~/modeles/ggml-base.bin -l {langue} -nt -f {fichier}"
 [dictee]
 commande = ""

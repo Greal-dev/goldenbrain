@@ -6,7 +6,8 @@ Frontières : écrit par `etiquettes.appliquer` / `Vault.modifier` seulement (IN
 l'entrée par HTTP passe par `apres` (appelé par la garde de `api.py`), la création par `api_rapprochement.creer`,
 la réouverture et la sortie par `Vault.poser_statut` (`pour_statut`).
 Invariants portés : INV-RECENT-1 (entrée sur geste humain seulement, sortie à la clôture ou au bouton « Non prioritaire »),
-INV-RECENT-2 (vue « Récent » : sans routine, triée par dernier message de l'humain, statut lisible).
+INV-RECENT-2 (vue « Récent » : sans routine, triée par dernier message de l'humain, statut lisible),
+INV-RECENT-3 (fenêtre : une tâche sans activité depuis `[recents] jours` sort de la vue et du compteur).
 """
 
 from __future__ import annotations
@@ -48,9 +49,10 @@ def pour_statut(fm: dict, etait_ouverte: bool, devient_ouverte: bool, humain: bo
     return {}
 
 
-def compter(vault) -> int:
-    """Tâches non terminées de la vue « Récent », routines exclues (INV-RECENT-2)."""
-    return sum(1 for t in vault.index()[0].values() if _vue(vault, t) and vault.ouverte(t))
+def compter(moteur) -> int:
+    """Tâches non terminées de la vue « Récent », routines exclues (INV-RECENT-2), dans la fenêtre (INV-RECENT-3)."""
+    v, humains, limite = moteur.vault, _lire(moteur), _debut_fenetre(moteur)
+    return sum(1 for k, t in v.index()[0].items() if _vue(v, t) and v.ouverte(t) and reference(t, humains, k) >= limite)
 
 
 def _vue(vault, t) -> bool:
@@ -131,6 +133,22 @@ def quand(t, humains: dict[str, str], ident: str) -> dt.datetime:
     return dt.datetime.min
 
 
+def _debut_fenetre(moteur, maintenant: dt.datetime | None = None) -> dt.datetime:
+    return (maintenant or dt.datetime.now()) - dt.timedelta(days=moteur.config.recents.jours)
+
+
+def reference(t, humains: dict[str, str], ident: str) -> dt.datetime:
+    """INV-RECENT-3 : dernière mise à disposition de l'humain = le plus récent de la création, du dernier message
+    humain et de la dernière écriture de la fiche (tour de l'IA, document produit, modification). Calculée à chaque
+    lecture, jamais stockée : une activité nouvelle ramène la tâche d'elle-même."""
+    dates = [_instant(v) for v in (humains.get(ident), t.fm.get("created"), t.fm.get("updated"))]
+    try:
+        dates.append(dt.datetime.fromtimestamp(t.chemin.stat().st_mtime))
+    except OSError:
+        pass
+    return max((d for d in dates if d), default=dt.datetime.min)
+
+
 def etat(moteur, ident: str, t) -> str:
     """Statut en langage courant : terminee | attend | en_cours | bloquee | a_faire."""
     v = moteur.vault
@@ -145,10 +163,11 @@ def etat(moteur, ident: str, t) -> str:
 
 def selection(moteur, maintenant: dt.datetime | None = None, terminees: bool = False) -> list[dict]:
     """Lignes de la vue « Récent » : ouvertes étiquetées (dont `fait` à valider) ; avec `terminees`, puis closes dont
-    l'humain a écrit depuis `TERMINEES_JOURS` (la clôture retire l'étiquette) ; routines exclues ; chaque groupe du plus
+    l'humain a écrit depuis `TERMINEES_JOURS` (la clôture retire l'étiquette) ; routines exclues ; fenêtre INV-RECENT-3 ; chaque groupe du plus
     récent au plus ancien. INV-RECENT-2 : les closes sont absentes par défaut, avant toute borne de longueur."""
     v, humains, exclues = moteur.vault, _lire(moteur), _exclues(moteur)
     limite = (maintenant or dt.datetime.now()) - dt.timedelta(days=TERMINEES_JOURS)
+    debut = _debut_fenetre(moteur, maintenant)
     lignes = []
     for k, t in v.index()[0].items():
         if t.pilotage or routines.est_routine(t):
@@ -157,7 +176,7 @@ def selection(moteur, maintenant: dt.datetime | None = None, terminees: bool = F
         if not ouverte and not terminees:
             continue
         recente = i and i >= limite and (k not in exclues or humains[k] > exclues[k])
-        if (ouverte and MOT in etiquettes.de(t.fm)) or (not ouverte and recente):
+        if ((ouverte and MOT in etiquettes.de(t.fm)) or (not ouverte and recente)) and reference(t, humains, k) >= debut:
             lignes.append({"id": k, "tache": t, "quand": quand(t, humains, k), "etat": etat(moteur, k, t), "ouverte": ouverte})
     lignes.sort(key=lambda x: (x["quand"], x["id"]), reverse=True)
     lignes.sort(key=lambda x: not x["ouverte"])  # tri stable : les terminées passent en bas

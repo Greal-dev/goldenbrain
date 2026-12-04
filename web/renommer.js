@@ -7,11 +7,13 @@ import { erreur } from './store.js';
 import { t } from './langues.js';
 
 // `suffixe` : nœud affiché après le titre (repère IA) ; `appliquer(tache)` reçoit la tâche renvoyée par le serveur.
-export function titreEditable(tk, appliquer, suffixe = null) {
-  const titre = h('h2', { class: 'd-titre d-titre-editable', tabindex: 0, role: 'button', title: t('renommer.aide'),
+// `opt` (projet-dossier, INV-RENOMMER-3) : `url` de la route, `classe` du titre, clés de langue `aide` et `champ`.
+export function titreEditable(tk, appliquer, suffixe = null, opt = {}) {
+  const { url = `/taches/${encodeURIComponent(tk.id)}/renommer`, classe = 'd-titre d-titre-editable', aide = 'renommer.aide', champ: cleChamp = 'renommer.champ' } = opt;
+  const titre = h('h2', { class: classe, tabindex: 0, role: 'button', title: t(aide),
     'data-id': 'titre-tache' }, tk.titre, suffixe);
   const ouvrir = () => {
-    const champ = h('input', { class: 'd-titre-champ', type: 'text', value: tk.titre, 'aria-label': t('renommer.champ'),
+    const champ = h('input', { class: 'd-titre-champ', type: 'text', value: tk.titre, 'aria-label': t(cleChamp),
       autocomplete: 'off', enterkeyhint: 'done', 'data-id': 'titre-champ' });
     let fini = false, envoi = false;
     const fermer = () => { fini = true; champ.replaceWith(titre); titre.focus(); };
@@ -21,7 +23,7 @@ export function titreEditable(tk, appliquer, suffixe = null) {
       if (!nouveau) return erreur(t('renommer.vide'));
       if (nouveau === tk.titre) return fermer();
       envoi = true;
-      try { const r = await post(`/taches/${encodeURIComponent(tk.id)}/renommer`, { titre: nouveau }); fini = true; appliquer(r); }
+      try { const r = await post(url, { titre: nouveau }); fini = true; appliquer(r); }
       catch (e) { envoi = false; erreur(e.message); }
     };
     champ.addEventListener('keydown', (e) => {

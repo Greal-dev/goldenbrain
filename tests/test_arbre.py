@@ -182,7 +182,7 @@ def test_fil_d_ariane_suit_le_chemin_complet(v):
         {"id": "do1", "type": "tache", "titre": "Do un"}]
     noeuds = v.arbre(True)
     assert all(trouver(noeuds, x["id"]) for x in d["fil"])  # mêmes identifiants que l'arbre
-    assert v.fil_ariane("su1") == ["C1", "Produits", "ORION", "Sub"]
+    assert v.fil_ariane("su1") == ["C1", "Produits", "ORION 🚀", "Sub"]  # INV-RENOMMER-3 : le titre d'un conteneur est le `# …` de son contexte
 
 
 def test_deplacable_et_montable(v):

@@ -19,6 +19,7 @@ from .config_distant import ConfigDistant, ConfigExecuteurs  # noqa: F401  (rée
 from .apprendre import ConfigApprendre
 from .config_commandes import ConfigCommandes; from .config_dictee import ConfigDictee; from .config_lecteur import ConfigLecteur; from .config_rangement import ConfigRangement; from .config_messagerie import ConfigMessagerie; from .config_synchro import ConfigSynchro; from .config_reprise import ConfigReprise  # noqa: E702
 from .consigne_tri import TRI
+from .config_recents import ConfigRecents
 from .config_economie import FAMILLES_MODELE, POSITIONS, ConfigEconomie  # noqa: F401  (réexport)
 from .etoile import ConfigEtoile
 from .prudence import ConfigPrudence
@@ -373,6 +374,7 @@ class Config:
     donnees: Path
     liens: ConfigLiens = field(default_factory=ConfigLiens)
     jardinage: ConfigJardinage = field(default_factory=ConfigJardinage)
+    recents: ConfigRecents = field(default_factory=ConfigRecents)
     agents_cc: ConfigAgentsCC = field(default_factory=ConfigAgentsCC)
     validation: ConfigValidation = field(default_factory=ConfigValidation)
     equipe: ConfigEquipe = field(default_factory=ConfigEquipe)
@@ -464,6 +466,7 @@ def charger(chemin: Path | str | None = None) -> Config:
         donnees=chemin.resolve().parent,
         liens=ConfigLiens(**brut.get("liens", {})),
         jardinage=ConfigJardinage(**brut.get("jardinage", {})),
+        recents=ConfigRecents(**brut.get("recents", {})),
         agents_cc=ConfigAgentsCC(**brut.get("agents_cc", {})),
         validation=ConfigValidation(**brut.get("validation", {})),
         equipe=ConfigEquipe(**brut.get("equipe", {})),

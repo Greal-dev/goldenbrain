@@ -100,7 +100,8 @@ const GROUPES = [
       ['telegram', null, null, sectionTelegram()],
       ['messagerie', t('messagerie.titre'), t('messagerie.aide'), chargerSection('./messagerie.js', 'sectionMessagerie')],
       ['appareils', t('reglages.appareils'), t('reglages.appareils_aide'), sectionAppareils()[1]],
-      ['executeurs', t('reglages.executeurs'), t('reglages.executeurs_aide'), sectionExecuteurs()[1]]] },
+      ['executeurs', t('reglages.executeurs'), t('reglages.executeurs_aide'), sectionExecuteurs()[1]],
+      ['dictee', t('dictee.reglages_titre'), t('dictee.reglages_aide'), chargerSection('./dictee-reglages.js', 'sectionDictee')]] }, // INV-DICTEE-1
   { id: 'installation', titre: t('reglages.installation'), aide: t('reglages.installation_aide'),
     resume: () => [RESUMES.installation, versionTexte()].filter(Boolean).join(' · '),
     sous: () => [
@@ -114,7 +115,7 @@ const GROUPES = [
 ];
 // Sous-section → groupe, pour l'ancre #reglages/<sous-section>.
 const ANCRES = { prudence: 'agents', mode: 'affichage', theme: 'affichage', familles: 'fonctions', lecteur: 'fonctions', simultanes: 'agents', economie: 'agents', compactage: 'agents', apprendre: 'agents', reflexes: 'agents', rangement: 'agents',
-  moteurs: 'agents', propositions: 'validation', telegram: 'connexions', messagerie: 'connexions', appareils: 'connexions', executeurs: 'connexions',
+  moteurs: 'agents', propositions: 'validation', telegram: 'connexions', messagerie: 'connexions', appareils: 'connexions', executeurs: 'connexions', dictee: 'connexions',
   installation: 'installation', langue: 'affichage', version: 'installation', etoile: 'affichage', evitable: 'validation', perimetres: 'validation', integration: 'validation',
   'maj-auto': 'installation', signaler: 'installation', accueil: 'installation', cerveau: 'installation', 'premiers-pas': 'installation' };
 const groupeDe = (cle) => GROUPES.find((g) => g.id === (ANCRES[cle] || cle));

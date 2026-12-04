@@ -2,6 +2,8 @@
 // Résout avec {nom: valeur} ou null si annulé.
 import { h, ajouter } from './dom.js';
 import { t } from './langues.js';
+// INV-DICTEE-1 : le micro de toute zone de texte libre ; module chargé au premier focus, hors du premier affichage (INV-REACTIVITE-1).
+document.addEventListener('focusin', (e) => { import('./dictee.js').then((m) => { if (document.activeElement === e.target) m.surFocus(e.target); }); }, { once: true });
 
 // `fin` sur une option : placée après tous les groupes (geste « ＋ … » en dernier).
 export function champ(c, i) {
