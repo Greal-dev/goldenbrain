@@ -1,5 +1,6 @@
 """Reprise automatique (INV-REPRISE-1) et enregistrement d'étape (INV-REPRISE-2) : tests de régression."""
 
+import json
 import subprocess
 from types import SimpleNamespace
 
@@ -62,12 +63,65 @@ def depot_git(tmp_path):
     return tmp_path / "depot", arbre
 
 
+def moteur_etape(tmp_path, *evenements):
+    journal = tmp_path / "journal" / "2026-01-01"
+    journal.mkdir(parents=True, exist_ok=True)
+    (journal / "t-000000.jsonl").write_text("\n".join(json.dumps(e) for e in evenements), encoding="utf-8")
+    return SimpleNamespace(vault=None, config=SimpleNamespace(donnees=tmp_path))
+
+
+def outil(nom, **entree):
+    return {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": nom, "input": entree}]}}
+
+
 def test_etape_retrouve_l_arbre_modifie_et_sa_branche(tmp_path, monkeypatch):
     principal, arbre = depot_git(tmp_path)
     monkeypatch.setattr(depot, "dossier_de_travail", lambda v, i: (str(principal), "test"))
     (arbre / "f.txt").write_text("x", encoding="utf-8")
-    info = etape.retrouver(SimpleNamespace(vault=None), "t")
+    info = etape.retrouver(moteur_etape(tmp_path, outil("Write", file_path=str(arbre / "f.txt"))), "t")
     assert info["branche"] == "gb/x" and info["sale"] is True and info["arbre"] == str(arbre)
+
+
+def test_etape_ne_designe_pas_l_arbre_plus_recent_d_une_autre_tache(tmp_path, monkeypatch):
+    principal, arbre = depot_git(tmp_path)
+    autre = tmp_path / "autre"
+    subprocess.run(["git", "-C", str(principal), "worktree", "add", "-q", "-b", "gb/y", str(autre)], check=True,
+                   capture_output=True)
+    monkeypatch.setattr(depot, "dossier_de_travail", lambda v, i: (str(principal), "test"))
+    (autre / "g.txt").write_text("x", encoding="utf-8")  # plus récent et modifié, mais seulement lu
+    m = moteur_etape(tmp_path, outil("Bash", command=f"cd {arbre.as_posix()} && git commit -qm etape"),
+                     outil("Read", file_path=str(autre / "g.txt")),
+                     outil("Bash", command=f"git -C {autre.as_posix()} status; git -C {autre.as_posix()} log -1"),
+                     {"type": "orch_message", "texte": f"git -C {autre} commit"},
+                     outil("Bash", command=f"cat {autre}/g.txt"))
+    assert etape.retrouver(m, "t")["branche"] == "gb/x"
+
+
+def test_etape_sans_geste_d_ecriture_ne_designe_aucun_arbre(tmp_path, monkeypatch):
+    principal, arbre = depot_git(tmp_path)
+    monkeypatch.setattr(depot, "dossier_de_travail", lambda v, i: (str(principal), "test"))
+    (arbre / "f.txt").write_text("x", encoding="utf-8")
+    assert etape.retrouver(moteur_etape(tmp_path, outil("Bash", command=f"ls {arbre}")), "t") is None
+
+
+@pytest.mark.parametrize("commande", [
+    "W={arbre}; git -C $W add -A",
+    "git worktree add -q -b gb/z {arbre} origin/mvp",
+    "bash -lc 'cd {arbre} && git commit -m x'",
+    "git -C {arbre} commit -F - <<'FIN'\nl'essai ; cd /ailleurs\nFIN",
+])
+def test_etape_lit_les_formes_courantes_d_une_commande_qui_ecrit(tmp_path, commande):
+    arbre = tmp_path / "arbre"
+    assert etape._cibles_shell(commande.format(arbre=arbre.as_posix()), tmp_path) == [arbre]
+
+
+@pytest.mark.parametrize("evenement", [
+    {"type": "item.completed", "item": {"type": "file_change", "changes": [{"path": "a/f"}]}},
+    {"type": "item.completed", "item": {"type": "command_execution", "command": "git -C a/f add ."}},
+    {"type": "tool_use", "part": {"tool": "edit", "state": {"input": {"filePath": "a/f"}}}},
+])
+def test_etape_lit_les_gestes_des_autres_harnais(tmp_path, evenement):
+    assert list(etape._cibles(evenement, tmp_path)) == [tmp_path / "a" / "f"]
 
 
 def test_etape_sans_arbre_actif_ne_note_rien(tmp_path, monkeypatch):
@@ -75,4 +129,4 @@ def test_etape_sans_arbre_actif_ne_note_rien(tmp_path, monkeypatch):
     principal.mkdir()
     subprocess.run(["git", "-C", str(principal), "init", "-q"], check=True, capture_output=True)
     monkeypatch.setattr(depot, "dossier_de_travail", lambda v, i: (str(principal), "test"))
-    assert etape.retrouver(SimpleNamespace(vault=None), "t") is None
+    assert etape.retrouver(moteur_etape(tmp_path), "t") is None

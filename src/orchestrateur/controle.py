@@ -25,7 +25,7 @@ import sys
 from functools import cached_property
 from pathlib import Path
 
-from . import depot, fiches, langues
+from . import depot, etape, fiches, langues
 from .harnais.processus import SESSION_PROPRE, Processus, resoudre
 from .poste import MixinPoste
 from .propositions import lire_liste, maintenant
@@ -84,8 +84,8 @@ def argv(commande: str) -> list[str]:
 
 
 def dossier_verifie(base: str, final: str) -> Path:
-    """Dossier contrôlé : `controle_dossier:` du dernier bloc `<fiche>` s'il est sous `base`
-    (un arbre de travail du dépôt), sinon `base`. Hors de `base` ou absent : ValueError."""
+    """Dossier contrôlé : `controle_dossier:` du dernier bloc `<fiche>` s'il est sous `base` ou sous
+    un arbre de travail enregistré de son dépôt, sinon `base`. Ailleurs ou absent : ValueError."""
     blocs = re.findall(r"<fiche>(.*?)</fiche>", final or "", flags=re.S)
     m = re.search(r"^\s*controle_dossier\s*:\s*(.+?)\s*$", blocs[-1], re.M) if blocs else None
     racine = Path(base).resolve()
@@ -93,7 +93,8 @@ def dossier_verifie(base: str, final: str) -> Path:
         return racine
     d = Path(m.group(1).strip().strip('"'))
     d = (d if d.is_absolute() else racine / d).resolve()
-    if not d.is_relative_to(racine) or not d.is_dir():
+    racines = [racine] + [Path(a["arbre"]).resolve() for a in etape.arbres(str(racine))]
+    if not d.is_dir() or not any(d.is_relative_to(r) for r in racines):
         raise ValueError(langues.t("serveur.controle.dossier_hors", dossier=m.group(1).strip()))
     return d
 

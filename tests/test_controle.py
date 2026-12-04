@@ -105,6 +105,18 @@ def test_controle_dossier_dans_le_depot_est_celui_verifie(racine, config, vault,
     assert m.controle_vue("mere")["verdict"]["dossier"] == str(arbre.resolve())
 
 
+def test_controle_dossier_d_un_arbre_de_travail_hors_du_dossier_est_verifie(racine, config, vault, faux,
+                                                                            depot_git, tmp_path):
+    arbre = tmp_path / "arbre-externe"
+    git(depot_git, "worktree", "add", "-q", "-b", "gb/externe", str(arbre))
+    (arbre / "verif.py").write_text(VERIF, encoding="utf-8")
+    (arbre / "ok.txt").write_text("ok", encoding="utf-8")
+    declarer(racine, depot_git)
+    m = tour(config, vault, faux, rendu(extra=f"controle_dossier: {arbre}\n"))
+    assert vault.tache("mere").statut == "fait"
+    assert m.controle_vue("mere")["verdict"]["dossier"] == str(arbre.resolve())
+
+
 def test_commande_introuvable_est_un_echec_lisible(racine, config, vault, faux, depot_git):
     declarer(racine, depot_git, "commande-qui-n-existe-pas")
     m = tour(config, vault, faux)
