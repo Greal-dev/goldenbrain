@@ -94,7 +94,10 @@ def dossier_verifie(base: str, final: str) -> Path:
     d = Path(m.group(1).strip().strip('"'))
     d = (d if d.is_absolute() else racine / d).resolve()
     racines = [racine] + [Path(a["arbre"]).resolve() for a in etape.arbres(str(racine))]
-    if not d.is_dir() or not any(d.is_relative_to(r) for r in racines):
+    commun = ("rev-parse", "--path-format=absolute", "--git-common-dir")
+    # hors de `base`, la liste des arbres ne suffit pas : un arbre remplacé par un lien y reste inscrit
+    if not d.is_dir() or not any(d.is_relative_to(r) for r in racines) or (
+            not d.is_relative_to(racine) and _git(d, *commun) != _git(racine, *commun)):
         raise ValueError(langues.t("serveur.controle.dossier_hors", dossier=m.group(1).strip()))
     return d
 

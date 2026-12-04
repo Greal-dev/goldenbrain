@@ -2,6 +2,7 @@
 verdict, référence de l'état vérifié et journal conservés ; verdict périmé si l'état change."""
 
 import asyncio
+import os
 import subprocess
 
 import pytest
@@ -115,6 +116,17 @@ def test_controle_dossier_d_un_arbre_de_travail_hors_du_dossier_est_verifie(raci
     m = tour(config, vault, faux, rendu(extra=f"controle_dossier: {arbre}\n"))
     assert vault.tache("mere").statut == "fait"
     assert m.controle_vue("mere")["verdict"]["dossier"] == str(arbre.resolve())
+
+
+@pytest.mark.skipif(os.name == "nt", reason="lien symbolique réservé sous Windows")
+def test_arbre_remplace_par_un_lien_n_ouvre_pas_d_autres_dossiers(depot_git, tmp_path):
+    arbre, ailleurs = tmp_path / "arbre-externe", tmp_path / "ailleurs"
+    git(depot_git, "worktree", "add", "-q", "-b", "gb/externe", str(arbre))
+    arbre.rename(tmp_path / "range")
+    ailleurs.mkdir()
+    arbre.symlink_to(ailleurs, target_is_directory=True)
+    with pytest.raises(ValueError):
+        controle.dossier_verifie(str(depot_git), rendu(extra=f"controle_dossier: {arbre}\n"))
 
 
 def test_commande_introuvable_est_un_echec_lisible(racine, config, vault, faux, depot_git):

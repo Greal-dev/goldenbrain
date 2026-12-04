@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -130,3 +131,14 @@ def test_etape_sans_arbre_actif_ne_note_rien(tmp_path, monkeypatch):
     subprocess.run(["git", "-C", str(principal), "init", "-q"], check=True, capture_output=True)
     monkeypatch.setattr(depot, "dossier_de_travail", lambda v, i: (str(principal), "test"))
     assert etape.retrouver(moteur_etape(tmp_path), "t") is None
+
+
+def test_un_commentaire_ne_fait_pas_designer_l_arbre_seulement_lu(tmp_path):
+    commande = "cd /lu && git log # lu\ncd /mien\ngit \\\n  add -A"
+    assert [c.as_posix() for c in etape._cibles_shell(commande, tmp_path)] == [Path("/mien").as_posix()]
+
+
+def test_etape_lit_la_commande_d_antigravity(tmp_path):
+    evenement = {"event": "step_update", "step_update": {"tool_info": {
+        "name": "run_command", "parameters": {"CommandLine": "git -C a add ."}}}}
+    assert list(etape._cibles(evenement, tmp_path)) == [tmp_path / "a"]

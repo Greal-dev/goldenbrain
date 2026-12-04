@@ -12,6 +12,7 @@ Invariants portés : INV-REPRISE-2.
 from __future__ import annotations
 
 import datetime as dt
+import io
 import json
 import logging
 import os.path
@@ -28,8 +29,8 @@ log = logging.getLogger(__name__)
 FENETRE_S = 6 * 3600  # sans heure de départ : un arbre touché dans les six dernières heures
 MARQUE = "[étape]"  # préfixe de la ligne que GoldenBrain pose dans « Situation » (remplacée à chaque arrêt)
 # INV-REPRISE-2 : seuls ces gestes désignent un arbre ; lire celui d'une autre tâche ne le rend pas sien
-OUTILS_ECRIVANT = ("write", "edit", "patch")
-CLES_CHEMIN = ("file_path", "notebook_path", "filePath", "path")
+OUTILS_ECRIVANT = ("write", "edit", "patch", "replace")
+CLES_CHEMIN = ("file_path", "notebook_path", "filePath", "path", "TargetFile")
 GIT_ECRIVANT = {"add", "commit", "merge", "rebase", "cherry-pick", "apply", "am", "reset", "stash",
                 "checkout", "switch", "restore", "revert", "pull", "mv", "rm"}
 
@@ -59,11 +60,22 @@ def _chemin(texte: str, depart: Path, variables: dict[str, str]) -> Path:
     return depart / os.path.expanduser(texte)  # n'échoue pas sur « ~inconnu »
 
 
+class _Flux(io.StringIO):
+    """`shlex` avale un commentaire par `readline` : la fin de ligne doit rester un séparateur."""
+
+    def readline(self, *args) -> str:
+        ligne = super().readline(*args)
+        if ligne.endswith("\n"):
+            self.seek(self.tell() - 1)
+        return ligne
+
+
 def _segments(commande: str) -> Iterator[list[str]]:
     """Commandes simples d'une ligne de shell ; le corps d'un « heredoc » n'en est pas une."""
     commande = re.sub(r"<<-?[ \t]*(['\"]?)(\w+)\1([^\n]*)\n.*?^[ \t]*\2[ \t]*$", r"\3", commande,
                       flags=re.S | re.M)
-    lex = shlex.shlex(commande, posix=True, punctuation_chars=";&|\n")
+    commande = commande.replace("\\\n", " ")  # ligne continuée
+    lex = shlex.shlex(_Flux(commande), posix=True, punctuation_chars=";&|\n")
     lex.whitespace, lex.whitespace_split = " \t\r", True
     mots: list[str] = []
     try:
@@ -131,14 +143,15 @@ def _cibles(noeud: object, depart: Path) -> Iterator[Path]:
         return
     nom = str(noeud.get("name") or noeud.get("toolName") or noeud.get("tool") or "").lower()
     etat = noeud.get("state") if isinstance(noeud.get("state"), dict) else {}
-    entree = noeud.get("input") or noeud.get("arguments") or etat.get("input")
+    entree = noeud.get("input") or noeud.get("arguments") or etat.get("input") or noeud.get("parameters")
     if isinstance(entree, dict) and any(o in nom for o in OUTILS_ECRIVANT):
         yield from (depart / entree[c] for c in CLES_CHEMIN if isinstance(entree.get(c), str))
     if noeud.get("type") == "file_change":
         yield from (depart / c["path"] for c in noeud.get("changes") or []
                     if isinstance(c, dict) and isinstance(c.get("path"), str))
-    if isinstance(noeud.get("command"), str):
-        yield from _cibles_shell(noeud["command"], depart)
+    for cle in ("command", "CommandLine"):  # CommandLine : Antigravity
+        if isinstance(noeud.get(cle), str):
+            yield from _cibles_shell(noeud[cle], depart)
     for v in noeud.values():
         yield from _cibles(v, depart)
 
@@ -192,7 +205,7 @@ def retrouver(moteur, ident: str, depuis: str | None = None) -> dict | None:
         return None
     try:
         compte = _gestes(Path(moteur.config.donnees), ident, Path(dossier), [a["arbre"] for a in presents])
-    except (OSError, ValueError) as e:  # un journal illisible ne gêne jamais l'arrêt ni la reprise
+    except (OSError, ValueError, RuntimeError) as e:  # un journal illisible ne gêne jamais l'arrêt ni la reprise
         log.warning("gestes de %s illisibles : %s", ident, e)
         return None
     actifs = []
