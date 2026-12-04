@@ -24,7 +24,7 @@ L'orchestrateur pilote ; il n'exécute rien : chaque tâche est une conversation
 - Portabilité Windows : toute lecture/écriture texte (`read_text`, `write_text`, `open`, `subprocess` en `text=True`) porte `encoding="utf-8"` ; la porte le contrôle.
 - Module ≤ 500 lignes, en-tête de module (rôle, frontières, invariants portés), commentaire = pourquoi + `INV-*`.
 - Un invariant cité dans le code doit exister dans `docs/ARCHITECTURE.md`.
-- Guide tenu à jour (INV-GUIDE-1) : une évolution visible (écran, bouton, réglage, commande, installation) n'est « faite » que si `docs/GUIDE.md` (section et date « Mis à jour le ») change dans le même commit ; un écran nouveau s'inscrit au registre `guide.SECTIONS`, que la porte vérifie.
+- Guide tenu à jour (INV-GUIDE-1) : une évolution visible (écran, bouton, réglage, commande, installation) n'est « faite » que si `docs/GUIDE.md` (section et date « Mis à jour le ») change dans le même commit, et ses traductions `docs/GUIDE.{en,de,es}.md` avec lui (contenu et date : la porte refuse une traduction plus ancienne que le français) ; un écran nouveau s'inscrit au registre `guide.SECTIONS`, que la porte vérifie.
 - Nouveautés (INV-NOUV-1) : une évolution visible porte dans son message d'enregistrement une ligne `Nouveauté: <ce qui change pour l'utilisateur, en langage courant>` ; `CHANGELOG.md` est produit par la CI (`scripts/nouveautes.py`), jamais écrit à la main.
 
 ## Publication

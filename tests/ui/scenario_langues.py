@@ -49,7 +49,8 @@ AGENT = ["je lis le dossier", "Travail fait.", "lu le dossier", "en bonne voie",
 # Personas d'exemple : données écrites dans le dossier de l'équipe au premier démarrage, contenu de l'utilisateur.
 CONTENUS = [t for _, (n, ts) in PROJETS.items() for t in [n] + [x[0] for x in ts.values()]] + [NOTE[1], NOTE[2], "mockup"] + AGENT \
     + [x for i, p in EXEMPLES.items() for x in (i, p["nom"], ", ".join(p.get("mots", [])))] \
-    + ["{fichier}", "{langue}"]  # jetons de la commande de dictée (INV-DICTEE-1) : du code, jamais traduits
+    + ["{fichier}", "{langue}"] \
+    + ["abandon it", "abandoned", "definitivamente"]  # jetons de la commande de dictée (INV-DICTEE-1) ; mots étrangers que le retrait du code cité mutile en français
 
 
 def _vault(vault: Path) -> None:

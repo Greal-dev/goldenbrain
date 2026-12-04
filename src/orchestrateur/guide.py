@@ -5,7 +5,8 @@ l'agent (`orch guide`, `GET /api/guide`) et vérifié par la porte (`scripts/che
 Frontières : ne rend aucun HTML (l'interface rend le Markdown) ; n'écrit rien.
 Invariants portés : INV-GUIDE-1 (chaque écran ou réglage du registre a sa section dans le guide, sous un
 titre dont l'ancre est stable) ; INV-LANGUE-1 (GUIDE.<langue>.md, traduction du guide français, porte chaque
-ancre du registre en `{#ancre}` au bout du titre traduit : le « ? » d'un écran tombe sur la même section).
+ancre du registre en `{#ancre}` au bout du titre traduit : le « ? » d'un écran tombe sur la même section ;
+sa date de mise à jour n'est jamais antérieure à celle du guide français).
 """
 
 from __future__ import annotations
@@ -63,6 +64,7 @@ SECTIONS: dict[str, str] = {
 TITRE = re.compile(r"^#{2,3}\s+(.+?)\s*#*\s*$", re.M)
 EXPLICITE = re.compile(r"\s*\{#([\w-]+)\}$")  # ancre fixée au bout du titre (titre reformulé, guide traduit)
 DATE = re.compile(r"^Mis à jour le \d{4}-\d{2}-\d{2}\.$", re.M)
+JOUR = re.compile(r"^\D*(\d{4}-\d{2}-\d{2})\.$", re.M)  # « Mis à jour le », « Updated on »… : la langue importe peu
 
 
 def ancre(titre: str) -> str:
@@ -80,9 +82,16 @@ def fichier(langue: str) -> Path:
     return FICHIER if langue == langues.SOURCE else FICHIER.with_suffix(f".{langue}.md")
 
 
+def date(texte: str) -> str:
+    """Date de mise à jour d'un guide, quelle que soit sa langue : première ligne finie par `AAAA-MM-JJ.`"""
+    m = JOUR.search(texte)
+    return m.group(1) if m else ""
+
+
 def manquements_traduits() -> list[str]:
-    """INV-LANGUE-1 : chaque guide traduit existe et porte toutes les ancres du registre."""
-    erreurs = []
+    """INV-LANGUE-1 : chaque guide traduit existe, porte toutes les ancres du registre et n'est pas plus
+    ancien que le guide français (une retouche du français non reportée rend la porte rouge)."""
+    erreurs, source = [], date(lire(FICHIER))
     for code in langues.LANGUES:
         f = fichier(code)
         if code == langues.SOURCE:
@@ -92,6 +101,9 @@ def manquements_traduits() -> list[str]:
             continue
         texte = lire(f)
         erreurs += [f"guide : docs/{f.name} n'a pas de titre portant {{#{a}}}" for a in SECTIONS if f"{{#{a}}}" not in texte]
+        if date(texte) < source:  # dates ISO : l'ordre des chaînes est celui des jours
+            erreurs.append(f"guide : docs/{f.name} daté du {date(texte) or '?'}, plus ancien que docs/GUIDE.md "
+                           f"({source}) : y reporter les retouches du français, puis sa date")
     return erreurs
 
 
