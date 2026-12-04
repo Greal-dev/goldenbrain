@@ -37,7 +37,9 @@ def routes(moteur, vault: Vault) -> APIRouter:
 
     @r.post("/api/poste/reserver")
     async def reserver(c: CorpsReserver):
-        vault.tache(c.tache)  # 404 si la tâche n'existe pas
+        # INV-POSTE-1 : un titulaire archivé reste admis (la CI locale réserve au titre d'une tâche close)
+        if vault.archivee(c.tache) is None:
+            vault.tache(c.tache)  # 404 si la tâche n'existe pas
         avant = moteur.poste.rang(c.tache)
         try:
             res = moteur.poste.reserver(c.tache, c.motif)

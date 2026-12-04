@@ -106,3 +106,11 @@ def test_tache_supprimee_quitte_le_bandeau(client, moteur):
     moteur.vault.tache("e").chemin.unlink()
     moteur.vault._index = None
     assert client.get("/api/etat").json()["urgentes"] == []
+
+
+def test_un_agent_ne_cree_pas_de_tache_urgente(client, moteur):
+    # INV-URGENT-1 : seule la route humaine pose la marque ; un champ `urgent` glissé dans la création est sans effet.
+    r = client.post("/api/taches", headers={**H, "X-Orch-Tache": "a"}, json={"titre": "Créée par un agent zz", "description": "Vérifier que la marque reste humaine, prouvé par le test", "urgent": True, "urgente": True})
+    assert r.status_code in (200, 201), r.text
+    assert "urgent" not in moteur.vault.tache(r.json()["id"]).fm
+    assert client.post(f"/api/taches/{r.json()['id']}/urgente", headers={**H, "X-Orch-Tache": "a"}).status_code == 403

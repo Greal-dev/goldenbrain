@@ -177,7 +177,7 @@ class MixinPoste:
         if self.etat_de(ident) != "en_file" or not (r := self.poste.bloque(ident, self._fm(ident))):
             return None
         try:
-            titre = self.vault.tache(r["tache"]).titre
+            titre = (self.vault.archivee(r["tache"]) or self.vault.tache(r["tache"])).titre
         except NonTrouve:
             titre = r["tache"]
         return {"par": r["tache"], "titre": titre, "motif": r["motif"]}

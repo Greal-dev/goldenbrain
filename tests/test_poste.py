@@ -217,6 +217,19 @@ def test_routes_reserver_lire_liberer(config, vault, faux):
         assert c.post("/api/poste/reserver", json={"tache": "mere"}).status_code == 403  # INV-API-1
 
 
+def test_un_titulaire_archive_reserve_encore_le_poste(config, vault, faux, racine, lourdes):
+    """La tâche titulaire de la CI locale, archivée, recevait 404 : la porte tournait sans réservation."""
+    config.vault.taches.append("Projets/*/*/taches/*.md")  # comme la configuration livrée
+    ecrire(racine, "Projets/C1-Alpha/archives/taches/ci-close.md", tache_md(titre="CI close"))
+    m = moteur(config, vault, faux)
+    with TestClient(api.creer_app(config, m), base_url=BASE) as c:
+        r = c.post("/api/poste/reserver", headers=H, json={"tache": "ci-close", "attendre": True})
+        assert r.status_code == 200 and r.json()["poste"]["tache"] == "ci-close"
+        c.post("/api/taches/lourde/messages", headers=H, json={"texte": "go"})
+        assert c.get("/api/taches/lourde").json()["attente_poste"]["titre"] == "CI close"
+        assert c.post("/api/poste/liberer", headers=H, json={"tache": "ci-close"}).json()["libere"]
+
+
 def test_detail_d_une_tache_en_attente_du_poste(config, vault, faux, lourdes):
     m = moteur(config, vault, faux)
     with TestClient(api.creer_app(config, m), base_url=BASE) as c:

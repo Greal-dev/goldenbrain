@@ -206,13 +206,14 @@ async function saisieTache(pre) {
         : pre.verrou ? { nom: 'lieu', label: simple() ? t('bandeau.projet') : t('bandeau.emplacement'), lecture: true, valeur: lieux.find((l) => l.valeur === pre.conteneur)?.libelle || pre.conteneur }
         : { nom: 'conteneur', label: simple() ? t('bandeau.projet') : t('bandeau.emplacement'), type: 'select', options, valeur: pre.conteneur, sous: groupe.zone, surSaisie: (x) => { groupe.montrer(x === NOUVEAU); proches.maj(); } },
       { nom: 'echeance', label: t('bandeau.echeance'), type: 'date', valeur: pre.echeance },
-      { nom: 'priorite', label: t('bandeau.priorite'), type: 'select', valeur: pre.priorite, options: [{ valeur: '', libelle: t('bandeau.aucune') }, ...PRIORITES.map(([valeur, libelle]) => ({ valeur, libelle }))] },
+      { nom: 'priorite', label: t('bandeau.priorite'), type: 'select', accole: true, valeur: pre.priorite, options: [{ valeur: '', libelle: t('bandeau.aucune') }, ...PRIORITES.map(([valeur, libelle]) => ({ valeur, libelle }))] },
       { nom: 'garder', label: t('bandeau.garder'), type: 'checkbox', valeur: pre.garder },
+      { nom: 'urgente', label: t('bandeau.urgente'), type: 'checkbox', valeur: pre.urgente },
     ],
   });
   if (complete) { emit('recharger'); ouvrir(complete); return { id: complete, lancer: false }; }
   if (!v) return;
-  const reprise = { titre: v.titre, description: v.description, echeance: v.echeance, priorite: v.priorite, garder: v.garder, ...(v.conteneur && v.conteneur !== NOUVEAU && !pre.verrou && { conteneur: v.conteneur }) };
+  const reprise = { titre: v.titre, description: v.description, echeance: v.echeance, priorite: v.priorite, garder: v.garder, urgente: v.urgente, ...(v.conteneur && v.conteneur !== NOUVEAU && !pre.verrou && { conteneur: v.conteneur }) };
   let nt;
   try {
     const corps = { titre: v.titre.trim(), lancer: !v.garder && !pre.differer };
@@ -237,6 +238,8 @@ async function saisieTache(pre) {
         try { await post(`/taches/${encodeURIComponent(nt.id)}/ranger`, { groupe: nt.suggestion.groupe }); emit('recharger'); } catch (e) { erreur(e.message); }
       } });
     }
+    // INV-URGENT-1 : même geste que « Marquer urgente » ; son échec est dit par lui, la tâche reste créée.
+    if (v.urgente && !nt.tache_unique) await (await import('./urgences.js')).marquerUrgente(nt.id);
     emit('recharger');
     ouvrir(nt.id);
     return { id: nt.id, lancer: !v.garder && !corps.lancer, description: corps.description || '' };

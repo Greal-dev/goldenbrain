@@ -1,0 +1,3 @@
+/* Bouton de dictée vocale du composeur (INV-DICTEE-1) : plein et pulsant tant que l'écoute dure. */
+.btn.dictee.attente { opacity: .5; }
+.btn.dictee.ecoute { background: var(--danger); border-color: var(--danger); color: var(--panneau); animation: pulse 1s infinite alternate; }

@@ -218,6 +218,7 @@ code, pre { font-family: var(--mono); font-size: 12px; }
 .champ input, .champ textarea, .champ select { padding: 6px 8px; border: 1px solid var(--bord-fort); border-radius: 5px; background: var(--panneau-2); }
 .radios { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 3px; }
 .case { display: flex; align-items: center; gap: 4px; }
+.accoles { display: flex; gap: 10px; } .accoles > * { flex: 1; min-width: 0; }
 .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 
 /* Lot 2 — liens, menu de dépôt, propositions enrichies, revue */
