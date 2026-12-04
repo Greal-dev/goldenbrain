@@ -76,6 +76,8 @@ class AttenteMuette:
 
     def juger(self, ident: str, statut: str, fiche: dict) -> str | None:
         """None (conclu ou hors périmètre), `renvoye` ou `epuise` ; applique le verdict."""
+        if self.m.files.get(ident):
+            return None  # INV-MAIN-2 : un message attend déjà ; c'est son tour qui sera jugé (REX 04/12)
         try:
             t = self.m.vault.tache(ident)
         except ErreurOrch:

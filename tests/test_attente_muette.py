@@ -55,6 +55,32 @@ def test_fin_de_tour_avec_demande_precise_n_est_jamais_renvoyee(config, vault, f
     assert lu["cle"] == "humain" and lu["geste"] == "repondre" and "A ou B" in lu["phrase"]
 
 
+def test_aucun_renvoi_tant_qu_un_message_attend_son_tour(config, vault, faux):
+    """Symptôme (04/12) : « conclus » mis en file derrière un message arrivait après une fiche déjà conclusive."""
+    faux.scenario = scenario_ok(rendu=EN_COURS)
+
+    async def scenario():
+        m = moteur(config, vault, faux)
+        m.soumettre("mere", "premier")
+        m.soumettre("mere", "second")  # en file pendant le premier tour
+        faux_rendus = iter((EN_COURS, QUESTION))
+        lancer = faux.lancer
+
+        async def tour_par_tour(self, message, **kw):
+            type(self).scenario = scenario_ok(rendu=next(faux_rendus, QUESTION))
+            async for ev in lancer(self, message, **kw):
+                yield ev
+
+        faux.lancer = tour_par_tour
+        while any(not b.done() for b in m.boucles.values()):
+            await asyncio.gather(*m.boucles.values(), return_exceptions=True)
+        return m
+
+    m = asyncio.run(scenario())
+    assert not any("[GoldenBrain — conclus]" in x["message"] for x in faux.lances) and len(faux.lances) == 2
+    assert m.attente_muette.renvois("mere") == 0 and vault.tache("mere").statut == vault.retour
+
+
 def test_fin_de_tour_terminee_est_lue_terminee(config, vault, faux):
     m = jouer(config, vault, faux, TERMINE)
     assert len(faux.lances) == 1
