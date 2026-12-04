@@ -221,7 +221,7 @@ class Synchro:
 
     def _committer(self, e: dict, raison: str) -> None:
         self.git("add", "-A")
-        noms = [x for x in self.git("diff", "--cached", "--name-only", "-z", "--diff-filter=AM").decode(
+        noms = [x for x in self.git("diff", "--cached", "--name-only", "-z", "--no-renames", "--diff-filter=AM").decode(
             "utf-8", "replace").split("\x00") if x]
         e["bloques"] = [{"chemin": n, "motif": m} for n in noms
                         if (p := self.dossier / n).is_file() and (m := reg.suspect(p.read_bytes()))]
@@ -267,6 +267,7 @@ class Synchro:
         if not noms:
             self.git(*self._identite(), "merge", "--quiet", "--no-edit", "-m", message, ref)
             return
+        renommes = self._renommes(ref)
         self.git(*self._identite(), "merge", "--quiet", "--no-ff", "--no-commit", ref, ok=(0, 1))
         for x in noms:
             if self._existe("HEAD", x):
@@ -274,8 +275,17 @@ class Synchro:
                 self.git("add", "--", x)
             else:
                 self.git("rm", "--quiet", "--force", "--ignore-unmatch", "--", x)
+                if (source := renommes.get(x)) and self._existe("HEAD", source):
+                    self.git("checkout", "HEAD", "--", source)  # renommé là-bas : la version d'ici reste à son nom
             conflits.pop(x, None)
         self.git(*self._identite(), "commit", "--quiet", "-m", message)
+
+    def _renommes(self, ref: str) -> dict[str, str]:
+        """Renommages faits côté `ref` depuis l'ancêtre commun : nouveau chemin → ancien."""
+        base = self._texte("merge-base", "HEAD", ref)
+        x = self.git("diff", "--name-status", "-z", "-M", "--diff-filter=R", base, ref).decode(
+            "utf-8", "replace").split("\x00")
+        return {x[i + 2]: x[i + 1] for i in range(0, len(x) - 2, 3)}
 
     def _ancetre(self, ref: str) -> bool:
         r = subprocess.run(["git", "-C", str(self.dossier), "merge-base", "--is-ancestor", ref, "HEAD"],

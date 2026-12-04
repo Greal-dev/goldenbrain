@@ -154,6 +154,40 @@ def test_exclusions_et_anti_secret_bloquant(tmp_path, distant):
     assert a.passe(True)["etat"] == "a_jour" and "skills/commun/notes.md" in suivis(distant)
 
 
+LIGNES = "".join(f"Règle {i} : un texte assez long pour que git voie un renommage.\n" for i in range(12))
+
+
+def test_anti_secret_sur_un_fichier_renomme(tmp_path, distant):
+    a, ma = poste(tmp_path, "A", distant)
+    ecrire(ma, ".claude/rules/long.md", LIGNES)
+    a.brancher()
+    (ma / ".claude/rules/long.md").unlink()
+    ecrire(ma, ".claude/rules/renomme.md", LIGNES + f"jeton {JETON}\n")  # git y voit un renommage (statut R)
+    etat = a.passe(True)
+    assert etat["etat"] == "en_retard" and etat["bloques"][0]["chemin"] == "claude/rules/renomme.md"
+    assert "claude/rules/renomme.md" not in suivis(distant)
+
+
+def test_garder_ce_poste_face_a_un_renommage_distant(tmp_path, distant):
+    a, ma = poste(tmp_path, "A", distant)
+    ecrire(ma, ".claude/rules/long.md", LIGNES)
+    a.brancher()
+    b, mb = poste(tmp_path, "B", distant, skill="autre")
+    b.brancher()
+    (ma / ".claude/rules/long.md").unlink()
+    ecrire(ma, ".claude/rules/renomme.md", LIGNES.replace("Règle 3 ", "Règle 3 de A "))
+    ecrire(mb, ".claude/rules/long.md", LIGNES.replace("Règle 3 ", "Règle 3 de B "))
+    a.passe(True)
+    etat = b.passe(True)
+    assert etat["etat"] == "conflit"
+    for c in etat["conflits"]:
+        b.resoudre(c["chemin"], "poste")
+    assert b.etat()["conflits"] == {}
+    assert "Règle 3 de B" in (mb / ".claude/rules/long.md").read_text(encoding="utf-8")  # la version de ce poste
+    assert "Règle 3 de B" in git("--git-dir", str(distant), "show", "main:claude/rules/long.md")
+    assert "claude/rules/renomme.md" not in suivis(distant)  # le renommage de l'autre poste est écarté
+
+
 def test_lien_de_skill_consigne_et_non_copie(tmp_path, distant):
     externe = tmp_path / "skills-externes"
     ecrire(externe, "ext/SKILL.md", "---\nname: ext\n---\n")

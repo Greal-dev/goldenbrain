@@ -6,11 +6,14 @@ Frontières : ne rend aucun HTML (l'interface rend le Markdown) ; n'écrit rien.
 Invariants portés : INV-GUIDE-1 (chaque écran ou réglage du registre a sa section dans le guide, sous un
 titre dont l'ancre est stable) ; INV-LANGUE-1 (GUIDE.<langue>.md, traduction du guide français, porte chaque
 ancre du registre en `{#ancre}` au bout du titre traduit : le « ? » d'un écran tombe sur la même section ;
-sa date de mise à jour n'est jamais antérieure à celle du guide français).
+sa date de mise à jour n'est jamais antérieure à celle du guide français, et `GUIDE.traductions.json` lui associe
+l'empreinte du guide français qu'elle traduit : toute retouche du français, même du jour, la rend périmée).
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 import unicodedata
 from pathlib import Path
@@ -89,10 +92,25 @@ def date(texte: str) -> str:
     return m.group(1) if m else ""
 
 
+def empreinte(texte: str) -> str:
+    """Empreinte d'un guide (fins de ligne déjà normalisées par `lire`) : change à la moindre retouche."""
+    return hashlib.sha256(texte.encode("utf-8")).hexdigest()[:12]
+
+
+def _empreintes_traduites() -> dict:
+    """INV-LANGUE-1 : langue → empreinte du guide français qu'elle traduit (`docs/GUIDE.traductions.json`)."""
+    try:
+        lu = json.loads(FICHIER.with_name("GUIDE.traductions.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return lu if isinstance(lu, dict) else {}
+
+
 def manquements_traduits() -> list[str]:
     """INV-LANGUE-1 : chaque guide traduit existe, porte toutes les ancres du registre et n'est pas plus
     ancien que le guide français (une retouche du français non reportée rend la porte rouge)."""
-    erreurs, source = [], date(lire(FICHIER))
+    francais = lire(FICHIER)
+    erreurs, source, attendue, suivies = [], date(francais), empreinte(francais), _empreintes_traduites()
     for code in langues.LANGUES:
         f = fichier(code)
         if code == langues.SOURCE:
@@ -105,6 +123,9 @@ def manquements_traduits() -> list[str]:
         if date(texte) < source:  # dates ISO : l'ordre des chaînes est celui des jours
             erreurs.append(f"guide : docs/{f.name} daté du {date(texte) or '?'}, plus ancien que docs/GUIDE.md "
                            f"({source}) : y reporter les retouches du français, puis sa date")
+        if suivies.get(code) != attendue:  # même jour, même date : seule l'empreinte voit la retouche
+            erreurs.append(f"guide : docs/{f.name} ne suit pas la dernière version de docs/GUIDE.md : y reporter "
+                           f"ses retouches, puis écrire \"{code}\": \"{attendue}\" dans docs/GUIDE.traductions.json")
     return erreurs
 
 

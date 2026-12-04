@@ -1,5 +1,7 @@
 """Guide d'utilisation (INV-GUIDE-1) : route en texte brut, `orch guide`, porte rouge si une section manque."""
 
+import json
+
 from fastapi.testclient import TestClient
 
 from orchestrateur import api, cli, guide
@@ -50,9 +52,29 @@ def test_traduction_plus_ancienne_que_le_francais_rend_la_porte_rouge(tmp_path, 
     for code, ligne in (("en", "Updated on 2026-12-04."), ("de", "Aktualisiert am 2026-12-05."),
                         ("es", "Actualizado el 2026-11-28.")):
         (tmp_path / f"GUIDE.{code}.md").write_text(f"# Guide\n\n{ligne}\n\n{ancres}\n", encoding="utf-8")
+    _suivre(tmp_path)
     monkeypatch.setattr(guide, "FICHIER", tmp_path / "GUIDE.md")
     erreurs = guide.manquements_traduits()
     assert len(erreurs) == 1 and "GUIDE.es.md" in erreurs[0] and "2026-11-28" in erreurs[0]
+
+
+def test_retouche_du_francais_le_meme_jour_rend_les_traductions_perimees(tmp_path, monkeypatch):
+    ancres = "\n".join(f"## Titre {{#{a}}}" for a in guide.SECTIONS)
+    (tmp_path / "GUIDE.md").write_text("# Guide\n\nMis à jour le 2026-12-04.\n", encoding="utf-8")
+    for code in ("en", "de", "es"):
+        (tmp_path / f"GUIDE.{code}.md").write_text(f"# Guide\n\nUpdated on 2026-12-04.\n\n{ancres}\n", encoding="utf-8")
+    _suivre(tmp_path)
+    monkeypatch.setattr(guide, "FICHIER", tmp_path / "GUIDE.md")
+    assert guide.manquements_traduits() == []
+    (tmp_path / "GUIDE.md").write_text("# Guide\n\nMis à jour le 2026-12-04.\n\nRetouche.\n", encoding="utf-8")
+    erreurs = guide.manquements_traduits()
+    assert len(erreurs) == 3 and all("GUIDE.traductions.json" in e for e in erreurs)
+
+
+def _suivre(dossier):
+    """Les trois traductions déclarent suivre le guide français tel qu'il est écrit dans `dossier`."""
+    e = guide.empreinte(guide.lire(dossier / "GUIDE.md"))
+    (dossier / "GUIDE.traductions.json").write_text(json.dumps({c: e for c in ("en", "de", "es")}), encoding="utf-8")
 
 
 def test_ancre_sans_accents_ni_ponctuation():
