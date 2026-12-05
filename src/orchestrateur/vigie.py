@@ -10,7 +10,8 @@ arrêter un descendant du tour, attendre) ; lit l'état du moteur et des crénea
 Tient aussi le suivi du tour (sous-agents lancés, avancement, fichiers modifiés) lu dans les
 événements `suivi` et `tour_outil` (tableau « En cours »).
 Invariants portés : INV-VIGIE-1 (détection seule ; un arrêt n'atteint qu'un descendant du tour),
-INV-VIGIE-2 (raison d'attente d'un tour en file), INV-TRAVAUX-1 (suivi lu dans le flux, borné).
+INV-VIGIE-2 (raison d'attente d'un tour en file), INV-TRAVAUX-1 (suivi lu dans le flux, borné),
+INV-HYGIENE-2 (la veille porte aussi l'hygiène mémoire, sans second planificateur).
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ import re
 import time
 from dataclasses import dataclass, field
 
-from . import diagnostic, echecs, langues, poste_ram, reprise_figees, workflow
+from . import diagnostic, echecs, hygiene, langues, poste_ram, reprise_figees, workflow
 from .propositions import maintenant
 from .simultanes import GO, pid_de
 from .vault import Conflit, Invalide
@@ -160,7 +161,7 @@ class Vigie:
                  arret=diagnostic.arreter):
         self.m, self.horloge, self.sonde, self.arret = moteur, horloge, sonde, arret
         self.signes: dict[str, Signe] = {}
-        self._taches: list[asyncio.Task] = []; self.figees = reprise_figees.RepriseFigees(moteur); self.workflow = workflow.Workflow(moteur)  # INV-REPRISE-3, INV-WORKFLOW-2
+        self._taches: list[asyncio.Task] = []; self.figees = reprise_figees.RepriseFigees(moteur); self.workflow = workflow.Workflow(moteur); self.hygiene = hygiene.Hygiene(moteur)  # INV-REPRISE-3, INV-WORKFLOW-2, INV-HYGIENE-2
 
     @property
     def cfg(self):
@@ -171,10 +172,12 @@ class Vigie:
         q = self.m.abonner()
         boucle = asyncio.get_running_loop()
         self._taches = [boucle.create_task(self._ecouter(q)), boucle.create_task(self._veiller())]
+        self.hygiene.demarrer()  # INV-HYGIENE-1 : dossier temporaire par tâche dès le premier tour
 
     def fermer(self) -> None:
         for t in self._taches:
             t.cancel()
+        self.hygiene.fermer()
 
     async def _ecouter(self, q: asyncio.Queue) -> None:
         while True:
@@ -306,6 +309,7 @@ class Vigie:
             self.signes.pop(ident, None)
         await self.figees.examiner_si_du()  # INV-REPRISE-3 : même veille, pas de second planificateur
         self.workflow.reconcilier()  # INV-WORKFLOW-2 : rattrapage sur la même veille
+        await self.hygiene.examiner_si_du()  # INV-HYGIENE-2 : purge, garde /tmp, orphelins, au plus toutes les 10 min
 
     async def diagnostiquer(self, ident: str) -> dict:
         s = self._signe(ident)

@@ -64,7 +64,7 @@ def demarrer(dossier: Path, supplement: str = "", cerveau_fait: bool = True, ttl
     temporaire = dossier / "temporaire"  # le dossier de travail des scénarios n'est pas « temporaire » pour l'accueil
     temporaire.mkdir()
     proc = subprocess.Popen([sys.executable, str(SERVEUR), str(config)], stdout=sortie, stderr=subprocess.STDOUT,
-                            env={**{k: v for k, v in os.environ.items() if not k.startswith("ORCH_")}, "ORCH_ACCUEIL_HOME": str(home), **({"GB_FROID_LENT": "1"} if harnais_lent else {}), "TMPDIR": str(temporaire), "TEMP": str(temporaire)})
+                            env={**{k: v for k, v in os.environ.items() if not k.startswith("ORCH_")}, "ORCH_ACCUEIL_HOME": str(home), **({"GB_FROID_LENT": "1"} if harnais_lent else {}), "TMPDIR": str(temporaire), "TEMP": str(temporaire), "ORCH_HYGIENE_RACINE": str(dossier / "systeme")})  # INV-HYGIENE-3 : jamais le vrai /tmp ni /proc
     url = f"http://127.0.0.1:{port}"
     try:
         for _ in range(100):

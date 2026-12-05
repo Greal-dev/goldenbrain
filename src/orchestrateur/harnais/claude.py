@@ -12,7 +12,6 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import json
-import os
 import re
 import shutil
 import threading
@@ -20,7 +19,7 @@ from pathlib import Path
 from typing import AsyncIterator
 
 from . import Evenement, Message, distant as _distant, suivi as _suivi
-from .processus import SESSION_PROPRE, arreter_arbre
+from .processus import SESSION_PROPRE, arreter_arbre, environnement
 
 
 _VERROU = threading.Lock()
@@ -157,7 +156,7 @@ class HarnaisClaude:
                                          self.distant, env)
         self._proc = proc = await asyncio.create_subprocess_exec(
             *argv, cwd=self._dossier_session(session),
-            env={**os.environ, **env}, limit=LIMITE_LIGNE,
+            env=environnement(env), limit=LIMITE_LIGNE,
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE, **SESSION_PROPRE)
         erreurs = asyncio.create_task(proc.stderr.read())

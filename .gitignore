@@ -3,6 +3,8 @@ journal/
 etat/
 equipe/
 lots/
+tmp/
+corbeille-tmp/
 __pycache__/
 .pytest_cache/
 .claude/

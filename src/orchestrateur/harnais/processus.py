@@ -1,9 +1,10 @@
 """Processus d'un harnais en ligne de commande : résolution de l'exécutable, flux JSON par ligne, arrêt.
 
 Rôle : outillage commun aux adaptateurs `codex` et `opencode` (lancement, lecture des lignes
-JSON de stdout, arrêt de l'arbre de processus).
+JSON de stdout, arrêt de l'arbre de processus) ; point unique de l'environnement d'un tour (`environnement`,
+employé aussi par `claude`).
 Frontières : ne connaît aucun format d'événement ; n'écrit pas dans le vault.
-Invariants portés : aucun.
+Invariants portés : INV-HYGIENE-1 (dossier temporaire de la tâche, sur disque).
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ import sys
 from pathlib import Path
 from typing import AsyncIterator
 
-from .. import poste_ram
+from .. import hygiene, poste_ram
 
 LIMITE_LIGNE = 64 * 1024 * 1024  # une ligne d'événement dépasse souvent les 64 Ko par défaut
 
@@ -49,6 +50,12 @@ def resoudre(commande: str) -> list[str]:
     if not node:
         raise FileNotFoundError("node introuvable")
     return [node, str(cible)]
+
+
+def environnement(env: dict[str, str]) -> dict[str, str]:
+    """Environnement complet d'un tour. INV-HYGIENE-1 : `TMPDIR`, `TMP`, `TEMP` visent le dossier de la tâche
+    sous `<donnees>/tmp/` (disque) : clones et profils jetables ne remplissent plus `/tmp` (tmpfs, en RAM)."""
+    return {**os.environ, **env, **hygiene.env_tache(env)}
 
 
 # Sous POSIX le fils mène son propre groupe : l'arrêt vise tout l'arbre (chaîne MCP, outils), pas
@@ -110,7 +117,7 @@ class Processus:
     async def lignes(self, argv: list[str], entree: str, dossier: str,
                      env: dict[str, str]) -> AsyncIterator[dict]:
         self.proc = proc = await asyncio.create_subprocess_exec(
-            *argv, cwd=dossier, env={**os.environ, **env}, limit=LIMITE_LIGNE,
+            *argv, cwd=dossier, env=environnement(env), limit=LIMITE_LIGNE,
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE, **SESSION_PROPRE)
         erreurs = asyncio.create_task(proc.stderr.read())

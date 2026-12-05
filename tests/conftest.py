@@ -139,3 +139,17 @@ def amorcage_des_meres(request, monkeypatch):
     from orchestrateur import pilotage
     if request.module.__name__.rsplit(".", 1)[-1] != "test_pilotage":
         monkeypatch.setattr(pilotage, "TACHES_MERES", False)
+
+
+@pytest.fixture(autouse=True)
+def hygiene_isolee(monkeypatch, tmp_path):
+    """INV-HYGIENE-3, INV-HYGIENE-4 : aucun test ne lit le vrai /tmp ni le vrai /proc, ni n'arrête un vrai
+    processus (la veille de la vigie porte l'hygiène) ; aucun dossier temporaire de tâche hors du test."""
+    from orchestrateur import hygiene
+
+    def interdit(pids):
+        raise AssertionError(f"arrêt réel demandé en test : {pids}")
+    monkeypatch.setattr(hygiene, "TMP", tmp_path / "faux-tmp-absent")
+    monkeypatch.setattr(hygiene, "PROC", tmp_path / "faux-proc-absent")
+    monkeypatch.setattr(hygiene, "ARRET", interdit)
+    monkeypatch.setattr(hygiene, "RACINE", None)

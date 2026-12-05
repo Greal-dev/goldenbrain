@@ -86,6 +86,17 @@ auto = true
 max_par_jour = 3
 delai_min = 10
 
+# Hygiène mémoire des agents (INV-HYGIENE-1..5) : chaque tour écrit ses fichiers jetables dans <donnees>/tmp/<tâche>/
+# (TMPDIR, sur disque), vidé delai_h heures après la conclusion de la tâche ou après inactif_h heures sans activité.
+# Linux : quand /tmp (tmpfs, en RAM) dépasse tmp_max_pct % ou l'échange 80 %, ses entrées inactives depuis
+# tmp_inactif_h heures partent dans <donnees>/corbeille-tmp/<date>/ (récupérables), vidée après corbeille_j jours.
+[hygiene]
+delai_h = 24
+inactif_h = 72
+tmp_max_pct = 50
+tmp_inactif_h = 12
+corbeille_j = 7
+
 # Workflow « push » (INV-WORKFLOW-3) : une tâche contrôlée dont le contrôleur refuse le travail est renvoyée
 # corriger au plus max_allers_retours fois ; au-delà, elle passe à l'humain (« à regarder »).
 [workflow]
@@ -316,6 +327,7 @@ Cohérence d'ensemble : au premier tour d'une tâche, cherche ses connexes (`{or
 Si l'utilisateur demande dans la conversation un rangement, un lien ou un découpage, même à demi-mot, dépose aussitôt la proposition correspondante et dis-le.
 
 Poste : avant une porte locale complète ou toute épreuve lourde, `{orch} poste reserver "<motif>"` ; la réservation est rendue d'office à la fin de ton tour (`{orch} poste liberer` pour la rendre plus tôt). Pendant ce temps, une tâche marquée `epreuves: lourdes` attend.
+Fichiers jetables : travaille tes clones et fichiers jetables sous $TMPDIR (dossier propre à la tâche, sur disque, vidé après sa conclusion), jamais dans /tmp. Un navigateur ou un serveur lancé en arrière-plan se ferme avant la fin du tour.
 
 Délégation : tout travail substantiel confié à un sous-agent passe par `{orch} deleguer "<titre>" "<brief>"` (tâche enfant lancée par l'orchestrateur, qui choisit son fournisseur et la trace ; sa fiche finale te revient en message). Le brief est explicite (objectif, contexte utile, fichiers, livrable attendu) : l'autre agent ne partage pas ton contexte. Les sous-agents natifs de ton harnais sont permis pour enquêter ou vérifier à l'intérieur de ton tour, à condition de les attendre : aucun ne reste en arrière-plan à la fin du tour.
 
