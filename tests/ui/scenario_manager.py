@@ -47,27 +47,31 @@ def test_volet_manager_message_geste_confirme_et_memoire(page, serveur, tmp_path
     expect(reponse.locator(".mgr-boutons")).to_have_count(0)
     assert "statut: bloque" in (serveur.vault / "Projets/C1-Mgr/taches/mgr-a.md").read_text("utf-8")
 
-    # Changer le moteur (assistant IA + modèle) depuis le volet manager et vérifier la persistance.
+    # Changer le moteur (assistant IA + modèle) puis revenir sur « Automatique » et vérifier la persistance.
     moteur_box = volet.locator("#mgr-moteur")
+    btn_auto = moteur_box.locator("#mgr-auto")
     sel_h = moteur_box.get_by_label("Assistant IA", exact=True)
     sel_m = moteur_box.get_by_label("Modèle", exact=True)
+    expect(btn_auto).to_have_attribute("aria-pressed", "true")
     expect(sel_h).to_be_enabled()
-    with page.expect_response(lambda r: r.url.endswith("/api/manager/moteur") and r.status == 200):
-        sel_h.select_option("faux")
-    expect(sel_h).to_have_value("faux")
     sel_m.select_option("__autre")
     libre = moteur_box.get_by_label("Modèle (saisie libre)")
     expect(libre).to_be_visible()
     with page.expect_response(lambda r: r.url.endswith("/api/manager/moteur") and r.status == 200):
         libre.fill("modele-secours")
         libre.press("Enter")
-    expect(sel_h).to_have_value("faux")
+    expect(btn_auto).to_have_attribute("aria-pressed", "false")
+    assert page.request.get(serveur.url + "/api/manager").json()["modele"] == "modele-secours"
+    with page.expect_response(lambda r: r.url.endswith("/api/manager/moteur") and r.status == 200):
+        btn_auto.click()
+    expect(btn_auto).to_have_attribute("aria-pressed", "true")
 
-    # État mémorisé : rouvert au rechargement avec son moteur, puis fermé.
+    # État mémorisé : rouvert au rechargement en mode automatique, puis fermé.
     page.reload()
     expect(volet).to_be_visible()
+    expect(volet.locator("#mgr-auto")).to_have_attribute("aria-pressed", "true")
     expect(volet.locator(".mgr-issue")).to_have_text("Fait : statut = bloque")
-    assert page.request.get(serveur.url + "/api/manager").json()["modele"] == "modele-secours"
+    assert page.request.get(serveur.url + "/api/manager").json()["auto"] is True
     volet.locator(".mgr-fermer").click()
     expect(volet).to_be_hidden()
     page.reload()

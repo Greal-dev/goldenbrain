@@ -6,8 +6,10 @@ from fastapi.testclient import TestClient
 
 from orchestrateur import api
 from orchestrateur.config import ConfigTelegram
+from orchestrateur.harnais import Evenement
 from orchestrateur.vault import Conflit
 from orchestrateur.moteur import Moteur
+from conftest import FauxHarnais, scenario_ok
 from test_telegram import _bouton, relever, tg  # noqa: F401 (fixture)
 
 
@@ -102,21 +104,24 @@ def test_api_du_volet(config, vault, faux):
 
 def _essai_api(client):
     h = {"X-Orchestrateur": "1"}
-    assert client.get("/api/manager").json() == {"messages": [], "tache": None, "en_cours": False,
-                                                 "telegram": False, "harnais": "", "modele": ""}
+    lu0 = client.get("/api/manager").json()
+    assert {k: lu0[k] for k in ("messages", "tache", "en_cours", "telegram", "auto", "harnais", "modele")} == {
+        "messages": [], "tache": None, "en_cours": False, "telegram": False, "auto": True, "harnais": "", "modele": ""}
     assert client.post("/api/manager/message", json={"texte": "Bonjour"}).status_code == 403  # INV-API-1
     assert client.post("/api/manager/message", json={"texte": "  "}, headers=h).status_code == 400
     r = client.post("/api/manager/message", json={"texte": "Bonjour"}, headers=h)
     assert r.status_code == 200 and r.json()["de"] == "vous"
     lu = client.get("/api/manager").json()
-    assert lu["tache"] and [m["texte"] for m in lu["messages"]] == ["Bonjour"]
+    assert lu["tache"] and lu["auto"] is True and [m["texte"] for m in lu["messages"]] == ["Bonjour"]
     assert client.post("/api/manager/bouton", json={"n": 1, "choix": "confirmer"}, headers=h).status_code == 409
 
 
-def test_changer_moteur_du_manager_et_refus_agent(config, vault, faux):
+def test_changer_moteur_du_manager_mode_automatique_et_refus_agent(config, vault, faux):
     _sans_telegram(config)
-    autre = type("Autre", (type(faux),), {"lances": [], "arrets": []})
-    config.harnais = {"faux": {"modeles": ["m-a"]}, "autre": {"modeles": ["m-b"]}}
+    autre = type("Autre", (FauxHarnais,), {"scenario": scenario_ok("s-2"), "lances": [], "arrets": [], "liberer": None})
+    config.harnais = {"faux": {"modeles": ["m-a"], "familles": {"rapide": "m-a", "sonnet": "m-a", "opus": "m-a"}},
+                      "autre": {"modeles": ["m-b"], "familles": {"rapide": "m-b", "sonnet": "m-b", "opus": "m-b"}}}
+    config.credits = {f: ["faux", "autre"] for f in config.credits}
     m = Moteur(config, vault, {"faux": faux, "autre": autre})
     with TestClient(api.creer_app(config, m), base_url="http://127.0.0.1:8399") as client:
         h = {"X-Orchestrateur": "1"}
@@ -124,21 +129,50 @@ def test_changer_moteur_du_manager_et_refus_agent(config, vault, faux):
         r = client.post("/api/manager/moteur", json={"harnais": "autre", "modele": "m-b"},
                         headers={**h, "X-Orch-Tache": "mere"})
         assert r.status_code == 409 and "un agent ne change pas le moteur" in r.text
-        # Avant même le premier message, le choix crée la tâche permanente et pose son moteur.
+        # Avant même le premier message, un choix fixe crée la tâche permanente et désactive `auto`.
         r = client.post("/api/manager/moteur", json={"harnais": "autre", "modele": "m-b"}, headers=h)
         assert r.status_code == 200
         d = r.json()
-        assert d["tache"] and d["harnais"] == "autre" and d["modele"] == "m-b"
+        assert d["tache"] and d["auto"] is False and d["harnais"] == "autre" and d["modele"] == "m-b"
         t = vault.tache(d["tache"])
         assert t.fm["harnais"] == "autre" and t.fm["modele"] == "m-b"
         # Relu identique par GET /api/manager.
         lu = client.get("/api/manager").json()
-        assert lu["harnais"] == "autre" and lu["modele"] == "m-b"
-        # Changer uniquement le modèle garde le harnais.
-        r2 = client.post("/api/manager/moteur", json={"harnais": "autre", "modele": ""}, headers=h)
-        assert r2.status_code == 200 and r2.json()["harnais"] == "autre" and r2.json()["modele"] == ""
+        assert lu["auto"] is False and lu["harnais"] == "autre" and lu["modele"] == "m-b"
+        # Activer « Automatique » quand `faux` (prioritaire) est épuisé : bascule sur `autre` avec retour prévu vers `faux`.
+        m.quota.noter("faux", "usage limit, retry in 2 hours")
+        ra = client.post("/api/manager/moteur", json={"auto": True}, headers=h)
+        assert ra.status_code == 200 and ra.json()["auto"] is True and ra.json()["harnais"] == ""
+        assert "autre" in ra.json()["effectif"]
+        ta = vault.tache(d["tache"])
+        assert ta.fm["harnais"] == "autre" and ta.fm["harnais_origine"] == "faux" and not ta.fm.get("moteur_impose")
         # Harnais inconnu refusé (400).
         assert client.post("/api/manager/moteur", json={"harnais": "inconnu", "modele": ""}, headers=h).status_code == 400
+
+
+def test_changer_moteur_du_manager_en_pause_quota_le_reveille_aussitot(config, vault, faux):
+    import asyncio
+
+    _sans_telegram(config)
+    faux.scenario = [Evenement("session", session="s-1"),
+                     Evenement("erreur", texte="You've hit your weekly limit · resets 4pm (Europe/Paris) · out of usage credits")]
+    autre = type("Autre", (FauxHarnais,), {"scenario": scenario_ok("s-2"), "lances": [], "arrets": [], "liberer": None})
+    config.harnais = {"faux": {"modeles": ["m-a"]}, "autre": {"modeles": ["m-b"]}}
+    m = Moteur(config, vault, {"faux": faux, "autre": autre})
+    app = api.creer_app(config, m)
+    with TestClient(app, base_url="http://127.0.0.1:8399") as client:
+        h = {"X-Orchestrateur": "1"}
+        # Imposer `faux` sur le manager, puis envoyer un message : il tombe en pause de quota.
+        r0 = client.post("/api/manager/moteur", json={"harnais": "faux", "modele": "m-a"}, headers=h)
+        tri = r0.json()["tache"]
+        client.post("/api/manager/message", json={"texte": "Relance"}, headers=h)
+        client.portal.call(lambda: asyncio.gather(*m.boucles.values(), return_exceptions=True))
+        assert tri in m.reveils and not client.get("/api/manager").json()["en_cours"]
+        # Changer le moteur vers `autre` depuis le volet réveille aussitôt le message sur `autre`.
+        r1 = client.post("/api/manager/moteur", json={"harnais": "autre", "modele": "m-b"}, headers=h)
+        assert r1.status_code == 200
+        client.portal.call(lambda: asyncio.gather(*m.boucles.values(), return_exceptions=True))
+        assert len(autre.lances) == 1 and tri not in m.reveils
 
 
 def _app(config, vault, faux):

@@ -180,7 +180,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
         # INV-EXEC-6 : aucune mort silencieuse : toute exception est journalisée et publiée.
         try:
             while self.files[ident]:
-                envoi = self.attente[ident] = self.files[ident].popleft()
+                envoi = self.attente[ident] = self.files[ident].popleft(); self.etats[ident] = "en_file"
                 try:
                     await self._attendre_verrou(ident)
                     if envoi := await self._preparer_compactage(ident, envoi):  # INV-COMPACT-1
@@ -459,7 +459,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
     def changer_moteur(self, ident: str, harnais: str | None = None,
                        modele: str | None = None) -> None:
         """Pose harnais et modèle (None = inchangé, "" = défaut) ; refusé pendant un tour."""
-        if self.etat_de(ident) == "en_cours":
+        if ident in self.actifs or ident in self.tours:
             raise Conflit(langues.t("serveur.moteur.seance_en_cours"))
         self._moteur(ident, harnais, modele)
 

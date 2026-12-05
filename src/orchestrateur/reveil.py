@@ -164,7 +164,16 @@ class MixinReveil:
         self._sauver_actifs()  # INV-EXEC-9 : la file retenue survit au redémarrage
 
     def liberer(self, ident: str) -> None:
-        """Geste humain (moteur, statut, message) : la file retenue repart ; tâche close, elle tombe."""
+        """Geste humain (moteur, statut, message) : la file retenue ou en pause de quota repart ; tâche close, elle tombe."""
+        if ident in self.reveils and not self.reveils[ident].get("lance"):
+            try:
+                ouverte = self.vault.ouverte(self.vault.tache(ident))
+            except ErreurOrch:
+                ouverte = False
+            if ouverte:
+                self.reprendre_maintenant(ident)
+            else:
+                self.annuler_reveil(ident)
         if ident in self.retenus:
             self.retenus.discard(ident)
             try:

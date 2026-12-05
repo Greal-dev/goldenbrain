@@ -346,8 +346,7 @@ class Connecteur:
         choix = self.moteur.roles.choisir("tri")
         ident = self.moteur.creer(self.cfg.titre_tri, self.cfg.consigne.strip(),
                                   conteneur=self.cfg.conteneur or None,
-                                  harnais=choix.harnais if choix else None,
-                                  modele=choix.modele if choix else None)
+                                  harnais=choix.harnais if choix else None)
         chemin = self.moteur.vault.tache(ident).chemin
         texte = fiches.lire(chemin)
         # Fichier que l'on vient de créer : `nature` n'est pas une clé gérée, on l'ajoute à la création.

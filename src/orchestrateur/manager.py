@@ -14,7 +14,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 
-from . import fiches, langues
+from . import economie, fiches, langues, sessions
 from . import telegram_assistant as assistant
 from .vault import Conflit, Invalide, NonTrouve
 
@@ -59,29 +59,57 @@ class Fil:
                 self._sauver()
                 self.conn.moteur.publier("manager", message=m)
 
-    def _moteur_courant(self, ident: str) -> tuple[str, str]:
+    def _etat_moteur(self, ident: str) -> tuple[bool, str, str, str]:
+        m = self.conn.moteur
         if not ident:
-            return "", ""
+            c = m.roles.choisir("tri")
+            eff = f"{c.harnais} · {c.modele}" if c and c.modele else (c.harnais if c else "")
+            return True, "", "", eff
         try:
-            fm = self.conn.moteur.vault.tache(ident).fm
+            t = m.vault.tache(ident)
         except NonTrouve:
-            return "", ""
-        return str(fm.get("harnais") or ""), str(fm.get("modele") or "")
+            return True, "", "", ""
+        fm = t.fm
+        impose = economie.impose(fm) or bool(fm.get("modele"))
+        dec = m.economie.decider(t)
+        eff = f"{dec.harnais} · {dec.modele}" if dec.modele else dec.harnais
+        if not impose:
+            return True, "", "", eff
+        return False, str(fm.get("harnais") or ""), str(fm.get("modele") or ""), eff
 
     def public(self) -> dict:
         ident = str(self.conn.etat.get("tache_tri") or "")
-        harnais, modele = self._moteur_courant(ident)
+        auto, harnais, modele, effectif = self._etat_moteur(ident)
+        actif = bool(ident) and (ident in self.conn.moteur.actifs or ident in self.conn.moteur.tours)
         return {"messages": self.etat["messages"], "tache": ident or None,
-                "en_cours": bool(ident) and self.conn.moteur.etat_de(ident) == "en_cours",
-                "telegram": bool(self.conn.cfg.actif), "harnais": harnais, "modele": modele}
+                "en_cours": actif, "telegram": bool(self.conn.cfg.actif),
+                "auto": auto, "harnais": harnais, "modele": modele, "effectif": effectif}
 
-    def moteur(self, harnais: str | None = None, modele: str | None = None) -> dict:
-        """Change l'assistant IA ou le modèle du manager (crée sa tâche au besoin ; libère la file retenue)."""
+    def moteur(self, harnais: str | None = None, modele: str | None = None, auto: bool = False) -> dict:
+        """Change l'assistant IA ou le modèle du manager, ou active le mode automatique (`auto=True`)."""
         ident = self.conn.tache_tri()
-        self.conn.moteur.changer_moteur(ident, harnais, modele)
+        m = self.conn.moteur
+        if auto or (harnais == "" and not modele):
+            if ident in m.actifs or ident in m.tours:
+                raise Conflit(langues.t("serveur.moteur.seance_en_cours"))
+            m.vault.modifier(ident, {"modele": None, "moteur_impose": None})
+            t = m.vault.tache(ident)
+            fam = m.economie.decider(t).famille or m.config.economie.famille_defaut
+            echelons = list(dict.fromkeys([*m.config.credits.get(fam, []), m.config.moteur.harnais_defaut]))
+            dispo = [h for h in echelons if h in m.registre and m.roles.installe(h)]
+            origine = dispo[0] if dispo else m.config.moteur.harnais_defaut
+            cible = next((h for h in dispo if not m.quota.epuise(h)), origine)
+            maj = sessions.changement(t, m.sessions, cible if cible != m.config.moteur.harnais_defaut else "",
+                                      None, m.config.moteur.harnais_defaut)
+            maj.update(modele=None, moteur_impose=None, harnais_origine=origine if cible != origine else None,
+                       moteur_motif="mode automatique du manager")
+            m.vault.modifier(ident, maj)
+            m.liberer(ident)
+        else:
+            m.changer_moteur(ident, harnais, modele)
         self.conn._sauver()
         etat = self.public()
-        self.conn.moteur.publier("manager", moteur={"harnais": etat["harnais"], "modele": etat["modele"]})
+        m.publier("manager", moteur={k: etat[k] for k in ("auto", "harnais", "modele", "effectif")})
         return etat
 
     def instruction(self, texte: str) -> dict:

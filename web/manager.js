@@ -66,17 +66,28 @@ export function rechargerManager() { if (charge) charger(); }
 function dessinerMoteur() {
   const zone = $('#mgr-moteur');
   if (!zone || !fil) return;
-  const sel = selecteurMoteur(fil.harnais || '', fil.modele || '', changerMoteur, true);
+  const auto = Boolean(fil.auto);
+  const btnAuto = h('button', {
+    type: 'button', id: 'mgr-auto', class: `btn petit${auto ? ' primaire' : ''}`,
+    'aria-pressed': String(auto), title: t('manager.auto_titre'),
+    onclick: () => changerMoteur('', '', true),
+  }, t('manager.auto'));
+  const actif = auto && fil.effectif
+    ? h('span', { class: 'mgr-auto-actif', title: t('manager.auto_actif_titre') }, fil.effectif)
+    : null;
+  const sel = selecteurMoteur(fil.harnais || '', fil.modele || '', (h_, m_) => changerMoteur(h_, m_, !h_ && !m_), true);
+  const bloc = h('div', { class: 'mgr-moteur-barre' }, btnAuto, actif, sel);
   if (fil.en_cours) {
-    sel.title = t('manager.moteur_en_cours');
+    bloc.title = t('manager.moteur_en_cours');
+    btnAuto.disabled = true;
     sel.querySelectorAll('select, input').forEach((x) => { x.disabled = true; });
   }
-  remplacer(zone, sel);
+  remplacer(zone, bloc);
 }
 
-async function changerMoteur(harnais, modele) {
+async function changerMoteur(harnais, modele, auto = false) {
   try {
-    fil = await post('/manager/moteur', { harnais, modele });
+    fil = await post('/manager/moteur', auto ? { auto: true } : { harnais, modele });
     dessinerMoteur();
     dessinerFil();
   } catch (e) {
@@ -126,8 +137,12 @@ export function evtManager(e) {
   if (e.moteur) {
     if (enCharge) { perime = true; return; }
     if (!charge || !fil) return;
-    fil.harnais = e.moteur.harnais || '';
-    fil.modele = e.moteur.modele || '';
+    Object.assign(fil, {
+      auto: Boolean(e.moteur.auto),
+      harnais: e.moteur.harnais || '',
+      modele: e.moteur.modele || '',
+      effectif: e.moteur.effectif || '',
+    });
     dessinerMoteur();
     return;
   }
@@ -141,11 +156,12 @@ export function evtManager(e) {
   dessinerFil();
 }
 
-// Tour de l'assistant qui commence ou finit : la ligne « réfléchit » et le sélecteur suivent.
+// Tour de l'assistant qui commence ou finit : la ligne « réfléchit », le sélecteur et le moteur effectif suivent.
 export function evtTourManager(e) {
   if (enCharge) { perime = true; return; }
   if (!charge || !fil.tache || e.tache !== fil.tache) return;
   fil.en_cours = e.type === 'tour_debut';
   dessinerMoteur();
   dessinerFil();
+  if (e.type === 'tour_fin') charger();
 }

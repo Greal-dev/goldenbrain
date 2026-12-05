@@ -130,16 +130,26 @@ class Quotas:
             h = vus[0]
         return h, self.modele_pour(h, famille, exclure)
 
-    # --- retour au harnais de départ ---------------------------------------------------------
+    # --- retour au harnais de départ (et descente préventive) -------------------------------
     def retour(self, ident: str):
-        """Début d'un tour : une tâche basculée d'office remonte vers son harnais de départ dès qu'un
-        échelon amont a retrouvé son crédit (ex. codex -> agy à +5 h, puis -> claude samedi 16 h, INV-QUOTA-1).
-        Rend la tâche relue. Un choix à la main l'emporte."""
+        """Début d'un tour : une tâche non imposée descend d'emblée si son harnais courant est déjà su
+        épuisé, et remonte vers son harnais de départ dès qu'un échelon amont a retrouvé son crédit
+        (ex. codex -> agy à +5 h, puis -> claude samedi 16 h, INV-QUOTA-1). Un choix à la main l'emporte."""
         t = self.m.vault.tache(ident)
         origine = str(t.fm.get("harnais_origine") or "")
+        actuel = str(t.fm.get("harnais") or self.m.config.moteur.harnais_defaut)
+        impose_ = economie.impose(t.fm) or bool(t.fm.get("modele"))
+        if not impose_ and self.m.config.economie.quota_bascule and self.epuise(actuel):
+            famille = self.m.economie.decider(t).famille or self.m.config.economie.famille_defaut
+            if choix := self.secours(famille, {actuel}):
+                vers, _ = choix
+                maj = sessions.changement(t, self.m.sessions, vers, None, self.m.config.moteur.harnais_defaut)
+                maj.update(moteur_impose=None, harnais_origine=origine or actuel,
+                           moteur_motif=f"bascule préventive sur quota épuisé : {actuel} -> {vers}")
+                self.m.vault.modifier(ident, maj)
+                return self.m.vault.tache(ident)
         if not origine:
             return t
-        actuel = str(t.fm.get("harnais") or self.m.config.moteur.harnais_defaut)
         if economie.impose(t.fm) or origine == actuel:
             self.m.vault.modifier(ident, {"harnais_origine": None})
             return self.m.vault.tache(ident)
