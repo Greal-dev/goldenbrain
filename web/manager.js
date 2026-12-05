@@ -9,6 +9,7 @@ import { api, post } from './api.js';
 import { erreur } from './store.js';
 import { rendreMd } from './md.js';
 import { simple } from './interface.js';
+import { chargerHarnais, listeHarnais, selecteurMoteur } from './moteur.js';
 
 const CLE = 'orch.manager';
 let el = null, fil = null, charge = false, envoi = false, enCharge = false, perime = false;
@@ -41,6 +42,7 @@ function dessinerCadre() {
       h('b', null, t('manager.titre')),
       h('span', { class: 'mgr-tg', id: 'mgr-tg', hidden: '' }, t('manager.telegram')),
       h('button', { type: 'button', class: 'mgr-fermer', title: t('manager.fermer'), 'aria-label': t('manager.fermer'), onclick: () => basculer(false) }, '×')),
+    h('div', { class: 'mgr-moteur', id: 'mgr-moteur' }),
     h('div', { class: 'mgr-fil', id: 'mgr-fil', role: 'log', 'aria-live': 'polite' }),
     h('form', { class: 'mgr-saisie', onsubmit: (e) => { e.preventDefault(); envoyer(zone); } },
       zone, h('button', { type: 'submit', class: 'btn primaire' }, t('manager.envoyer'))));
@@ -50,13 +52,38 @@ function dessinerCadre() {
 async function charger() {
   if (enCharge) { perime = true; return; }
   enCharge = true; perime = false;
-  try { fil = await api('/manager'); charge = true; dessinerFil(); } catch (e) { erreur(e.message); }
+  try {
+    const [lu] = await Promise.all([api('/manager'), listeHarnais().length ? null : chargerHarnais().catch(() => [])]);
+    fil = lu; charge = true; dessinerMoteur(); dessinerFil();
+  } catch (e) { erreur(e.message); }
   enCharge = false;
   if (perime) charger();
 }
 
 // Reconnexion SSE ou redémarrage du serveur : le fil se relit, s'il a déjà été chargé.
 export function rechargerManager() { if (charge) charger(); }
+
+function dessinerMoteur() {
+  const zone = $('#mgr-moteur');
+  if (!zone || !fil) return;
+  const sel = selecteurMoteur(fil.harnais || '', fil.modele || '', changerMoteur, true);
+  if (fil.en_cours) {
+    sel.title = t('manager.moteur_en_cours');
+    sel.querySelectorAll('select, input').forEach((x) => { x.disabled = true; });
+  }
+  remplacer(zone, sel);
+}
+
+async function changerMoteur(harnais, modele) {
+  try {
+    fil = await post('/manager/moteur', { harnais, modele });
+    dessinerMoteur();
+    dessinerFil();
+  } catch (e) {
+    erreur(e.message);
+    dessinerMoteur();
+  }
+}
 
 function dessinerFil() {
   const zone = $('#mgr-fil');
@@ -94,8 +121,16 @@ async function trancher(n, choix, bouton) {
   try { await post('/manager/bouton', { n, choix }); } catch (e) { erreur(e.message); charger(); }
 }
 
-// SSE « manager » : un message ajouté ou tranché (de ce canal comme de Telegram).
+// SSE « manager » : un message ajouté ou tranché (de ce canal comme de Telegram), ou moteur changé.
 export function evtManager(e) {
+  if (e.moteur) {
+    if (enCharge) { perime = true; return; }
+    if (!charge || !fil) return;
+    fil.harnais = e.moteur.harnais || '';
+    fil.modele = e.moteur.modele || '';
+    dessinerMoteur();
+    return;
+  }
   if (!e.message) return;
   if (enCharge) { perime = true; return; }
   if (!charge) return;
@@ -106,10 +141,11 @@ export function evtManager(e) {
   dessinerFil();
 }
 
-// Tour de l'assistant qui commence ou finit : la ligne « réfléchit » suit.
+// Tour de l'assistant qui commence ou finit : la ligne « réfléchit » et le sélecteur suivent.
 export function evtTourManager(e) {
   if (enCharge) { perime = true; return; }
   if (!charge || !fil.tache || e.tache !== fil.tache) return;
   fil.en_cours = e.type === 'tour_debut';
+  dessinerMoteur();
   dessinerFil();
 }

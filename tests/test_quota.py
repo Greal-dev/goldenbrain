@@ -101,6 +101,112 @@ def test_compte_epuise_ecarte_du_secours_jusqu_a_sa_reprise(config, vault, reg):
     assert m.quota.secours("", {"faux"}) == ("secours", "") and "secours" not in m.quota.public()
 
 
+def test_secours_garde_l_ordre_des_credits_si_son_quota_est_inconnu(config, vault, reg, monkeypatch):
+    config.harnais = {"faux": {}, "secours": {"familles": {"sonnet": "s-1"}}, "tiers": {"familles": {"sonnet": "t-1"}}}
+    config.credits["sonnet"] = ["faux", "secours", "tiers"]
+    reg["tiers"] = type("Tiers", (FauxHarnais,), {"scenario": scenario_ok("s-3"), "lances": [], "arrets": [], "liberer": None})
+
+    async def scenario():
+        m = Moteur(config, vault, reg)
+        # INV-ECO-2 : « secours » (en tête après « faux ») n'a pas de mesure ; « tiers » en a une :
+        # on garde « secours » plutôt que de le faire passer derrière « tiers ».
+        monkeypatch.setattr(m.economie, "tension", lambda h: (0.0, "libre") if h == "tiers" else None)
+        return m.quota.secours("sonnet", {"faux"})
+
+    assert executer(scenario()) == ("secours", "s-1")
+
+
+def test_retour_au_harnais_de_depart_quand_le_quota_est_retabli(config, vault, reg, secours):
+    m = lancer(config, vault, reg)
+    t = vault.tache("mere")
+    assert t.fm["harnais"] == "secours" and t.fm["harnais_origine"] == "faux"
+    assert m.quota.retour("mere").fm["harnais"] == "secours"  # compte encore épuisé : on reste
+    m.quota.epuises["faux"] = (dt.datetime.now() - dt.timedelta(minutes=1)).isoformat()  # 16 h 01 passée
+    t = m.quota.retour("mere")
+    assert t.fm["harnais"] == "faux" and not t.fm.get("harnais_origine") and not t.fm.get("moteur_impose")
+    assert "retour sur faux" in t.fm["moteur_motif"]
+
+
+def test_choix_a_la_main_annule_le_retour(config, vault, reg, secours):
+    m = lancer(config, vault, reg)
+    vault.modifier("mere", {"moteur_impose": "oui"})
+    m.quota.epuises.clear()
+    t = m.quota.retour("mere")
+    assert t.fm["harnais"] == "secours" and not t.fm.get("harnais_origine")
+
+
+def test_agy_bascule_en_deux_temps_claude_puis_google_et_revient_a_la_reprise(config, vault, reg):
+    config.harnais["secours"] = {"familles": {"sonnet": "claude-x"}, "pools": [
+        {"nom": "claude", "familles": {"sonnet": "claude-x"}}, {"nom": "gemini", "familles": {"sonnet": "gemini-x"}}]}
+    config.credits["sonnet"] = ["faux", "secours"]
+
+    async def scenario():
+        return Moteur(config, vault, reg)
+
+    q = executer(scenario()).quota
+    assert q.secours("sonnet", {"faux"}) == ("secours", "claude-x")  # premier temps : modèles Claude
+    q.noter("secours", "usage limit, retry in 5 hours", "claude-x")  # crédit 5 h Claude épuisé
+    assert not q.epuise("secours") and q.secours("sonnet", {"faux"}) == ("secours", "gemini-x")  # second temps
+    q.noter("secours", "usage limit, retry in 5 hours", "gemini-x")
+    assert q.epuise("secours") and q.secours("sonnet", {"faux"}) is None  # plus aucun secours : attente
+    q.epuises["secours:claude"] = (dt.datetime.now() - dt.timedelta(minutes=1)).isoformat()  # crédit 5 h rétabli
+    assert not q.epuise("secours") and q.modele_pour("secours", "sonnet") == "claude-x"  # retour sur Claude
+
+
+def test_moteur_cascade_claude_vers_agy_claude_puis_google_puis_retour_16h01(config, vault, faux):
+    class AgyPool(FauxHarnais):
+        lances, arrets, liberer = [], [], None
+
+        async def lancer(self, message, *, session, deriver, consigne, env, modele=""):
+            self.lances.append({"message": message, "session": session, "modele": modele})
+            if "claude" in modele:
+                for e in erreur("Third-party quota reached. Resets in 4h58m12s."):
+                    yield e
+            else:
+                for e in scenario_ok("s-agy"):
+                    yield e
+
+    faux.scenario = erreur("You've hit your weekly limit · resets 4pm (Europe/Paris) · out of usage credits")
+    config.moteur.harnais_defaut = "faux"
+    config.harnais = {
+        "faux": {"familles": {"opus": "opus"}},
+        "agy": {"familles": {"opus": "claude-opus-5-5-medium"}, "pools": [
+            {"nom": "claude", "familles": {"opus": "claude-opus-5-5-medium"}},
+            {"nom": "gemini", "familles": {"opus": "gemini-4-neon-high"}},
+        ]},
+    }
+    config.credits["opus"] = ["faux", "agy"]
+    config.moteurs_par_role = {"conseil": ConfigRole(famille="opus")}
+    reg_ = {"faux": faux, "agy": AgyPool}
+
+    async def scenario():
+        m = Moteur(config, vault, reg_)
+        m.soumettre("mere", "avance")
+        await finir(m)
+        return m
+
+    m = executer(scenario())
+    # 1) faux (claude) échoue -> 2) agy tente claude-opus-5-5-medium -> 3) agy bascule sur gemini-4-neon-high et réussit !
+    assert [x["modele"] for x in AgyPool.lances] == ["claude-opus-5-5-medium", "gemini-4-neon-high"]
+    assert vault.tache("mere").fm["harnais"] == "agy" and vault.tache("mere").fm["harnais_origine"] == "faux"
+    # Les rôles assistants sautent aussi `faux` et `agy:claude` épuisés pour prendre directement `gemini-4-neon-high`.
+    assert m.roles.choisir("conseil").harnais == "agy" and m.roles.choisir("conseil").modele == "gemini-4-neon-high"
+    # Quand le crédit 5 h Claude d'AGY est rétabli avant 16 h, `agy` ressert `claude-opus-5-5-medium`.
+    m.quota.epuises["agy:claude"] = (dt.datetime.now() - dt.timedelta(seconds=1)).isoformat()
+    assert m.economie.decider(vault.tache("mere")).modele == "claude-opus-5-5-medium"
+    # À samedi 16 h 01, le quota hebdomadaire de `faux` est rétabli : la tâche revient seule sur `faux`.
+    m.quota.epuises["faux"] = (dt.datetime.now() - dt.timedelta(seconds=1)).isoformat()
+    t = m.quota.retour("mere")
+    assert t.fm["harnais"] == "faux" and not t.fm.get("harnais_origine")
+
+
+def test_quota_bascule_sur_limite_hebdomadaire_claude(config, vault, reg, secours):
+    reg["faux"].scenario = erreur("You've hit your weekly limit · resets 4pm (Europe/Paris) · out of usage credits")
+    m = lancer(config, vault, reg)
+    assert len(secours.lances) == 1 and vault.tache("mere").fm["harnais"] == "secours"
+    assert m.quota.epuise("faux")
+
+
 # --- tours de rôle (revue, persona) -------------------------------------------------------------
 def test_revue_en_quota_secourue_une_fois_sur_un_autre_compte(config, vault, reg, secours):
     config.harnais["tiers"] = {}

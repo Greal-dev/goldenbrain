@@ -42,6 +42,22 @@ def test_quota_reconnu_avec_heure_de_reprise():
     assert "Reprise" not in echecs.message("rate limit exceeded")
 
 
+def test_quota_limite_hebdomadaire_et_credits_epuises():
+    import datetime as dt
+
+    motif = "You've hit your weekly limit · resets 4pm (Europe/Paris) · out of usage credits"
+    assert echecs.est_quota(motif) and echecs.est_quota("out of usage credits")
+    m = echecs.message(motif)
+    assert m.startswith("Quota épuisé") and "Reprise possible : 4pm (Europe/Paris)." in m
+    reprise = echecs.heure_reprise(motif, dt.datetime(2026, 12, 4, 21, 30))
+    assert reprise == dt.datetime(2026, 12, 5, 16, 0)
+    # Format Antigravity (durées composées Go : « Resets in 156h2m44s. », « Resets in 4h58m12s. »).
+    agy_motif = ("Third-party quota reached. Please switch to Gemini models or upgrade your subscription "
+                 "to increase your limits. Resets in 4h58m12s.")
+    assert echecs.est_quota(agy_motif)
+    assert echecs.heure_reprise(agy_motif, dt.datetime(2026, 12, 5, 8, 0, 0)) == dt.datetime(2026, 12, 5, 12, 58, 12)
+
+
 def test_echec_de_tour_visible_conversation_arbre_puis_efface_au_succes(config, vault, faux):
     faux.scenario = [Evenement("session", session="s-1"), Evenement("erreur", texte=QUOTA)]
 

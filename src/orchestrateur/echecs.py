@@ -13,8 +13,9 @@ import re
 
 from . import langues
 
-QUOTA = re.compile(r"usage.?limit|quota|rate.?limit|\b429\b|resource.?exhausted|too many requests"
-                   r"|credits?\b.*(exhaust|insufficient|run out)", re.I)
+QUOTA = re.compile(r"usage.?limit|(?:weekly|daily|5-?hour|session)\s+limit|hit your (?:\w+\s+)?limit"
+                   r"|quota|rate.?limit|\b429\b|resource.?exhausted|too many requests"
+                   r"|credits?\b.*(exhaust|insufficient|run out)|out of (?:\w+\s+)?credits?", re.I)
 # Réseau coupé ou fournisseur injoignable (INV-RESEAU-1) : motifs relevés dans les sorties des harnais.
 RESEAU = re.compile(r"\bENOTFOUND|ECONNREFUSED|ECONNRESET|ECONNABORTED|ETIMEDOUT|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH"
                     r"|getaddrinfo|can.?t reach the api|unable to connect|failed to connect|fetch failed|socket hang up"
@@ -24,7 +25,7 @@ RESEAU = re.compile(r"\bENOTFOUND|ECONNREFUSED|ECONNRESET|ECONNABORTED|ETIMEDOUT
 # contient « ENOTFOUND » : d'où le `\b` du motif réseau, et cette cause testée avant lui.
 INTROUVABLE = re.compile(r"exécutable introuvable|FileNotFoundError|harnais indisponible", re.I)
 # « try again at 3:14 PM. », « resets 3pm », « retry in 2 hours » : l'heure ou le délai de reprise.
-REPRISE = re.compile(r"(?:try again|retry|resets?)\s*(?:at|in|after|on)?\s+(\d[^.\n]{0,40}?)\s*(?:[.\n]|$)",
+REPRISE = re.compile(r"(?:try again|retry|resets?)\s*(?:at|in|after|on)?\s+(\d[^.\n·]{0,40}?)\s*(?:[.\n·]|$)",
                      re.I)
 
 
@@ -57,13 +58,18 @@ def message(motif: str) -> str:
 
 
 def heure_reprise(motif: str, maintenant: dt.datetime) -> dt.datetime | None:
-    """Instant de reprise annoncé par le harnais (« try again at 3:14 PM », « retry in 2 hours »)."""
+    """Instant de reprise annoncé par le harnais (« try again at 3:14 PM », « retry in 2 hours », « Resets in 4h58m12s »)."""
     motif = motif or ""
-    if m := re.search(r"(?:try again|retry|resets?)\s+in\s+(\d+)\s*(hours?|hrs?|h|minutes?|mins?|m)\b",
-                      motif, re.I):
-        n = int(m[1])
-        return maintenant + (dt.timedelta(hours=n) if m[2][0].lower() == "h"
-                             else dt.timedelta(minutes=n))
+    if m := re.search(
+        r"(?:try again|retry|resets?)\s+in\s+"
+        r"(?:(\d+)\s*(?:hours?|hrs?|h)(?![a-z]))?\s*"
+        r"(?:(\d+)\s*(?:minutes?|mins?|m)(?![a-z]))?\s*"
+        r"(?:(\d+)\s*(?:seconds?|secs?|s)(?![a-z]))?",
+        motif, re.I,
+    ):
+        if m[1] or m[2] or m[3]:
+            return maintenant + dt.timedelta(
+                hours=int(m[1] or 0), minutes=int(m[2] or 0), seconds=int(m[3] or 0))
     m = re.search(r"(?:try again|retry|resets?)\s*(?:at|on|after)?\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b",
                   motif, re.I)
     if not m or not (m[2] or m[3]):

@@ -25,6 +25,11 @@ class CorpsBouton(BaseModel):
     choix: str = Field(max_length=40)  # confirmer | annuler | choix:<i>
 
 
+class CorpsMoteur(BaseModel):
+    harnais: str | None = Field(None, max_length=40)
+    modele: str | None = Field(None, max_length=120)
+
+
 def routes(connecteur) -> APIRouter:
     r = APIRouter(prefix="/api/manager")
     fil = connecteur.fil
@@ -43,5 +48,12 @@ def routes(connecteur) -> APIRouter:
         if req.headers.get("X-Orch-Tache", "").strip():
             raise Conflit(langues.t("serveur.api_manager.agent_bouton"))
         return fil.bouton(c.n, c.choix)
+
+    @r.post("/moteur")
+    async def moteur(c: CorpsMoteur, req: Request):
+        # INV-MANAGER-1 : un agent ne change pas le moteur du manager.
+        if req.headers.get("X-Orch-Tache", "").strip():
+            raise Conflit(langues.t("serveur.api_manager.agent_moteur"))
+        return fil.moteur(c.harnais, c.modele)
 
     return r

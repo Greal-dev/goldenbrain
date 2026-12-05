@@ -9,6 +9,7 @@ Option hors porte : `GB_CAPTURES_LANGUES=<dossier>` écrit l'accueil et une tâc
 Frontières : serveur et vault temporaires, harnais factice ; n'écrit jamais dans le dépôt ni le vrai vault.
 """
 
+import datetime as dt
 import json
 import os
 import re
@@ -34,7 +35,7 @@ INVARIABLES = {"GoldenBrain", "Telegram", "Claude", "Codex", "Markdown", "Guide"
 PROJETS = {
     "C1-Orion": ("Orion", {
         "maquette": ("Orion website mockup", "en-cours", "priorite: haute\nharnais: faux\n"),
-        "export": ("Orion CSV export", "a-faire", "echeance: 2026-12-04\nprerequis: [maquette]\n"),
+        "export": ("Orion CSV export", "a-faire", f"echeance: {dt.date.today() + dt.timedelta(days=3)}\nprerequis: [maquette]\n"),  # date relative : une date fixe finit en retard et change l'écran
         "tests": ("Orion unit tests", "fait", ""),
     }),
     "C2-Vega": ("Vega", {

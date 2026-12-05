@@ -33,7 +33,7 @@ LIVRABLES_FIN = "<!-- orchestrateur:livrables-fin -->"
 BLOCS_LISTE = {"lignes": (LIGNES_DEBUT, LIGNES_FIN, "Lignes"), "livrables": (LIVRABLES_DEBUT, LIVRABLES_FIN, "Livrables")}
 CLES_GEREES = ("statut", "updated", "harnais", "session", "parent", "projet", "casquette", "tags",
                "alimente", "prerequis", "voir_aussi", "etiquettes", "modele", "echeance", "priorite", "echec_tour", "ou", "controle",
-               "moteur_impose", "moteur_motif", "execution", "validation", "validation_accord",
+               "moteur_impose", "moteur_motif", "harnais_origine", "execution", "validation", "validation_accord",
                "nature", "genre", "programme", "routine", "contexte", "rattrapage",
                "executant", "apprendre", "chaine", "chaine_phase", "reporte_jusqu_au", "depot",
                "developpement", "developpement_accord", "tache_unique", "pilote", "urgent",

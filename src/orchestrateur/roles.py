@@ -71,9 +71,10 @@ class Roles:
             # fournisseur le moins tendu en tête. Un harnais fixé (persona, réglage) n'y passe pas.
             famille, ordre = (self.economie.pour_role(cfg.famille) if self.economie
                               else (cfg.famille, self.config.credits[cfg.famille]))
-            # INV-QUOTA-1 : un harnais absent du poste n'entre jamais dans la chaîne.
-            chaine = [(h, m) for h in ordre if self.installe(h)
-                      and (m := self.config.harnais.get(h, {}).get("familles", {}).get(famille))]
+            # INV-QUOTA-1 : un harnais absent du poste n'entre jamais dans la chaîne ; les réserves (`pools`)
+            # non épuisées d'un harnais se suivent dans l'ordre déclaré (Claude puis Google chez Antigravity).
+            chaine = self._chaine_famille(ordre, famille, filtrer_quota=True) \
+                or self._chaine_famille(ordre, famille, filtrer_quota=False)
             chaine = chaine if cfg.repli else chaine[:1]
         elif defaut[0]:
             chaine = [defaut]
@@ -82,6 +83,24 @@ class Roles:
         if prefere and any(h == prefere for h, _ in chaine):
             chaine.sort(key=lambda c: c[0] != prefere)  # tri stable : le reste garde son ordre
         return Choix(*chaine[0], tuple(chaine[1:]), not cfg or cfg.repli) if chaine else None
+
+    def _chaine_famille(self, ordre: list[str], famille: str, *, filtrer_quota: bool) -> list[tuple[str, str]]:
+        out: list[tuple[str, str]] = []
+        for h in ordre:
+            if not self.installe(h):
+                continue
+            conf = self.config.harnais.get(h, {})
+            pools = self.quota.pools(h) if self.quota else [x for x in (conf.get("pools") or []) if isinstance(x, dict) and x.get("nom")]
+            if pools:
+                for p in pools:
+                    if filtrer_quota and self.quota and self.quota._epuise_cle(f"{h}:{p['nom']}"):
+                        continue
+                    if m := (p.get("familles") or {}).get(famille):
+                        out.append((h, str(m)))
+            elif not (filtrer_quota and self.quota and self.quota.epuise(h)):
+                if m := (conf.get("familles") or {}).get(famille):
+                    out.append((h, str(m)))
+        return out
 
     def disponible(self, nom: str) -> str:
         """Vide si le harnais est utilisable, sinon le motif."""
@@ -111,11 +130,12 @@ class Roles:
     def compter(self, harnais: str, role: str) -> None:
         self.tours[(harnais, role)] += 1
 
-    def noter_repli(self, role: str, de: str, vers: str, motif: str) -> Evenement:
+    def noter_repli(self, role: str, de: str, vers: str, motif: str, modele: str = "") -> Evenement:
         if QUOTA.search(motif):
-            self.en_panne[de] = time.monotonic() + PANNE_S
+            if not (self.quota and self.quota.pools(de)):
+                self.en_panne[de] = time.monotonic() + PANNE_S
             if self.quota:
-                self.quota.noter(de, motif)  # INV-QUOTA-1 : compte écarté jusqu'à sa reprise
+                self.quota.noter(de, motif, modele)  # INV-QUOTA-1 : compte ou réserve écarté jusqu'à sa reprise
         trace = {"role": role, "de": de, "vers": vers, "motif": motif[:300]}
         self.replis.append({**trace, "date": time.strftime("%Y-%m-%dT%H:%M:%S")})
         log.warning("repli du rôle %s : %s -> %s (%s)", role, de, vers, motif[:200])
@@ -160,14 +180,15 @@ class Roles:
         """
         candidats, secouru = [(choix.harnais, choix.modele), *choix.repli], False
 
-        def secourir(nom: str, motif: str) -> bool:
+        def secourir(nom: str, motif: str, modele_courant: str = "") -> bool:
             # INV-QUOTA-1 : le dernier moteur en quota épuisé cède UNE fois au meilleur autre compte.
             nonlocal secouru
             if secouru or not choix.secours or not self.quota or not QUOTA.search(motif or ""):
                 return False
-            self.quota.noter(nom, motif)
+            self.quota.noter(nom, motif, modele_courant)
             famille = getattr(self.config.moteurs_par_role.get(role), "famille", "")
-            s = self.quota.secours(famille or self.config.economie.famille_defaut, {h for h, _ in candidats})
+            vus = {self.quota.cle(h, m) for h, m in candidats}
+            s = self.quota.secours(famille or self.config.economie.famille_defaut, vus)
             if s:
                 candidats.append(s)
                 secouru = True
@@ -177,7 +198,7 @@ class Roles:
             dernier = i == len(candidats) - 1
             motif = self.disponible(nom)
             if motif and dernier:
-                dernier = not secourir(nom, motif)
+                dernier = not secourir(nom, motif, modele)
             if not motif:
                 outil, erreur, harnais = False, "", None
                 try:
@@ -191,7 +212,7 @@ class Roles:
                     async for ev in harnais.lancer(texte, session=ouverture, deriver=False,
                                                    consigne=consigne, env=env, modele=modele):
                         outil = outil or ev.type == "outil"
-                        if ev.type == "erreur" and not outil and (not dernier or secourir(nom, ev.texte)):
+                        if ev.type == "erreur" and not outil and (not dernier or secourir(nom, ev.texte, modele)):
                             erreur = ev.texte or "erreur du harnais"
                             break
                         yield ev
@@ -209,6 +230,6 @@ class Roles:
                 if harnais:
                     await harnais.arreter()
             if i < len(candidats) - 1:
-                yield self.noter_repli(role, nom, candidats[i + 1][0], motif)
+                yield self.noter_repli(role, nom, candidats[i + 1][0], motif, modele)
             else:
                 raise RuntimeError(motif)  # dernier moteur indisponible : INV-MOTEUR-1

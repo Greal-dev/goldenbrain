@@ -16,7 +16,7 @@ import json
 
 from . import fiches, langues
 from . import telegram_assistant as assistant
-from .vault import Conflit, Invalide
+from .vault import Conflit, Invalide, NonTrouve
 
 MESSAGES_MAX = 200  # le volet montre le fil récent ; la conversation complète reste celle de la tâche
 
@@ -59,11 +59,30 @@ class Fil:
                 self._sauver()
                 self.conn.moteur.publier("manager", message=m)
 
+    def _moteur_courant(self, ident: str) -> tuple[str, str]:
+        if not ident:
+            return "", ""
+        try:
+            fm = self.conn.moteur.vault.tache(ident).fm
+        except NonTrouve:
+            return "", ""
+        return str(fm.get("harnais") or ""), str(fm.get("modele") or "")
+
     def public(self) -> dict:
         ident = str(self.conn.etat.get("tache_tri") or "")
+        harnais, modele = self._moteur_courant(ident)
         return {"messages": self.etat["messages"], "tache": ident or None,
                 "en_cours": bool(ident) and self.conn.moteur.etat_de(ident) == "en_cours",
-                "telegram": bool(self.conn.cfg.actif)}
+                "telegram": bool(self.conn.cfg.actif), "harnais": harnais, "modele": modele}
+
+    def moteur(self, harnais: str | None = None, modele: str | None = None) -> dict:
+        """Change l'assistant IA ou le modèle du manager (crée sa tâche au besoin ; libère la file retenue)."""
+        ident = self.conn.tache_tri()
+        self.conn.moteur.changer_moteur(ident, harnais, modele)
+        self.conn._sauver()
+        etat = self.public()
+        self.conn.moteur.publier("manager", moteur={"harnais": etat["harnais"], "modele": etat["modele"]})
+        return etat
 
     def instruction(self, texte: str) -> dict:
         """INV-TELEGRAM-4 : ce que l'utilisateur tape dans le volet est une instruction (code, pas agent)."""

@@ -235,13 +235,13 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
         return open(dossier / f"{ident}-{now.strftime('%H%M%S')}.jsonl", "a", encoding="utf-8")
 
     async def _tour(self, ident: str, envoi: Envoi) -> None:
-        final, erreur, tour, outils, choix, nom = None, None, None, False, None, ""
+        final, erreur, tour, outils, choix, nom, auto = None, None, None, False, None, "", None
         # Tout le tour est sous `try` : un échec (vault, journal, harnais) devient un tour en
         # échec publié, jamais une boucle morte qui perdrait les messages suivants.
         try:
             if envoi.harnais is not None or envoi.modele is not None:
                 self._moteur(ident, envoi.harnais, envoi.modele)
-            t = self.vault.tache(ident)
+            t = self.quota.retour(ident)  # INV-QUOTA-1 : retour au harnais de départ, quota rétabli
             choix = self.roles.pour_envoi(envoi)  # INV-MOTEUR-2 : tour éphémère d'un rôle assistant
             auto = None if choix else self.economie.pour_tour(t, ident in self.a_deriver)  # INV-ECO-1
             nom = choix.harnais if choix else auto.harnais
@@ -333,7 +333,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
             self._sauver_actifs()
         if erreur and not choix and not (tour and tour.arrete) and await self.reseau.signaler(ident, envoi, erreur, nom):
             return  # INV-RESEAU-1 : gelé jusqu'au retour du réseau
-        if not choix and self.quota.basculer(ident, envoi, erreur, nom, bool(tour and tour.arrete)): return  # INV-QUOTA-1
+        if not choix and self.quota.basculer(ident, envoi, erreur, nom, bool(tour and tour.arrete), auto.modele if auto else ""): return  # INV-QUOTA-1
         if erreur and not choix and not (tour and tour.arrete) and self.reprise_auto.api_passagere(ident, envoi, erreur, nom): return  # INV-REPRISE-1
         if self.roles.reprendre(self, ident, envoi, choix, final, erreur, outils,
                                 bool(tour and tour.arrete)):

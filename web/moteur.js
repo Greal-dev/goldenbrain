@@ -14,12 +14,13 @@ const AUTRE = '__autre';
 
 export function libelleMoteur(harnais, modele) { return simple() ? (modele || t('moteur.modele_defaut_min')) : `${harnais || t('moteur.assistant_defaut_min')} · ${modele || t('moteur.modele_defaut_min')}`; }
 
-export function selecteurMoteur(harnais, modele, surChoix) {
+export function selecteurMoteur(harnais, modele, surChoix, masquerIndisponibles = false) {
   const liste = listeHarnais();
   const info = liste.find((x) => x.nom === harnais);
   const modeles = info?.modeles || [];
   const dansListe = !modele || modeles.includes(modele);
   const optH = (x) => {
+    if (masquerIndisponibles && !x.disponible && x.nom !== harnais) return null;  // volet manager : seuls les assistants utilisables
     const off = !x.disponible && x.nom !== harnais;
     return h('option', { value: x.nom, disabled: off ? true : null, selected: x.nom === harnais ? true : null, title: x.disponible ? null : x.motif || t('moteur.indisponible') },
       x.disponible ? x.nom : t('moteur.indisponible_motif', { nom: x.nom, motif: x.motif || t('moteur.raison_inconnue') }));

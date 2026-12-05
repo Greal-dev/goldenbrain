@@ -251,7 +251,8 @@ class Economie:
         elif pas:
             motif = langues.t("serveur.economie.curseur", motif=motif, curseur=libelle(position))
         famille = cran(famille, pas)
-        modele = str((self.config.harnais.get(harnais, {}).get("familles") or {}).get(famille, ""))
+        q = getattr(self.m, "quota", None)  # INV-QUOTA-1 : réserve non épuisée du harnais (Claude puis Google chez agy)
+        modele = q.modele_pour(harnais, famille) if q else str((self.config.harnais.get(harnais, {}).get("familles") or {}).get(famille, ""))
         if not modele:
             motif = langues.t("serveur.economie.sans_table", motif=motif, harnais=harnais)
         modele = avec_effort(harnais, modele, famille, effort)

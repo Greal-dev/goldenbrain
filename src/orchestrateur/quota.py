@@ -37,21 +37,57 @@ class Quotas:
         moteur.roles.quota = self  # INV-QUOTA-1 : secours des tours de rôle (revues, personas)
 
     # --- comptes épuisés -------------------------------------------------------------------
-    def noter(self, harnais: str, motif: str) -> None:
+    # INV-QUOTA-1 : un harnais peut porter des réserves distinctes (`[harnais.<nom>] pools`, ordre = priorité :
+    # Antigravity sert d'abord les modèles Claude, puis les modèles Google, chacun avec son crédit) ;
+    # la clé d'un compte épuisé est alors « harnais:réserve ».
+    def pools(self, harnais: str) -> list[dict]:
+        p = (self.m.config.harnais.get(harnais) or {}).get("pools")
+        return [x for x in p if isinstance(x, dict) and x.get("nom")] if isinstance(p, list) else []
+
+    def cle(self, harnais: str, modele: str = "") -> str:
+        """Clé du compte : la réserve du modèle servi (la première non épuisée à défaut de modèle connu)."""
+        pools = self.pools(harnais)
+        if not pools:
+            return harnais
+        m = (modele or "").split("@")[0].lower()
+        trouve = next((x for x in pools if m and (str(x["nom"]).lower() in m
+                                                  or m in {str(v).lower() for v in (x.get("familles") or {}).values()})), None)
+        if not trouve:
+            trouve = next((x for x in pools if not self._epuise_cle(f"{harnais}:{x['nom']}")), pools[0])
+        return f"{harnais}:{trouve['nom']}"
+
+    def modele_pour(self, harnais: str, famille: str, exclure: set[str] | None = None) -> str:
+        """Modèle d'une famille chez ce harnais : celui de la première réserve non épuisée (INV-QUOTA-1)."""
+        conf = self.m.config.harnais.get(harnais) or {}
+        excl = exclure or set()
+        for x in self.pools(harnais):
+            cle = f"{harnais}:{x['nom']}"
+            if cle not in excl and not self._epuise_cle(cle) and (m := (x.get("familles") or {}).get(famille)):
+                return str(m)
+        return str((conf.get("familles") or {}).get(famille, ""))
+
+    def noter(self, harnais: str, motif: str, modele: str = "") -> None:
         now = dt.datetime.now()
         jusqua = echecs.heure_reprise(motif, now) or now + dt.timedelta(seconds=SANS_HEURE_S)
-        self.epuises[harnais] = jusqua.isoformat(timespec="seconds")
+        self.epuises[self.cle(harnais, modele)] = jusqua.isoformat(timespec="seconds")
         self._sauver()
 
     def epuise(self, harnais: str) -> bool:
-        a = self.epuises.get(harnais)
+        """Harnais inutilisable : son compte (ou toutes ses réserves) épuisé."""
+        pools = self.pools(harnais)
+        if pools:
+            return all(self._epuise_cle(f"{harnais}:{x['nom']}") for x in pools)
+        return self._epuise_cle(harnais)
+
+    def _epuise_cle(self, cle: str) -> bool:
+        a = self.epuises.get(cle)
         try:
             if a and dt.datetime.fromisoformat(a) > dt.datetime.now():
                 return True
         except ValueError:
             pass
         if a:
-            self.epuises.pop(harnais, None)
+            self.epuises.pop(cle, None)
             self._sauver()
         return False
 
@@ -64,7 +100,14 @@ class Quotas:
 
     def public(self) -> dict[str, str]:
         """Comptes épuisés et heure de reprise (jauge de l'interface)."""
-        return {h: a for h, a in list(self.epuises.items()) if self.epuise(h)}
+        return {h: a for h, a in list(self.epuises.items()) if self._epuise_cle(h)}
+
+    def _libre(self, h: str, exclure: set[str]) -> bool:
+        pools = self.pools(h)
+        if pools:
+            return h not in exclure and any(f"{h}:{x['nom']}" not in exclure
+                                            and not self._epuise_cle(f"{h}:{x['nom']}") for x in pools)
+        return h not in exclure and not self.epuise(h)
 
     # --- secours ---------------------------------------------------------------------------
     def secours(self, famille: str, exclure: set[str]) -> tuple[str, str] | None:
@@ -73,17 +116,49 @@ class Quotas:
         ordre = [*cfg.credits.get(famille, []), *cfg.harnais]
         eco = self.m.economie
         vus = [h for i, h in enumerate(ordre) if h not in ordre[:i] and h in self.m.registre
-               and h in cfg.harnais and h not in exclure and not self.epuise(h)
+               and h in cfg.harnais and self._libre(h, exclure)
                and not self.m.roles.disponible(h)]
         if not vus:
             return None
         tensions = {h: eco.tension(h) for h in vus}
-        vus.sort(key=lambda h: (tensions[h] is None, tensions[h][0] if tensions[h] else 0))
-        h = vus[0]
-        return h, str((cfg.harnais[h].get("familles") or {}).get(famille, ""))
+        # INV-ECO-2 : sans donnée de quota pour le premier secours configuré (`[credits]`),
+        # on garde l'ordre déclaré au lieu de le faire passer derrière un secours dont le quota est lu.
+        if tensions[vus[0]] is not None:
+            mesures = [h for h in vus if tensions[h] is not None]
+            h = min(mesures, key=lambda h: tensions[h][0])
+        else:
+            h = vus[0]
+        return h, self.modele_pour(h, famille, exclure)
+
+    # --- retour au harnais de départ ---------------------------------------------------------
+    def retour(self, ident: str):
+        """Début d'un tour : une tâche basculée d'office remonte vers son harnais de départ dès qu'un
+        échelon amont a retrouvé son crédit (ex. codex -> agy à +5 h, puis -> claude samedi 16 h, INV-QUOTA-1).
+        Rend la tâche relue. Un choix à la main l'emporte."""
+        t = self.m.vault.tache(ident)
+        origine = str(t.fm.get("harnais_origine") or "")
+        if not origine:
+            return t
+        actuel = str(t.fm.get("harnais") or self.m.config.moteur.harnais_defaut)
+        if economie.impose(t.fm) or origine == actuel:
+            self.m.vault.modifier(ident, {"harnais_origine": None})
+            return self.m.vault.tache(ident)
+        famille = self.m.economie.decider(t).famille or self.m.config.economie.famille_defaut
+        echelons = list(dict.fromkeys([origine, *self.m.config.credits.get(famille, [])]))
+        amont = echelons[:echelons.index(actuel)] if actuel in echelons else [origine]
+        cible = next((h for h in amont if h in self.m.registre and not self.epuise(h)
+                      and self.m.roles.installe(h)), None)
+        if not cible:
+            return t
+        maj = sessions.changement(t, self.m.sessions, cible, None, self.m.config.moteur.harnais_defaut)
+        maj.update(moteur_impose=None, harnais_origine=None if cible == origine else origine,
+                   moteur_motif=f"retour sur {cible} : quota rétabli ({actuel} -> {cible})")
+        self.m.vault.modifier(ident, maj)
+        log.warning("retour sur %s de %s : %s -> %s", cible, ident, actuel, cible)
+        return self.m.vault.tache(ident)
 
     # --- bascule d'un tour de tâche ----------------------------------------------------------
-    def basculer(self, ident: str, envoi, erreur: str | None, nom: str, arrete: bool) -> bool:
+    def basculer(self, ident: str, envoi, erreur: str | None, nom: str, arrete: bool, modele_tour: str = "") -> bool:
         """Fin d'un tour de tâche : sur quota épuisé ou harnais absent du poste d'un moteur non imposé,
         relance unique ailleurs."""
         absent = bool(erreur) and echecs.est_introuvable(erreur)
@@ -93,9 +168,9 @@ class Quotas:
         if envoi.role not in ("", "tache"):
             return False
         if not absent:
-            self.noter(nom, erreur)  # un harnais absent n'a pas de quota : `secours` l'écarte (disponible)
+            self.noter(nom, erreur, modele_tour)  # un harnais absent n'a pas de quota : `secours` l'écarte (disponible)
         essais = self.essais.setdefault(ident, set())
-        essais.add(nom)
+        essais.add(self.cle(nom, modele_tour))  # réserve épuisée écartée par `epuise`, pas le harnais entier
         try:
             t = self.m.vault.tache(ident)
         except Exception:  # noqa: BLE001 — tâche disparue : rien à relancer
@@ -117,6 +192,8 @@ class Quotas:
         maj = sessions.changement(t, self.m.sessions, vers, (modele or "") if pose else None,
                                   self.m.config.moteur.harnais_defaut)
         maj["moteur_impose"] = None  # bascule automatique : le curseur garde la main
+        if not absent:  # INV-QUOTA-1 : harnais de départ retenu pour y revenir à la reprise du quota
+            maj["harnais_origine"] = str(t.fm.get("harnais_origine") or "") or nom
         motif = "harnais non installé" if absent else "quota épuisé"
         maj["moteur_motif"] = f"bascule sur {motif} : {nom} -> {vers}"
         self.m.vault.modifier(ident, maj)

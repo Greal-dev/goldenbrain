@@ -188,6 +188,12 @@ arguments = ["--dangerously-skip-permissions"]
 modeles = "auto"                      # découverts par `agy models` : Gemini, mais aussi Claude Sonnet et Opus
 # Modèle servi par Antigravity pour chaque famille (voir [credits]) ; ids exacts de `agy models`.
 familles = { rapide = "gemini-3.8-flash-medium", sonnet = "claude-sonnet-5-5-medium", opus = "claude-opus-5-5-medium" }
+# Réserves de crédit distinctes (facultatif, INV-QUOTA-1) : bascule en deux temps chez Antigravity
+# (modèles Claude d'abord, puis modèles Google) ; chaque réserve revient seule dès son crédit rétabli :
+# pools = [
+#   { nom = "claude", familles = { rapide = "claude-sonnet-5-5-low", sonnet = "claude-sonnet-5-5-medium", opus = "claude-opus-5-5-medium" } },
+#   { nom = "gemini", familles = { rapide = "gemini-4-neon-low", sonnet = "gemini-4-neon-medium", opus = "gemini-4-neon-high" } },
+# ]
 
 [codespace]
 # Exécution d'une tâche dans un GitHub Codespace (clé `codespace:` du contexte.md du projet).

@@ -103,7 +103,7 @@ def test_api_du_volet(config, vault, faux):
 def _essai_api(client):
     h = {"X-Orchestrateur": "1"}
     assert client.get("/api/manager").json() == {"messages": [], "tache": None, "en_cours": False,
-                                                 "telegram": False}
+                                                 "telegram": False, "harnais": "", "modele": ""}
     assert client.post("/api/manager/message", json={"texte": "Bonjour"}).status_code == 403  # INV-API-1
     assert client.post("/api/manager/message", json={"texte": "  "}, headers=h).status_code == 400
     r = client.post("/api/manager/message", json={"texte": "Bonjour"}, headers=h)
@@ -111,6 +111,34 @@ def _essai_api(client):
     lu = client.get("/api/manager").json()
     assert lu["tache"] and [m["texte"] for m in lu["messages"]] == ["Bonjour"]
     assert client.post("/api/manager/bouton", json={"n": 1, "choix": "confirmer"}, headers=h).status_code == 409
+
+
+def test_changer_moteur_du_manager_et_refus_agent(config, vault, faux):
+    _sans_telegram(config)
+    autre = type("Autre", (type(faux),), {"lances": [], "arrets": []})
+    config.harnais = {"faux": {"modeles": ["m-a"]}, "autre": {"modeles": ["m-b"]}}
+    m = Moteur(config, vault, {"faux": faux, "autre": autre})
+    with TestClient(api.creer_app(config, m), base_url="http://127.0.0.1:8399") as client:
+        h = {"X-Orchestrateur": "1"}
+        # Un agent ne peut pas changer le moteur du manager (INV-MANAGER-1).
+        r = client.post("/api/manager/moteur", json={"harnais": "autre", "modele": "m-b"},
+                        headers={**h, "X-Orch-Tache": "mere"})
+        assert r.status_code == 409 and "un agent ne change pas le moteur" in r.text
+        # Avant même le premier message, le choix crée la tâche permanente et pose son moteur.
+        r = client.post("/api/manager/moteur", json={"harnais": "autre", "modele": "m-b"}, headers=h)
+        assert r.status_code == 200
+        d = r.json()
+        assert d["tache"] and d["harnais"] == "autre" and d["modele"] == "m-b"
+        t = vault.tache(d["tache"])
+        assert t.fm["harnais"] == "autre" and t.fm["modele"] == "m-b"
+        # Relu identique par GET /api/manager.
+        lu = client.get("/api/manager").json()
+        assert lu["harnais"] == "autre" and lu["modele"] == "m-b"
+        # Changer uniquement le modèle garde le harnais.
+        r2 = client.post("/api/manager/moteur", json={"harnais": "autre", "modele": ""}, headers=h)
+        assert r2.status_code == 200 and r2.json()["harnais"] == "autre" and r2.json()["modele"] == ""
+        # Harnais inconnu refusé (400).
+        assert client.post("/api/manager/moteur", json={"harnais": "inconnu", "modele": ""}, headers=h).status_code == 400
 
 
 def _app(config, vault, faux):
