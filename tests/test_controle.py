@@ -238,3 +238,50 @@ def test_attente_de_poste_non_comptee_dans_la_duree(racine, config, vault, faux,
 
     m = asyncio.run(scenario())
     assert m.controle_vue("mere")["verdict"]["verdict"] == "reussi"
+
+
+# INV-CONTROLE-2 : une tâche qui n'a touché aucun fichier du dépôt ne lance pas la porte.
+@pytest.fixture
+def depot_ancien(racine, depot_git):
+    """Dépôt dont l'unique commit précède la tâche ; la tâche `mere` est créée aujourd'hui."""
+    env = {**os.environ, "GIT_COMMITTER_DATE": "2020-01-01T00:00:00", "GIT_AUTHOR_DATE": "2020-01-01T00:00:00"}
+    subprocess.run(["git", "-C", str(depot_git), "-c", "user.name=t", "-c", "user.email=t@t", "commit",
+                    "-q", "--amend", "--no-edit", "--date=2020-01-01T00:00:00"], check=True, env=env,
+                   capture_output=True)
+    declarer(racine, depot_git)
+    p = racine / "Projets/C1-Alpha/taches/mere.md"
+    p.write_text(p.read_text(encoding="utf-8").replace("type: tache\n", "type: tache\ncreated: 2026-12-05\n"),
+                 encoding="utf-8")
+    return depot_git
+
+
+def test_aucun_changement_ne_lance_pas_la_porte(config, vault, faux, depot_ancien):
+    m = tour(config, vault, faux)  # verif.py échouerait (ok.txt = « faux ») : le verdict absent prouve qu'il n'a pas tourné
+    assert vault.tache("mere").statut == "fait"
+    assert m.controle_vue("mere")["verdict"] is None
+    assert "sans objet" in str(vault.tache("mere").fm["controle"])
+
+
+def test_modification_non_validee_lance_la_porte(config, vault, faux, depot_ancien):
+    (depot_ancien / "neuf.txt").write_text("x", encoding="utf-8")
+    m = tour(config, vault, faux)
+    assert m.controle_vue("mere")["verdict"]["verdict"] == "echoue"
+
+
+def test_commit_nouveau_lance_la_porte(config, vault, faux, depot_ancien):
+    (depot_ancien / "ok.txt").write_text("ok", encoding="utf-8")
+    git(depot_ancien, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "travail")
+    m = tour(config, vault, faux)
+    assert m.controle_vue("mere")["verdict"]["verdict"] == "reussi"
+
+
+def test_branche_de_tache_lance_la_porte(config, vault, faux, depot_ancien):
+    git(depot_ancien, "branch", "gb-mere")
+    m = tour(config, vault, faux)
+    assert m.controle_vue("mere")["verdict"]["verdict"] == "echoue"
+
+
+def test_git_en_erreur_lance_la_porte(config, vault, faux, depot_ancien, monkeypatch):
+    monkeypatch.setattr(controle, "_git", lambda *a, **k: None)
+    m = tour(config, vault, faux)
+    assert m.controle_vue("mere")["verdict"] is not None

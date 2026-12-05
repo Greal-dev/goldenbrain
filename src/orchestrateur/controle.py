@@ -111,6 +111,19 @@ def _git(dossier: Path, *args: str) -> str | None:
     return r.stdout.strip() if r.returncode == 0 else None
 
 
+def sans_changement(dossier: Path, depuis: str, branches: list[str]) -> bool:
+    """INV-CONTROLE-2 : vrai seulement si le dépôt est prouvé inchangé depuis `depuis` (ISO) : arbre propre,
+    aucun commit depuis cette date, aucune branche de tâche. Tout doute (git en erreur, date illisible) : faux."""
+    try:
+        # INV-CONTROLE-2 : git complète une date sans heure par l'heure courante ; on fixe minuit.
+        depuis = dt.datetime.fromisoformat(depuis).isoformat()
+    except ValueError:
+        return False
+    etat = _git(dossier, "status", "--porcelain", "--untracked-files=normal")
+    nouveaux = _git(dossier, "rev-list", "--count", f"--since={depuis}", "HEAD")
+    return etat == "" and nouveaux == "0" and not branches
+
+
 def reference(dossier: Path) -> str:
     """État exact vérifié : `branche@commit`, suffixé `+modifs:<empreinte>` si l'arbre n'est pas
     propre ; vide hors dépôt git (l'état n'est alors pas référencé, jamais présumé identique)."""
@@ -210,6 +223,9 @@ class MixinControle(MixinPoste):
             t = self.vault.tache(ident)
             if str(t.fm.get("nature") or "") in NATURES_SANS_FIN or not (d := declare(self.vault, ident)):
                 return
+            if await asyncio.to_thread(self._sans_objet, ident, final):
+                self.vault.modifier(ident, {"controle": langues.t("serveur.controle.sans_objet")})
+                return
             v = await self._lancer_controle(ident, d[0], final)
         except NonTrouve:
             return
@@ -228,6 +244,17 @@ class MixinControle(MixinPoste):
                 "serveur.controle.echec_journal", cause=v["cause"],
                 journal=v["journal"] or langues.t("serveur.controle.aucun")))
         self.publier("controle", tache=ident, verdict=v["verdict"])
+
+    def _sans_objet(self, ident: str, final: str) -> bool:
+        """INV-CONTROLE-2 : la tâche n'a touché aucun fichier du dépôt ; la porte serait sans objet.
+        Un `controle_dossier:` déclaré, ou un arbre/une branche de la tâche, compte comme un changement."""
+        base, _ = depot.dossier_de_travail(self.vault, ident)
+        if not base or re.search(r"^\s*controle_dossier\s*:", final or "", re.M):
+            return False
+        branches = [a["branche"] for a in etape.arbres(base) if ident in a["branche"] or ident in a["arbre"]]
+        branches += etape._git(base, "branch", "--list", f"*{ident}*", "--format=%(refname:short)").split()
+        depuis = str(self.vault.tache(ident).fm.get("created") or "")
+        return sans_changement(Path(base), depuis, branches) and etape.retrouver(self, ident) is None
 
     async def _lancer_controle(self, ident: str, commande: str, final: str) -> dict:
         base, _ = depot.dossier_de_travail(self.vault, ident)
