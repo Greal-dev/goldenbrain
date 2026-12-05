@@ -25,4 +25,3 @@ cerveau.js | btn petit primaire | classes CSS (boutons), jamais montrées
 discussion.js | btn petit primaire | classes CSS (bouton), jamais montrées
 dom.js | Assistant Telegram | clé de reconnaissance du titre de la tâche, traduit avant affichage
 apercus.js | btn primaire petit | classes CSS (bouton), jamais montrées
-conversation.js | msg systeme resolue | classe CSS (échec résolu, INV-EXEC-8), jamais affichée

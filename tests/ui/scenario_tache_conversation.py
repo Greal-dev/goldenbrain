@@ -89,16 +89,17 @@ def test_tache_changer_de_parent_depuis_l_en_tete(page, serveur):
 
 def test_echec_de_tour_message_du_systeme_et_repere(page, serveur):
     _ouvrir(page, serveur, "C1-EchecTour", {"et-un": ("Un ET", "")}, "Un ET")
-    _envoyer(page, "[echec] travaille")
+    _envoyer(page, "[echec] [fidele] travaille")
     msg = page.locator(".msg.systeme")
     expect(msg).to_contain_text("Quota épuisé", timeout=10000)
     expect(msg).to_contain_text("Reprise possible : 5 hours")
     expect(msg.locator("header b")).to_have_text("GoldenBrain · échec de la séance de travail")
     expect(ligne(page, "Un ET").locator(".echec")).to_have_count(1)  # repère dans l'arbre
-    _envoyer(page, "reprends")  # tour réussi : le repère s'efface, le message reste
+    page.wait_for_timeout(1100)  # le journal date à la seconde : la reprise est postérieure à l'échec
+    _envoyer(page, "reprends [fidele]")  # tour réussi : le repère s'efface, l'échec quitte le fil
     page.wait_for_selector("text=en bonne voie", timeout=10000)
     expect(ligne(page, "Un ET").locator(".echec")).to_have_count(0)
-    expect(page.locator(".msg.systeme")).to_have_count(1)
+    expect(page.locator(".msg.systeme")).to_have_count(0)  # INV-FIL-2 : l'échec résolu a quitté le fil
     assert not page.erreurs, page.erreurs
 
 
@@ -108,7 +109,8 @@ def test_quota_epuise_tache_en_pause_reprendre_maintenant_puis_arreter(page, ser
     expect(page.locator(".d-une [data-id=main-phrase]")).to_contain_text("En pause : quota faux, reprise à", timeout=10000)  # INV-MAIN-1 : la pastille dit « En file », la phrase le motif
     expect(ligne(page, "Un PQ").locator(".echec")).to_have_attribute("title", re.compile("En pause : quota faux"))
     page.get_by_role("button", name="Reprendre maintenant").click()  # relance aussitôt : échoue encore (factice)
-    expect(page.locator(".msg.systeme")).to_have_count(2, timeout=10000)
+    expect(page.locator(".msg.systeme .eco")).to_have_text("×2", timeout=10000)  # INV-FIL-2 : deux quotas identiques, une alerte
+    expect(page.locator(".msg.systeme")).to_have_count(1)
     expect(page.locator(".d-une .etat.en_pause")).to_be_visible()
     page.get_by_role("button", name="Arrêter", exact=True).click()  # annule le réveil
     expect(page.locator(".d-une .etat.en_pause")).to_have_count(0)
@@ -129,21 +131,47 @@ def test_tour_interrompu_affiche_relancer_et_reprend_la_session(page, serveur):
     assert not page.erreurs, page.erreurs
 
 
-def test_erreur_resolue_ne_reste_pas_en_bas_apres_reprise(page, serveur):
-    # INV-EXEC-8 : l'échec garde sa place chronologique ; une fois un tour réussi, il n'est plus une alerte.
+def test_erreur_resolue_absente_du_fil_et_presente_dans_incidents(page, serveur):
+    # INV-FIL-2 : non résolue, l'échec est une alerte rouge ; une fois un tour réussi, il quitte le fil mais reste aux Incidents.
     _ouvrir(page, serveur, "C1-ErreurResolue", {"er-un": ("Un ER", "")}, "Un ER")
     _envoyer(page, "[echec] [fidele] premier")
     expect(page.locator(".msg.systeme.echec")).to_have_attribute("role", "alert", timeout=10000)  # sans reprise : rouge
     page.wait_for_timeout(1100)  # le journal date à la seconde : la reprise est postérieure à l'échec
     _envoyer(page, "reprends [fidele]")
     page.wait_for_selector("text=en bonne voie", timeout=10000)
-    msg = page.locator(".msg.systeme")
-    expect(msg).to_have_count(1)
-    expect(msg).to_have_class(re.compile(r"resolue"))
-    expect(msg).to_have_attribute("role", "status")
-    expect(msg.locator("summary")).to_contain_text("Erreur résolue")
-    ordre = "".join(page.eval_on_selector_all(
-        ".conv .msg", "els => els.map(e => e.className.includes('systeme') ? 'S' : e.className.includes('user') ? 'U' : 'A')"))
-    assert ordre.index("S") < ordre.rindex("U"), ordre  # chronologique, pas épinglé en bas
+    expect(page.locator(".msg.systeme")).to_have_count(0)
+    expect(page.locator(".conv")).not_to_contain_text("Erreur résolue")
     expect(ligne(page, "Un ER").locator(".echec")).to_have_count(0)
+    page.click("#btn-incidents")
+    expect(page.locator("#panneau-incidents [data-id=inc-liste]")).to_contain_text("Un ER")
+    assert not page.erreurs, page.erreurs
+
+
+_FIL = """async () => {
+  const { epurerFil } = await import('./fil-epure.js');
+  const q = (d, h) => ({ role: 'systeme', genre: 'echec', horodatage: h, texte: `Quota épuisé. Reprise possible : ${d}` });
+  const u = (texte) => ({ role: 'utilisateur', texte }), a = (texte) => ({ role: 'assistant', texte });
+  const s = (genre, texte) => ({ role: 'systeme', genre, texte });
+  const r = {};
+  r.quotas = epurerFil([q('3h9m45s', 'h1'), q('2h1m3s', 'h2'), q('1h0m2s', 'h3')]);
+  r.resolu = epurerFil([q('3h', 'h1'), a('ok'), q('2h', 'h2')]).filter((m) => m.role === 'systeme').map((m) => m.horodatage);
+  r.remontee = epurerFil([s('remontee', 'Terminé  : A'), s('remontee', 'Terminé : A')]);
+  r.humain = epurerFil([u('Relance'), u('Relance '), a('x')]).map((m) => m.n || 1);
+  r.roles = epurerFil([u('Même texte'), a('Même texte'), s('remontee', 'Même texte')]).length;
+  r.distants = epurerFil([u('Même'), a('Autre'), u('Même')]).length;
+  r.genres = epurerFil([s('remontee', 'T'), s('regroupe', 'T')]).length;
+  r.idem = JSON.stringify(epurerFil(epurerFil([q('3h', 'h1'), q('2h', 'h2'), u('Z'), u('Z')]))) === JSON.stringify(epurerFil([q('3h', 'h1'), q('2h', 'h2'), u('Z'), u('Z')]));
+  return r;
+}"""
+
+
+def test_filtre_du_fil_fusionne_les_repetitions_sans_melanger_les_roles(page, serveur):
+    charger(page)
+    r = page.evaluate(_FIL)
+    assert len(r["quotas"]) == 1 and r["quotas"][0]["n"] == 3 and r["quotas"][0]["horodatage"] == "h3", r["quotas"]
+    assert r["resolu"] == ["h2"], r["resolu"]  # seul l'échec postérieur à la réponse reste
+    assert len(r["remontee"]) == 1 and r["remontee"][0]["n"] == 2, r["remontee"]
+    assert r["humain"] == [2, 1], r["humain"]
+    assert r["roles"] == 3 and r["distants"] == 3 and r["genres"] == 2, r
+    assert r["idem"]
     assert not page.erreurs, page.erreurs

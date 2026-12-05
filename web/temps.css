@@ -65,3 +65,8 @@
 .tr-gestes { display: flex; gap: 6px; margin-top: 8px; }
 .tr-raison { color: var(--texte-2); font-size: 12px; }
 .tr-ligne { grid-template-columns: minmax(160px, 2fr) minmax(140px, 2fr) minmax(90px, 1fr); }
+/* « Lancés à la main » (INV-MANUELS-1) : une ligne par session, sans geste sur le processus. */
+.am-ligne { display: flex; gap: 10px; align-items: center; min-height: 32px; padding: 0 12px; font-size: 13px; }
+.am-dossier { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--texte-2); }
+.am-etat { flex: none; font-size: 12px; padding: 1px 6px; border-radius: 8px; border: 1px solid var(--bord); }
+.am-etat.e-occupe { color: var(--accent); }

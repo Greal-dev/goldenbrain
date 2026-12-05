@@ -116,6 +116,25 @@ def ouvert(chemin: Path, ouverts: set[str]) -> bool:
     return any(o == c or o.startswith(c + "/") for o in ouverts)
 
 
+def tache_de(proc: Path, pid: int) -> str:
+    """`ORCH_TACHE` de l'environnement de `pid` ; « » si absent, illisible (autre utilisateur) ou sorti."""
+    try:
+        env = (proc / str(pid) / "environ").read_bytes()
+    except OSError:
+        return ""
+    return next((v.decode("utf-8", "replace") for k, _, v in (x.partition(b"=") for x in env.split(b"\0"))
+                 if k == b"ORCH_TACHE"), "")
+
+
+def parent(proc: Path, pid: int) -> int:
+    """Pid du parent (`/proc/<pid>/stat`, après le nom entre parenthèses, qui peut en contenir) ; 0 si illisible."""
+    try:
+        champs = (proc / str(pid) / "stat").read_text(encoding="utf-8", errors="replace").rsplit(")", 1)[1].split()
+        return int(champs[1])
+    except (OSError, IndexError, ValueError):
+        return 0
+
+
 def processus_taches(proc: Path) -> list[dict]:
     """INV-HYGIENE-4 : processus dont l'environnement porte `ORCH_TACHE` ; jamais le serveur, ni un
     processus de la tâche qui l'a lancé (serveur d'essai démarré par un agent)."""
@@ -126,13 +145,8 @@ def processus_taches(proc: Path) -> list[dict]:
         page = 4096
     sortie = []
     for d in _pids(proc):
-        try:
-            env = (d / "environ").read_bytes()
-        except OSError:
-            continue  # autre utilisateur ou sorti
-        tache = next((v.decode("utf-8", "replace") for k, _, v in (x.partition(b"=") for x in env.split(b"\0"))
-                      if k == b"ORCH_TACHE"), "")
         pid = int(d.name)
+        tache = tache_de(proc, pid)
         if not tache or pid == soi or tache == tache_soi:
             continue
         try:

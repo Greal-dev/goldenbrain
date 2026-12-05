@@ -5,12 +5,15 @@ Rôle : rassembler en une lecture ce qui travaille (tours, sous-agents, avanceme
 Frontières : lecture seule hors pause/reprise ; aucune sonde système, aucun minuteur — l'écran se
 recharge sur les événements SSE existants. Aucune écriture vault.
 Invariants portés : INV-TRAVAUX-1 (rien n'est sondé : tout vient de l'état déjà tenu),
-INV-TRAVAUX-2 (pause manuelle hors régulation RAM).
+INV-TRAVAUX-2 (pause manuelle hors régulation RAM). La section « Lancés à la main » sonde les
+processus, elle : sous-routeur `api_agents_manuels`, lu à la demande de l'écran seulement (INV-MANUELS-1).
 """
 
 from __future__ import annotations
 
 from fastapi import APIRouter
+
+from . import api_agents_manuels
 
 ROUTINES_MAX = 10
 INCIDENTS_MAX = 20
@@ -69,4 +72,5 @@ def routes(moteur) -> APIRouter:
         moteur._sem.reprendre_main(ident)
         return {"pause": False}
 
+    r.include_router(api_agents_manuels.routes(moteur))  # section « Lancés à la main » (INV-MANUELS-1)
     return r

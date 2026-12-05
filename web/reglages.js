@@ -81,6 +81,7 @@ const GROUPES = [
       ['prudence', t('prudence.titre'), t('prudence.aide'), chargerSection('./prudence.js', 'sectionPrudence')], // INV-PRUDENCE-1
       ['simultanes', t('reglages.simultanes'), t('reglages.simultanes_aide'), sectionSimultanes()[1]],
       ['hygiene', t('hygiene.titre'), t('hygiene.aide'), chargerSection('./hygiene.js', 'sectionHygiene')], // INV-HYGIENE-5
+      ['fenetres', t('fenetres.titre'), t('fenetres.aide'), chargerSection('./fenetres.js', 'sectionFenetres')], // INV-FENETRES-3
       ['economie', t('reglages.economie'), t('reglages.economie_aide'), sectionEconomie()[1]],
       ['compactage', t('reglages.compactage'), t('reglages.compactage_aide'), sectionCompactage()[1]],
       ['apprendre', t('apprendre.titre'), null, sectionApprendre()[1]],
@@ -115,7 +116,7 @@ const GROUPES = [
       ['accueil', t('accueil.titre'), null, h('div', null, ...sectionAccueil().slice(1))]] },
 ];
 // Sous-section → groupe, pour l'ancre #reglages/<sous-section>.
-const ANCRES = { prudence: 'agents', mode: 'affichage', theme: 'affichage', familles: 'fonctions', lecteur: 'fonctions', simultanes: 'agents', hygiene: 'agents', economie: 'agents', compactage: 'agents', apprendre: 'agents', reflexes: 'agents', rangement: 'agents',
+const ANCRES = { prudence: 'agents', mode: 'affichage', theme: 'affichage', familles: 'fonctions', lecteur: 'fonctions', simultanes: 'agents', hygiene: 'agents', fenetres: 'agents', economie: 'agents', compactage: 'agents', apprendre: 'agents', reflexes: 'agents', rangement: 'agents',
   moteurs: 'agents', propositions: 'validation', telegram: 'connexions', messagerie: 'connexions', appareils: 'connexions', executeurs: 'connexions', dictee: 'connexions',
   installation: 'installation', langue: 'affichage', version: 'installation', etoile: 'affichage', evitable: 'validation', perimetres: 'validation', integration: 'validation',
   'maj-auto': 'installation', signaler: 'installation', accueil: 'installation', cerveau: 'installation', 'premiers-pas': 'installation' };

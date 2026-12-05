@@ -17,6 +17,7 @@ import { blocEconomie } from './economie.js';
 import { selecteurApprendre } from './apprendre.js';
 import { modifierMessage, blocVersions } from './modifier.js';
 import { selecteurExecution, motifExecution } from './execution.js';
+import { epurerFil } from './fil-epure.js';
 import { elMsg, rendreConversation, nbTours, ouvreEchange, evenementDirect, groupeDirect, etapesAffichees, memoriserEtapes } from './conversation.js';
 import { deplacerVers } from './glisser.js';
 import { promouvoir as promouvoirTache } from './transfo.js';
@@ -276,7 +277,7 @@ function dessiner() {
   remplacer(r.lignes, carteLignes(tache, () => rafraichir()));
   remplacer(r.liens, carteLiens(tache, appliquer));
   import('./etiquettes.js').then((m) => remplacer(r.etiq, m.carteEtiquettes(tache, appliquer))); // chargé à la demande : budget du premier affichage
-  remplacer(r.revues, carteRevues(tache));
+  remplacer(r.revues, carteRevues(tache)); import('./agents_manuels.js').then((m) => m.dansTache(r.encart, tache.id)); // INV-MANUELS-3 : sessions lancées à la main rattachées
   mentions(r.corpsMd, tache.corps || '', tache.id, true);
   r.corps.hidden = !(tache.corps || '').trim();
   r.notes.dessiner(tache);
@@ -312,7 +313,8 @@ function basculerEtapes() {
 const lireConv = (i) => api(`/taches/${enc(i)}/conversation?limite=200`);
 let prechargee = null; // { id, p } : fil lancé par ouvrirDetail
 const PREMIERS = 30; // messages rendus avant le reste de l'historique
-function afficherConv(l, initial) {
+function afficherConv(brut, initial) {
+  const l = epurerFil(brut); // INV-FIL-2 : sur le fil entier, avant la coupe en deux rendus (une reprise peut suivre la coupe)
   const contenu = (x, n0 = 0) => (x.length || direct ? rendreConversation(x, direct, deplies, n0) : h('p', { class: 'vide' }, t('detail.aucun_echange')));
   let k = l.length - PREMIERS;
   while (initial && k > 0 && !ouvreEchange(l[k])) k--; // coupe au début d'un échange (INV-FIL-1 : jamais sur un message masqué)

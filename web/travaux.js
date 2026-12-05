@@ -1,5 +1,5 @@
 // Rôle : écran « En cours » — ce qui travaille (agents, sous-agents, avancement), ce qui attend, les routines à venir, les incidents ouverts.
-// Frontières : lit GET /travaux ; gestes : ouvrir, mettre en pause / reprendre (INV-TRAVAUX-2), arrêter (confirmation).
+// Frontières : lit GET /travaux (et, par agents_manuels.js, les sessions lancées à la main) ; gestes : ouvrir, mettre en pause / reprendre (INV-TRAVAUX-2), arrêter (confirmation).
 // Aucun minuteur (INV-TRAVAUX-1) : l'écran se relit sur les événements serveur relayés par app.js, et seulement s'il est visible.
 import { t, tn, LOCALE } from './langues.js';
 import { h, remplacer, depuis, heure } from './dom.js';
@@ -77,11 +77,14 @@ function bloc(cle, titre, items, vide, rendu, liste = true) {
 }
 
 function dessiner(d) {
+  const manuels = h('div', { 'data-id': 'tr-manuels-zone' });  // INV-MANUELS-1 : module chargé à la demande, rempli après coup
   remplacer(coque, h('h2', { class: 'casc-titre' }, t('encours.titre')), h('p', { class: 'au-date tr-sous-titre' }, t('encours.sous_titre')),
     bloc('tours', t('encours.travaillent'), d.tours, t('encours.rien'), carteTour, false),
+    manuels,
     bloc('file', t('encours.attendent'), d.file, t('encours.file_vide'), ligneFile),
     bloc('routines', t('encours.routines'), d.routines, t('encours.routines_vide'), ligneRoutine),
     bloc('incidents', t('encours.incidents'), d.incidents, t('encours.incidents_vide'), ligneIncident));
+  import('./agents_manuels.js').then((m) => m.dessinerManuels(manuels)).catch((e) => erreur(e.message));
 }
 
 async function recharger() {

@@ -6,6 +6,7 @@
 import { h, heure, ajouter } from './dom.js';
 import { rendreMd } from './md.js';
 import { t, tn } from './langues.js';
+import { epurerFil } from './fil-epure.js';
 
 const CLE = 'orch.etapes';
 export const etapesAffichees = () => localStorage.getItem(CLE) === '1';
@@ -15,25 +16,19 @@ const resumeOutils = (o) => { const m = {}; o.forEach((x) => { m[x] = (m[x] || 0
 
 export function elMsg(m, classes = '') {
   // Message du système, signé GoldenBrain, jamais confondu avec l'agent ni avec Vous. Le titre et la couleur suivent l'issue réelle :
-  // « echec » seul est une alerte rouge ; un compte rendu de tâche (« remontee ») ou un regroupement est une information neutre.
+  // « echec » seul est une alerte rouge (une erreur résolue n'arrive plus ici : fil-epure.js) ; un compte rendu (« remontee ») ou un regroupement est neutre.
   if (m.role === 'systeme') {
     const genre = ['remontee', 'regroupe'].includes(m.genre) ? m.genre : 'echec';
-    // INV-EXEC-8 : un échec suivi d'une reprise qui a répondu n'est plus une alerte : replié, atténué, motif dépliable (jamais supprimé).
-    if (genre === 'echec' && m.resolue) {
-      const quand = m.resolue === true ? '' : heure(m.resolue);
-      return h('article', { class: ['msg systeme resolue', classes].filter(Boolean).join(' '), role: 'status' },
-        h('details', null, h('summary', null, quand ? t('conversation.echec_resolue', { heure: quand }) : t('conversation.echec_resolue_sans')),
-          m.horodatage ? h('time', null, heure(m.horodatage)) : null, h('div', { class: 'md' }, m.texte)));
-    }
     return h('article', { class: `msg systeme ${genre}${classes ? ` ${classes}` : ''}`, role: genre === 'echec' ? 'alert' : 'status' },
-      h('header', null, h('b', null, t(`conversation.${genre}`)), m.horodatage ? h('time', null, heure(m.horodatage)) : null),
-      h('div', { class: 'md' }, m.texte));
+      h('header', null, h('b', null, t(`conversation.${genre}`)), m.n > 1 ? h('span', { class: 'eco' }, `×${m.n}`) : null, m.horodatage ? h('time', null, heure(m.horodatage)) : null),
+      // INV-FIL-2 : des échecs identiques fondus en une alerte gardent leur motif complet, à déplier.
+      genre === 'echec' && m.n > 1 ? h('details', null, h('summary', null, t('conversation.motif')), h('div', { class: 'md' }, m.texte)) : h('div', { class: 'md' }, m.texte));
   }
   const u = m.role === 'utilisateur';
   // Un message entre crochets vient de GoldenBrain (mandat, message d'une autre tâche, avis d'un persona), pas de l'utilisateur.
   const moi = u && !/^\s*\[/.test(m.texte || '');
   return h('article', { class: `msg ${u ? 'user' : 'agent'}${classes ? ` ${classes}` : ''}` },
-    h('header', null, h('b', null, u ? (moi ? t('conversation.vous') : 'GoldenBrain') : t('conversation.agent')), m.horodatage ? h('time', null, heure(m.horodatage)) : null,
+    h('header', null, h('b', null, u ? (moi ? t('conversation.vous') : 'GoldenBrain') : t('conversation.agent')), m.n > 1 ? h('span', { class: 'eco' }, `×${m.n}`) : null, m.horodatage ? h('time', null, heure(m.horodatage)) : null,
       // INV-RETOUR-1 : un message envoyé par GoldenBrain (relié à son tour) se modifie ; detail.js porte le geste.
       m.interrompu ? h('span', { class: 'interrompu' }, '■ ' + t('conversation.interrompu')) : null,
       moi && m.tour ? h('button', { type: 'button', class: 'msg-modifier', 'data-tour': m.tour, title: t('conversation.modifier_titre') }, t('conversation.modifier')) : null),
@@ -73,7 +68,8 @@ function blocTour(msgs, i, direct, deplies) {
 
 // Historique -> nœuds. `direct` : le dernier tour est en cours (ligne d'activité au lieu d'une réponse finale).
 // `n0` : numéro du premier tour (rendu en deux temps : la fin d'abord, le début ensuite, voir detail.js).
-export function rendreConversation(msgs, direct, deplies, n0 = 0) {
+export function rendreConversation(brut, direct, deplies, n0 = 0) {
+  const msgs = epurerFil(brut);
   const sortie = [];
   let suite = [], n = n0;
   const vider = (dernier) => {
@@ -82,13 +78,6 @@ export function rendreConversation(msgs, direct, deplies, n0 = 0) {
     else sortie.push(...suite.map((m) => elMsg(m, 'etape')));
     suite = [];
   };
-  // INV-EXEC-8 : un échec est résolu dès qu'un message de l'agent, avec du texte, le suit.
-  let reprise = null;
-  for (let k = msgs.length - 1; k >= 0; k--) {
-    const m = msgs[k];
-    if (m.role === 'assistant' && m.texte?.trim()) reprise = m.horodatage || true;
-    else if (m.role === 'systeme' && (m.genre || 'echec') === 'echec') m.resolue = reprise;
-  }
   for (const m of msgs) {
     if (ouvreEchange(m)) { vider(false); sortie.push(elMsg(m)); } else suite.push(m);
   }

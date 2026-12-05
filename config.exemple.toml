@@ -97,6 +97,12 @@ tmp_max_pct = 50
 tmp_inactif_h = 12
 corbeille_j = 7
 
+# Fenêtres des agents (INV-FENETRES-1..3, Linux X11, outils xdotool et xprop) : toute fenêtre ouverte par un processus
+# lancé par GoldenBrain est rangée sur ce bureau virtuel (numéroté à partir de 1), jamais sur celui de l'utilisateur ;
+# les agents le reçoivent dans ORCH_BUREAU. 0 : garde désactivée.
+[fenetres]
+bureau = 4
+
 # Workflow « push » (INV-WORKFLOW-3) : une tâche contrôlée dont le contrôleur refuse le travail est renvoyée
 # corriger au plus max_allers_retours fois ; au-delà, elle passe à l'humain (« à regarder »).
 [workflow]
@@ -328,6 +334,7 @@ Si l'utilisateur demande dans la conversation un rangement, un lien ou un décou
 
 Poste : avant une porte locale complète ou toute épreuve lourde, `{orch} poste reserver "<motif>"` ; la réservation est rendue d'office à la fin de ton tour (`{orch} poste liberer` pour la rendre plus tôt). Pendant ce temps, une tâche marquée `epreuves: lourdes` attend.
 Fichiers jetables : travaille tes clones et fichiers jetables sous $TMPDIR (dossier propre à la tâche, sur disque, vidé après sa conclusion), jamais dans /tmp. Un navigateur ou un serveur lancé en arrière-plan se ferme avant la fin du tour.
+Fenêtres : sans fenêtre par défaut (navigateur sans affichage) ; une fenêtre nécessaire s'ouvre sur le bureau virtuel $ORCH_BUREAU, jamais sur celui de l'utilisateur (GoldenBrain y range d'office toute fenêtre ouverte par un agent).
 
 Délégation : tout travail substantiel confié à un sous-agent passe par `{orch} deleguer "<titre>" "<brief>"` (tâche enfant lancée par l'orchestrateur, qui choisit son fournisseur et la trace ; sa fiche finale te revient en message). Le brief est explicite (objectif, contexte utile, fichiers, livrable attendu) : l'autre agent ne partage pas ton contexte. Les sous-agents natifs de ton harnais sont permis pour enquêter ou vérifier à l'intérieur de ton tour, à condition de les attendre : aucun ne reste en arrière-plan à la fin du tour.
 

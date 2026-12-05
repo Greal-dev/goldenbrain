@@ -153,3 +153,16 @@ def hygiene_isolee(monkeypatch, tmp_path):
     monkeypatch.setattr(hygiene, "PROC", tmp_path / "faux-proc-absent")
     monkeypatch.setattr(hygiene, "ARRET", interdit)
     monkeypatch.setattr(hygiene, "RACINE", None)
+
+
+@pytest.fixture(autouse=True)
+def fenetres_isolees(monkeypatch):
+    """INV-FENETRES-1 : aucun test ne lit ni ne déplace une fenêtre du vrai affichage ; sans `DISPLAY`, la garde
+    démarrée par la vigie d'un serveur de test reste inactive."""
+    from orchestrateur import fenetres
+
+    def interdit(argv):
+        raise AssertionError(f"appel X réel en test : {argv}")
+    monkeypatch.setattr(fenetres, "X", interdit)
+    monkeypatch.setattr(fenetres, "BUREAU", 0)
+    monkeypatch.delenv("DISPLAY", raising=False)

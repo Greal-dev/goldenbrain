@@ -63,8 +63,9 @@ def demarrer(dossier: Path, supplement: str = "", cerveau_fait: bool = True, ttl
     home.mkdir()
     temporaire = dossier / "temporaire"  # le dossier de travail des scénarios n'est pas « temporaire » pour l'accueil
     temporaire.mkdir()
+    # `ORCH_MANUELS_PROC` : faux /proc des sessions lancées à la main, peuplé par le scénario ; jamais les vrais processus (INV-MANUELS-1)
     proc = subprocess.Popen([sys.executable, str(SERVEUR), str(config)], stdout=sortie, stderr=subprocess.STDOUT,
-                            env={**{k: v for k, v in os.environ.items() if not k.startswith("ORCH_")}, "ORCH_ACCUEIL_HOME": str(home), **({"GB_FROID_LENT": "1"} if harnais_lent else {}), "TMPDIR": str(temporaire), "TEMP": str(temporaire), "ORCH_HYGIENE_RACINE": str(dossier / "systeme")})  # INV-HYGIENE-3 : jamais le vrai /tmp ni /proc
+                            env={**{k: v for k, v in os.environ.items() if not k.startswith("ORCH_") and k != "DISPLAY"}, "ORCH_ACCUEIL_HOME": str(home), "ORCH_MANUELS_PROC": str(dossier / "proc"), **({"GB_FROID_LENT": "1"} if harnais_lent else {}), "TMPDIR": str(temporaire), "TEMP": str(temporaire), "ORCH_HYGIENE_RACINE": str(dossier / "systeme")})  # INV-HYGIENE-3 : jamais le vrai /tmp ni /proc ; INV-FENETRES-1 : sans DISPLAY, aucune fenêtre réelle touchée
     url = f"http://127.0.0.1:{port}"
     try:
         for _ in range(100):

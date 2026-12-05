@@ -11,7 +11,8 @@ Tient aussi le suivi du tour (sous-agents lancés, avancement, fichiers modifié
 événements `suivi` et `tour_outil` (tableau « En cours »).
 Invariants portés : INV-VIGIE-1 (détection seule ; un arrêt n'atteint qu'un descendant du tour),
 INV-VIGIE-2 (raison d'attente d'un tour en file), INV-TRAVAUX-1 (suivi lu dans le flux, borné),
-INV-HYGIENE-2 (la veille porte aussi l'hygiène mémoire, sans second planificateur).
+INV-HYGIENE-2 (la veille porte aussi l'hygiène mémoire, sans second planificateur), INV-FENETRES-1 (elle démarre
+et arrête le fil de la garde des fenêtres).
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ import re
 import time
 from dataclasses import dataclass, field
 
-from . import diagnostic, echecs, hygiene, langues, poste_ram, reprise_figees, workflow
+from . import diagnostic, echecs, fenetres, hygiene, langues, poste_ram, reprise_figees, workflow
 from .propositions import maintenant
 from .simultanes import GO, pid_de
 from .vault import Conflit, Invalide
@@ -161,7 +162,7 @@ class Vigie:
                  arret=diagnostic.arreter):
         self.m, self.horloge, self.sonde, self.arret = moteur, horloge, sonde, arret
         self.signes: dict[str, Signe] = {}
-        self._taches: list[asyncio.Task] = []; self.figees = reprise_figees.RepriseFigees(moteur); self.workflow = workflow.Workflow(moteur); self.hygiene = hygiene.Hygiene(moteur)  # INV-REPRISE-3, INV-WORKFLOW-2, INV-HYGIENE-2
+        self._taches: list[asyncio.Task] = []; self.figees = reprise_figees.RepriseFigees(moteur); self.workflow = workflow.Workflow(moteur); self.hygiene = hygiene.Hygiene(moteur); self.fenetres = fenetres.Fenetres(moteur)  # INV-REPRISE-3, INV-WORKFLOW-2, INV-HYGIENE-2, INV-FENETRES-1
 
     @property
     def cfg(self):
@@ -173,11 +174,13 @@ class Vigie:
         boucle = asyncio.get_running_loop()
         self._taches = [boucle.create_task(self._ecouter(q)), boucle.create_task(self._veiller())]
         self.hygiene.demarrer()  # INV-HYGIENE-1 : dossier temporaire par tâche dès le premier tour
+        self.fenetres.demarrer()  # INV-FENETRES-1 : fil léger, arrêté avec le serveur
 
     def fermer(self) -> None:
         for t in self._taches:
             t.cancel()
         self.hygiene.fermer()
+        self.fenetres.fermer()
 
     async def _ecouter(self, q: asyncio.Queue) -> None:
         while True:

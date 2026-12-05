@@ -4,7 +4,7 @@ Rôle : outillage commun aux adaptateurs `codex` et `opencode` (lancement, lectu
 JSON de stdout, arrêt de l'arbre de processus) ; point unique de l'environnement d'un tour (`environnement`,
 employé aussi par `claude`).
 Frontières : ne connaît aucun format d'événement ; n'écrit pas dans le vault.
-Invariants portés : INV-HYGIENE-1 (dossier temporaire de la tâche, sur disque).
+Invariants portés : INV-HYGIENE-1 (dossier temporaire de la tâche, sur disque), INV-FENETRES-2 (bureau des fenêtres).
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 from typing import AsyncIterator
 
-from .. import hygiene, poste_ram
+from .. import fenetres, hygiene, poste_ram
 
 LIMITE_LIGNE = 64 * 1024 * 1024  # une ligne d'événement dépasse souvent les 64 Ko par défaut
 
@@ -54,8 +54,9 @@ def resoudre(commande: str) -> list[str]:
 
 def environnement(env: dict[str, str]) -> dict[str, str]:
     """Environnement complet d'un tour. INV-HYGIENE-1 : `TMPDIR`, `TMP`, `TEMP` visent le dossier de la tâche
-    sous `<donnees>/tmp/` (disque) : clones et profils jetables ne remplissent plus `/tmp` (tmpfs, en RAM)."""
-    return {**os.environ, **env, **hygiene.env_tache(env)}
+    sous `<donnees>/tmp/` (disque) : clones et profils jetables ne remplissent plus `/tmp` (tmpfs, en RAM).
+    INV-FENETRES-2 : `ORCH_BUREAU` dit le bureau virtuel où ouvrir une fenêtre nécessaire."""
+    return {**os.environ, **env, **hygiene.env_tache(env), **fenetres.env_tour(env)}
 
 
 # Sous POSIX le fils mène son propre groupe : l'arrêt vise tout l'arbre (chaîne MCP, outils), pas

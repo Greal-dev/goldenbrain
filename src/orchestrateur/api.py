@@ -486,7 +486,7 @@ def creer_app(config: Config, moteur: Moteur | None = None) -> FastAPI:
     app.include_router(api_resultat.routes(moteur))  # INV-RESULTAT-1 : poste seulement
     app.include_router(api_pilotage.routes(moteur, config))  # INV-PILOTAGE-1
     app.include_router(api_execution.routes(moteur))  # INV-REGROUPE-1, INV-REGROUPE-2
-    for rt in (api_vigie.routes(moteur.vigie), moteur.vigie.hygiene.routes()): app.include_router(rt)  # INV-VIGIE-1, INV-HYGIENE-5
+    for rt in (api_vigie.routes(moteur.vigie), moteur.vigie.hygiene.routes(), moteur.vigie.fenetres.routes()): app.include_router(rt)  # INV-VIGIE-1, INV-HYGIENE-5, INV-FENETRES-3
     app.include_router(api_travaux.routes(moteur))  # INV-TRAVAUX-1, INV-TRAVAUX-2
     app.include_router(api_executeurs.routes(config, moteur))  # INV-DISTANT-1
     app.include_router(api_appareils.routes(config, registre, connecteur))  # INV-DISTANT-5, INV-APPAIRAGE-2
