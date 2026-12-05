@@ -1,6 +1,6 @@
 # GoldenBrain-Anleitung
 
-Aktualisiert am 2026-12-04.
+Aktualisiert am 2026-12-05.
 
 GoldenBrain ist ein Steuerpult: Sie übergeben Aufgaben an KI-Agenten (Claude Code, Codex, OpenCode, Copilot, Antigravity), und jede Aufgabe wird an ihrem Platz in Ihrem Vault (einem Ordner mit Markdown-Notizen) abgelegt. GoldenBrain organisiert und beaufsichtigt; der Agent arbeitet in seiner eigenen Unterhaltung, die Sie jederzeit wieder aufnehmen können.
 
@@ -403,7 +403,8 @@ Der Vault ist Ihr **zweites Gehirn**: gewöhnliche Notizen (Markdown-Dateien), d
 | „Address already in use“ | Port belegt | `[serveur] port = 8301` in `config.toml` |
 | Der Baum ist leer | Vault nicht gefunden | `[vault] racine` in `config.toml`, dann neu starten |
 | KI-Assistent „nicht verfügbar“ | Programm nicht im PATH oder nicht angemeldet | Installieren, anmelden (siehe „KI-Assistenten verbinden“) |
-| Störung „KI-Assistent nicht installiert“ | Ein KI-Assistent aus `[credits]` ist auf diesem Computer nicht installiert | Nichts Dringendes: Die Arbeitssitzung wird einmal mit dem nächsten Assistenten aus `[credits]` neu gestartet, und der Ausgleich wählt den fehlenden nicht mehr. Den Assistenten installieren (siehe „KI-Assistenten verbinden“) oder aus `[credits]` entfernen |
+| Störung „KI-Assistent nicht installiert“ | Ein KI-Assistent aus `[credits]` ist auf diesem Computer nicht installiert oder kann dort keinen Befehl ausführen (der Grund steht in der Unterhaltung) | Nichts Dringendes: Die Arbeitssitzung wird einmal mit dem nächsten Assistenten aus `[credits]` neu gestartet, und der Ausgleich wählt den fehlenden nicht mehr. Den Assistenten installieren (siehe „KI-Assistenten verbinden“) oder aus `[credits]` entfernen |
+| Aufgabe „Pausiert: Nutzungskontingent …, Wiederaufnahme um HH:MM“ | Ein KI-Assistent hat sein Nutzungslimit erreicht, und kein Ersatz konnte die Arbeit erledigen | Nichts: Die Aufgabe startet zur genannten Zeit von selbst wieder, mit dem Assistenten, dessen Kontingent zurückkehrt, auch wenn der erprobte Ersatz seinerseits gescheitert ist (inzwischen eingegangene Nachrichten warten, bis sie an der Reihe sind); „Jetzt fortsetzen“, um nicht zu warten |
 | Aufgabe „Blockiert“ | Technisches Scheitern der Arbeitssitzung | Die Ursache in der Unterhaltung lesen, dann eine Nachricht schreiben; eine unterbrochene Sitzung wird mit „Erneut ausführen“ fortgesetzt. Die während der Blockade eingegangenen Nachrichten (Telegram, andere Agenten) warten in der Schlange und gehen der Reihe nach hinaus, sobald Sie schreiben, den Motor wechseln oder den Status ändern (abgeschlossene Aufgabe: Sie entfallen) |
 | Aufgabe „Wartet auf den Rechner“ | Ein aufwendiger Test hat den Rechner reserviert | Warten (der Rang in der Warteschlange wird an der Aufgabe und in der Leiste angezeigt) oder in der Leiste „Rechner reserviert“ auf „Freigeben“ klicken |
 | „Ein Update ist verfügbar“ lässt sich nicht anwenden | Agent bei der Arbeit oder Konflikt mit Ihren Änderungen | Nach der Arbeitssitzung erneut versuchen; bei einem Konflikt von Hand aus der angegebenen Sicherung zusammenführen |

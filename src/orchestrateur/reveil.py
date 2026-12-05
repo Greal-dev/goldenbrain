@@ -96,7 +96,10 @@ class MixinReveil:
                 return self.annuler_reveil(ident)
             r["lance"] = True
             self._sauver_reveils()
-            self.soumettre(ident, r["texte"], sauts=r["sauts"], mandat=r["mandat"], source=r["source"])
+            if r.get("file"):  # INV-EXEC-11 : le message est en tête de la file retenue (tâche close : elle tombe)
+                self.liberer(ident)
+            else:
+                self.soumettre(ident, r["texte"], sauts=r["sauts"], mandat=r["mandat"], source=r["source"])
         except ErreurOrch as e:  # tâche disparue, plafond de sauts : on abandonne, sans boucle
             log.info("réveil de %s abandonné : %s", ident, e)
             self.annuler_reveil(ident)
@@ -117,7 +120,8 @@ class MixinReveil:
         self._relancer(ident)
 
     def _reveil_fin(self, ident: str, envoi, erreur: str | None, nom: str, arrete: str) -> None:  # arrete : cause (« ram », « serveur », « humain ») ou vide
-        """Fin d'un tour : programme le réveil sur un quota épuisé, l'efface sinon (INV-EXEC-10)."""
+        """Fin d'un tour : programme le réveil sur un quota épuisé, ou sur l'échec du secours qui le remplaçait ;
+        l'efface sinon (INV-EXEC-10)."""
         prec = self.reveils.get(ident)
         if not erreur and not arrete:
             self.incidents.clore(ident)  # INV-INCIDENT-1 : tour abouti, bandeau levé
@@ -126,7 +130,10 @@ class MixinReveil:
                              "serveur": ("redémarrage du serveur", "serveur.reveil.repris_demarrage")}.get(
                 arrete if not self.ferme else "serveur", ("tour interrompu", "serveur.reveil.rendu_humain"))
             self.incidents.noter(ident, nom, motif, langues.t(action), envoi.role or "tache")
-        if arrete or not erreur or not echecs.est_quota(erreur) or envoi.role not in ("", "tache") \
+        quota = bool(erreur) and echecs.est_quota(erreur)
+        # INV-QUOTA-1 : le secours échoue (quel que soit le motif) alors que le moteur de départ attend son quota.
+        depart = self.quota.echeance(ident) if erreur and not arrete else None
+        if arrete or not erreur or not (quota or depart) or envoi.role not in ("", "tache") \
                 or not self.config.economie.quota_attente:  # INV-QUOTA-1 : attente réglable
             if erreur and not arrete:
                 # INV-EXEC-11 : une routine n'est pas retenue — sa prochaine échéance est le nouvel essai
@@ -137,6 +144,9 @@ class MixinReveil:
                 self.incidents.noter(ident, nom, erreur, langues.t("serveur.reveil.bloquee_gardee") if garde
                                      else langues.t("serveur.reveil.bloquee_rien"), envoi.role or "tache")
             return self.annuler_reveil(ident)
+        tenu = bool(depart or (prec and prec.get("file")))  # une file retenue le reste jusqu'au succès
+        if tenu:  # INV-EXEC-11 : remplaçant hors d'état, l'échoué et les suivants attendent dans l'ordre
+            self.retenir(ident, envoi)
         essais = prec["essais"] + 1 if prec and prec.get("lance") else 0
         if essais >= ESSAIS_MAX:
             self.annuler_reveil(ident)
@@ -144,12 +154,16 @@ class MixinReveil:
             return self._journaliser_echec(
                 ident, erreur, langues.t("serveur.reveil.quota_toujours", n=ESSAIS_MAX))
         now = dt.datetime.now()
-        reprise = echecs.heure_reprise(erreur, now)
+        reprise = echecs.heure_reprise(erreur, now) if quota else None
+        attendu = nom
+        if depart and (not reprise or depart[1] < reprise):  # le premier crédit revenu l'emporte
+            attendu, reprise = depart
         a = reprise + dt.timedelta(seconds=MARGE_S) if reprise \
             else now + dt.timedelta(seconds=INTERVALLE_S)
         self.reveils[ident] = {"a": a.isoformat(timespec="milliseconds"), "essais": essais,
-                               "lance": False, "harnais": nom, "texte": envoi.texte,
-                               "sauts": envoi.sauts, "mandat": envoi.mandat, "source": envoi.source}
+                               "lance": False, "harnais": attendu, "texte": envoi.texte,
+                               "sauts": envoi.sauts, "mandat": envoi.mandat, "source": envoi.source,
+                               "file": tenu}
         self._sauver_reveils()
         self._minuter(ident)
         self.incidents.noter(ident, nom, erreur, langues.t("serveur.reveil.attente_reprise", heure=f"{a:%H:%M}"))

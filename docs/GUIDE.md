@@ -1,6 +1,6 @@
 # Guide de GoldenBrain
 
-Mis à jour le 2026-12-04.
+Mis à jour le 2026-12-05.
 
 GoldenBrain est un poste de pilotage : vous confiez des tâches à des agents IA (Claude Code, Codex, OpenCode, Copilot, Antigravity), chacune rangée à sa place dans votre vault (un dossier de notes Markdown). GoldenBrain organise et supervise ; l'agent travaille dans sa propre conversation, que vous pouvez reprendre à tout moment.
 
@@ -404,7 +404,8 @@ Le vault est votre **second cerveau** : des notes ordinaires (fichiers Markdown)
 | « Address already in use » | Port pris | `[serveur] port = 8301` dans `config.toml` |
 | L'arbre est vide | Vault introuvable | `[vault] racine` dans `config.toml`, puis relancer |
 | Assistant IA « indisponible » | Programme absent du PATH ou non connecté | Installer, se connecter (voir « Connecter les assistants IA ») |
-| Incident « Assistant IA non installé » | Un assistant IA de `[credits]` n'est pas installé sur cet ordinateur | Rien d'urgent : la séance de travail est relancée une fois sur l'assistant suivant de `[credits]`, et l'équilibrage ne choisit plus l'absent. Installer l'assistant (voir « Connecter les assistants IA ») ou le retirer de `[credits]` |
+| Incident « Assistant IA non installé » | Un assistant IA de `[credits]` n'est pas installé sur cet ordinateur, ou ne peut y exécuter aucune commande (le motif se lit dans la conversation) | Rien d'urgent : la séance de travail est relancée une fois sur l'assistant suivant de `[credits]`, et l'équilibrage ne choisit plus l'absent. Installer l'assistant (voir « Connecter les assistants IA ») ou le retirer de `[credits]` |
+| Tâche « En pause : quota …, reprise à HH:MM » | La limite d'usage d'un assistant IA est atteinte, et aucun remplaçant n'a pu faire le travail | Rien : la tâche repart seule à l'heure dite, sur l'assistant dont le crédit revient, y compris quand le remplaçant essayé a échoué à son tour (les messages arrivés entre-temps attendent leur tour) ; « Reprendre maintenant » pour ne pas attendre |
 | Tâche « Bloquée » | Échec technique de la séance de travail | Lire la cause dans la conversation, puis écrire un message ; une séance interrompue se reprend par « Relancer ». Les messages reçus pendant le blocage (Telegram, autres agents) attendent en file et repartent dans l'ordre dès qu'on écrit, change de moteur ou change le statut (tâche close : ils tombent) |
 | Tâche « En attente du poste » | Une épreuve lourde a réservé le poste | Attendre (le rang dans la file s'affiche sur la tâche et dans le bandeau), ou « Libérer » dans le bandeau « Poste réservé » |
 | « Une mise à jour est disponible » ne s'applique pas | Agent au travail, ou conflit avec vos modifications | Réessayer après la séance de travail ; conflit : fusionner à la main depuis la sauvegarde indiquée |

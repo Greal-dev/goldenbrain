@@ -1,6 +1,6 @@
 # GoldenBrain guide
 
-Updated on 2026-12-04.
+Updated on 2026-12-05.
 
 GoldenBrain is a control station: you hand tasks to AI agents (Claude Code, Codex, OpenCode, Copilot, Antigravity), each filed in its proper place in your vault (a folder of Markdown notes). GoldenBrain organises and supervises; the agent works in its own conversation, which you can pick up again at any time.
 
@@ -404,7 +404,8 @@ The vault is your **second brain**: ordinary notes (Markdown files) that GoldenB
 | “Address already in use” | Port taken | `[serveur] port = 8301` in `config.toml` |
 | The tree is empty | Vault not found | `[vault] racine` in `config.toml`, then restart |
 | AI assistant “unavailable” | Program missing from the PATH or not signed in | Install, sign in (see “Connect the AI assistants”) |
-| Incident “AI assistant not installed” | An AI assistant listed in `[credits]` is not installed on this computer | Nothing urgent: the work session is restarted once on the next assistant in `[credits]`, and load balancing no longer picks the missing one. Install the assistant (see “Connect the AI assistants”) or remove it from `[credits]` |
+| Incident “AI assistant not installed” | An AI assistant listed in `[credits]` is not installed on this computer, or cannot run any command on it (the reason is shown in the conversation) | Nothing urgent: the work session is restarted once on the next assistant in `[credits]`, and load balancing no longer picks the missing one. Install the assistant (see “Connect the AI assistants”) or remove it from `[credits]` |
+| Task “Paused: … usage allowance, resumes at HH:MM” | An AI assistant has reached its usage limit and no replacement could do the work | Nothing: the task restarts on its own at the stated time, on the assistant whose allowance returns, including when the replacement that was tried failed in turn (messages received meanwhile wait their turn); “Resume now” to skip the wait |
 | Task “Blocked” | Technical failure of the work session | Read the cause in the conversation, then write a message; an interrupted session resumes with “Run again”. Messages received during the block (Telegram, other agents) wait in the queue and go out in order as soon as you write, change the engine or change the status (closed task: they are dropped) |
 | Task “Waiting for the workstation” | A heavy test has reserved the workstation | Wait (the queue position is shown on the task and in the banner), or “Release” in the “Workstation reserved” banner |
 | “An update is available” does not apply | Agent at work, or conflict with your modifications | Try again after the work session; on a conflict: merge by hand from the backup named in the message |

@@ -16,7 +16,8 @@ const COMMANDES_BOTFATHER = ['/newbot', '/mybots'];
 // État de l'assistant hors de la section : la page Réglages se redessine à chaque événement du serveur et
 // recrée la section ; un état local repartait de zéro et redemandait le nom du bot (retour d'essai, 18/11).
 const ETAT = { t: null, el: null, dessiner: () => {}, bot: null, nomEnCours: false, vuBotfather: false, bonBot: false,
-  terminal: '', attente: null, essai: null, termine: false };
+  terminal: '', attente: null, essai: null, termine: false,
+  avance: false, sonde: null }; // réglages avancés dépliés et dernier résultat de « Tester » (INV-REGLAGES-1)
 
 export function sectionTelegram() {
   const el = h('section', { class: 'rg-telegram', 'data-id': 'telegram' }, h('h3', null, 'Telegram'));
@@ -141,7 +142,7 @@ export function sectionTelegram() {
   const champ = (id, lib, valeur) => h('label', { class: 'tg-champ' }, h('span', null, lib), h('input', { 'data-id': id, value: valeur ?? '' }));
   const avance = () => {
     const resultat = h('p', { class: 'note', 'data-id': 'tg-resultat', 'aria-live': 'polite' },
-      e.t.erreur ? t('telegram.derniere_erreur', { motif: e.t.erreur }) : (e.t.en_marche ? t('telegram.ecoute') : t('telegram.arretee')));
+      e.sonde ?? (e.t.erreur ? t('telegram.derniere_erreur', { motif: e.t.erreur }) : (e.t.en_marche ? t('telegram.ecoute') : t('telegram.arretee'))));
     const enregistrer = attraper(async () => {
       e.t = await api('/telegram', { methode: 'PUT', corps: {
         actif: lire('tg-actif').checked,
@@ -149,16 +150,20 @@ export function sectionTelegram() {
         reception: lire('tg-reception').value.trim(),
         conteneur: lire('tg-conteneur').value.trim(),
       } });
+      e.sonde = null;
       ETAT.dessiner();
     });
     const tester = attraper(async () => {
       const r = await post('/telegram/tester', {});
-      resultat.textContent = r.ok
+      e.sonde = r.ok
         ? (r.en_marche ? (r.bienvenue ? t('telegram.connexion_ok_marche_bienvenue', { bot: r.bot }) : t('telegram.connexion_ok_marche_sans', { bot: r.bot }))
           : (r.bienvenue ? t('telegram.connexion_ok_arret_bienvenue', { bot: r.bot }) : t('telegram.connexion_ok_arret_sans', { bot: r.bot })))
         : t('telegram.echec', { motif: r.motif });
+      const x = ETAT.el.querySelector('[data-id=tg-resultat]'); // la page a pu être reconstruite entre-temps
+      (x ?? resultat).textContent = e.sonde;
     });
-    return h('details', { 'data-id': 'tg-avance', class: 'tg-avance' }, h('summary', null, t('telegram.avance')),
+    return h('details', { 'data-id': 'tg-avance', class: 'tg-avance', open: e.avance ? true : null,
+      ontoggle: (ev) => { if (ev.target.isConnected) e.avance = ev.target.open; } }, h('summary', null, t('telegram.avance')),
       h('label', { class: 'case' }, h('input', { type: 'checkbox', 'data-id': 'tg-actif', checked: e.t.actif ? true : null }), h('b', null, t('telegram.activer'))),
       champ('tg-discussions', t('telegram.ids_discussions'), e.t.discussions.join(', ')),
       champ('tg-reception', t('telegram.dossier_reception'), e.t.reception),
@@ -171,7 +176,6 @@ export function sectionTelegram() {
   // --- dessin ----------------------------------------------------------------------------------------------------
   ETAT.dessiner = () => { if (ETAT.el === el) dessiner(); };
   function dessiner() {
-    const ouvert = lire('tg-avance')?.open;
     // INV-REGLAGES-1 : une saisie en cours survit au redessin (réponse de GET /telegram arrivée après la frappe).
     const saisies = [...el.querySelectorAll('.tg-avance input:not([type=checkbox])')].filter((x) => x.value !== x.defaultValue).map((x) => [x.dataset.id, x.value]);
     const cur = courante();
@@ -194,7 +198,6 @@ export function sectionTelegram() {
         h('aside', { class: 'tg-aide', 'data-id': 'tg-aide' }, h('h4', null, t('telegram.a_savoir')),
           h('p', null, h('b', null, t('telegram.quoi')), aide.quoi), h('p', null, h('b', null, t('telegram.pourquoi')), aide.pourquoi), h('p', null, h('b', null, t('telegram.si_bloque')), aide.bloque))),
       avance());
-    if (ouvert) lire('tg-avance').open = true;
     for (const [id, v] of saisies) { const x = lire(id); if (x) x.value = v; }
   }
 

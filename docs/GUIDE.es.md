@@ -1,6 +1,6 @@
 # Guía de GoldenBrain
 
-Actualizado el 2026-12-04.
+Actualizado el 2026-12-05.
 
 GoldenBrain es un puesto de mando: usted confía tareas a agentes de IA (Claude Code, Codex, OpenCode, Copilot, Antigravity), cada una guardada en su lugar dentro de su vault (una carpeta de notas en Markdown). GoldenBrain organiza y supervisa; el agente trabaja en su propia conversación, que usted puede retomar en cualquier momento.
 
@@ -404,7 +404,8 @@ El vault es su **segundo cerebro**: notas corrientes (archivos Markdown) que Gol
 | «Address already in use» | Puerto ocupado | `[serveur] port = 8301` en `config.toml` |
 | El árbol está vacío | Vault no encontrado | `[vault] racine` en `config.toml`, y reiniciar |
 | Asistente de IA «no disponible» | Programa ausente del PATH o sin sesión iniciada | Instalarlo e iniciar sesión (véase «Conectar los asistentes de IA») |
-| Incidencia «Asistente de IA no instalado» | Un asistente de IA de `[credits]` no está instalado en este ordenador | Nada urgente: la sesión de trabajo se relanza una vez con el siguiente asistente de `[credits]`, y el equilibrado ya no elige al ausente. Instale el asistente (véase «Conectar los asistentes de IA») o quítelo de `[credits]` |
+| Incidencia «Asistente de IA no instalado» | Un asistente de IA de `[credits]` no está instalado en este ordenador, o no puede ejecutar en él ninguna orden (el motivo se lee en la conversación) | Nada urgente: la sesión de trabajo se relanza una vez con el siguiente asistente de `[credits]`, y el equilibrado ya no elige al ausente. Instale el asistente (véase «Conectar los asistentes de IA») o quítelo de `[credits]` |
+| Tarea «En pausa: crédito de uso de …, se reanuda a las HH:MM» | Un asistente de IA ha alcanzado su límite de uso y ningún sustituto ha podido hacer el trabajo | Nada: la tarea se relanza sola a la hora indicada, en el asistente cuyo crédito vuelve, incluso cuando el sustituto probado ha fallado a su vez (los mensajes recibidos entretanto esperan su turno); «Reanudar ahora» para no esperar |
 | Tarea «Bloqueada» | Fallo técnico de la sesión de trabajo | Leer la causa en la conversación y luego escribir un mensaje; una sesión interrumpida se retoma con «Relanzar». Los mensajes recibidos durante el bloqueo (Telegram, otros agentes) esperan en cola y salen en orden en cuanto se escribe, se cambia de motor o se cambia el estado (tarea cerrada: se descartan) |
 | Tarea «A la espera del equipo» | Una prueba pesada ha reservado el equipo | Esperar (el puesto en la cola se muestra en la tarea y en la barra), o «Liberar» en la barra «Equipo reservado» |
 | «Hay una actualización disponible» no se aplica | Agente trabajando, o conflicto con sus modificaciones | Reintentar tras la sesión de trabajo; conflicto: fusionar a mano desde la copia de seguridad indicada |

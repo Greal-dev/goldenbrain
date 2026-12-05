@@ -405,7 +405,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
 
     async def arreter(self, ident: str) -> str:
         self.vault.tache(ident)
-        self.files[ident].clear()
+        self.files[ident].clear(); self.retenus.discard(ident); self._sauver_actifs()  # INV-EXEC-9 : arrêt définitif
         self.annuler_reveil(ident)  # INV-EXEC-10
         self.reprise_auto.annuler(ident)  # INV-REPRISE-1 : un arrêt humain ne reprend jamais
         if tour := self.tours.get(ident):

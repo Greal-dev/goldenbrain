@@ -98,6 +98,22 @@ class Quotas:
         except OSError as e:
             log.warning("quotas non persistés : %s", e)
 
+    def echeance(self, ident: str) -> tuple[str, dt.datetime] | None:
+        """Tâche déplacée par un quota (`harnais_origine`) : ce moteur de départ et l'heure où son crédit
+        revient, maintenant s'il est déjà revenu. None sinon, et pour une routine, dont la prochaine échéance
+        est le nouvel essai (INV-QUOTA-1)."""
+        try:
+            fm = self.m.vault.tache(ident).fm
+        except Exception:  # noqa: BLE001 — tâche disparue : rien à attendre
+            return None
+        origine = str(fm.get("harnais_origine") or "")
+        if not origine or fm.get("nature") == "routine":
+            return None
+        cles = [f"{origine}:{x['nom']}" for x in self.pools(origine)] or [origine]
+        fins = [dt.datetime.fromisoformat(self.epuises[c]) for c in cles if self._epuise_cle(c)] \
+            if self.epuise(origine) else []
+        return origine, min(fins, default=dt.datetime.now())
+
     def public(self) -> dict[str, str]:
         """Comptes épuisés et heure de reprise (jauge de l'interface)."""
         return {h: a for h, a in list(self.epuises.items()) if self._epuise_cle(h)}
@@ -173,7 +189,12 @@ class Quotas:
         relance unique ailleurs."""
         absent = bool(erreur) and echecs.est_introuvable(erreur)
         if arrete or not erreur or not (absent or echecs.est_quota(erreur)):
-            self.essais.pop(ident, None)  # tour abouti ou autre échec : nouvelle chance au prochain quota
+            if erreur and not arrete and self.echeance(ident):
+                # INV-QUOTA-1 : un remplaçant en échec reste « essayé », sinon les relances ne finiraient jamais.
+                # Le harnais entier : en échec hors quota, une autre de ses réserves ne ferait pas mieux.
+                self.essais.setdefault(ident, set()).update((nom, self.cle(nom, modele_tour)))
+            else:
+                self.essais.pop(ident, None)  # tour abouti ou autre échec : nouvelle chance au prochain quota
             return False
         if envoi.role not in ("", "tache"):
             return False

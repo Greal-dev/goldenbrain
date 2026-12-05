@@ -4,11 +4,13 @@ Rôle : traduire le flux JSONL de `codex exec` en `Evenement` (formats observés
 sur codex-cli 0.167.0, extraits dans `tests/donnees/codex-*.jsonl`).
 Frontières : n'écrit pas dans le vault ; une instance par tour ; pas de transcript lisible
 (la route `/conversation` se rabat sur les journaux).
-Invariants portés : aucun en propre (INV-EXEC-3 repose sur l'événement `session` émis tôt).
+Invariants portés : INV-QUOTA-1 pour sa part (un Codex sans exécuteur de commandes échoue au lieu
+d'« aboutir » sans rien faire) ; INV-EXEC-3 repose sur l'événement `session` émis tôt.
 """
 
 from __future__ import annotations
 
+import re
 from contextlib import aclosing
 from pathlib import Path
 from typing import AsyncIterator
@@ -17,6 +19,9 @@ from . import Evenement, Message, distant as _distant, suivi as _suivi
 from .processus import Processus, resoudre
 
 NON_OUTILS = ("agent_message", "reasoning", "error")
+# Exécuteur de commandes absent (`codex-code-mode-host`) : Codex répond mais ne peut rien lire ni lancer,
+# et clôt le tour en « réussite » (relevé le 05/12, codex-cli 0.173.0).
+SANS_OUTILS = re.compile(r"Code Mode is unavailable", re.I)
 
 
 def _resume_item(item: dict) -> str:
@@ -36,6 +41,10 @@ def analyser(brut: dict, etat: dict) -> list[Evenement]:
             and item.get("type") == "todo_list":
         return _suivi.codex(item)  # INV-TRAVAUX-1 : avancement de la liste d'étapes
     if type_ in ("item.started", "item.completed") and isinstance(item, dict):
+        if item.get("type") == "error" and SANS_OUTILS.search(str(item.get("message") or "")):
+            etat["conclu"] = etat["sans_outils"] = True
+            return [Evenement("erreur", brut=brut, texte="harnais indisponible : Codex ne peut exécuter "
+                              f"aucune commande sur ce poste ({str(item['message'])[:300]})")]
         if item.get("type") == "agent_message":
             if type_ == "item.completed" and str(item.get("text") or "").strip():
                 etat["dernier"] = str(item["text"])
@@ -108,6 +117,8 @@ class HarnaisCodex:
                     if ev.type == "erreur":
                         ev.texte = _distant.indice(ev.texte, self.distant)
                     yield ev
+                if etat.get("sans_outils"):
+                    return  # inutile de laisser parler un assistant qui ne peut rien faire
         if not etat.get("conclu"):
             yield Evenement("erreur", texte=etat.get("erreur") or self._p.fin_anormale())
 

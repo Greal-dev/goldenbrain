@@ -30,8 +30,10 @@ def test_reglages_telegram(page, serveur):
     else:
         config = chemin.read_text("utf-8")
     assert '[telegram]' in config and 'discussions = ["111", "-222"]' in config and "jeton" not in config.split("[telegram]")[1]
-    if not page.locator("[data-id=tg-avance]").evaluate("e => e.open"):
-        page.click("[data-id=tg-avance] > summary")
+    page.evaluate("location.hash = '#aujourdhui'")
+    page.wait_for_selector("[data-id=tg-tester]", state="detached")
+    page.evaluate("location.hash = '#reglages/telegram'")  # page reconstruite : les avancés restent dépliés
+    page.wait_for_selector("[data-id=tg-tester]", state="visible")
     page.click("[data-id=tg-tester]")
     page.wait_for_selector("[data-id=tg-resultat] >> text=Échec", timeout=90000)  # sous charge, la réponse tarde
     assert "jeton du bot absent" in page.locator("[data-id=tg-resultat]").inner_text()
