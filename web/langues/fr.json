@@ -635,6 +635,8 @@
  "consignes.voir_tache": "Voir la tâche",
  "conversation.agent": "Agent",
  "conversation.echec": "GoldenBrain · échec de la séance de travail",
+ "conversation.echec_resolue": "Erreur résolue — relancée à {heure}",
+ "conversation.echec_resolue_sans": "Erreur résolue — relancée",
  "conversation.etapes_masquees.plusieurs": "{n} étapes masquées",
  "conversation.etapes_masquees.un": "{n} étape masquée",
  "conversation.etapes_ouvert.plusieurs": "{n} étapes · masquer",

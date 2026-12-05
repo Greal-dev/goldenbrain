@@ -127,3 +127,23 @@ def test_tour_interrompu_affiche_relancer_et_reprend_la_session(page, serveur):
     expect(page.get_by_role("button", name="Relancer")).to_have_count(0)
     expect(page.locator(".d-une .etat.interrompu")).to_have_count(0)  # plus rien d'interrompu
     assert not page.erreurs, page.erreurs
+
+
+def test_erreur_resolue_ne_reste_pas_en_bas_apres_reprise(page, serveur):
+    # INV-EXEC-8 : l'échec garde sa place chronologique ; une fois un tour réussi, il n'est plus une alerte.
+    _ouvrir(page, serveur, "C1-ErreurResolue", {"er-un": ("Un ER", "")}, "Un ER")
+    _envoyer(page, "[echec] [fidele] premier")
+    expect(page.locator(".msg.systeme.echec")).to_have_attribute("role", "alert", timeout=10000)  # sans reprise : rouge
+    page.wait_for_timeout(1100)  # le journal date à la seconde : la reprise est postérieure à l'échec
+    _envoyer(page, "reprends [fidele]")
+    page.wait_for_selector("text=en bonne voie", timeout=10000)
+    msg = page.locator(".msg.systeme")
+    expect(msg).to_have_count(1)
+    expect(msg).to_have_class(re.compile(r"resolue"))
+    expect(msg).to_have_attribute("role", "status")
+    expect(msg.locator("summary")).to_contain_text("Erreur résolue")
+    ordre = "".join(page.eval_on_selector_all(
+        ".conv .msg", "els => els.map(e => e.className.includes('systeme') ? 'S' : e.className.includes('user') ? 'U' : 'A')"))
+    assert ordre.index("S") < ordre.rindex("U"), ordre  # chronologique, pas épinglé en bas
+    expect(ligne(page, "Un ER").locator(".echec")).to_have_count(0)
+    assert not page.erreurs, page.erreurs

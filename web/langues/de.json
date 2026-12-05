@@ -635,6 +635,8 @@
  "consignes.voir_tache": "Aufgabe ansehen",
  "conversation.agent": "Agent",
  "conversation.echec": "GoldenBrain · Arbeitssitzung fehlgeschlagen",
+ "conversation.echec_resolue": "Fehler behoben — neu gestartet um {heure}",
+ "conversation.echec_resolue_sans": "Fehler behoben — neu gestartet",
  "conversation.etapes_masquees.plusieurs": "{n} Schritte ausgeblendet",
  "conversation.etapes_masquees.un": "{n} Schritt ausgeblendet",
  "conversation.etapes_ouvert.plusieurs": "{n} Schritte · ausblenden",

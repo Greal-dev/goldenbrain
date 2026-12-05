@@ -132,13 +132,14 @@ def _instant(texte: str) -> dt.datetime | None:
 
 
 def inserer_par_date(messages: list[Message], ajouts: list[Message]) -> list[Message]:
-    """Range chaque ajout après le dernier message daté qui le précède ; sinon à la fin."""
+    """Range chaque ajout avant le premier message daté qui le suit ; sans date, ou après tous, à la fin."""
     for a in ajouts:
-        quand, place = _instant(a.horodatage), len(messages)
-        if quand:
-            idx = [i for i, m in enumerate(messages) if (x := _instant(m.horodatage)) and x <= quand]
-            if idx:
-                place = idx[-1] + 1
+        place = len(messages)
+        if quand := _instant(a.horodatage):
+            # INV-EXEC-8 : le journal date à la seconde, le transcript à la microseconde : sans cette seconde de
+            # grâce, un échec immédiat paraît antérieur à son propre tour et retombait en bas du fil.
+            limite = quand + dt.timedelta(seconds=1)
+            place = next((i for i, m in enumerate(messages) if (x := _instant(m.horodatage)) and x > limite), place)
         messages.insert(place, a)
     return messages
 

@@ -188,6 +188,8 @@ code, pre { font-family: var(--mono); font-size: 12px; }
 .msg.systeme.echec { border-color: var(--c-bloque); }
 .msg.systeme.echec header b { color: var(--c-bloque); }
 .msg.systeme.remontee, .msg.systeme.regroupe { background: var(--panneau-2); }
+.msg.systeme.resolue { opacity: .7; font-size: .9em; padding: 4px 10px; }
+.msg.systeme.resolue summary { cursor: pointer; color: var(--muted, inherit); }
 .msg header { display: flex; gap: 8px; font-size: 11.5px; color: var(--texte-2); margin-bottom: 2px; }
 .msg header b { color: var(--texte); }
 .msg header .interrompu { color: var(--danger); font-style: italic; }

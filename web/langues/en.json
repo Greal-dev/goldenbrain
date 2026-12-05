@@ -635,6 +635,8 @@
  "consignes.voir_tache": "View task",
  "conversation.agent": "Agent",
  "conversation.echec": "GoldenBrain · work session failed",
+ "conversation.echec_resolue": "Error resolved — restarted at {heure}",
+ "conversation.echec_resolue_sans": "Error resolved — restarted",
  "conversation.etapes_masquees.plusieurs": "{n} steps hidden",
  "conversation.etapes_masquees.un": "{n} step hidden",
  "conversation.etapes_ouvert.plusieurs": "{n} steps · hide",

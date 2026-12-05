@@ -308,3 +308,17 @@ def test_compte_rendu_de_tache_n_est_pas_relu_comme_un_echec(tmp_path):
     (jour / "t-100000.jsonl").write_text("\n".join(lignes), encoding="utf-8")
     msgs = sessions.relire_journaux(tmp_path, "t", 200, {})
     assert [(m.role, m.genre) for m in msgs] == [("systeme", "echec"), ("systeme", "remontee"), ("systeme", "regroupe")]
+
+
+def test_echec_immediat_ne_retombe_pas_en_bas_du_fil():
+    """Symptôme : un échec daté à la seconde, dans la seconde du tour, finissait après la reprise suivante."""
+    import datetime as dt
+
+    from orchestrateur.harnais import Message
+    debut = dt.datetime(2026, 12, 4, 19, 55, 1, 300000, tzinfo=dt.timezone.utc)
+    ms = [Message("utilisateur", "a", [], debut.isoformat()),
+          Message("assistant", "b", [], (debut + dt.timedelta(seconds=.1)).isoformat()),
+          Message("utilisateur", "reprise", [], (debut + dt.timedelta(seconds=8)).isoformat())]
+    local = (debut + dt.timedelta(seconds=.2)).astimezone().replace(tzinfo=None)  # le journal : heure locale, à la seconde
+    echec = Message("systeme", "E", [], local.isoformat(timespec="seconds"), genre="echec")
+    assert [m.texte for m in sessions.inserer_par_date(ms, [echec])] == ["a", "b", "E", "reprise"]

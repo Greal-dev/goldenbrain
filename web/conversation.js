@@ -18,6 +18,13 @@ export function elMsg(m, classes = '') {
   // « echec » seul est une alerte rouge ; un compte rendu de tâche (« remontee ») ou un regroupement est une information neutre.
   if (m.role === 'systeme') {
     const genre = ['remontee', 'regroupe'].includes(m.genre) ? m.genre : 'echec';
+    // INV-EXEC-8 : un échec suivi d'une reprise qui a répondu n'est plus une alerte : replié, atténué, motif dépliable (jamais supprimé).
+    if (genre === 'echec' && m.resolue) {
+      const quand = m.resolue === true ? '' : heure(m.resolue);
+      return h('article', { class: ['msg systeme resolue', classes].filter(Boolean).join(' '), role: 'status' },
+        h('details', null, h('summary', null, quand ? t('conversation.echec_resolue', { heure: quand }) : t('conversation.echec_resolue_sans')),
+          m.horodatage ? h('time', null, heure(m.horodatage)) : null, h('div', { class: 'md' }, m.texte)));
+    }
     return h('article', { class: `msg systeme ${genre}${classes ? ` ${classes}` : ''}`, role: genre === 'echec' ? 'alert' : 'status' },
       h('header', null, h('b', null, t(`conversation.${genre}`)), m.horodatage ? h('time', null, heure(m.horodatage)) : null),
       h('div', { class: 'md' }, m.texte));
@@ -75,6 +82,13 @@ export function rendreConversation(msgs, direct, deplies, n0 = 0) {
     else sortie.push(...suite.map((m) => elMsg(m, 'etape')));
     suite = [];
   };
+  // INV-EXEC-8 : un échec est résolu dès qu'un message de l'agent, avec du texte, le suit.
+  let reprise = null;
+  for (let k = msgs.length - 1; k >= 0; k--) {
+    const m = msgs[k];
+    if (m.role === 'assistant' && m.texte?.trim()) reprise = m.horodatage || true;
+    else if (m.role === 'systeme' && (m.genre || 'echec') === 'echec') m.resolue = reprise;
+  }
   for (const m of msgs) {
     if (ouvreEchange(m)) { vider(false); sortie.push(elMsg(m)); } else suite.push(m);
   }

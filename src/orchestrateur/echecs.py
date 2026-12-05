@@ -3,13 +3,14 @@
 Rôle : traduire le motif brut d'un tour en échec en un texte pour la conversation, et reconnaître
 un quota épuisé (avec l'heure de reprise quand le harnais la donne).
 Frontières : fonctions pures ; l'écriture au journal et dans la fiche est faite par `moteur.py`.
-Invariants portés : INV-EXEC-8 (un échec de tour est visible, jamais relancé : INV-EXEC-1).
+Invariants portés : INV-EXEC-8 (un échec de tour est visible, jamais relancé : INV-EXEC-1), INV-QUOTA-3 (reprise hebdomadaire lue).
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import re
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from . import langues
 
@@ -57,8 +58,39 @@ def message(motif: str) -> str:
     return langues.t("serveur.echecs.echec", motif=motif)
 
 
+JOURS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+MOIS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+# « Sat 4pm », « Saturday at 4:00 PM », « Dec 6, 4pm », « Dec 6 at 4pm » : limite hebdomadaire (INV-QUOTA-3).
+DATEE = re.compile(r"(?:try again|retry|resets?)\s*(?:at|on|after)?\s*"
+                   r"(?:(?P<jour>mon|tue|wed|thu|fri|sat|sun)[a-z]*|(?P<mois>jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?"
+                   r"\s+(?P<num>\d{1,2})(?:st|nd|rd|th)?)\b\s*(?:,|at|@)?\s*"
+                   r"(?P<h>\d{1,2})(?::(?P<mn>\d{2}))?\s*(?P<ap>am|pm)?\b", re.I)
+
+
+def _heure(h: str, mn: str | None, ap: str | None) -> tuple[int, int] | None:
+    """(heure, minute) sur 24 h ; None si ambiguë (« 3 » seul) ou invalide."""
+    if not (mn or ap):
+        return None
+    heure, minute = int(h), int(mn or 0)
+    if ap:
+        if not 1 <= heure <= 12:
+            return None
+        heure = heure % 12 + (12 if ap.lower() == "pm" else 0)
+    return (heure, minute) if heure <= 23 and minute <= 59 else None
+
+
+def _fuseau(motif: str) -> ZoneInfo | None:
+    """Fuseau entre parenthèses après l'heure, s'il est connu de `zoneinfo` ; sinon celui du poste."""
+    if m := re.search(r"\d\s*(?:am|pm)?\s*\(([\w/+-]+)\)", motif, re.I):
+        try:
+            return ZoneInfo(m[1])
+        except (ZoneInfoNotFoundError, ValueError):
+            return None
+    return None
+
+
 def heure_reprise(motif: str, maintenant: dt.datetime) -> dt.datetime | None:
-    """Instant de reprise annoncé par le harnais (« try again at 3:14 PM », « retry in 2 hours », « Resets in 4h58m12s »)."""
+    """Instant de reprise annoncé par le harnais (« try again at 3:14 PM », « retry in 2 hours », « Resets in 4h58m12s », « resets Sat 4pm (Europe/Paris) »)."""
     motif = motif or ""
     if m := re.search(
         r"(?:try again|retry|resets?)\s+in\s+"
@@ -70,16 +102,29 @@ def heure_reprise(motif: str, maintenant: dt.datetime) -> dt.datetime | None:
         if m[1] or m[2] or m[3]:
             return maintenant + dt.timedelta(
                 hours=int(m[1] or 0), minutes=int(m[2] or 0), seconds=int(m[3] or 0))
-    m = re.search(r"(?:try again|retry|resets?)\s*(?:at|on|after)?\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b",
-                  motif, re.I)
-    if not m or not (m[2] or m[3]):
-        return None  # « resets 3 » : sans minutes ni am/pm, l'heure reste ambiguë
-    heure, minute = int(m[1]), int(m[2] or 0)
-    if m[3]:
-        if not 1 <= heure <= 12:
+    fuseau = _fuseau(motif)
+    ici = maintenant.astimezone(fuseau).replace(tzinfo=None) if fuseau else maintenant  # heure murale du fuseau annoncé
+    if d := DATEE.search(motif):
+        if not (hm := _heure(d["h"], d["mn"], d["ap"])):
             return None
-        heure = heure % 12 + (12 if m[3].lower() == "pm" else 0)
-    if heure > 23 or minute > 59:
-        return None
-    cible = maintenant.replace(hour=heure, minute=minute, second=0, microsecond=0)
-    return cible if cible > maintenant else cible + dt.timedelta(days=1)
+        base = ici.replace(hour=hm[0], minute=hm[1], second=0, microsecond=0)
+        if d["jour"]:
+            cible = base + dt.timedelta(days=(JOURS.index(d["jour"].lower()) - ici.weekday()) % 7)
+            if cible <= ici:
+                cible += dt.timedelta(days=7)
+        else:
+            try:
+                cible = base.replace(month=MOIS.index(d["mois"].lower()) + 1, day=int(d["num"]))
+                if cible <= ici:
+                    cible = cible.replace(year=cible.year + 1)
+            except ValueError:
+                return None
+    else:
+        m = re.search(r"(?:try again|retry|resets?)\s*(?:at|on|after)?\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b",
+                      motif, re.I)
+        if not m or not (hm := _heure(m[1], m[2], m[3])):
+            return None  # « resets 3 » : sans minutes ni am/pm, l'heure reste ambiguë
+        cible = ici.replace(hour=hm[0], minute=hm[1], second=0, microsecond=0)
+        if cible <= ici:
+            cible += dt.timedelta(days=1)
+    return cible.replace(tzinfo=fuseau).astimezone().replace(tzinfo=None) if fuseau else cible

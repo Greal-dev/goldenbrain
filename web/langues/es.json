@@ -635,6 +635,8 @@
  "consignes.voir_tache": "Ver la tarea",
  "conversation.agent": "Agente",
  "conversation.echec": "GoldenBrain · la sesión de trabajo ha fallado",
+ "conversation.echec_resolue": "Error resuelto — relanzado a las {heure}",
+ "conversation.echec_resolue_sans": "Error resuelto — relanzado",
  "conversation.etapes_masquees.plusieurs": "{n} pasos ocultos",
  "conversation.etapes_masquees.un": "{n} paso oculto",
  "conversation.etapes_ouvert.plusieurs": "{n} pasos · ocultar",
