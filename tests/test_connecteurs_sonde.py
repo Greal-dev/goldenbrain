@@ -64,18 +64,23 @@ def pids_de(trace: Path) -> list[int]:
 
 # --- succès : des noms, rien d'autre --------------------------------------------------------------
 
+def sans_classes(reponse: dict) -> dict:
+    """La réponse sans le classement (couvert par test_connecteurs_classement)."""
+    return {k: v for k, v in reponse.items() if k != "classes"}
+
+
 def test_sonde_rend_les_noms_d_outils_et_aucun_autre_champ(client, config, tmp_path):
     declarer(config, tmp_path)
     r = sonder(client)
     assert r.status_code == 200
-    assert r.json() == {"ok": True, "noms": ["lire_note", "ecrire_note"], "ecartes": 0, "tronque": False}
+    assert sans_classes(r.json()) == {"ok": True, "noms": ["lire_note", "ecrire_note"], "ecartes": 0, "tronque": False}
     for texte in ("SENTINELLE", "onerror", "inputSchema", "description"):
         assert texte not in r.text
 
 
 def test_sonde_suit_la_pagination_par_curseur(client, config, tmp_path):
     trace = declarer(config, tmp_path, "pagine")
-    assert sonder(client).json() == {"ok": True, "noms": ["p1a", "p1b", "p2a", "p3a"], "ecartes": 0, "tronque": False}
+    assert sans_classes(sonder(client).json()) == {"ok": True, "noms": ["p1a", "p1b", "p2a", "p3a"], "ecartes": 0, "tronque": False}
     assert json.loads((trace / "curseur.txt").read_text(encoding="utf-8")) == "c3"  # le dernier appel portait le curseur de la page 2
 
 
@@ -92,7 +97,7 @@ def test_sonde_ignore_notifications_et_requetes_du_serveur_et_son_stderr(client,
 def test_noms_hostiles_sont_ecartes_et_comptes(client, config, tmp_path):
     declarer(config, tmp_path, "hostiles")
     r = sonder(client)
-    assert r.json() == {"ok": True, "noms": ["ok_outil", "b.c:d-e"], "ecartes": 7, "tronque": False}
+    assert sans_classes(r.json()) == {"ok": True, "noms": ["ok_outil", "b.c:d-e"], "ecartes": 7, "tronque": False}
     assert "<img" not in r.text and "onerror" not in r.text and "a" * 65 not in r.text
 
 

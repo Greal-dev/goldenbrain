@@ -26,12 +26,13 @@ import re
 import shlex
 import threading
 import tomllib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from secrets import token_hex
 from urllib.parse import urlsplit
 
 from . import coffre, langues
+from . import connecteurs_classement as classement
 from .vault import Invalide, NonTrouve
 
 JOURNAL = logging.getLogger(__name__)
@@ -63,6 +64,7 @@ class Entree:
     arguments: list[str] = field(default_factory=list)
     url: str = ""
     secrets: list[str] = field(default_factory=list)  # NOMS de variables ; les valeurs sont au coffre
+    surcharges: dict[str, str] = field(default_factory=dict)  # classement posé par la personne : outil -> lecture|ecriture
 
 
 def variable(nom: str, cle: str) -> str:
@@ -88,6 +90,22 @@ def _texte(v, maxi: int, nettoyer: bool = True) -> str:
     if not isinstance(v, str) or len(v) > maxi or not v.isprintable() or any(r in v for r in REFERENCES):
         raise Invalide(langues.t("serveur.connecteurs.valeur_invalide"))
     return v.strip() if nettoyer else v
+
+
+def _surcharges(v) -> dict[str, str]:
+    """Classement posé par la personne, relu du registre : un nom mal formé ou une classe inconnue refuse la section."""
+    if v is None:
+        return {}
+    if not isinstance(v, list) or len(v) > 200:
+        raise Invalide(langues.t("serveur.connecteurs.valeur_invalide"))
+    sortie: dict[str, str] = {}
+    for x in v:
+        if not isinstance(x, dict) or set(x) != {"nom", "classe"} or not isinstance(x["nom"], str) \
+                or not classement.NOM_OUTIL.fullmatch(x["nom"]) or x["classe"] not in classement.CLASSES \
+                or x["nom"] in sortie:
+            raise Invalide(langues.t("serveur.connecteurs.valeur_invalide"))
+        sortie[x["nom"]] = x["classe"]
+    return sortie
 
 
 def valider(corps: dict) -> Entree:
@@ -125,6 +143,7 @@ def valider(corps: dict) -> Entree:
             ok = False
         if not ok or any(c.isspace() for c in e.url):
             raise Invalide(langues.t("serveur.connecteurs.url_invalide"))
+    e.surcharges = _surcharges(corps.get("outils"))
     return e
 
 
@@ -173,6 +192,9 @@ def _rendu(entrees: list[Entree], jeton: str) -> str:
         else:
             lignes.append(f"url = {_chaine(e.url)}\n")
         lignes.append(f"secrets = [{', '.join(_chaine(c) for c in e.secrets)}]\n")
+        if e.surcharges:
+            lignes.append("outils = [" + ", ".join(f"{{nom = {_chaine(n)}, classe = {_chaine(c)}}}"
+                                                   for n, c in sorted(e.surcharges.items())) + "]\n")
     return "".join(lignes)
 
 
@@ -327,6 +349,8 @@ def enregistrer(donnees, e: Entree, valeurs: dict[str, str], creation: bool) -> 
             raise Invalide(langues.t("serveur.connecteurs.nom_pris"))
         if not creation and not ancien:
             raise NonTrouve(langues.t("serveur.connecteurs.inconnu"))
+        if ancien:  # le classement pose à l'écran survit à une modification de la déclaration
+            e = replace(e, surcharges=dict(ancien.surcharges))
         pris = {variable(x.nom, c) for x in entrees if x.nom != e.nom for c in x.secrets}
         if any(variable(e.nom, c) in pris for c in e.secrets):  # `a-b`+`C_D` et `a`+`B_C_D` : même variable, un secret pour deux
             raise Invalide(langues.t("serveur.connecteurs.variable_prise"))
@@ -365,3 +389,24 @@ def retirer(donnees, nom: str) -> bool:
         except OSError:
             JOURNAL.warning("secrets d'un connecteur retiré : effacement repris au prochain geste")
     return True
+
+
+def classer(donnees, nom: str, outil: str, classe: str) -> Entree:
+    """Pose le classement d'un outil d'un connecteur, seule action de la personne sur ce réglage (INV-CONN-3).
+
+    Le jeton et les secrets ne bougent pas : seule la section change, en une écriture validée (tout ou rien).
+    Lève `Invalide` pour un nom d'outil ou une classe mal formés, `NonTrouve` pour un connecteur absent.
+    """
+    if not classement.NOM_OUTIL.fullmatch(outil) or classe not in classement.CLASSES:
+        raise Invalide(langues.t("serveur.connecteurs.valeur_invalide"))
+    with VERROU:
+        reprise(donnees)
+        entrees = lire(donnees, strict=True)
+        ancien = next((x for x in entrees if x.nom == nom), None)
+        if ancien is None:
+            raise NonTrouve(langues.t("serveur.connecteurs.inconnu"))
+        if len(ancien.surcharges) >= 200 and outil not in ancien.surcharges:
+            raise Invalide(langues.t("serveur.connecteurs.valeur_invalide"))
+        nouveau = replace(ancien, surcharges={**ancien.surcharges, outil: classe})
+        _poser(donnees, _rendu([x for x in entrees if x.nom != nom] + [nouveau], token_hex(8)))
+    return nouveau

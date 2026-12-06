@@ -93,25 +93,43 @@ function formulaire(existant, fini) {
 const sondes = new Map();
 const cleSonde = (c) => `${c.nom}\n${c.apercu}`;
 
-function rendreSonde(zone, r) {
+// Classement d'un outil : la personne seule le pose (INV-CONN-3) ; le serveur répond le classement qui s'applique.
+const CLASSES = ['lecture', 'ecriture'];
+function classeOutil(c, nom, classes) {
+  const alerte = h('span', { class: 'avertissement', role: 'alert' });
+  const sel = h('select', { 'data-id': 'cx-outil-classe', 'aria-label': t('connecteurs.classe_titre'), onchange: async () => {
+    const avant = classes[nom];
+    sel.disabled = true; alerte.textContent = '';
+    try {
+      await api(`/connecteurs/declares/${encodeURIComponent(c.nom)}/classement`, { methode: 'PUT', corps: { outil: nom, classe: sel.value } });
+      classes[nom] = sel.value;
+    } catch (e) { sel.value = avant; alerte.textContent = e.message; }
+    sel.disabled = false;
+  } }, ...CLASSES.map((k) => h('option', { value: k, selected: classes[nom] === k ? true : null }, t(`connecteurs.classe_${k}`))));
+  return h('span', { class: 'cx-outil-classe' }, sel, alerte);
+}
+
+function rendreSonde(zone, r, c) {
   if (!r) return remplacer(zone);
   if (!r.ok) return remplacer(zone, h('p', { class: 'avertissement', role: 'alert', 'data-id': 'cx-outils-erreur' }, r.message));
   remplacer(zone,
     h('p', { class: 'note', 'data-id': 'cx-outils-titre' }, r.noms.length ? t('connecteurs.outils_titre', { n: r.noms.length }) : t('connecteurs.outils_aucun')),
-    r.noms.length ? h('ul', { class: 'cx-outils-liste', 'data-id': 'cx-outils-liste' }, r.noms.map((n) => h('li', { 'data-id': 'cx-outil' }, n))) : null,
+    r.noms.length ? h('ul', { class: 'cx-outils-liste', 'data-id': 'cx-outils-liste' },
+      r.noms.map((n) => h('li', { 'data-id': 'cx-outil' }, h('span', { 'data-id': 'cx-outil-nom' }, n), ' ', classeOutil(c, n, r.classes || {})))) : null,
+    r.noms.length ? h('p', { class: 'note', 'data-id': 'cx-outils-classe-aide' }, t('connecteurs.classe_aide')) : null,
     r.ecartes ? h('p', { class: 'note', 'data-id': 'cx-outils-ecartes' }, t('connecteurs.outils_ecartes', { n: r.ecartes })) : null,
     r.tronque ? h('p', { class: 'note', 'data-id': 'cx-outils-partiel' }, t('connecteurs.outils_partiel', { n: r.noms.length })) : null);
 }
 
 function boutonSonde(c) {
   const zone = h('div', { 'data-id': 'cx-outils' });
-  rendreSonde(zone, sondes.get(cleSonde(c)));
+  rendreSonde(zone, sondes.get(cleSonde(c)), c);
   const bouton = h('button', { class: 'btn petit', type: 'button', 'data-id': 'cx-outils-lister', onclick: async () => {
     bouton.disabled = true; remplacer(zone, h('p', { class: 'note' }, t('connecteurs.outils_en_cours')));
     let r;
     try { r = await post(`/connecteurs/declares/${encodeURIComponent(c.nom)}/outils`, {}); } catch (e) { r = { ok: false, message: e.message }; }
     sondes.set(cleSonde(c), r);
-    bouton.disabled = false; rendreSonde(zone, r);
+    bouton.disabled = false; rendreSonde(zone, r, c);
   } }, t('connecteurs.outils_lister'));
   return [bouton, zone];
 }

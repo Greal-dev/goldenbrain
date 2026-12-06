@@ -267,7 +267,8 @@ def test_lister_les_outils_noms_en_texte_seulement(poste, srv):
         ouvrir_ecran(page)
         hostile = page.locator('[data-id="cx-declare"][data-nom="sonde-hostile"]')
         hostile.locator('[data-id="cx-outils-lister"]').click()
-        expect(hostile.locator('[data-id="cx-outil"]')).to_have_text(["ok_outil", "b.c:d-e"])
+        expect(hostile.locator('[data-id="cx-outil-nom"]')).to_have_text(["ok_outil", "b.c:d-e"])
+        expect(hostile.locator('[data-id="cx-outil-classe"]')).to_have_count(2)  # classement posé à l'écran
         expect(hostile.locator('[data-id="cx-outils-ecartes"]')).to_contain_text("7 nom(s) écarté(s)")
         assert page.locator("img[src='x']").count() == 0 and "onerror" not in page.content()  # un nom piégé n'est jamais rendu
         assert "SENTINELLE" not in page.content()

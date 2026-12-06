@@ -19,7 +19,7 @@ import yaml
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
-from . import api_executeurs, connecteurs, fiches, langues
+from . import api_executeurs, connecteurs, connecteurs_classement as classement, fiches, langues
 from . import connecteurs_registre as registre
 from . import connecteurs_sonde as sonde
 from . import connecteurs_sources as sources
@@ -69,6 +69,11 @@ def _entree(c: CorpsDeclare, nom: str) -> registre.Entree:
                              "arguments": c.arguments, "url": c.url, "secrets": [s.cle for s in c.secrets]})
 
 
+class CorpsClasse(BaseModel):
+    outil: str = Field(min_length=1, max_length=64)
+    classe: str = Field(min_length=1, max_length=10)  # lecture | ecriture ; contrôlé par le registre
+
+
 class CorpsChoix(BaseModel):
     connecteurs: list[str] = Field(max_length=50)
     forcer: bool = False
@@ -106,7 +111,7 @@ def routes(config, moteur, tache) -> APIRouter:
         """Une entrée du registre pour l'écran : la déclaration en entier et l'état de ses secrets, aucune valeur."""
         secrets = [registre.etat_secret(config.donnees, e.nom, c) for c in e.secrets]
         return {"nom": e.nom, "transport": e.transport, "commande": e.commande, "arguments": e.arguments,
-                "url": e.url, "apercu": registre.apercu(e), "secrets": secrets,
+                "url": e.url, "apercu": registre.apercu(e), "secrets": secrets, "classement": dict(e.surcharges),
                 "pret": all(s["secret_present"] for s in secrets)}
 
     def enregistrer(c: CorpsDeclare, nom: str, creation: bool) -> dict:
@@ -135,6 +140,12 @@ def routes(config, moteur, tache) -> APIRouter:
     async def modifier(nom: str, c: CorpsDeclare):
         return await asyncio.to_thread(enregistrer, c, nom, False)
 
+    @r.put("/api/connecteurs/declares/{nom}/classement")
+    async def classer(nom: str, c: CorpsClasse):
+        """INV-CONN-3 : le classement d'un outil se pose à l'écran, par la personne ; aucun agent ne l'atteint."""
+        e = await asyncio.to_thread(registre.classer, config.donnees, nom, c.outil, c.classe)
+        return vue(e)
+
     @r.delete("/api/connecteurs/declares/{nom}")
     async def retirer(nom: str):
         if not await asyncio.to_thread(registre.retirer, config.donnees, nom):
@@ -149,7 +160,9 @@ def routes(config, moteur, tache) -> APIRouter:
             raise NonTrouve(langues.t("serveur.connecteurs.inconnu"))
         e, env = lu
         try:
-            return {"ok": True, **await sonde.sonder(e, env)}
+            trouve = await sonde.sonder(e, env)
+            classes = {n: classement.effectif(n, e.surcharges) for n in trouve["noms"]}  # le classement que l'écran affiche
+            return {"ok": True, **trouve, "classes": classes}
         except sonde.Echec as f:
             return {"ok": False, "erreur": f.code, "message": langues.t(f"serveur.connecteurs.sonde_{f.code}")}
 
