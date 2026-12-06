@@ -184,6 +184,63 @@ def test_desactive_aucun_rapport(config, vault, faux):
     assert r == [None, None] and not faux.lances and s.prochaine() is None
 
 
+def test_rapport_non_parti_quand_des_taches_sont_inactives_ou_anciennes(config, vault, faux, racine):
+    # Régression du 06/12 : `_constat() got multiple values for argument 'taches'` sur le relevé réel, le rapport de
+    # 08:30 n'était pas parti (chiffre `taches` homonyme du paramètre).
+    f = _fiches(config, racine)
+    for i in range(5):
+        f(f"Projets/C1-Alpha/taches/v{i}.md", extra="created: 2026-09-01\nupdated: 2026-10-01\n", titre=f"Vieille {i}")
+    r = _relever(config, vault, faux)
+    inactif = next(c for c in r["constats"] if c["genre"] == "inactif")
+    assert inactif["chiffres"]["nombre"] == 5 and len(inactif["taches"]) == 5
+    assert any(c["chiffres"].get("signal") == "anciennes" and c["chiffres"]["nombre"] == 5 for c in r["constats"])
+
+
+def test_premier_demarrage_avant_une_echeance_du_jour_rapport_a_cette_echeance(config, vault, faux, racine):
+    ecrire(racine, "Projets/C1-Alpha/taches/v.md", tache_md(extra="created: 2026-09-01\nupdated: 2026-10-01\n", titre="Vieille"))
+    # Démarrage à 07:15 sans état : rattrapage de la veille au soir, puis le rapport de 08:30 part à 08:30.
+    r, s = _superviser(config, vault, faux, "quotidien", [D(2026, 12, 6, 7, 15), D(2026, 12, 6, 8, 0), D(2026, 12, 6, 8, 30)],
+                       heures=["08:30", "20:00"])
+    assert [x is not None for x in r] == [True, False, True] and len(faux.lances) == 2
+    assert s.etat["dernier_rapport"].startswith("2026-12-06T08:30") and s.prochaine() == D(2026, 12, 6, 20, 0)
+
+
+def _releve_en_echec(monkeypatch, echecs: int):
+    """Le relevé lève `echecs` fois, puis réussit ; rend le compteur d'appels."""
+    appels = []
+    vrai = supervision.relever
+
+    def relever(*a, **k):
+        appels.append(1)
+        if len(appels) <= echecs:
+            raise TypeError("relevé cassé")
+        return vrai(*a, **k)
+    monkeypatch.setattr(supervision, "relever", relever)
+    return appels
+
+
+def test_echec_puis_succes_a_la_reprise_un_rapport(config, vault, faux, monkeypatch):
+    appels = _releve_en_echec(monkeypatch, 1)
+    r, s = _superviser(config, vault, faux, "quotidien",
+                       [D(2026, 12, 6, 8, 30), D(2026, 12, 6, 8, 40), D(2026, 12, 6, 8, 45), D(2026, 12, 6, 9, 0)],
+                       etat={"derniere": "2026-12-05T20:00:00"}, heures=["08:30", "20:00"])
+    assert [x is not None for x in r] == [False, False, True, False] and len(appels) == 2 and len(faux.lances) == 1
+    inc = [i for i in s.m.incidents.liste if i["role"] == "supervision"]
+    assert len(inc) == 1 and "relevé cassé" in inc[0]["motif"] and "15 min" in inc[0]["action"]
+    assert "echec" not in s.etat and s.etat["derniere"].startswith("2026-12-06T08:45")
+
+
+def test_deux_echecs_abandon_et_incident_sans_boucle(config, vault, faux, monkeypatch):
+    appels = _releve_en_echec(monkeypatch, 99)
+    r, s = _superviser(config, vault, faux, "quotidien",
+                       [D(2026, 12, 6, 8, 30), D(2026, 12, 6, 8, 45), D(2026, 12, 6, 9, 0), D(2026, 12, 6, 12, 0)],
+                       etat={"derniere": "2026-12-05T20:00:00"}, heures=["08:30", "20:00"])
+    assert r == [None] * 4 and len(appels) == 2 and not faux.lances
+    inc = [i for i in s.m.incidents.liste if i["role"] == "supervision"]
+    assert len(inc) == 2 and "abandonné" in inc[1]["action"]
+    assert s.prochaine() == D(2026, 12, 6, 20, 0)  # l'échéance suivante part normalement
+
+
 def test_rattrapage_unique_apres_absence(config, vault, faux):
     # Poste éteint du 1er au 5 : quatre échéances manquées, un seul rapport à la reprise.
     r, _ = _superviser(config, vault, faux, "quotidien", [D(2026, 12, 5, 14, 0), D(2026, 12, 5, 14, 1)],

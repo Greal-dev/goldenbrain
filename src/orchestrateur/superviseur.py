@@ -7,7 +7,8 @@ Frontières : aucun planificateur propre (`examiner_si_du`, appelé par la veill
 `Moteur.soumettre` seul ; le rapport paraît dans le fil du manager par la réponse de l'assistant (`orch telegram`,
 `Connecteur.question`), jamais écrit ici ; ne change aucun statut, ne lance rien d'autre.
 Invariants portés : INV-SUPERVISION-2 (un tour du manager, consigne + relevé, rien d'autre), INV-SUPERVISION-3
-(échéance, un seul rapport après une absence, désactivé = rien), INV-SUPERVISION-4 (relevé conservé et comparé).
+(échéance, un seul rapport après une absence, désactivé = rien), INV-SUPERVISION-4 (relevé conservé et comparé),
+INV-SUPERVISION-5 (échéance servie au seul succès ; échec dit par un incident, une nouvelle tentative puis abandon).
 """
 
 from __future__ import annotations
@@ -18,12 +19,14 @@ import json
 import logging
 from collections.abc import Callable
 
-from . import fiches, supervision
+from . import fiches, langues, supervision
 from . import telegram_assistant as assistant
 from .config_supervision import JOURS
 
 log = logging.getLogger(__name__)
 GARDES = 60  # relevés conservés : de quoi comparer, sans gonfler le dossier d'état
+REESSAI = dt.timedelta(minutes=15)  # INV-SUPERVISION-5 : une seule nouvelle tentative, 15 min après l'échec
+ESSAIS_MAX = 2
 PERIODES = {"quotidien": dt.timedelta(days=1), "hebdo": dt.timedelta(days=7)}
 
 
@@ -87,13 +90,44 @@ class Superviseur:
         return min(d + PERIODES[self.cfg.frequence] for d in self._dernieres(maintenant))
 
     async def examiner_si_du(self) -> str | None:
-        """Appelé par la veille de la vigie ; relevé calculé hors de la boucle, tour soumis dans la boucle."""
-        if not self.due(self.horloge()):
+        """Appelé par la veille de la vigie ; relevé calculé hors de la boucle, tour soumis dans la boucle.
+
+        INV-SUPERVISION-5 : l'échéance n'est servie (`derniere`) qu'au succès ; un échec laisse un incident et une
+        seule nouvelle tentative `REESSAI` plus tard, puis l'échéance est abandonnée (incident), jamais de rafale."""
+        maintenant = self.horloge()
+        if not self.due(maintenant):
             return None
-        # Marquée d'abord : un échec (relevé, soumission) ne relance pas un rapport à chaque veille.
-        self.etat["derniere"] = self.horloge().isoformat(timespec="seconds")
+        echeance = self.echeance(maintenant).isoformat(timespec="minutes")
+        echec = self.etat.get("echec") if isinstance(self.etat.get("echec"), dict) else {}
+        if echec.get("echeance") == echeance:
+            try:
+                if maintenant < dt.datetime.fromisoformat(str(echec.get("a"))) + REESSAI:
+                    return None
+            except ValueError:
+                pass
+        else:
+            echec = {"echeance": echeance, "essais": 0}
+        try:
+            ident = self.lancer(await asyncio.to_thread(self.relever))
+        except Exception as e:  # noqa: BLE001 — INV-SUPERVISION-5 : l'échec se dit (incident), il ne se tait pas
+            log.exception("rapport d'avancement non parti")
+            echec = {**echec, "essais": int(echec.get("essais") or 0) + 1, "a": maintenant.isoformat(timespec="seconds")}
+            abandon = echec["essais"] >= ESSAIS_MAX
+            if abandon:  # échéance perdue, mais dite : on attend la suivante
+                self.etat.pop("echec", None)
+                self.etat["derniere"] = maintenant.isoformat(timespec="seconds")
+            else:
+                self.etat["echec"] = echec
+            self._sauver()
+            self.m.incidents.noter(str(self.conn.etat.get("tache_tri") or ""), "",
+                                   langues.t("serveur.supervision.echec", erreur=f"{type(e).__name__}: {e}"),
+                                   langues.t("serveur.supervision.abandon" if abandon else "serveur.supervision.reessai",
+                                             minutes=int(REESSAI.total_seconds() // 60)), "supervision")
+            return None
+        self.etat.pop("echec", None)
+        self.etat["derniere"] = maintenant.isoformat(timespec="seconds")
         self._sauver()
-        return self.lancer(await asyncio.to_thread(self.relever))
+        return ident
 
     # --- relevé et tour -------------------------------------------------------------------
     def relever(self) -> dict:

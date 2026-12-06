@@ -132,7 +132,7 @@ def relever(moteur, maintenant: dt.datetime, cfg, exclure: tuple[str, ...] = ())
         plus = min(a for _, a in liste)
         constats.append(_constat("inactif", pr, [k for k, _ in liste], plus,
                                  f"{len(liste)} tâche(s) ouverte(s) sans activité depuis {cfg.inactif_j} jours ou plus",
-                                 taches=len(liste), jours=jours(plus)))
+                                 nombre=len(liste), jours=jours(plus)))
     for pr, ks in integrer.items():
         constats.append(_constat("a_integrer", pr, ks, "", f"{len(ks)} livraison(s) attendent leur intégration",
                                  livraisons=len(ks)))
@@ -176,7 +176,7 @@ def _complexite(vault, taches, parents, projet, cfg, cfg_rangement, anciennes, s
     for pr, ks in anciennes.items():
         if len(ks) >= cfg.anciennes_min:
             sortie.append(_constat("complexite", pr, ks, "", f"{len(ks)} tâches ouvertes depuis plus de {cfg.ancienne_j} jours",
-                                   signal="anciennes", taches=len(ks)))
+                                   signal="anciennes", nombre=len(ks)))
     return sortie
 
 
