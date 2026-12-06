@@ -41,8 +41,10 @@ def test_telephone_liste_tache_message_et_decision(navigateur, serveur):
         expect(barre.locator("[data-tel=taches]")).to_have_attribute("aria-current", "page")
 
         # Cibles tactiles : boutons de la barre et lignes de l'arbre ≥ 44 px ; pas de défilement horizontal.
-        for el in barre.locator("button").all() + page.locator("#arbre .ligne").all():
-            assert el.bounding_box()["height"] >= 44
+        # Mesure atomique : un rafraîchissement de l'arbre entre l'énumération et la mesure détachait l'élément (bounding_box() = None).
+        hauteurs = page.evaluate("""() => [...document.querySelectorAll('#barre-basse button, #arbre .ligne')]
+            .filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect().height)""")
+        assert hauteurs and min(hauteurs) >= 44, hauteurs
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
         # Toucher le projet puis la tâche : plein écran, panneaux Conversation et Notes empilés, sans onglet.

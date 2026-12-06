@@ -147,7 +147,6 @@ def test_redemarrage_differe_bandeau_annuler_puis_voile(page):
             return
         corps["version"] = {**corps["version"], "a_jour": False, "differe": etat["differe"]}
         corps["tours"] = [{"tache": "x", "titre": "x", "depuis": "", "dernier": ""}] if etat["differe"] else corps.get("tours", [])
-        corps["en_file"] = 0  # le serveur d'essai garde la file d'un scénario antérieur : le compte (1) ne doit venir que des tours simulés
         route.fulfill(json=corps)
     page.unroute("**/api/etat")
     page.route("**/api/etat", etat_differe)

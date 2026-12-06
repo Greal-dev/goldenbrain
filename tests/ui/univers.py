@@ -80,6 +80,14 @@ harnais_defaut = "faux"
 
 [harnais.faux]
 
+# Univers hermétique : un clic sur « Automatique » (manager) choisit le premier harnais installé de `[credits]` ;
+# avec l'ordre par défaut, un poste où un vrai assistant est installé lançait ce programme réel au tour suivant
+# et laissait un tour en file sur le serveur de session. Seul le harnais factice est admis ici.
+[credits]
+rapide = ["faux"]
+sonnet = ["faux"]
+opus = ["faux"]
+
 [reseau]
 intervalle_court_s = 1
 duree_courte_s = 600

@@ -16,6 +16,20 @@
 .cx-present { color: var(--ok); }
 .cx-alerte { border-color: var(--c-bloque); color: var(--c-bloque); }
 
+/* Section « Déclarés dans GoldenBrain » : l'aperçu intégral de la commande ou de l'adresse se lit en entier, il passe à la ligne. */
+.cx-declares-liste { list-style: none; margin: 4px 0; padding: 0; }
+.cx-declare { margin: 0 0 8px; padding: 6px 10px; border: 1px solid var(--bord); border-radius: 6px; }
+.cx-apercu { margin: 4px 0; padding: 4px 8px; background: var(--panneau-2); border-radius: 4px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+.cx-secrets { margin: 2px 0 4px; padding-left: 18px; font-size: 12px; }
+.cx-form { margin: 6px 0; padding: 8px 10px; border: 1px solid var(--bord-fort); border-radius: 6px; background: var(--panneau-2); }
+.cx-champ { display: block; margin: 0 0 8px; }
+.cx-champ > span:first-child { display: block; font-size: 12px; font-weight: 600; }
+.cx-champ input[type=text], .cx-champ textarea, .cx-champ select { width: 100%; box-sizing: border-box; }
+.cx-secret { display: flex; gap: 6px; margin: 0 0 4px; }
+.cx-secret input { flex: 1 1 0; min-width: 0; }
+.cx-actions { margin: 6px 0; }
+.cx-sans-filtre { color: var(--c-bloque); }
+
 /* Fiche de tâche : replié, il tient sur la ligne des réglages ; ouvert, il prend la ligne entière. */
 .cx-choix > summary { cursor: pointer; }
 .cx-choix > summary > span { margin-left: 4px; }

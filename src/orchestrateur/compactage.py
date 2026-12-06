@@ -20,6 +20,7 @@ from dataclasses import replace
 from functools import cached_property
 
 from . import codespace, connecteurs, depot, economie, instrumentation, prudence
+from .harnais import mcp_tour
 from .propositions import maintenant
 
 log = logging.getLogger(__name__)
@@ -156,6 +157,14 @@ class MixinCompactage:
         return set()  # tâches dont le prochain tour suit un compactage (ordre envoyé par le moteur)
 
     @cached_property
+    def _refs_mcp(self) -> dict:
+        return {}  # tâche -> {variable: fichier du coffre} des connecteurs du prochain tour : des chemins, pas des valeurs
+
+    def env_mcp(self, ident: str) -> dict:
+        """Variables des secrets de connecteurs pour le lancement du tour (INV-CONN-2) ; lues ici, rien n'en reste."""
+        return mcp_tour.environnement(self._refs_mcp.pop(ident, {}))
+
+    @cached_property
     def mesure_tour(self) -> dict:
         return {}  # tâche -> `mesure` de l'événement `fin` du tour en cours
 
@@ -181,6 +190,7 @@ class MixinCompactage:
             conf = {**conf, "mcp": "heritage"}
         # INV-CONN-1 : `connecteurs:` de la fiche, traduit sans toucher la conf des assistants.
         conf = connecteurs.conf_tour(harnais, conf, t.fm, connecteurs.maison(), getattr(self.config, "donnees", None))
+        self._refs_mcp[ident] = dict(conf.get("mcp_secrets") or {})
         instance = fabrique(conf)
         s = self.seuil_de(t, harnais, modele)
         instance.compactage = (100 * s["seuil"] / s["fenetre"], s["seuil"])

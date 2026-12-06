@@ -147,6 +147,7 @@ class HarnaisOpencode:
         self.politique = dict(conf.get("politique") or {})  # posée par `prudence` au niveau « limité »
         self.journal = Path(conf.get("journal") or "~/.local/share/opencode/log").expanduser()
         self.mcp_env: dict = conf.get("opencode_mcp_env") or {}  # INV-CONN-1 : choix de la tâche
+        self.mcp_definitions: dict = conf.get("opencode_mcp_definitions") or {}  # INV-CONN-2 : références, pas de valeur
         self._p = Processus()
         self._trace = ""
 
@@ -184,14 +185,15 @@ class HarnaisOpencode:
                      consigne: str, env: dict[str, str], modele: str = "") -> AsyncIterator[Evenement]:
         etat: dict = {}
         modele = modele or self.modele_defaut
-        gere = (await asyncio.to_thread(self._tete))[1]
+        _, gere, v2 = await asyncio.to_thread(self._tete)
         if gere and not modele:  # INV-OPENCODE-1 : sans choix, OpenCode prendrait de lui-même un modèle tiers
             yield Evenement("erreur", texte=langues.t("serveur.opencode.modele_requis"))
             return
         argv = await asyncio.to_thread(self._argv, session, deriver, modele)
         env = self._environnement(env, gere, modele)
-        if self.mcp_env:  # INV-CONN-1 : fondu après la politique et le modèle imposés, qu'il ne remplace pas
-            env = {**env, **_env_mcp(self.mcp_env, env)}
+        if self.mcp_env or self.mcp_definitions:  # INV-CONN-1 : fondu après la politique et le modèle imposés, qu'il ne remplace pas
+            definitions = {"mcp": {"servers": self.mcp_definitions} if v2 else self.mcp_definitions}
+            env = {**env, **_env_mcp(_fondre(self.mcp_env, definitions) if self.mcp_definitions else self.mcp_env, env)}
         guet = asyncio.ensure_future(self._guetter(etat))
         try:
             async with aclosing(self._p.lignes(argv, message, self.dossier, env)) as flux:

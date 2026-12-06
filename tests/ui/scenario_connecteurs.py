@@ -1,5 +1,6 @@
-"""INV-CONN-1 : écran « Connecteurs » et choix par tâche — inventaire sans secret, essai, repère de poids, case cochée
-écrite dans la fiche puis retirée, avertissement quand l'assistant ne fournit pas un connecteur choisi.
+"""INV-CONN-1, INV-CONN-2 : écran « Connecteurs » et choix par tâche — inventaire sans secret, essai, repère de poids, case cochée
+écrite dans la fiche puis retirée, avertissement quand l'assistant ne fournit pas un connecteur choisi ; connecteur déclaré dans
+GoldenBrain (aperçu relu, secret au coffre jamais réaffiché, choix par tâche, retrait).
 Vault temporaire, poste factice (`ORCH_ACCUEIL_HOME`) ; les « assistants » désignent l'interpréteur Python : rien
 d'autre n'est jamais lancé."""
 
@@ -111,4 +112,105 @@ def test_connecteur_non_fourni_signale(poste):
     page.click('[data-id="cx-resume"]')
     expect(page.locator('[data-id="cx-avertissement"]')).to_contain_text("Codex ne fournira pas : navigateur")
     expect(page.locator('[data-id="cx-case"][data-nom="navigateur"]')).to_be_checked()
+    assert not page.erreurs, page.erreurs
+
+
+# INV-CONN-2 : connecteur déclaré dans GoldenBrain, secret saisi une fois, jamais réaffiché.
+JETON = "jeton-FACTICE-ui-9137"
+
+
+def ouvrir_ecran(page) -> None:
+    page.goto(page.url_serveur + "/")
+    page.wait_for_selector("#arbre .ligne")
+    if page.locator("#btn-menu").is_visible():
+        page.click("#btn-menu")
+    page.click("#btn-connecteurs")
+
+
+def sans_jeton(page, srv) -> None:
+    """Ni la page, ni les réponses de l'API, ni le registre ne portent la valeur saisie."""
+    assert JETON not in page.content()
+    for route in ("/api/connecteurs", "/api/connecteurs/declares"):
+        assert JETON not in page.request.get(srv.url + route).text()
+    assert JETON not in (srv.dossier / "etat" / "connecteurs.toml").read_text(encoding="utf-8")
+
+
+def test_declarer_un_connecteur_secret_au_coffre(poste, srv):
+    page = poste
+    registre = srv.dossier / "etat" / "connecteurs.toml"
+    ouvrir_ecran(page)
+    apercus = []  # ce qui part vers l'aperçu : jamais la valeur du secret, qu'il n'utilise pas
+    page.on("request", lambda r: apercus.append(r.post_data or "") if r.url.endswith("/api/connecteurs/apercu") else None)
+    expect(page.locator('[data-id="cx-aucun"]')).to_be_visible()
+    expect(page.locator('[data-id="cx-sans-filtre"]')).to_contain_text("Aucun filtrage des outils d'écriture ou d'envoi")
+    page.click('[data-id="cx-ajouter"]')
+    page.fill('[data-id="cx-f-nom"]', "mon-outil")
+    page.fill('[data-id="cx-f-commande"]', sys.executable)
+    page.fill('[data-id="cx-f-arguments"]', "-V")
+    page.click('[data-id="cx-f-ajouter-cle"]')  # un nouveau connecteur n'a aucune ligne de clé d'accès tant qu'on n'en ajoute pas
+    page.fill('[data-id="cx-f-cle"]', "API_TOKEN")
+    page.fill('[data-id="cx-f-valeur"]', JETON)
+    expect(page.locator('[data-id="cx-f-enregistrer"]')).to_have_count(0)  # pas d'enregistrement avant l'aperçu
+    page.click('[data-id="cx-f-voir"]')
+    expect(page.locator('[data-id="cx-apercu"]')).to_contain_text("API_TOKEN")
+    expect(page.locator('[data-id="cx-f-enregistrer"]')).to_be_disabled()
+    page.fill('[data-id="cx-f-arguments"]', "-V\n-I")  # toute retouche annule l'aperçu relu
+    expect(page.locator('[data-id="cx-apercu"]')).to_have_count(0)
+    page.click('[data-id="cx-f-voir"]')
+    expect(page.locator('[data-id="cx-apercu"]')).to_contain_text("-V -I")
+    page.check('[data-id="cx-f-confirmer"]')
+    expect(page.locator('[data-id="cx-f-enregistrer"]')).to_be_enabled()
+    page.click('[data-id="cx-f-enregistrer"]')
+    fiche = page.locator('[data-id="cx-declare"][data-nom="mon-outil"]')
+    expect(fiche).to_be_visible()
+    expect(fiche.locator('[data-id="cx-secret"]')).to_contain_text("API_TOKEN : au coffre")
+    expect(fiche.locator('[data-id="cx-pret"]')).to_have_text("prêt")
+    expect(page.locator('[data-id="cx-assistant"][data-nom="claude"] [data-id="cx-ligne"][data-nom="mon-outil"]')).to_contain_text("déclaré dans GoldenBrain")
+    assert (srv.dossier / "etat" / "connecteurs-secrets" / "mon-outil.API_TOKEN").is_file()
+    assert len(apercus) == 2 and not any(JETON in c for c in apercus)
+    sans_jeton(page, srv)
+
+    fiche.locator('[data-id="cx-modifier"]').click()  # la valeur au coffre ne revient jamais dans le formulaire
+    expect(page.locator('[data-id="cx-f-nom"]')).to_be_disabled()
+    expect(page.locator('[data-id="cx-f-valeur"]')).to_have_attribute("placeholder", "Déjà au coffre : laisser vide pour la garder")
+    assert page.input_value('[data-id="cx-f-valeur"]') == ""
+    page.click('[data-id="cx-f-annuler"]')
+
+    page.click('[data-id="cx-ajouter"]')  # une saisie refusée se lit dans le formulaire, rien ne s'enregistre
+    page.fill('[data-id="cx-f-nom"]', "Mauvais Nom")
+    page.fill('[data-id="cx-f-commande"]', sys.executable)
+    page.click('[data-id="cx-f-voir"]')
+    expect(page.locator('[data-id="cx-f-erreur"]')).to_contain_text("Nom de connecteur non valable")
+    page.erreurs[:] = [e for e in page.erreurs if "400" not in e]  # le refus 400 attendu se lit aussi dans la console du navigateur
+    expect(page.locator('[data-id="cx-f-enregistrer"]')).to_have_count(0)
+    page.click('[data-id="cx-f-annuler"]')
+    assert "Mauvais" not in registre.read_text(encoding="utf-8")
+    assert not page.erreurs, page.erreurs
+
+
+def test_connecteur_declare_choisi_par_tache_puis_retire(poste, srv):
+    page = poste
+    fiche_tache = srv.vault / FICHE / "cx-choisir.md"
+    secret = srv.dossier / "etat" / "connecteurs-secrets" / "mon-outil.API_TOKEN"
+    charger(page)
+    ligne(page, "Choisir des connecteurs").click()
+    page.click('[data-id="cx-resume"]')
+    page.check('[data-id="cx-case"][data-nom="mon-outil"]')
+    expect(page.locator('[data-id="cx-nombre"]')).to_have_text("1 connecteur")
+    assert "mon-outil" in fiche_tache.read_text(encoding="utf-8")
+    sans_jeton(page, srv)
+    page.uncheck('[data-id="cx-case"][data-nom="mon-outil"]')
+    expect(page.locator('[data-id="cx-nombre"]')).to_have_text("0 connecteur")
+    assert "connecteurs:" not in fiche_tache.read_text(encoding="utf-8")
+
+    secret.unlink()  # secret disparu du coffre : le connecteur n'est plus fourni, et l'écran le dit
+    ouvrir_ecran(page)
+    expect(page.locator('[data-id="cx-declare"][data-nom="mon-outil"] [data-id="cx-pret"]')).to_have_text("clé d'accès manquante")
+    expect(page.locator('[data-id="cx-declare"][data-nom="mon-outil"] [data-id="cx-secret"]')).to_contain_text("à saisir")
+
+    page.once("dialog", lambda d: d.accept())  # retirer demande confirmation
+    page.click('[data-id="cx-declare"][data-nom="mon-outil"] [data-id="cx-retirer"]')
+    expect(page.locator('[data-id="cx-aucun"]')).to_be_visible()
+    assert "mon-outil" not in (srv.dossier / "etat" / "connecteurs.toml").read_text(encoding="utf-8")
+    assert not secret.exists()
     assert not page.erreurs, page.erreurs

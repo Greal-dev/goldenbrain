@@ -1,11 +1,12 @@
 """Connecteurs des assistants : inventaire sans secret, sonde, choix d'un tour d'après la tâche.
 
-Rôle : tirer de `connecteurs_sources.py` la vue montrée à l'écran ; éprouver qu'un connecteur est
-joignable sans le lancer ni rien lui envoyer ; traduire la clé `connecteurs:` d'une tâche en
-section de conf du tour.
-Frontières : aucune écriture dans une configuration d'assistant ni dans le vault ; la traduction en
-ligne de commande appartient aux adaptateurs ; les routes sont à `api_connecteurs.py`.
-Invariants portés : INV-CONN-1, INV-MCP-1.
+Rôle : tirer de `connecteurs_sources.py` et du registre GoldenBrain la vue montrée à l'écran ;
+éprouver qu'un connecteur est joignable sans le lancer ni rien lui envoyer ; traduire la clé
+`connecteurs:` d'une tâche en section de conf du tour.
+Frontières : aucune écriture dans une configuration d'assistant ni dans le vault ; le registre et ses
+secrets sont à `connecteurs_registre.py`, leur traduction à `connecteurs_traduction.py`, la ligne de
+commande aux adaptateurs ; les routes sont à `api_connecteurs.py`.
+Invariants portés : INV-CONN-1, INV-CONN-2, INV-MCP-1.
 """
 
 from __future__ import annotations
@@ -17,7 +18,9 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from . import connecteurs_registre as registre
 from . import connecteurs_sources as sources
+from . import connecteurs_traduction as traduction
 from . import langues
 from .connecteurs_sources import ASSISTANTS, Declaration, maison
 from .harnais.processus import resoudre
@@ -76,8 +79,28 @@ def _nom_visable(nom: str) -> bool:
     return not any(c in nom for c in '.="')
 
 
+def _definition(e: registre.Entree) -> dict:
+    """Forme commune d'une entrée du registre pour `_cible`, `_sonder` et le décompte des variables."""
+    return {"command": e.commande, "args": e.arguments, "env_vars": list(e.secrets)} if e.transport == "stdio" \
+        else {"url": e.url, "env_vars": list(e.secrets)}
+
+
+def _declarations(assistant: str, base: Path, donnees) -> list[Declaration]:
+    """Connecteurs de l'assistant, ceux du registre GoldenBrain en tête. Un nom que l'assistant déclare
+    lui-même garde sa propre définition : deux définitions d'un serveur ne se mêlent pas."""
+    propres = sources.declarations(base, assistant)
+    if donnees is None or assistant not in PAR_TACHE:
+        return propres
+    pris = {d.nom for d in propres}
+    return [Declaration(e.nom, assistant, "goldenbrain", e.transport, _definition(e),
+                        registre.secrets_presents(donnees, e))  # actif : tous ses secrets sont au coffre
+            for e in registre.lire(donnees) if e.nom not in pris] + propres
+
+
 def _choisissable(d: Declaration) -> bool:
     """Cocher ce connecteur sur une tâche de cet assistant a-t-il un effet sur ses tours ?"""
+    if d.source == "goldenbrain":
+        return d.actif
     if d.assistant == "codex":
         return d.source == "editeur" or (d.source == "utilisateur" and _nom_visable(d.nom))
     return d.assistant in PAR_TACHE and d.source == "utilisateur"
@@ -86,7 +109,7 @@ def _choisissable(d: Declaration) -> bool:
 def _vue(d: Declaration) -> dict:
     nb = sum(len(v) for k in VARIABLES if isinstance(v := d.definition.get(k), (dict, list)))
     return {"transport": d.transport, "cible": _cible(d), "source": d.source,
-            "transposable": d.source == "utilisateur" and bool(d.transport),
+            "transposable": d.source in ("utilisateur", "goldenbrain") and bool(d.transport),
             "lourd": _lourd(d), "nb_variables": nb}
 
 
@@ -114,7 +137,7 @@ def inventaire(base: Path, config) -> dict:
             disponible = True
         except (OSError, ValueError):
             disponible = False
-        lus[nom] = sources.declarations(base, nom)
+        lus[nom] = _declarations(nom, base, getattr(config, "donnees", None))
         assistants.append({"nom": nom, "disponible": disponible, "defaut": _defaut(nom, reglage),
                            "isolation": "par_tache" if nom in PAR_TACHE else "config_seule",
                            "config": _court(base, sources.chemin_config(base, nom))})
@@ -129,7 +152,8 @@ def inventaire(base: Path, config) -> dict:
             vue = _vue(d)
             if resume is None or (vue["transport"] and not resume["transport"]):
                 resume = vue
-            par[assistant] = {"present": True, "etat": "pret" if d.actif else "desactive",
+            etat = "pret" if d.actif else "secret_manquant" if d.source == "goldenbrain" else "desactive"
+            par[assistant] = {"present": True, "etat": etat,
                               "choisissable": _choisissable(d), **vue}
         connecteurs.append({"nom": nom, **resume, "par_harnais": par})
     return {"harnais": assistants, "connecteurs": connecteurs,
@@ -162,9 +186,9 @@ def _sonder(d: Declaration) -> tuple[bool, str]:
     return False, langues.t("serveur.connecteurs.rien_a_tester")
 
 
-def tester(assistant: str, nom: str, base: Path) -> dict | None:
+def tester(assistant: str, nom: str, base: Path, donnees=None) -> dict | None:
     """Sonde d'un connecteur de l'inventaire ; None hors inventaire (rien d'arbitraire n'est essayé)."""
-    liste = sources.declarations(base, assistant) if assistant in ASSISTANTS else []
+    liste = _declarations(assistant, base, donnees) if assistant in ASSISTANTS else []
     if not (d := next((d for d in liste if d.nom == nom), None)):
         return None
     debut = time.monotonic()
@@ -180,23 +204,31 @@ def demandes(fm: dict) -> list[str]:
     return list(dict.fromkeys(s for x in liste if isinstance(x, str) and (s := x.strip()) and s.isprintable()))
 
 
-def non_fournis(assistant: str, noms: list[str], base: Path) -> list[str]:
+def non_fournis(assistant: str, noms: list[str], base: Path, donnees=None) -> list[str]:
     """Connecteurs demandés que le choix par tâche ne donnera pas à cet assistant."""
-    connus = {d.nom for d in sources.declarations(base, assistant) if _choisissable(d)}
+    connus = {d.nom for d in _declarations(assistant, base, donnees) if _choisissable(d)}
     return [n for n in noms if n not in connus]
 
 
-def _conf_claude(conf: dict, choix: list[str], base: Path, donnees) -> dict:
+def _secrets(conf: dict, assistant: str, propres: list, donnees) -> dict:
+    """Références (variable -> fichier du coffre) des connecteurs GoldenBrain du tour ; des chemins, jamais des valeurs."""
+    refs = {k: v for e in propres for k, v in traduction.references(assistant, e, donnees).items()}
+    return {"mcp_secrets": {**conf.get("mcp_secrets", {}), **refs}} if refs else {}
+
+
+def _conf_claude(conf: dict, choix: list[str], base: Path, donnees, propres: list) -> dict:
     serveurs = {d.nom: d.definition for d in sources.declarations(base, "claude")
                 if d.source == "utilisateur" and d.nom in choix}
+    serveurs |= {e.nom: traduction.claude(e) for e in propres}
     sortie = {**conf, "mcp": "aucun"}  # la sélection prime sur un `heritage` du poste
     # Au codespace, les définitions du poste (chemins, secrets) ne partent pas.
     if serveurs and donnees and not conf.get("distant"):
-        sortie |= {"mcp_serveurs": serveurs, "mcp_dossier": str(Path(donnees) / "etat")}
+        sortie |= {"mcp_serveurs": serveurs, "mcp_dossier": str(Path(donnees) / "etat"),
+                   **_secrets(conf, "claude", propres, donnees)}
     return sortie
 
 
-def _conf_codex(conf: dict, choix: list[str], base: Path) -> dict:
+def _conf_codex(conf: dict, choix: list[str], base: Path, propres: list, donnees) -> dict:
     deja = [str(a) for a in conf.get("arguments", [])]  # ce que la personne a posé à la main prime
     # Désigner un serveur absent fait échouer Codex : seuls ceux qu'il déclare sont nommés, et au
     # codespace (conf distante inconnue d'ici) aucun.
@@ -210,19 +242,28 @@ def _conf_codex(conf: dict, choix: list[str], base: Path) -> dict:
     apps = any(d.source == "editeur" and d.nom in choix and d.nom not in serveurs for d in liste)
     if not apps and not any("features.apps" in a for a in deja):
         paires += ["-c", "features.apps=false"]
-    return {**conf, "mcp_overrides": paires}
+    for e in propres:  # INV-CONN-2 : définis par -c, références de variables seulement
+        paires += traduction.codex(e)
+    return {**conf, "mcp_overrides": paires, **_secrets(conf, "codex", propres, donnees)}
 
 
-def _conf_opencode(conf: dict, choix: list[str], base: Path) -> dict:
-    """Seuls des drapeaux partent : une définition copiée dans l'environnement serait lisible par l'agent."""
-    noms = [d.nom for d in sources.declarations(base, "opencode")]
-    if not noms or conf.get("distant"):
+def _conf_opencode(conf: dict, choix: list[str], base: Path, propres: list, donnees) -> dict:
+    """Seuls des drapeaux et des références partent : une définition copiée ou un secret dans
+    l'environnement de configuration serait lisible par l'agent."""
+    if conf.get("distant"):
         return conf
-    if sources.opencode_serveurs(base)[1]:
-        contenu = {"mcp": {"servers": {n: {"disabled": n not in choix} for n in noms}}}
-    else:
-        contenu = {"mcp": {n: {"enabled": n in choix} for n in noms}}
-    return {**conf, "opencode_mcp_env": contenu}
+    noms = [d.nom for d in sources.declarations(base, "opencode")]
+    sortie = conf
+    if noms:
+        if sources.opencode_serveurs(base)[1]:
+            contenu = {"mcp": {"servers": {n: {"disabled": n not in choix} for n in noms}}}
+        else:
+            contenu = {"mcp": {n: {"enabled": n in choix} for n in noms}}
+        sortie = {**conf, "opencode_mcp_env": contenu}
+    if propres:  # la forme (format 1 ou 2) est celle de l'OpenCode qui sera lancé : choisie par l'adaptateur
+        sortie = {**sortie, "opencode_mcp_definitions": {e.nom: traduction.opencode(e) for e in propres},
+                  **_secrets(conf, "opencode", propres, donnees)}
+    return sortie
 
 
 def conf_tour(assistant: str, conf: dict, fm: dict, base: Path, donnees=None) -> dict:
@@ -236,12 +277,13 @@ def conf_tour(assistant: str, conf: dict, fm: dict, base: Path, donnees=None) ->
     choix = demandes(fm)
     if not choix and (assistant == "claude" or conf.get("mcp") != "aucun"):
         return conf
-    if choix and (manquants := non_fournis(assistant, choix, base)):
+    if choix and (manquants := non_fournis(assistant, choix, base, donnees)):
         JOURNAL.warning("connecteurs non fournis par %s : %s", assistant, ", ".join(manquants))
+    propres = traduction.fournis(assistant, choix, base, donnees, conf) if assistant in PAR_TACHE else []
     if assistant == "claude":
-        return _conf_claude(conf, choix, base, donnees)
+        return _conf_claude(conf, choix, base, donnees, propres)
     if assistant == "codex":
-        return _conf_codex(conf, choix, base)
+        return _conf_codex(conf, choix, base, propres, donnees)
     if assistant == "opencode":
-        return _conf_opencode(conf, choix, base)
+        return _conf_opencode(conf, choix, base, propres, donnees)
     return conf  # Copilot et Antigravity gardent leur configuration (lot 1)

@@ -3,18 +3,20 @@
 // Frontières : GET /api/connecteurs et POST /api/connecteurs/tester (poste seulement) ; ne modifie aucun réglage d'assistant.
 //        Le choix par tâche est à connecteurs-tache.js.
 // INV-CONN-1 : rien d'autre n'est montré que ce que l'inventaire renvoie (nom, programme ou adresse, nombre de variables).
+//        Les connecteurs déclarés dans GoldenBrain (secrets au coffre) s'ajoutent et se retirent dans connecteurs-declarer.js (INV-CONN-2).
 // INV-WEB-1 : tout passe par h().
 import { h, remplacer } from './dom.js';
 import { api, post } from './api.js';
 import { erreur } from './store.js';
 import { t } from './langues.js';
+import { sectionDeclares } from './connecteurs-declarer.js';
 
 export const inventaire = () => api('/connecteurs');
 export const NOMS = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', copilot: 'Copilot', agy: 'Antigravity' };
 export const nomAssistant = (nom) => NOMS[nom] || nom;
-const SOURCES = { utilisateur: 'connecteurs.source_utilisateur', plugin: 'connecteurs.source_plugin', editeur: 'connecteurs.source_editeur' };
+const SOURCES = { utilisateur: 'connecteurs.source_utilisateur', plugin: 'connecteurs.source_plugin', editeur: 'connecteurs.source_editeur', goldenbrain: 'connecteurs.source_goldenbrain' };
 const ACCES = { stdio: 'connecteurs.acces_programme', http: 'connecteurs.acces_adresse' };
-const ETATS = { pret: 'connecteurs.etat_pret', desactive: 'connecteurs.etat_desactive', absent: 'connecteurs.etat_absent' };
+const ETATS = { pret: 'connecteurs.etat_pret', secret_manquant: 'connecteurs.etat_secret_manquant', desactive: 'connecteurs.etat_desactive', absent: 'connecteurs.etat_absent' };
 export const libelleSource = (s) => (SOURCES[s] ? t(SOURCES[s]) : '—');
 export const pastillePoids = () => h('span', { class: 'cx-poids', 'data-id': 'cx-lourd', title: t('connecteurs.lourd_titre') }, t('connecteurs.lourd'));
 
@@ -73,7 +75,7 @@ export async function dessinerConnecteurs(zone) {
   const corps = h('div', null, h('p', { class: 'note' }, t('connecteurs.lecture')));
   const racine = h('div', { class: 'connecteurs', 'data-id': 'connecteurs' },
     h('div', { class: 'eq-tete' }, h('h2', null, t('connecteurs.titre'))),
-    h('p', null, t('connecteurs.intro')), corps);
+    h('p', null, t('connecteurs.intro')), sectionDeclares(() => dessinerConnecteurs(zone)), corps);
   remplacer(zone, racine);
   try {
     const d = await inventaire();

@@ -1,11 +1,13 @@
-"""Routes des connecteurs : inventaire, sonde, choix des connecteurs d'une tâche.
+"""Routes des connecteurs : inventaire, sonde, registre GoldenBrain, choix des connecteurs d'une tâche.
 
-Rôle : traduire HTTP en gestes de `connecteurs` ; écrire la clé `connecteurs:` d'une fiche ; effacer
-à la création les fichiers de tour laissés par un arrêt brutal.
+Rôle : traduire HTTP en gestes de `connecteurs` et `connecteurs_registre` (déclarer, modifier, retirer
+un connecteur, avec aperçu intégral et confirmation) ; écrire la clé `connecteurs:` d'une fiche ;
+effacer à la création les fichiers de tour laissés par un arrêt brutal.
 Frontières : aucune lecture de configuration d'assistant ici ; routes réservées au poste
 (`api_appareils.POSTE_SEUL`) et refusées à tout agent, lecture comprise : l'inventaire dit les accès
-dont dispose la personne.
-Invariants portés : INV-CONN-1, INV-VERROU-1, INV-VAULT-1.
+dont dispose la personne. Une valeur de secret entre par le corps d'une requête et va au coffre ;
+aucune réponse ne la rend, aucun message ne la cite.
+Invariants portés : INV-CONN-1, INV-CONN-2, INV-VERROU-1, INV-VAULT-1.
 """
 
 from __future__ import annotations
@@ -17,6 +19,8 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
 from . import api_executeurs, connecteurs, fiches, langues
+from . import connecteurs_registre as registre
+from . import connecteurs_sources as sources
 from .api_appareils import Reserve
 from .harnais import mcp_tour
 from .vault import Invalide, NonTrouve
@@ -43,6 +47,26 @@ class CorpsTester(BaseModel):
     nom: str = Field(min_length=1, max_length=200)
 
 
+class CorpsSecret(BaseModel):
+    cle: str = Field(min_length=1, max_length=40)
+    valeur: str = Field("", max_length=8192, repr=False)  # saisie une fois ; vide = on garde celle du coffre
+
+
+class CorpsDeclare(BaseModel):
+    nom: str = Field("", max_length=40)
+    transport: str = Field("", max_length=10)
+    commande: str = Field("", max_length=500)
+    arguments: list[str] = Field(default_factory=list, max_length=50)
+    url: str = Field("", max_length=2000)
+    secrets: list[CorpsSecret] = Field(default_factory=list, max_length=10)
+    confirmation: str = Field("", max_length=4000)  # l'aperçu exact que la personne a lu et confirmé
+
+
+def _entree(c: CorpsDeclare, nom: str) -> registre.Entree:
+    return registre.valider({"nom": nom, "transport": c.transport, "commande": c.commande,
+                             "arguments": c.arguments, "url": c.url, "secrets": [s.cle for s in c.secrets]})
+
+
 class CorpsChoix(BaseModel):
     connecteurs: list[str] = Field(max_length=50)
     forcer: bool = False
@@ -65,10 +89,49 @@ def routes(config, moteur, tache) -> APIRouter:
 
     @r.post("/api/connecteurs/tester")
     async def tester(c: CorpsTester):
-        fait = await asyncio.to_thread(connecteurs.tester, c.harnais, c.nom, connecteurs.maison())
+        fait = await asyncio.to_thread(connecteurs.tester, c.harnais, c.nom, connecteurs.maison(), config.donnees)
         if fait is None:
             raise NonTrouve(langues.t("serveur.connecteurs.inconnu"))
         return fait
+
+    def vue(e: registre.Entree) -> dict:
+        """Une entrée du registre pour l'écran : la déclaration en entier et l'état de ses secrets, aucune valeur."""
+        secrets = [registre.etat_secret(config.donnees, e.nom, c) for c in e.secrets]
+        return {"nom": e.nom, "transport": e.transport, "commande": e.commande, "arguments": e.arguments,
+                "url": e.url, "apercu": registre.apercu(e), "secrets": secrets,
+                "pret": all(s["secret_present"] for s in secrets)}
+
+    def enregistrer(c: CorpsDeclare, nom: str, creation: bool) -> dict:
+        e = _entree(c, nom)
+        if c.confirmation != registre.apercu(e):  # INV-CONN-2 : rien ne s'enregistre sans l'aperçu confirmé
+            raise Invalide(langues.t("serveur.connecteurs.confirmation_requise"))
+        if creation and any(d.nom == nom for a in sources.ASSISTANTS
+                            for d in sources.declarations(connecteurs.maison(), a)):
+            raise Invalide(langues.t("serveur.connecteurs.nom_pris_assistant"))
+        registre.enregistrer(config.donnees, e, {s.cle: s.valeur for s in c.secrets}, creation)
+        return vue(e)
+
+    @r.get("/api/connecteurs/declares")
+    async def declares():
+        return {"connecteurs": [vue(e) for e in await asyncio.to_thread(registre.lire, config.donnees)]}
+
+    @r.post("/api/connecteurs/apercu")
+    async def apercu(c: CorpsDeclare):
+        return {"apercu": registre.apercu(_entree(c, c.nom))}
+
+    @r.post("/api/connecteurs/declares")
+    async def declarer(c: CorpsDeclare):
+        return await asyncio.to_thread(enregistrer, c, c.nom, True)
+
+    @r.put("/api/connecteurs/declares/{nom}")
+    async def modifier(nom: str, c: CorpsDeclare):
+        return await asyncio.to_thread(enregistrer, c, nom, False)
+
+    @r.delete("/api/connecteurs/declares/{nom}")
+    async def retirer(nom: str):
+        if not await asyncio.to_thread(registre.retirer, config.donnees, nom):
+            raise NonTrouve(langues.t("serveur.connecteurs.inconnu"))
+        return {"ok": True}
 
     @r.put("/api/taches/{ident}/connecteurs")
     async def choisir(ident: str, c: CorpsChoix):

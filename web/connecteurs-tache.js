@@ -67,7 +67,8 @@ function detailler(corps, s, notes, regler) {
     return h('li', null, h('label', null,
       h('input', { type: 'checkbox', 'data-id': 'cx-case', 'data-nom': nom, checked: s.choisis.includes(nom) ? true : null,
         onchange: (e) => regler(nom, e.target.checked) }), ' ', nom), v?.lourd ? [' ', pastillePoids()] : null,
-    v?.choisissable ? null : h('span', { class: 'note' }, ` ${t('connecteurs.non_fourni', { assistant: s.nom })}`));
+    v?.choisissable ? null : h('span', { class: 'note', 'data-id': v?.etat === 'secret_manquant' ? 'cx-secret-manquant' : null },
+      ` ${v?.etat === 'secret_manquant' ? t('connecteurs.etat_secret_manquant') : t('connecteurs.non_fourni', { assistant: s.nom })}`));
   });
   remplacer(corps,
     h('p', { class: 'note', 'data-id': 'cx-explication' }, explication(s)),

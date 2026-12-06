@@ -31,7 +31,7 @@ def _instancier(monkeypatch, fm, conf_harnais):
     vus = []
     soi = SimpleNamespace(
         vault=None, config=SimpleNamespace(harnais={"claude": conf_harnais}),
-        seuil_de=lambda *a: {"seuil": 1, "fenetre": 2}, _suivi={},
+        seuil_de=lambda *a: {"seuil": 1, "fenetre": 2}, _suivi={}, _refs_mcp={},
         executeurs=SimpleNamespace(envelopper=lambda i, n, inst: inst))
     t = SimpleNamespace(fm=fm, chemin="x")
 

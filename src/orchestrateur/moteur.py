@@ -277,7 +277,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
                 tour = self.tours[ident] = Tour(ident, maintenant(),
                                                 self.instancier(ident, t, nom, modele, fabrique))  # INV-COMPACT-1
                 await self.point_avant_tour(ident, tour.harnais, journal, choix)  # INV-RETOUR-1, INV-RETOUR-3
-                env = {"ORCH_TACHE": ident, "ORCH_SAUTS": str(envoi.sauts), **identite_agent.environnement(self.config.donnees, ident, envoi.sauts),
+                env = {**self.env_mcp(ident), "ORCH_TACHE": ident, "ORCH_SAUTS": str(envoi.sauts), **identite_agent.environnement(self.config.donnees, ident, envoi.sauts),
                        "ORCH_URL": f"http://127.0.0.1:{self.config.port}"}
                 brut = commandes.native(nom, envoi.texte)  # INV-COMMANDES-2 : « /goal … » part seul, sans rien devant, sinon le harnais ne la reconnaît pas
                 texte = envoi.texte if brut else executant.amorcer(self, ident, pilotage.amorcer(self, ident, envoi.texte), neuve=not session)  # INV-PILOTAGE-2, INV-EXECUTANT-2

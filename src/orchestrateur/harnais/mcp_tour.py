@@ -1,10 +1,11 @@
 """Fichier temporaire des serveurs MCP d'un tour.
 
 Rôle : écrire, lisible du seul utilisateur, la sélection de serveurs qu'un assistant lit à son
-démarrage ; l'effacer après le tour, et effacer au démarrage les restes d'un arrêt brutal.
+démarrage ; l'effacer après le tour, et effacer au démarrage les restes d'un arrêt brutal ; lire au
+coffre les secrets que les références de cette sélection désignent (`environnement`).
 Frontières : ne choisit pas les serveurs (`connecteurs.py`) ; ne journalise jamais le contenu, qui
-peut porter un secret.
-Invariants portés : INV-CONN-1.
+peut porter un secret ; `environnement` est le seul endroit qui rend une valeur de secret.
+Invariants portés : INV-CONN-1, INV-CONN-2.
 """
 
 from __future__ import annotations
@@ -14,6 +15,8 @@ import logging
 import os
 import uuid
 from pathlib import Path
+
+from .. import coffre
 
 PREFIXE = "mcp-tour-"
 JOURNAL = logging.getLogger(__name__)
@@ -45,3 +48,17 @@ def purger(dossier: str | Path) -> None:
     """Orphelins d'un serveur arrêté en plein tour."""
     for fichier in Path(dossier).glob(f"{PREFIXE}*.json"):
         effacer(fichier)
+
+
+def environnement(references: dict[str, str]) -> dict[str, str]:
+    """Variables du tour qui portent les secrets : `{variable: fichier du coffre}` -> `{variable: valeur}`.
+
+    INV-CONN-2 : la valeur va dans l'environnement du processus de l'assistant, jamais dans son
+    argv ni dans un fichier ; un secret absent n'est pas posé.
+    """
+    sortie = {}
+    for variable, fichier in references.items():
+        valeur = coffre.lire("", Path(fichier))[0]
+        if valeur:
+            sortie[variable] = valeur
+    return sortie

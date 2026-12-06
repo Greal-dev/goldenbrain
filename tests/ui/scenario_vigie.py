@@ -30,13 +30,12 @@ def test_tour_muet_signale_puis_attendre_puis_arreter(page, serveur):
 
         silence.locator("button", has_text="Attendre").click()
         expect(phrase).to_be_visible(timeout=5000)
-        # le serveur d'essai peut porter le tour muet d'un autre scénario (Assistant Telegram) : seule l'alerte de CETTE tâche doit se taire
-        expect(alerte.filter(has_text="Tâche muette")).to_be_hidden(timeout=5000)
+        expect(alerte).to_be_hidden(timeout=5000)
 
         expect(silence).to_be_visible(timeout=10000)  # nouveau délai écoulé : l'alerte revient
         silence.locator("button", has_text="Arrêter la séance").click()
         expect(page.locator(".d-une .main")).to_have_attribute("data-motif", "interrompu", timeout=8000)
-        expect(alerte.filter(has_text="Tâche muette")).to_be_hidden(timeout=5000)
+        expect(alerte).to_be_hidden(timeout=5000)
     finally:
         page.request.post(serveur.url + "/api/taches/vi-muette/arret", headers=H)
     assert not page.erreurs, page.erreurs
