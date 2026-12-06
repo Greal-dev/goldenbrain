@@ -45,7 +45,8 @@ def faux_proc(base: Path, fichiers=(), swap=(1000, 1000), tmp: Path | None = Non
     proc = base / "proc"
     proc.mkdir(parents=True, exist_ok=True)
     (proc / "meminfo").write_text(f"SwapTotal: {swap[0]} kB\nSwapFree: {swap[1]} kB\n", encoding="utf-8")
-    (proc / "mounts").write_text(f"/dev/sda1 / ext4 rw 0 0\n{genre} {tmp} {genre} rw 0 0\n", encoding="utf-8")
+    point = str(tmp).replace(" ", "\\040")  # comme le vrai /proc/mounts : un chemin à espaces y est échappé
+    (proc / "mounts").write_text(f"/dev/sda1 / ext4 rw 0 0\n{genre} {point} {genre} rw 0 0\n", encoding="utf-8")
     for pid, cible in fichiers:
         (proc / str(pid) / "fd").mkdir(parents=True, exist_ok=True)
         os.symlink(cible, proc / str(pid) / "fd" / "3")

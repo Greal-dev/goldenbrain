@@ -17,7 +17,7 @@ import datetime as dt
 import logging
 import re
 
-from . import arbre, fiches, langues, lignes
+from . import arbre, fiches, langues, lignes, rangement
 from .vault import Invalide, NonTrouve, aujourdhui, nettoyer_lien
 
 log = logging.getLogger(__name__)
@@ -182,27 +182,62 @@ def ligne_livree(vault, ident: str, ligne: dict) -> None:
         log.exception("journal de développement non tenu : %s", ident)
 
 
+def _deja_demandee(vault, u: str, titre: str, desc: str) -> int | None:
+    """Rang de la ligne encore ouverte qui porte déjà cette demande à l'identique (titre et description)."""
+    texte = fiches.lire(vault.tache(u).chemin)
+    if desc and not re.search(rf" — {re.escape(fiches._une_ligne(f'{titre} : {desc}'))}\r?$", texte, re.M):
+        return None
+    return next((i for i, x in enumerate(fiches.lire_lignes(texte)) if not x["fait"] and x["texte"] == titre), None)
+
+
 # --- routage d'une nouvelle demande ---------------------------------------------------------------------------
-def router(moteur, c, origine: str | None) -> dict | None:
-    """INV-UNIQUE-1 : sous un périmètre en tâche unique, une création devient une ligne « à faire » de la tâche
-    unique (None : création ordinaire). Seule exception : la sous-tâche qu'un agent crée sous la tâche unique ou
-    sa descendance (`orch deleguer`, branche propre), qui reste repliée sous elle dans l'arbre."""
-    vault = moteur.vault
+def _tache_unique_visee(vault, c) -> str | None:
+    """Tâche unique du périmètre où tombe la création, s'il y en a un."""
     try:
         cible = vault.tache(c.parent).conteneur if c.parent else (c.nouveau_groupe.dans if c.nouveau_groupe else c.conteneur)
     except NonTrouve:
         return None
-    u = unique(vault, perimetre(vault, cible))
+    return unique(vault, perimetre(vault, cible))
+
+
+def ecartee(vault, c) -> str:
+    """INV-UNIQUE-1 : nature (« operation », « pilotage ») d'une création qui, sous un périmètre en tâche unique,
+    reste une tâche ordinaire ; vide sinon. Indéterminée par elle-même, une sous-tâche suit sa mère."""
+    if not _tache_unique_visee(vault, c):
+        return ""
+    texte = c.description or c.mission or ""
+    if nature := rangement.non_technique(c.titre, texte, c.genre):
+        return nature
+    if not c.parent or rangement.valide(c.genre) or rangement.deduire(c.titre, texte):
+        return ""
+    mere = vault.tache(c.parent)
+    if str(mere.fm.get("nature") or "") == "routine":
+        return "operation"
+    nature = rangement.nature_de(mere)
+    return "" if nature == "developpement" else nature
+
+
+def router(moteur, c, origine: str | None) -> dict | None:
+    """INV-UNIQUE-1 : sous un périmètre en tâche unique, une création de développement ou de nature indéterminée
+    devient une ligne « à faire » de la tâche unique (None : création ordinaire). Exceptions : opération et pilotage
+    (`ecartee`), et la sous-tâche qu'un agent crée sous la tâche unique ou sa descendance (`orch deleguer`,
+    branche propre), qui reste repliée sous elle dans l'arbre."""
+    vault = moteur.vault
+    u = _tache_unique_visee(vault, c)
     agent = bool(c.de or origine)
-    if not u or (agent and c.parent and c.parent in vault.descendance(u)):
+    if not u or ecartee(vault, c) or (agent and c.parent and c.parent in vault.descendance(u)):
         return None
     titre = " ".join(str(c.titre or "").split())
+    desc = " ".join(str(c.description or "").split())[:DESCRIPTION_MAX]
+    reponse = {"id": u, "titre": vault.tache(u).titre, "tache_unique": True}
+    if (rang := _deja_demandee(vault, u, titre, desc)) is not None:  # livrée deux fois : ni ligne ni message de plus
+        return reponse | {"ligne": rang, "doublon": True}
     liste = lignes.ajouter(vault, u, titre, "ia" if agent else "moi")
-    if desc := " ".join(str(c.description or "").split())[:DESCRIPTION_MAX]:
+    if desc:
         vault.consigner(u, SECTION_DEMANDES, f"- {aujourdhui().isoformat()} — {titre} : {desc}")
     if vault.tache(u).statut in lignes.FERMEES:  # une demande nouvelle rouvre la tâche unique
         vault.poser_statut(u, "a-faire")
     moteur.publier("arbre")
     if c.lancer:
         moteur.soumettre(u, langues.t("serveur.unique.message_demande", titre=titre, description=c.mission or desc))
-    return {"id": u, "titre": vault.tache(u).titre, "ligne": len(liste) - 1, "tache_unique": True}
+    return reponse | {"ligne": len(liste) - 1}

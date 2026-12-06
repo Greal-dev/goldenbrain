@@ -5,7 +5,7 @@ entrée datée du journal chacune ; à faire, en cours : une ligne « à faire �
 retour : la rubrique « Questions en attente » en tête de la tâche unique — puis déplacer chaque fiche, telle
 quelle, dans `<conteneur>/archives/taches/`. Ne touche jamais une tâche dont un tour est actif, une routine, une
 tâche permanente ou de pilotage, l'intégration (`integration:` ou cible d'un lien `alimente`), une tâche ouverte
-menée par l'humain : elles restent, listées dans l'aperçu.
+menée par l'humain, ni une tâche ouverte d'opération ou de pilotage : elles restent, listées dans l'aperçu.
 Frontières : journal de l'opération dans `<donnees>/etat/mutualisation/` (plan, octets d'avant, étapes faites) ;
 écrit la tâche unique et le journal en une passe, puis déplace (`os.rename`, jamais d'écrasement) ; ne lance
 aucun tour.
@@ -22,7 +22,7 @@ import json
 import os
 import re
 
-from . import depot, executant, fiches, langues, lignes, liens, tache_unique
+from . import depot, executant, fiches, langues, lignes, liens, rangement, tache_unique
 from .vault import ARCHIVES, Conflit, Invalide, aujourdhui
 
 QUESTIONS = "Questions en attente"  # nom de structure stable (comme « Traces ») : relu pour l'idempotence
@@ -73,6 +73,9 @@ def _motif_garde(moteur, t, integrations: set[str], alimentees: set[str]) -> str
         return "integration"
     if executant.humain(t) and moteur.vault.ouverte(t):
         return "humain"
+    if t.statut not in lignes.FERMEES and rangement.non_technique(
+            t.titre, fiches.corps_sans_fiche(fiches.lire(t.chemin)), t.fm.get("genre")):
+        return "hors_developpement"
     return ""
 
 

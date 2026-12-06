@@ -8,7 +8,7 @@ Persistance : `<donnees>/etat/repetitions.json` (`derniere` passe, `vus` : group
 dans `etat/propositions.json` (état `refusee`) et le même groupe n'est jamais reproposé.
 Frontières : lit le vault, les transcripts et l'inventaire des skills (`consignes`, lecture seule) ; crée la
 proposition par `Moteur.proposer` ; n'écrit un skill que sur acceptation humaine (`creer_skill`).
-Invariants portés : INV-SKILLAUTO-1, INV-EXEC-5 (un agent ne crée jamais seul un skill), INV-CONSIGNES-1.
+Invariants portés : INV-SKILLAUTO-1, INV-EXEC-5 (un agent ne crée jamais seul un skill), INV-CONSIGNES-1, INV-ETAT-1.
 """
 
 from __future__ import annotations
@@ -175,6 +175,7 @@ class Repetitions:
     def _sauver(self) -> None:
         try:
             self.chemin.parent.mkdir(parents=True, exist_ok=True)
+            self.chemin.touch(mode=0o600)  # INV-ETAT-1 : né fermé ; l'écriture atomique garde ses droits
             fiches.ecrire_atomique(self.chemin, json.dumps(self.etat, ensure_ascii=False, indent=1))
         except OSError as e:
             log.warning("état des répétitions non persisté : %s", e)

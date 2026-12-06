@@ -43,7 +43,8 @@ const chargerArbre = rapporter(async () => {
   S.arbreCharge = true;
   emit('arbre');
 });
-const chargerEtat = rapporter(async () => { S.etat = await api('/etat'); emit('etat'); });
+let rangEtat = 0, rangEtatPose = 0; // deux lectures peuvent revenir dans le désordre : la plus ancienne ne remplace jamais une plus récente
+const chargerEtat = rapporter(async () => { const rang = ++rangEtat, etat = await api('/etat'); if (rang < rangEtatPose) return; rangEtatPose = rang; S.etat = etat; emit('etat'); });
 const chargerProps = rapporter(async () => { S.props = await api('/propositions'); emit('props'); });
 
 let minuteurArbre = 0;

@@ -3,7 +3,8 @@ historique.
 
 Rôle : traduire HTTP en gestes de `synchro_config` / `synchro_acces` ; persister `[synchro_config]` (adresse,
 interrupteur) dans `config.toml`. Frontières : routeur inclus dans celui de `api_consignes` : mêmes gardes
-(poste seulement, refusé à un agent et à un appareil distant, INV-CONSIGNES-1 ; branchement ouvert à un agent local, INV-SYNCCFG-3) ; aucun jeton dans une réponse.
+(poste seulement, refusé à un agent et à un appareil distant, INV-CONSIGNES-1 ; branchement ouvert à un agent local,
+sans changer l'adresse enregistrée, INV-SYNCCFG-3) ; aucun jeton dans une réponse.
 Invariants portés : INV-SYNCCFG-1, INV-SYNCCFG-2.
 """
 
@@ -13,10 +14,10 @@ import asyncio
 import json
 from pathlib import Path
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
-from . import langues, synchro_acces, synchro_config, synchro_registre
+from . import consignes, langues, synchro_acces, synchro_config, synchro_registre
 from .config_synchro import ADRESSE
 from .vault import ErreurOrch, Invalide, NonTrouve
 
@@ -112,8 +113,11 @@ def routes(config, moteur) -> APIRouter:
         return dict(gh.etat)
 
     @r.post("/brancher")
-    async def brancher(c: CorpsDepot):
+    async def brancher(c: CorpsDepot, request: Request):
         depot = _adresse(c.depot)
+        enregistre = config.synchro_config.depot.strip()
+        if request.headers.get("x-orch-tache") and enregistre and depot != enregistre:  # INV-SYNCCFG-3
+            raise consignes.Refus(langues.t("serveur.synchro.depot_enregistre"))
         regler(depot, True)
         try:
             await asyncio.to_thread(s.brancher)

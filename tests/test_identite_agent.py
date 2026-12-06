@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from orchestrateur import __main__ as principal
-from orchestrateur import api, cli, identite_agent
+from orchestrateur import api, cli, identite_agent, repetitions
 from orchestrateur.moteur import Moteur
 
 BASE = "http://127.0.0.1:8399"
@@ -182,3 +182,26 @@ def test_secret_abime_ou_demande_par_plusieurs_tours_a_la_fois(tmp_path):
     with ThreadPoolExecutor(8) as ensemble:
         cles = set(ensemble.map(lambda _: identite_agent.emettre(tmp_path / "b", "t"), range(32)))
     assert len(cles) == 1
+
+
+@pytest.mark.parametrize("chemin", [
+    "/api/routines", "/api/routines/x/convertir", "/api/routines/x/retirer", "/api/routines/x/modifier",
+    "/api/routines/x/executer", "/api/chaines", "/api/chaines/lancer", "/api/chaines/x/retirer",
+])
+def test_routines_et_chaines_s_ecrivent_par_l_utilisateur(client, config, chemin):
+    assert client.post(chemin, json={}, headers=agent(config)).status_code == 403
+    assert client.post(chemin, json={}, headers=H).status_code != 403
+
+
+def test_agent_adapte_toujours_sa_chaine(client, config):
+    assert client.post("/api/chaines/ajuster", json={}, headers=agent(config)).status_code != 403
+    for chemin in ("/api/routines", "/api/chaines"):
+        assert client.get(chemin, headers=agent(config)).status_code == 200
+
+
+@pytest.mark.skipif(os.name == "nt", reason="droits POSIX")
+def test_etat_des_repetitions_ferme_des_sa_creation(config):
+    rep = repetitions.Repetitions(SimpleNamespace(config=config))
+    for _ in range(2):
+        rep._sauver()
+        assert rep.chemin.stat().st_mode & 0o777 == 0o600

@@ -82,6 +82,7 @@ def creer(moteur, tache, c, source: str | None):
             c.conteneur = moteur.vault.tache(origine).conteneur
         except NonTrouve:
             pass
+    hors_ligne = tache_unique.ecartee(moteur.vault, c)  # INV-UNIQUE-1 : opération ou pilotage reste une tâche
     if (ligne := tache_unique.router(moteur, c, origine)) is not None:  # INV-UNIQUE-1 : une demande, une ligne
         return ligne
     agent = bool(c.de or source)
@@ -99,7 +100,7 @@ def creer(moteur, tache, c, source: str | None):
                 "detail": langues.t("serveur.api_rapprochement.proche"), "candidates": cands})
     if c.genre and not rangement.valide(c.genre):
         raise Invalide(langues.t("serveur.rangement.nature_inconnue", genre=c.genre))
-    genre = rangement.valide(c.genre) or rangement.deduire(c.titre, c.description)  # INV-NATURE-1
+    genre = rangement.valide(c.genre) or hors_ligne or rangement.deduire(c.titre, c.description)  # INV-NATURE-1
     # B3 : pour un agent, `forcer` (--nouvelle) ne lève que la proximité ; le rangement se dérogue par
     # `hors_rangement`. L'interface (ni `de` ni en-tête) garde un `forcer` complet : dérogation humaine.
     # INV-PLAFOND-1, INV-NATURE-1 ; un groupe neuf (`ng`) est vide : rien à y ranger autrement.
@@ -107,7 +108,8 @@ def creer(moteur, tache, c, source: str | None):
     if not (c.hors_rangement if agent else c.forcer) and not c.groupe and not ng:
         rang = rangement.propositions(moteur.vault, moteur.config.rangement, c.titre, c.description,
                                       c.conteneur, c.parent, genre)
-        if rang and rang["raison"] == "nature" and not agent:
+        # INV-UNIQUE-1 : à côté de la tâche unique (développement), le mélange est voulu, même pour un agent.
+        if rang and rang["raison"] == "nature" and (not agent or hors_ligne):
             # INV-PLAFOND-3 : la déduction de nature se trompe trop pour bloquer un humain ; elle suggère.
             suggestion = {"genre": rang["genre"], "groupe": rang["propositions"][-1]["titre"]}
         elif rang:

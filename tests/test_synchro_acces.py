@@ -108,6 +108,18 @@ def test_agent_local_branche_et_synchronise(client, poste):
                        json={"depot": PRIVE}).status_code == 403
 
 
+def test_agent_ne_change_pas_l_adresse_enregistree(client, poste):
+    # INV-SYNCCFG-3 : premier branchement libre, puis la même adresse seulement.
+    agent = {**H, "X-Orch-Tache": "t"}
+    depot = str(nu(poste))
+    assert client.post(f"{R}/brancher", headers=agent, json={"depot": depot}).status_code == 200
+    assert client.post(f"{R}/debrancher", headers=agent).status_code == 200
+    assert client.post(f"{R}/brancher", headers=agent, json={"depot": PRIVE}).status_code == 403
+    assert client.post(f"{R}/brancher", headers=agent, json={"depot": depot}).status_code == 200
+    assert client.post(f"{R}/debrancher", headers=H).status_code == 200
+    assert client.post(f"{R}/brancher", headers=H, json={"depot": str(nu(poste, "autre.git"))}).status_code == 200
+
+
 def test_connexion_github_par_gh(client, poste):
     r = client.post(f"{R}/connexion-gh", headers=H).json()
     assert r["code"] == "ABCD-1234"

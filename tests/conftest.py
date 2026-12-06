@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,17 @@ from orchestrateur.harnais import Evenement, Message
 from orchestrateur.vault import Vault
 
 PORT = 8399
+
+
+def pytest_configure(config) -> None:
+    # Le dossier jetable d'un agent est dans le dépôt, sur un chemin à espaces : les essais n'attendent ni l'un ni
+    # l'autre (liens cités, adresses de dépôt, commandes jouées) et rougissaient sans régression.
+    courant = Path(tempfile.gettempdir())
+    dans_un_depot = any((p / ".git").exists() for p in (courant, *courant.parents))
+    if (" " in str(courant) or dans_un_depot) and os.path.isdir("/var/tmp"):
+        for nom in ("TMPDIR", "TMP", "TEMP"):
+            os.environ[nom] = "/var/tmp"
+        tempfile.tempdir = None  # tempfile mémorise sa première réponse
 
 
 def ecrire(racine: Path, rel: str, texte: str) -> Path:

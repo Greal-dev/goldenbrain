@@ -44,7 +44,7 @@ def demo(request, tmp_path_factory):
         demo_vault.ecrire_vault(d / "vault", code)
         exe = Path(sys.executable).as_posix()  # une commande qui existe : ni « indisponible » ni vrai agent
         texte = config.read_text(encoding="utf-8").replace('harnais_defaut = "faux"', 'harnais_defaut = "claude"')
-        texte = texte.replace("silence_s = 3\n", "silence_s = 300\n")  # pas d'alerte « silencieux » sur l'image
+        texte = texte.replace("silence_s = 6\n", "silence_s = 300\n")  # pas d'alerte « silencieux » sur l'image
         texte += f'\n[harnais.claude]\ncommande = "{exe}"\n\n[interface]\nlangue = "{code}"\n'
         config.write_text(texte, encoding="utf-8")
         return config

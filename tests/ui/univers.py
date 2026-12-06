@@ -99,7 +99,7 @@ dossier = "{(dossier / 'jobs').as_posix()}"
 rythme = "a-la-demande"
 
 [vigie]
-silence_s = 3
+silence_s = 6
 intervalle_s = 1
 
 [consigne]

@@ -56,6 +56,9 @@ _RESERVES = tuple((methodes, re.compile(chemin)) for methodes, chemin in (
     (("POST",), r"/api/taches/[^/]+/(deriver|modifier)"),
     (_ECRITURES, r"/api/equipe/[^/]+"),
     (_ECRITURES, r"/api/accueil/.+"),
+    # Ce qui s'exécutera sans nouveau geste ; adapter la chaîne d'une tâche (`ajuster`) reste aux agents.
+    (("POST",), r"/api/routines(/[^/]+/(convertir|retirer|modifier|executer))?"),
+    (("POST",), r"/api/chaines(/lancer|/[^/]+/retirer)?"),
     (("POST",), r"/api/propositions/[^/]+/(accepter|refuser|annuler)"),
     (("POST",), r"/api/decisions/(valider|fermer)"),
 ))

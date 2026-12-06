@@ -233,7 +233,7 @@ async function saisieTache(pre) {
       if (!nt) return { reprise };
     }
     if (nt.liens) await sug.poserLiens(nt.id, choix); // tâche créée (vue complète) ; une ligne ou un complément ne rend que son id
-    if (nt.tache_unique) erreur(t('developpement.ligne_ajoutee', { titre: nt.titre }), 'info'); // INV-UNIQUE-1 : la demande est une ligne
+    if (nt.tache_unique) erreur(t(nt.doublon ? 'developpement.ligne_deja' : 'developpement.ligne_ajoutee', { titre: nt.titre }), 'info'); // INV-UNIQUE-1 : la demande est une ligne
     if (nt.suggestion) { // INV-PLAFOND-3 : écart de nature, jamais bloquant pour l'utilisateur
       erreur(t('lignes.suggestion_nature', { nature: libelleNature(nt.suggestion.genre) }), 'info', { libelle: t('lignes.ranger'), fn: async () => {
         try { await post(`/taches/${encodeURIComponent(nt.id)}/ranger`, { groupe: nt.suggestion.groupe }); emit('recharger'); } catch (e) { erreur(e.message); }

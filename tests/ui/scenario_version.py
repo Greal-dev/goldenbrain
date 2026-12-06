@@ -16,7 +16,10 @@ MAJ_RIEN = {"depot": True, "retard": 0, "distant": "origin", "branche": "main", 
 def _etat(page, a_jour):
     """Intercepte GET /api/etat : le vrai état, mais avec `version.a_jour` imposé."""
     def gerer(route):
-        corps = route.fetch().json()
+        try:
+            corps = route.fetch().json()
+        except Exception:  # page fermée pendant une sonde de fond : l'erreur serait imputée au test suivant
+            return
         corps["version"] = {**corps["version"], "a_jour": a_jour}
         route.fulfill(json=corps)
     page.route("**/api/etat", gerer)
@@ -144,6 +147,7 @@ def test_redemarrage_differe_bandeau_annuler_puis_voile(page):
             return
         corps["version"] = {**corps["version"], "a_jour": False, "differe": etat["differe"]}
         corps["tours"] = [{"tache": "x", "titre": "x", "depuis": "", "dernier": ""}] if etat["differe"] else corps.get("tours", [])
+        corps["en_file"] = 0  # le serveur d'essai garde la file d'un scénario antérieur : le compte (1) ne doit venir que des tours simulés
         route.fulfill(json=corps)
     page.unroute("**/api/etat")
     page.route("**/api/etat", etat_differe)

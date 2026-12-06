@@ -195,7 +195,7 @@ def deleguer(titre: str, brief: str, source: str, sauts: int, forcer: bool = Fal
         raise ErreurCli("deleguer attend un brief : objectif, contexte utile, livrable attendu")
     t = appeler("POST", "/taches", {"titre": titre, "description": brief, "parent": source,
                                   **({"forcer": True} if forcer else {})})
-    if t.get("tache_unique"): return [f"projet en tâche unique : demande ajoutée en ligne à {t['id']} ({t['titre']}) ; aucun sous-agent lancé"]  # INV-UNIQUE-1 : rien à lancer
+    if t.get("tache_unique"): return [f"projet en tâche unique : demande {'déjà en ligne de' if t.get('doublon') else 'ajoutée en ligne à'} {t['id']} ({t['titre']}) ; {'rien ajouté ni envoyé' if t.get('doublon') else 'aucun sous-agent lancé'}"]  # INV-UNIQUE-1 : rien à lancer
     appeler("POST", f"/taches/{_q(t['id'])}/liens", {"type": "alimente", "cible": source})
     texte = (f"{brief}\n\n[Travail délégué par la tâche {source} (`orch lire {source}` donne sa fiche). "
              f"Ta fiche finale lui revient d'office : rends un livrable autonome.]")
@@ -387,7 +387,7 @@ def main(argv: list[str] | None = None) -> int:
             if a.lancer:
                 corps.update({"lancer": True, "mission": a.mission})
             r = appeler("POST", "/taches", corps)  # 400 lisible sans description (INV-DECISIONS-1)
-            sortie = [f"projet en tâche unique : demande ajoutée en ligne à {r['id']} — {r['titre']}" if r.get("tache_unique") else f"tâche créée{' et lancée' if a.lancer else ''} : {r['id']} — {r['titre']}"]  # INV-UNIQUE-1
+            sortie = [f"projet en tâche unique : demande {'déjà en ligne de (rien ajouté ni envoyé)' if r.get('doublon') else 'ajoutée en ligne à'} {r['id']} — {r['titre']}" if r.get("tache_unique") else f"tâche créée{' et lancée' if a.lancer else ''} : {r['id']} — {r['titre']}"]  # INV-UNIQUE-1
             if a.envoi:
                 try:  # la tâche existe déjà : un échec de Telegram ne doit pas pousser à la recréer
                     tg = appeler("POST", f"/telegram/envois/{a.envoi}/issue", {"tache": r["id"], "cree": True})

@@ -28,19 +28,45 @@ INDICES = {
                  "post", "linkedin", "positionn", "offre", "prix", "roadmap", "vision", "orientation", "arbitr",
                  "choisir", "marque", "webinaire", "conference", "tarif", "audit", "revue", "publi"),
 }
+# Débuts de titre qui annoncent à eux seuls un travail hors développement (`non_technique`).
+ENTETES = {"routine": "operation", "demarche": "operation", "contacter ": "operation", "inviter ": "operation",
+           "prospect": "operation", "communication": "pilotage", "com ": "pilotage", "decision ": "pilotage",
+           "decider ": "pilotage", "choisir ": "pilotage", "arbitr": "pilotage"}
+INDICES_NETS = 4  # deux mots du titre, ou un du titre et deux de la description
 
 
-def deduire(titre: str, description: str = "") -> str:
-    """Nature la plus indiquée par le titre et la description ; vide en l'absence d'indice net (jamais devinée)."""
+def _scores(titre: str, description: str) -> dict[str, int]:
     from .recherche import normaliser  # import tardif : `recherche` importe `vault`, qui importe ce module
     scores = dict.fromkeys(NATURES, 0)
     for poids, texte in ((2, titre), (1, description)):
         norme = f" {normaliser(texte or '')} "
         for nature, indices in INDICES.items():
             scores[nature] += poids * sum(f" {i}" in norme for i in indices)
+    return scores
+
+
+def deduire(titre: str, description: str = "") -> str:
+    """Nature la plus indiquée par le titre et la description ; vide en l'absence d'indice net (jamais devinée)."""
+    scores = _scores(titre, description)
     best = max(scores.values())
     gagnantes = [n for n, v in scores.items() if v == best]
     return gagnantes[0] if best > 0 and len(gagnantes) == 1 else ""
+
+
+def non_technique(titre: str, description: str = "", genre: str = "") -> str:
+    """INV-UNIQUE-1 : « operation » ou « pilotage » quand le travail à coup sûr ne relève pas du développement :
+    nature posée, titre qui l'annonce en tête (`ENTETES`), ou indices nets et aucun de développement. Vide sinon
+    (développement ou indéterminée). Plus exigeant que `deduire` : une demande technique parle souvent de mails
+    ou de routines."""
+    if g := valide(genre):
+        return "" if g == "developpement" else g
+    from .recherche import normaliser  # import tardif : `recherche` importe `vault`, qui importe ce module
+    tete = f"{normaliser(titre or '').strip()} "
+    if nature := next((n for debut, n in ENTETES.items() if tete.startswith(debut)), ""):
+        return nature
+    scores = _scores(titre, description)
+    autre = max(("operation", "pilotage"), key=scores.get)
+    return autre if not scores["developpement"] and scores[autre] >= INDICES_NETS else ""
 
 
 def valide(genre: str | None) -> str:

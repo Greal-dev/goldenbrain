@@ -304,3 +304,87 @@ def test_defaire_refuse_apres_une_nouvelle_ecriture(client, vault, monde):
 
 def test_mutualiser_sans_activation_refuse(client):
     assert client.post("/api/developpement/mutualisation", json={"conteneur": ALPHA}, headers=H).status_code == 409
+
+
+# --- opération et pilotage : jamais convertis -----------------------------------------------------------------
+ROUTINE = {"titre": "Routine LinkedIn : repérer des profils actifs et les inviter à tester l'outil",
+           "description": "Routine quotidienne : parcourir le fil LinkedIn, repérer qui publie, les contacter puis "
+                          "les inviter à donner leur retour, selon le plan de communication."}
+
+
+@pytest.mark.parametrize("entete,corps", [
+    ({}, ROUTINE),  # écran
+    ({}, ROUTINE | {"de": "orch"}),  # orch creer, assistant, Telegram, mail
+    ({"X-Orch-Tache": "mere"}, ROUTINE),
+    ({}, {"titre": "Relancer le client", "description": "Un mail de relance à envoyer."}),
+    ({}, {"titre": "Choisir la licence", "description": "Décision à prendre sur la diffusion."}),
+    ({}, {"titre": "Sujet libre", "description": "Sans aucun indice ici.", "genre": "pilotage"})])
+def test_operation_et_pilotage_restent_des_taches(client, vault, entete, corps):
+    u = activer(client)
+    avant = lignes(vault, u)
+    r = client.post("/api/taches", json=corps | {"conteneur": ALPHA}, headers={**H, **entete})
+    assert r.status_code == 201 and not r.json().get("tache_unique"), r.text
+    t = vault.tache(r.json()["id"])
+    assert t.conteneur == ALPHA and t.fm["genre"] in ("operation", "pilotage") and lignes(vault, u) == avant
+
+
+def test_agent_non_refuse_pour_melange_avec_la_tache_unique(client, vault, racine):
+    ecrire(racine, f"{ALPHA}/Neuf/contexte.md", "---\ntype: contexte\n---\n")
+    vault._index = None
+    u = client.post("/api/developpement/reglage", json={"conteneur": f"{ALPHA}/Neuf", "mode": "tache-unique"},
+                    headers=H).json()["tache"]
+    ecrire(racine, f"{ALPHA}/Neuf/taches/code.md", tache_md(extra="genre: developpement\n", titre="Corriger le code"))
+    vault._index = None
+    r = client.post("/api/taches", json=ROUTINE | {"conteneur": f"{ALPHA}/Neuf", "de": "orch"}, headers=H)
+    assert r.status_code == 201 and r.json()["id"] != u, r.text
+
+
+@pytest.mark.parametrize("corps", [
+    {"titre": "Corriger le bug des routines", "description": "La routine de relance envoie deux mails au contact."},
+    {"titre": "Idée en vrac", "description": "Sans aucun indice ici."},  # indéterminée : comportement d'avant
+    {"titre": "Envoyer le mail", "description": "Texte.", "genre": "developpement"}])
+def test_developpement_et_indetermine_deviennent_des_lignes(client, vault, corps):
+    u = activer(client)
+    r = client.post("/api/taches", json=corps | {"conteneur": ALPHA}, headers=H)
+    assert r.json()["id"] == u and r.json()["tache_unique"]
+
+
+def test_sous_tache_indeterminee_suit_sa_mere_hors_developpement(client, vault, racine):
+    ecrire(racine, f"{ALPHA}/taches/veille.md", tache_md(extra="nature: routine\n", titre="Tour du matin"))
+    vault._index = None
+    activer(client)
+    r = client.post("/api/taches", json={"titre": "Préparer la liste", "parent": "veille",
+                                         "description": "Écrire la liste du matin."},
+                    headers={**H, "X-Orch-Tache": "veille"})
+    assert r.status_code == 201 and not r.json().get("tache_unique"), r.text
+
+
+def test_mutualiser_laisse_operation_et_pilotage_ouverts(client, vault, racine):
+    for nom, extra, titre in (("post", "genre: pilotage\n", "Annonce"), ("relance", "", "Relancer le contact")):
+        ecrire(racine, f"{ALPHA}/taches/{nom}.md", tache_md("a-faire", extra, titre))
+    vault._index = None
+    activer(client)
+    p = client.get("/api/developpement/mutualisation", params={"conteneur": ALPHA}).json()
+    motifs = {x["id"]: x["motif"] for x in p["laisser"]}
+    assert motifs["post"] == motifs["relance"] == "hors_developpement"
+    assert not {"post", "relance"} & {x["id"] for g in ("convertir", "questions") for x in p[g]}
+
+
+# --- création répétée à l'identique ---------------------------------------------------------------------------
+def test_creation_repetee_ni_seconde_ligne_ni_second_message(client, moteur, vault, monkeypatch):
+    u = activer(client)
+    envois = []
+    monkeypatch.setattr(moteur, "soumettre", lambda ident, texte, *a, **k: envois.append(ident))
+    corps = {"titre": "Ajouter un export", "description": "Un export CSV de la liste.", "conteneur": ALPHA,
+             "lancer": True, "de": "orch"}
+    un = client.post("/api/taches", json=corps, headers=H).json()
+    deux = client.post("/api/taches", json=corps, headers=H).json()
+    assert deux["doublon"] and deux["ligne"] == un["ligne"] and envois == [u]
+    assert [x["texte"] for x in lignes(vault, u)] == ["Ajouter un export"]
+    assert fiches.lire(vault.tache(u).chemin).count("Un export CSV de la liste.") == 1
+    # une description différente, ou la même demande après livraison, reste une demande neuve
+    client.post("/api/taches", json=corps | {"description": "Aussi en tableur."}, headers=H)
+    assert len(lignes(vault, u)) == 2 and envois == [u, u]
+    for i in (0, 1):
+        client.post(f"/api/taches/{u}/lignes/basculer", json={"index": i}, headers=H)
+    assert not client.post("/api/taches", json=corps, headers=H).json().get("doublon")
