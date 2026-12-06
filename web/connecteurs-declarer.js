@@ -78,7 +78,8 @@ function formulaire(existant, fini) {
   const forme = h('form', { class: 'cx-form', 'data-id': 'cx-form', onsubmit: (e) => e.preventDefault(),
     oninput: (e) => { if (e.target.dataset.id !== 'cx-f-confirmer') invalider(); } },
   champ('connecteurs.decl_nom', nom, 'connecteurs.decl_nom_aide'), champ('connecteurs.decl_acces', transport), programme, service,
-  h('div', { class: 'cx-champ' }, h('span', null, t('connecteurs.decl_secrets')), h('span', { class: 'note' }, t('connecteurs.decl_secrets_aide')), secrets, ajout),
+  h('div', { class: 'cx-champ' }, h('span', null, t('connecteurs.decl_secrets')), h('span', { class: 'note' }, t('connecteurs.decl_secrets_aide')),
+    modif ? h('span', { class: 'note', 'data-id': 'cx-f-ressaisir' }, t('connecteurs.decl_ressaisir_aide')) : null, secrets, ajout),
   h('div', { class: 'cx-actions' }, h('button', { class: 'btn', type: 'button', 'data-id': 'cx-f-voir', onclick: voir }, t('connecteurs.decl_voir')), ' ',
     h('button', { class: 'btn', type: 'button', 'data-id': 'cx-f-annuler', onclick: () => fini(false) }, t('connecteurs.decl_annuler'))),
   apercu, alerte);

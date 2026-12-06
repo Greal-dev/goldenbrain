@@ -117,6 +117,7 @@ def test_connecteur_non_fourni_signale(poste):
 
 # INV-CONN-2 : connecteur déclaré dans GoldenBrain, secret saisi une fois, jamais réaffiché.
 JETON = "jeton-FACTICE-ui-9137"
+JETON_NEUF = "jeton-FACTICE-lot2b-ui-4410"
 
 
 def ouvrir_ecran(page) -> None:
@@ -174,6 +175,30 @@ def test_declarer_un_connecteur_secret_au_coffre(poste, srv):
     expect(page.locator('[data-id="cx-f-nom"]')).to_be_disabled()
     expect(page.locator('[data-id="cx-f-valeur"]')).to_have_attribute("placeholder", "Déjà au coffre : laisser vide pour la garder")
     assert page.input_value('[data-id="cx-f-valeur"]') == ""
+    expect(page.locator('[data-id="cx-f-ressaisir"]')).to_be_visible()  # lot 2b : la règle est dite avant l'erreur
+    coffre = srv.dossier / "etat" / "connecteurs-secrets" / "mon-outil.API_TOKEN"
+    page.fill('[data-id="cx-f-arguments"]', "-V\n-I\n-S")  # destination changée, clé laissée vide : refusé, lu dans le formulaire
+    page.click('[data-id="cx-f-voir"]')
+    page.check('[data-id="cx-f-confirmer"]')
+    page.click('[data-id="cx-f-enregistrer"]')
+    expect(page.locator('[data-id="cx-f-erreur"]')).to_contain_text("ressaisissez")
+    page.erreurs[:] = [e for e in page.erreurs if "400" not in e]
+    assert "-S" not in registre.read_text(encoding="utf-8") and coffre.read_text(encoding="utf-8") == JETON
+    page.fill('[data-id="cx-f-valeur"]', JETON_NEUF)  # la clé ressaisie : l'enregistrement passe
+    page.click('[data-id="cx-f-voir"]')
+    page.check('[data-id="cx-f-confirmer"]')
+    page.click('[data-id="cx-f-enregistrer"]')
+    expect(page.locator('[data-id="cx-f-nom"]')).to_have_count(0)
+    assert "-S" in registre.read_text(encoding="utf-8") and coffre.read_text(encoding="utf-8") == JETON_NEUF
+    assert JETON_NEUF not in page.content() and JETON_NEUF not in registre.read_text(encoding="utf-8")
+    assert not list(coffre.parent.glob("*.neuf")) and not list(coffre.parent.glob("*.tmp"))
+    page.click('[data-id="cx-declare"][data-nom="mon-outil"] [data-id="cx-modifier"]')  # re-sauvegarde à destination inchangée : vide = gardé
+    page.click('[data-id="cx-f-voir"]')
+    page.check('[data-id="cx-f-confirmer"]')
+    page.click('[data-id="cx-f-enregistrer"]')
+    expect(page.locator('[data-id="cx-f-nom"]')).to_have_count(0)
+    assert coffre.read_text(encoding="utf-8") == JETON_NEUF
+    page.click('[data-id="cx-declare"][data-nom="mon-outil"] [data-id="cx-modifier"]')
     page.click('[data-id="cx-f-annuler"]')
 
     page.click('[data-id="cx-ajouter"]')  # une saisie refusée se lit dans le formulaire, rien ne s'enregistre

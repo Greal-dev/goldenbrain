@@ -2,7 +2,7 @@
 
 Rôle : traduire HTTP en gestes de `connecteurs` et `connecteurs_registre` (déclarer, modifier, retirer
 un connecteur, avec aperçu intégral et confirmation) ; écrire la clé `connecteurs:` d'une fiche ;
-effacer à la création les fichiers de tour laissés par un arrêt brutal.
+effacer à la création les fichiers de tour laissés par un arrêt brutal et achever une écriture du registre interrompue.
 Frontières : aucune lecture de configuration d'assistant ici ; routes réservées au poste
 (`api_appareils.POSTE_SEUL`) et refusées à tout agent, lecture comprise : l'inventaire dit les accès
 dont dispose la personne. Une valeur de secret entre par le corps d'une requête et va au coffre ;
@@ -13,6 +13,7 @@ Invariants portés : INV-CONN-1, INV-CONN-2, INV-VERROU-1, INV-VAULT-1.
 from __future__ import annotations
 
 import asyncio
+import logging
 
 import yaml
 from fastapi import APIRouter, Depends, Request
@@ -74,6 +75,10 @@ class CorpsChoix(BaseModel):
 
 def routes(config, moteur, tache) -> APIRouter:
     mcp_tour.purger(config.donnees / "etat")  # INV-CONN-1
+    try:
+        registre.reprise(config.donnees)  # INV-CONN-2 : un arrêt en pleine écriture ne laisse ni demi-état ni secret orphelin
+    except OSError:
+        logging.getLogger(__name__).warning("registre des connecteurs : reprise inachevée")
 
     def humain(request: Request) -> None:
         # INV-CONN-1 : un agent ne se donne pas des accès et n'inventorie pas ceux de la personne.

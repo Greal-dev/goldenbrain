@@ -147,8 +147,11 @@ def test_creation_modification_retrait(tmp_path):
     registre.enregistrer(tmp_path, e, {"API_TOKEN": SECRET}, creation=True)
     with pytest.raises(Invalide):
         registre.enregistrer(tmp_path, e, {}, creation=True)  # le nom est pris
-    # modification sans ressaisir le secret : la valeur du coffre est gardée
-    registre.enregistrer(tmp_path, entree(arguments=["-m", "y"]), {"API_TOKEN": ""}, creation=False)
+    # cible inchangée, secret non ressaisi : la valeur du coffre est gardée
+    registre.enregistrer(tmp_path, entree(), {"API_TOKEN": ""}, creation=False)
+    assert registre.valeur_secret(tmp_path, "mon-outil", "API_TOKEN") == SECRET
+    # cible changée : le jeton se ressaisit (voir test_connecteurs_cible.py)
+    registre.enregistrer(tmp_path, entree(arguments=["-m", "y"]), {"API_TOKEN": SECRET}, creation=False)
     assert registre.lire(tmp_path)[0].arguments == ["-m", "y"]
     assert registre.valeur_secret(tmp_path, "mon-outil", "API_TOKEN") == SECRET
     # une variable que l'entrée ne déclare plus est effacée du coffre
@@ -179,18 +182,17 @@ def test_deux_connecteurs_ne_partagent_jamais_la_meme_variable_gb_mcp(tmp_path):
     assert [x.nom for x in registre.lire(tmp_path)] == ["a-b"]
     assert not registre.fichier_secret(tmp_path, "a", "B_C_D").exists()
     assert registre.valeur_secret(tmp_path, "a-b", "C_D") == "premier-FACTICE"
-    registre.enregistrer(tmp_path, entree(nom="a-b", secrets=["C_D"], arguments=["-m", "y"]), {}, creation=False)  # sa propre variable
+    registre.enregistrer(tmp_path, entree(nom="a-b", secrets=["C_D"], arguments=["-m", "y"]), {"C_D": "premier-FACTICE"}, creation=False)  # sa propre variable
 
 
 def test_secret_orphelin_d_un_connecteur_disparu_n_est_pas_herite_par_le_meme_nom(tmp_path):
+    registre.enregistrer(tmp_path, entree(nom="mon-outil-bis"), {"API_TOKEN": "voisin-FACTICE"}, creation=True)
     orphelin = registre.fichier_secret(tmp_path, "mon-outil", "API_TOKEN")
     voisin = registre.fichier_secret(tmp_path, "mon-outil-bis", "API_TOKEN")
-    orphelin.parent.mkdir(parents=True)
     orphelin.write_text("ancien-FACTICE", encoding="utf-8")
-    voisin.write_text("voisin-FACTICE", encoding="utf-8")
     registre.enregistrer(tmp_path, entree(), {}, creation=True)
     assert not orphelin.exists() and registre.etat_secret(tmp_path, "mon-outil", "API_TOKEN")["secret_present"] is False
-    assert voisin.read_text(encoding="utf-8") == "voisin-FACTICE"  # un nom voisin n'est jamais touché
+    assert voisin.read_text(encoding="utf-8") == "voisin-FACTICE"  # un nom voisin déclaré n'est jamais touché
 
 
 @pytest.mark.parametrize("valeur", ["a\nb", "a\x00b", "a\tb", "x" * 8193, 5])
@@ -246,14 +248,17 @@ def test_api_declarer_confirmer_modifier_retirer_sans_fuite(client, config, mais
                     client.get("/api/connecteurs", headers=H).text,
                     client.post("/api/connecteurs/apercu", headers=H, json=corps).text]
         # modification : l'aperçu confirmé doit être celui de la nouvelle commande
-        neuf = corps_stdio(arguments=["-m", "autre"], secrets=[{"cle": "API_TOKEN", "valeur": ""}])
+        neuf = corps_stdio(arguments=["-m", "autre"])  # la commande change : le jeton se ressaisit
         r = client.put("/api/connecteurs/declares/mon-outil", headers=H,
                        json={**neuf, "confirmation": vue["apercu"]})
         assert r.status_code == 400  # l'ancien aperçu ne vaut pas pour la nouvelle commande
         r = declarer(client, neuf, "put", "/api/connecteurs/declares/mon-outil")
         assert r.status_code == 200 and r.json()["apercu"].startswith("python3 -m autre")
         reponses.append(r.text)
-        assert registre.valeur_secret(config.donnees, "mon-outil", "API_TOKEN") == SECRET  # gardé
+        assert registre.valeur_secret(config.donnees, "mon-outil", "API_TOKEN") == SECRET
+        gardee = corps_stdio(arguments=["-m", "autre"], secrets=[{"cle": "API_TOKEN", "valeur": ""}])  # même cible : gardé
+        assert declarer(client, gardee, "put", "/api/connecteurs/declares/mon-outil").status_code == 200
+        assert registre.valeur_secret(config.donnees, "mon-outil", "API_TOKEN") == SECRET
         assert client.put("/api/connecteurs/declares/absent", headers=H,
                           json={**neuf, "nom": "absent", "confirmation": "x"}).status_code in (400, 404)
         assert client.delete("/api/connecteurs/declares/mon-outil", headers=H).status_code == 200
