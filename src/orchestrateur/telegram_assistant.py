@@ -9,7 +9,8 @@ Frontières : aucun appel HTTP ici (le connecteur `telegram.py` envoie) ; n'écr
 `vault.poser_statut(humain=True)`, `vault.poser_temps` et `vault.modifier` (session), jamais ailleurs.
 Invariants portés : INV-TELEGRAM-3 (un geste n'est appliqué que sur le bouton d'une discussion
 autorisée), INV-TELEGRAM-4 (la nature est posée par le code, jamais par l'agent), INV-RAPPROCHEMENT-1
-(ressemblance calculée par `rapprochement.proches` seul, jamais ici).
+(ressemblance calculée par `rapprochement.proches` seul, jamais ici), INV-PALIER-1 (consigne adaptée
+aux paliers `chat`/`kanban`).
 """
 
 from __future__ import annotations
@@ -92,7 +93,17 @@ def entete(conn, ident: str, instruction: str = "") -> list[str]:
     de l'instruction (mise à jour plutôt que création)."""
     lignes = []
     if not conn.moteur.vault.tache(ident).fm.get("session"):
-        lignes.append(conn.cfg.consigne.strip() + "\n" + langues.t("serveur.consigne.langue_telegram",
+        consigne = conn.cfg.consigne.strip()
+        if conn.config.interface.mode in ("chat", "kanban"):  # INV-PALIER-1 : l'utilisateur ne voit ni arbre ni Décisions
+            consigne += ("\n\n[Mode d'affichage simplifié : l'utilisateur ne voit ni l'arborescence ni la page Décisions. "
+                         "Organise les casquettes, projets et tâches en coulisses de façon transparente ; pour tout arbitrage, "
+                         "pose une question avec boutons (`orch telegram --choix` ou `--geste`), ne renvoie jamais vers Décisions. "
+                         # Frictions du pilote des paliers (05/12) : refus de rangement remonté à l'utilisateur, tâche
+                         # écrite à la main absente de l'écran jusqu'au rafraîchissement de l'index.
+                         "Crée les tâches par `orch creer`, jamais en écrivant leur fichier. Un conteneur ne mêle pas développement, "
+                         "opération et pilotage : si la création est refusée pour ce motif ou parce que le parent est plein, ne "
+                         "remonte pas le refus ; range sous un regroupement proposé (`--parent`), au besoin créé d'abord.]")
+        lignes.append(consigne + "\n" + langues.t("serveur.consigne.langue_telegram",
                       langue=langues.LANGUES[langues.courante()]))  # INV-LANGUE-1
     if resume := conn.etat.pop("resume", ""):
         lignes.append(f"[Résumé du fil précédent]\n{resume}")

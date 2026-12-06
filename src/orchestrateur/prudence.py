@@ -34,7 +34,18 @@ LIBRE = {
 LIMITE = {
     "claude": ["--permission-mode", "acceptEdits", "--permission-prompts", "none"],
     "codex": ["-c", 'sandbox_mode="workspace-write"', "-c", 'approval_policy="never"', "--skip-git-repo-check"],
+    "opencode": [],  # `--auto` retiré ; la restriction elle-même est `POLITIQUE_OPENCODE`
 }
+
+# INV-PRUDENCE-1 : OpenCode, refus par défaut (essais réels du 05/12 sur 1.18.35 et 2.4.5, malgré une
+# configuration globale et de dossier qui rouvraient tout). Lecture et écriture dans le dossier de travail ;
+# commandes, outils MCP, réseau et reste du disque refusés ; la configuration d'OpenCode n'est pas modifiable.
+# Interdire les seuls `bash` et `edit` ne suffit pas : la 2.x a d'autres outils qui exécutent des commandes.
+_REGLES = {"*": "deny", "read": "allow", "glob": "allow", "grep": "allow", "list": "allow", "todowrite": "allow",
+           "edit": {"*": "allow", "*opencode.json*": "deny", "*.opencode/*": "deny", "*.config/opencode/*": "deny"},
+           "external_directory": "deny"}
+POLITIQUE_OPENCODE = {"permission": _REGLES,
+                      "agent": {a: {"permission": _REGLES} for a in ("build", "plan", "general")}}
 
 # INV-PRUDENCE-1 : bac à sable de Claude Code (clés `sandbox.*` du schéma de claude 2.1.332, essai réel du 30/11).
 # Une commande n'est approuvée que si elle tourne enfermée (bubblewrap) : écriture au dossier de travail,
@@ -75,7 +86,8 @@ def appliquer(niveau: str, nom: str, conf: dict, bac: bool | None = None) -> dic
     """Conf du tour : arguments du niveau ; des arguments personnalisés priment toujours (INV-PRUDENCE-1)."""
     if niveau != "limite" or nom not in LIMITE or personnalise(nom, conf):
         return conf
-    return {**conf, "arguments": arguments_limite(nom, bac)}
+    politique = {"politique": POLITIQUE_OPENCODE} if nom == "opencode" else {}
+    return {**conf, "arguments": arguments_limite(nom, bac), **politique}
 
 
 def niveau_de(config) -> str:

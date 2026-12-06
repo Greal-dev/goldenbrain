@@ -50,11 +50,26 @@ def test_limite_remplace_les_arguments_livres_par_harnais():
 
 
 def test_harnais_sans_mode_restreint_garde_ses_droits():
-    for nom in ("opencode", "copilot", "agy"):
+    for nom in ("copilot", "agy"):
         conf = {"arguments": prudence.LIBRE[nom]}
         assert prudence.appliquer("limite", nom, conf) == conf
-    v = prudence.vue("limite", {}, ["claude", "opencode"])
-    assert [(x["nom"], x["limitable"]) for x in v["harnais"]] == [("claude", True), ("opencode", False)]
+    v = prudence.vue("limite", {}, ["claude", "copilot"])
+    assert [(x["nom"], x["limitable"]) for x in v["harnais"]] == [("claude", True), ("copilot", False)]
+
+
+def test_opencode_limite_retire_auto_et_refuse_par_defaut():
+    conf = {"arguments": prudence.LIBRE["opencode"]}
+    limite = prudence.appliquer("limite", "opencode", conf)
+    assert limite["arguments"] == [] and conf == {"arguments": prudence.LIBRE["opencode"]}
+    regles = limite["politique"]["permission"]
+    assert regles["*"] == "deny" and regles["external_directory"] == "deny"
+    assert not {"bash", "shell", "execute", "webfetch", "task"} & set(regles)  # tout cela retombe sur « * »
+    assert regles["edit"]["*.opencode/*"] == "deny"
+    assert all(a["permission"] == regles for a in limite["politique"]["agent"].values())
+    assert "politique" not in prudence.appliquer("libre", "opencode", conf)
+    perso = {"arguments": ["--agent", "plan"]}
+    assert prudence.appliquer("limite", "opencode", perso) == perso
+    assert prudence.vue("limite", {}, ["opencode"])["harnais"][0]["limitable"] is True
 
 
 def test_arguments_personnalises_prioritaires():

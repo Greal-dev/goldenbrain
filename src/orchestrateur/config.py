@@ -310,7 +310,7 @@ class ConfigMiseAJour:
 
 FAMILLES = ("equipe", "liens", "alignement", "jardinage", "moteurs", "notes",
             "transformations", "conseil")
-MODES, LANGUES = ("simple", "avance"), ("fr", "en", "de", "es")
+MODES, LANGUES = ("chat", "kanban", "complet", "simple", "avance"), ("fr", "en", "de", "es")  # INV-PALIER-1
 POLITIQUES = ("montrer", "accepter", "ignorer")
 # INV-PROP-1 : familles de gestes proposés. Routine (réversible) : appliquée d'office, tracée, annulable ;
 # le reste engage (statut, projet, opération, périmètre) et suit la politique `propositions`.
@@ -349,7 +349,7 @@ class ConfigInterface:
 
     def actif(self, famille: str) -> bool:
         valeur = getattr(self, famille)
-        return self.mode == "avance" if valeur is None else bool(valeur)
+        return self.mode in ("avance", "complet") if valeur is None else bool(valeur)
 
     def politique(self) -> str:
         return self.propositions or ("ignorer" if self.mode == "simple" else "montrer")
@@ -358,7 +358,7 @@ class ConfigInterface:
         return GESTES_OFFICE if self.office is None else tuple(g for g in GESTES if g in self.office)
 
     def public(self) -> dict:
-        return {"mode": self.mode, "familles": {f: self.actif(f) for f in FAMILLES},
+        return {"mode": self.mode, "palier": self.mode if self.mode in ("chat", "kanban") else "complet", "familles": {f: self.actif(f) for f in FAMILLES},
                 "propositions": self.politique(), "langue": self.langue,
                 "office": list(self.gestes_office()), "gestes": list(GESTES), "vus": list(self.vus or [])}
 

@@ -23,7 +23,9 @@ import deja_lance  # noqa: E402
 import langue  # noqa: E402
 
 CLES = {"python-linux-x86_64", "python-linux-aarch64", "python-macos-arm64", "python-macos-x86_64",
-        "python-windows-x86_64", "mingit-windows-x86_64", "innosetup"}
+        "python-windows-x86_64", "mingit-windows-x86_64", "innosetup",
+        "opencode-linux-x86_64", "opencode-linux-aarch64", "opencode-macos-arm64", "opencode-macos-x86_64",
+        "opencode-windows-x86_64"}
 
 
 def test_chaque_composant_telecharge_porte_une_empreinte_sha256():

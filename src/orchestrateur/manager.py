@@ -8,7 +8,8 @@ aucun appel direct à Telegram ici : ce qui naît dans le volet part par la file
 `<donnees>/etat/manager.json`, jamais dans le vault.
 Invariants portés : INV-MANAGER-1 (un seul fil pour les deux canaux), INV-MANAGER-2 (un journal, chaque
 message une fois, avec son canal d'origine), INV-TELEGRAM-3 (un geste n'est appliqué que sur un bouton
-humain, une seule fois), INV-TELEGRAM-4 (nature posée par le code).
+humain, une seule fois), INV-TELEGRAM-4 (nature posée par le code),
+INV-PALIER-2 (échange contextualisé depuis une carte Kanban via `tache`), INV-VAULT-3.
 """
 
 from __future__ import annotations
@@ -119,7 +120,7 @@ class Fil:
         m.publier("manager", moteur={k: etat[k] for k in ("auto", "harnais", "modele", "effectif")})
         return etat
 
-    def instruction(self, texte: str) -> dict:
+    def instruction(self, texte: str, tache: str | None = None) -> dict:
         """INV-TELEGRAM-4 : ce que l'utilisateur tape dans le volet est une instruction (code, pas agent)."""
         texte = texte.strip()
         if not texte:
@@ -130,28 +131,43 @@ class Fil:
             miroir.reproduire(self.conn, miroir.depuis_volet(texte))
             miroir.reproduire(self.conn, reponse)
             return m
-        if cible := self.conn.etat.get("attente"):  # INV-MANAGER-2 : une question en attente se répond d'un canal ou de l'autre
-            self.conn.moteur.soumettre(cible, f"[Réponse du volet]\n[instruction] {texte}", humain=True)
+        visee = self.conn.moteur.vault.tache(tache.strip()) if (tache and tache.strip()) else None  # INV-VAULT-3
+        extra = {"tache": visee.id, "tache_titre": visee.titre} if visee else {}
+        attente = self.conn.etat.get("attente")
+        # INV-MANAGER-2 : une question en attente se répond d'un canal ou de l'autre ; INV-PALIER-2 : un message écrit
+        # depuis la carte d'une autre tâche ne répond pas à sa place.
+        if attente and (not visee or visee.id == attente):
+            self.conn.moteur.soumettre(attente, f"[Réponse du volet]\n[instruction] {texte}", humain=True)
             self.conn.etat.pop("attente", None)
-            recent.geste_humain(self.conn.moteur, cible, hors=self.conn.etat.get("tache_tri"))  # INV-RECENT-2
-            return self._du_volet(texte)
+            recent.geste_humain(self.conn.moteur, attente, hors=self.conn.etat.get("tache_tri"))  # INV-RECENT-2
+            return self._du_volet(texte, **extra)
         ident = self.conn.tache_tri()
         # INV-MANAGER-1 : même tâche, même entête que Telegram ; seule l'étiquette du canal change.
         resume = self.conn.etat.get("resume", "")  # `entete` le consomme (pop) : à rendre si soumettre échoue
+        ancienne = self.conn.etat.get("derniere")
+        if visee:
+            self.conn.etat["derniere"] = visee.id  # INV-PALIER-2 : la carte visée devient la dernière évoquée
+        lignes = [*assistant.entete(self.conn, ident, texte), "[Instruction du volet]"]
+        if visee:
+            lignes.append(f"[Tâche visée depuis le Kanban] {visee.id} — {visee.titre}")
+        lignes.append(f"[instruction] {texte}")
         try:
-            self.conn.moteur.soumettre(ident, "\n".join([*assistant.entete(self.conn, ident, texte),
-                                                         "[Instruction du volet]", f"[instruction] {texte}"]),
-                                       humain=True)
+            self.conn.moteur.soumettre(ident, "\n".join(lignes), humain=True)
         except Exception:
             if resume:
                 self.conn.etat["resume"] = resume
+            if visee:
+                if ancienne is None:
+                    self.conn.etat.pop("derniere", None)
+                else:
+                    self.conn.etat["derniere"] = ancienne
             raise
         # Journalisé après soumettre : un échec ne laisse pas de doublon au renvoi (tour asynchrone, la réponse suit).
-        return self._du_volet(texte)
+        return self._du_volet(texte, **extra)
 
-    def _du_volet(self, texte: str) -> dict:
+    def _du_volet(self, texte: str, **extra) -> dict:
         """INV-MANAGER-2 : inscrit une fois, puis reproduit sur Telegram, préfixé « (depuis GoldenBrain) »."""
-        m = self.ajouter("vous", texte, "volet")
+        m = self.ajouter("vous", texte, "volet", **extra)
         miroir.reproduire(self.conn, miroir.depuis_volet(texte))
         self.conn._sauver()
         return m

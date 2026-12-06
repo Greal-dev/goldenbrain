@@ -6,6 +6,9 @@
 .b-haut > .rech-zone { flex-shrink: 1; min-width: 0; }
 .b-haut :is(.btn, .btn-compte, .marque, .conn, .eco-repere) { white-space: nowrap; }
 .b-haut .rel > :is(.btn-compte, .btn) { flex-shrink: 0; }
+/* Sélecteur de palier : la bascule se colle ailleurs par marge négative, interdite ici ; une seule bordure entre deux boutons. */
+.b-haut .palier-sel button { margin-left: 0; }
+.b-haut .palier-sel button + button { border-left-width: 0; }
 
 /* 1 — pastilles secondaires en icône + compteur ; 5 — « Récent » en icône + compteur (dernier repli, jamais masqué) */
 .b-haut[data-r1] :is(#btn-aujourdhui, #btn-decisions, #btn-props, #btn-incidents, #btn-align, #btn-etat) > span:not(.n),

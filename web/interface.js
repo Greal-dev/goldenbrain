@@ -1,7 +1,7 @@
 // Rôle : état « interface » (mode simple / avancé, familles débrayées, politique des propositions) et ses applications à l'écran.
 // Frontières : GET/PUT /api/interface seulement ; le serveur reste maître (INV-INTERFACE-1 : une famille fermée répond 409),
 // ces fonctions évitent les appels voués à l'échec et masquent ce qui n'a plus lieu d'être. Aucun HTML (INV-WEB-1).
-import { S, emit } from './store.js';
+import { S, emit, ouvrir } from './store.js';
 import { api } from './api.js';
 import { $, reglerRetour } from './dom.js';
 import { t, etatInterfaceInitial } from './langues.js';
@@ -11,6 +11,10 @@ export const FAMILLES = ['equipe', 'liens', 'alignement', 'jardinage', 'moteurs'
 // Tant que l'état n'est pas lu (ou si la lecture échoue), tout est ouvert : le serveur tranche par 409.
 export const ouvert = (f) => S.interface?.familles?.[f] !== false;
 export const simple = () => S.interface?.mode === 'simple';
+export const palier = () => {
+  const m = S.interface?.palier ?? S.interface?.mode;
+  return m === 'chat' || m === 'kanban' ? m : 'complet';
+};
 export const montrerPropositions = () => (S.interface?.propositions ?? 'montrer') === 'montrer';
 
 // En simple, « conteneur » et « opération » se disent « projet » (un seul vocabulaire : projet, tâche).
@@ -29,8 +33,15 @@ export const filVisible = (fil) => (simple() ? fil.filter((s) => s.type !== 'ope
 // Classes sur <body> : le CSS fait le reste (`.sans-<famille> .f-<famille> { display: none }`).
 function poser() {
   const c = document.body.classList;
+  const p = palier();
   c.toggle('mode-simple', simple());
   c.toggle('mode-avance', !simple());
+  c.toggle('palier-chat', p === 'chat');
+  c.toggle('palier-kanban', p === 'kanban');
+  c.toggle('palier-complet', p === 'complet');
+  for (const b of document.querySelectorAll('#selecteur-palier [data-palier]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.palier === p));
+  }
   for (const f of FAMILLES) c.toggle(`sans-${f}`, !ouvert(f));
   c.toggle('sans-propositions', !montrerPropositions());
   document.getElementById('arbre')?.setAttribute('aria-label', simple() ? t('interface.arbre_simple') : t('interface.arbre_avance'));
@@ -108,6 +119,16 @@ export function ajuster() {
 }
 
 export function initBarre() {
+  const selPalier = $('#selecteur-palier');
+  if (selPalier && !selPalier.dataset.init) {
+    selPalier.dataset.init = '1';
+    selPalier.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-palier]');
+      if (!btn) return;
+      if (btn.dataset.palier === palier()) { if (S.vue === 'reglages') ouvrir(null); return; }
+      changerInterface({ mode: btn.dataset.palier }).catch(() => {});
+    });
+  }
   const barre = $('.b-haut');
   let attente = 0;
   const planifier = () => { cancelAnimationFrame(attente); attente = requestAnimationFrame(() => { ajuster(); observateurs.slice(1).forEach((o) => o.takeRecords()); }); };

@@ -276,8 +276,8 @@ function dessiner() {
   dessinerTete(); dessinerFiche();
   remplacer(r.lignes, carteLignes(tache, () => rafraichir()));
   remplacer(r.liens, carteLiens(tache, appliquer));
-  import('./etiquettes.js').then((m) => remplacer(r.etiq, m.carteEtiquettes(tache, appliquer))); // chargé à la demande : budget du premier affichage
-  remplacer(r.revues, carteRevues(tache)); import('./agents_manuels.js').then((m) => m.dansTache(r.encart, tache.id)); // INV-MANUELS-3 : sessions lancées à la main rattachées
+  import('./etiquettes.js').then((m) => tache && remplacer(r.etiq, m.carteEtiquettes(tache, appliquer))); // chargé à la demande (budget du premier affichage) : la tâche a pu être quittée entre-temps
+  remplacer(r.revues, carteRevues(tache)); import('./agents_manuels.js').then((m) => tache && m.dansTache(r.encart, tache.id)); // INV-MANUELS-3 : sessions lancées à la main rattachées
   mentions(r.corpsMd, tache.corps || '', tache.id, true);
   r.corps.hidden = !(tache.corps || '').trim();
   r.notes.dessiner(tache);

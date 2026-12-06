@@ -10,7 +10,7 @@ import { initArbre, dessiner as dessinerArbre } from './arbre.js';
 import { initBandeau, chargerRevue } from './bandeau.js';
 import { initIncidents } from './incidents.js';
 import { dessinerCascade, etatCascade, initCascade } from './cascade.js';
-import { chargerInterface, ouvert, simple, initBarre } from './interface.js';
+import { chargerInterface, ouvert, simple, palier, initBarre } from './interface.js';
 import { initNotes, evtNote as evtNoteArbre, actualiser as actualiserNotes } from './notes.js';
 import { initAlignement, rafraichirEcarts } from './alignement.js';
 import { evtTransfo } from './transfo.js';
@@ -31,6 +31,7 @@ const droit = () => $('#volet-droit');
 // INV-REACTIVITE-1 : ces modules ne sont pas chargés au premier affichage ; tant qu'ils ne sont pas prêts, leurs événements n'ont rien à mettre à jour.
 const rafraichir = sur('detail', 'rafraichir'), evtDetail = sur('detail', 'evtDetail'), tacheOuverte = () => pret('detail')?.tacheOuverte() ?? null;
 const rechargerManager = sur('manager', 'rechargerManager'), evtManager = sur('manager', 'evtManager'), evtTourManager = sur('manager', 'evtTourManager');
+const rafraichirKanban = sur('kanban', 'rafraichirKanban');
 const rechargerSimultanes = surCharge('simultanes', 'recharger'), rechargerCompactage = surCharge('compactage', 'recharger'), rechargerExecuteurs = surCharge('executeurs', 'recharger');
 const rechargerEconomie = surCharge('economie', 'recharger'), actualiserTravaux = sur('travaux', 'actualiserTravaux'), evtNoteVue = sur('note-vue', 'evtNote');
 const managerPret = () => charger('manager', (m) => m.initManager());
@@ -57,8 +58,9 @@ function planifier(tache = null, arbreSeul = false) {
   minuteurArbre = setTimeout(async () => {
     const seul = autres; autres = true;
     const ouverte = tacheOuverte(), avant = signe(ouverte);
-    if (!seul) { chargerArbre(); chargerEtat(); chargerProps(); rafraichir(); rechargerManager(); return; }
+    if (!seul) { chargerArbre(); chargerEtat(); chargerProps(); rafraichir(); rechargerManager(); if (palier() === 'kanban') rafraichirKanban(); return; }
     chargerEtat();
+    if (palier() === 'kanban') rafraichirKanban();
     await chargerArbre();
     if (ouverte && ouverte === tacheOuverte() && signe(ouverte) !== avant) rafraichir();
   }, 300);
@@ -149,6 +151,18 @@ function ecran(nom, dessiner, init = null) {
 }
 function majVoletDroit() {
   tourEcran += 1;
+  const p = palier();
+  document.body.classList.toggle('vue-reglages', !S.selection && S.vue === 'reglages');
+  if (p === 'chat' && S.vue !== 'reglages') {
+    managerPret().then((m) => m.ouvrirManager(false), (e) => erreur(e.message));
+    pousserUrl(premier); premier = false;
+    return;
+  }
+  if (p === 'kanban' && S.vue !== 'reglages') {
+    ecran('kanban', (m) => m.dessinerKanban(droit()));
+    pousserUrl(premier); premier = false;
+    return;
+  }
   if (S.selection) { const mon = tourEcran; detailPret().then((m) => { if (mon === tourEcran) m.ouvrirDetail(S.selection); }, (e) => erreur(e.message)); }
   else if (S.vue === 'equipe') ecran('equipe', (m) => m.dessinerEquipe(droit()));
   else if (S.vue === 'reglages') ecran('reglages', (m) => { if (ancreInitiale !== null) { m.fixerAncreReglages(ancreInitiale); ancreInitiale = null; } m.dessinerReglages(droit()); });
@@ -173,10 +187,11 @@ function majVoletDroit() {
   pousserUrl(premier); premier = false;
   dessinerArbre();
 }
-const cascadeVisible = () => !S.selection && S.vue === 'cascade';
+const cascadeVisible = () => palier() === 'complet' && !S.selection && S.vue === 'cascade';
 
 // Le mode ou une famille a changé : écarter les vues devenues interdites, relire ce qui vient de s'ouvrir, redessiner.
 function surInterface() {
+  if (palier() !== 'complet' && S.vue !== 'reglages') { S.selection = null; S.vue = 'cascade'; }
   if (S.vue === 'equipe' && !ouvert('equipe')) S.vue = 'cascade';
   if (['note', 'recherche', 'graphe', 'base'].includes(S.vue) && !ouvert('notes')) { S.vue = 'cascade'; S.note = null; S.requete = ''; }
   if (S.onglet === 'notes' && !ouvert('notes')) fixerOnglet('taches');

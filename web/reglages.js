@@ -11,8 +11,8 @@
 import { sectionRangement } from './lignes.js';
 import { sectionLecteur } from './lecteur-reglages.js';
 import { h, remplacer } from './dom.js';
-import { S, on, erreur } from './store.js';
-import { FAMILLES, changerInterface, simple, ouvert } from './interface.js';
+import { S, on, erreur, ouvrirVue } from './store.js';
+import { FAMILLES, changerInterface, simple, palier, ouvert } from './interface.js';
 import { sectionSimultanes } from './simultanes.js';
 import { sectionMiseAJour } from './maj-auto.js';
 import { sectionEconomie } from './economie.js';
@@ -61,11 +61,19 @@ function versionTexte() {
   return !v ? '' : v.a_jour === false ? t('reglages.version_recente') : t('reglages.version_ajour');
 }
 
+const RESUME_PALIER = () => {
+  const m = S.interface?.mode;
+  if (m === 'chat') return t('reglages.mode_chat');
+  if (m === 'kanban') return t('reglages.mode_kanban');
+  if (m === 'complet') return t('reglages.mode_complet');
+  return simple() ? t('reglages.mode_simple') : t('reglages.mode_avance');
+};
+
 // Groupes par intention : id (ancre), titre, phrase d'aide, résumé, sous-sections [ancre, titre, aide, contenu].
 // Une sous-section sans titre porte le sien (Telegram).
 const GROUPES = [
   { id: 'affichage', titre: t('reglages.affichage'), aide: t('reglages.affichage_aide'),
-    resume: () => `${simple() ? t('reglages.mode_simple') : t('reglages.mode_avance')} · ${{ systeme: t('reglages.resume_theme_systeme'), clair: t('reglages.resume_theme_clair'), sombre: t('reglages.resume_theme_sombre') }[theme()]}`,
+    resume: () => `${RESUME_PALIER()} · ${{ systeme: t('reglages.resume_theme_systeme'), clair: t('reglages.resume_theme_clair'), sombre: t('reglages.resume_theme_sombre') }[theme()]}`,
     sous: () => [
       ['mode', t('reglages.niveau'), t('reglages.niveau_aide'), blocMode()],
       ['langue', t('langue.titre'), t('langue.aide'), choixLangue()],
@@ -156,9 +164,20 @@ function moteursParRole() {
 }
 
 function blocMode() {
-  const mode = (valeur, lib) => h('button', { class: 'btn', type: 'button', 'data-id': `mode-${valeur}`, 'aria-pressed': String((valeur === 'simple') === simple()),
-    onclick: () => { if ((valeur === 'simple') !== simple()) agir({ mode: valeur }); } }, lib);
-  return h('div', { class: 'rg-mode', role: 'group', 'aria-label': t('reglages.niveau') }, mode('simple', t('reglages.mode_simple')), mode('avance', t('reglages.mode_avance')));
+  const p = palier();
+  const btnPalier = (valeur, lib) => h('button', { class: 'btn', type: 'button', 'data-id': `palier-${valeur}`, 'aria-pressed': String(p === valeur),
+    onclick: () => { if (p !== valeur) agir({ mode: valeur }); } }, lib);
+  const mode = (valeur, lib) => h('button', { class: 'btn', type: 'button', 'data-id': `mode-${valeur}`, 'aria-pressed': String((valeur === 'simple') === simple() && p === 'complet'),
+    onclick: () => { if (S.interface?.mode !== valeur) agir({ mode: valeur }); } }, lib);
+  return h('div', { class: 'rg-paliers' },
+    h('p', { class: 'note' }, t('palier.aide')),
+    h('div', { class: 'rg-mode', role: 'group', 'aria-label': t('palier.selecteur_aria') },
+      btnPalier('chat', t('reglages.mode_chat')),
+      btnPalier('kanban', t('reglages.mode_kanban')),
+      btnPalier('complet', t('reglages.mode_complet'))),
+    h('div', { class: 'rg-mode', role: 'group', 'aria-label': t('reglages.niveau') },
+      mode('simple', t('reglages.mode_simple')),
+      mode('avance', t('reglages.mode_avance'))));
 }
 
 // Thème : préférence du poste (localStorage), jamais dans config.toml ; appliqué avant rendu par theme.js.
@@ -254,7 +273,10 @@ export function dessinerReglages(el) {
     'aria-label': t('reglages.chercher'), value: requete, oninput: (e) => { requete = e.target.value; filtrer(racine); } });
   const ouvertes = ouverts();
   remplacer(racine,
-    h('div', { class: 'eq-tete' }, h('h2', null, t('reglages.titre')), boutonAide('reglages')),
+    h('div', { class: 'eq-tete' },
+      h('h2', null, t('reglages.titre')),
+      palier() === 'chat' ? h('button', { type: 'button', class: 'btn petit', onclick: () => ouvrirVue('cascade') }, t('palier.retour_chat')) : null,
+      boutonAide('reglages')),
     chercher,
     h('p', { class: 'note', 'data-id': 'rg-aucun', hidden: true }, t('reglages.aucun')),
     GROUPES.map((g) => groupe(g, ouvertes, racine)));

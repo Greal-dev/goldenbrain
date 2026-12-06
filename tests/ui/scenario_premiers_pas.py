@@ -101,3 +101,49 @@ def test_reflexes_de_l_agent_accepter_puis_retirer(page, serveur, captures):
     page.click('[data-id="rf-retirer-claude"]')
     expect(page.locator('[data-id="rf-claude"]')).to_have_attribute("data-etat", "absent")
     assert consignes.read_text(encoding="utf-8") == "# Mes consignes\n"
+
+
+def test_sans_assistant_opencode_propose_sans_modele_preselectionne(page, serveur, captures):
+    """INV-OPENCODE-1 : télécharger puis choisir ; réponses du serveur simulées (ni réseau ni binaire)."""
+    etat = {"disponible": True, "version": "2.4.5", "systeme": "", "gere": "", "modele": "", "connexion": "opencode auth login",
+            "telechargement": {"etat": "repos", "recu": 0, "total": 0, "motif": ""}, "releve": "2026-12-05",
+            "liens": {k: f"https://opencode.ai/{k}" for k in ("modeles", "cgu", "confidentialite")}}
+    envois = []
+
+    def repondre(route):
+        chemin = route.request.url.split("/premiers-pas/", 1)[1]
+        if chemin == "assistants":
+            absent = {"id": "opencode", "libelle": "OpenCode", "installe": False, "pilotable": False, "attend": [],
+                      "commande": "", "instructions": "", "lien": "", "connexion": "", "aide_connexion": ""}
+            return route.fulfill(json={"assistants": [absent], "defaut": "claude"})
+        if chemin == "opencode/telecharger":
+            etat.update(gere="/gb/opencode")
+        elif chemin == "opencode/modeles":
+            return route.fulfill(json={"modeles": [{"id": "opencode/big-pickle", "mention": "entrainement"},
+                                                   {"id": "opencode/hy4-flash-free", "mention": "sans_conservation"}]})
+        elif chemin == "opencode/choisir":
+            envois.append(route.request.post_data_json)
+            etat.update(modele=envois[-1]["modele"])
+        return route.fulfill(json=etat)
+
+    page.route("**/api/accueil/premiers-pas/assistants", repondre)
+    page.route("**/api/accueil/premiers-pas/opencode**", repondre)
+    page.set_viewport_size({"width": 1280, "height": 1000})
+    page.goto(page.url_serveur + "/#reglages/premiers-pas")
+    page.click('[data-id="revoir-premiers-pas"]')
+    expect(page.locator('[data-id="pp-oc"]')).to_be_visible()
+    expect(page.locator('[data-id="pp-opencode"]')).to_have_count(1)  # la ligne de la liste, pas le bloc d'offre
+    page.click('[data-id="pp-oc-telecharger"]')
+    expect(page.locator('[data-id="pp-oc-donnees"]')).to_be_visible()
+    expect(page.locator('[data-id="pp-oc-modeles"] input')).to_have_count(2)
+    expect(page.locator('[data-id="pp-oc-modeles"] input:checked')).to_have_count(0)
+    choisir = page.locator('[data-id="pp-oc-choisir"]')
+    expect(choisir).to_be_disabled()
+    page.check('[data-id="pp-oc-accepte"]')
+    expect(choisir).to_be_disabled()  # accepter ne choisit pas le modèle
+    page.check('input[value="opencode/hy4-flash-free"]')
+    page.screenshot(path=str(captures / "premiers-pas-4-opencode.png"))
+    choisir.click()
+    expect(page.locator('[data-id="pp-oc-choisi"]')).to_contain_text("opencode/hy4-flash-free")
+    assert envois == [{"modele": "opencode/hy4-flash-free", "accepte": True}]
+    assert not page.erreurs, page.erreurs

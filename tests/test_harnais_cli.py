@@ -3,12 +3,14 @@ analyse des flux réels enregistrés le 13/11 (`tests/donnees/`)."""
 
 import asyncio
 import json
+import os
 import sys
 import time
 from pathlib import Path
 
 import pytest
 
+from orchestrateur import prudence
 from orchestrateur.harnais import HARNAIS, codex, opencode
 from orchestrateur.harnais.claude import HarnaisClaude
 from orchestrateur.harnais.codex import HarnaisCodex
@@ -163,6 +165,75 @@ def test_codex_transcript_absent_et_terminal(tmp_path):
 
 
 # --- opencode ----------------------------------------------------------------------------
+# Faux binaire qui rend aussi sa version et ce que l'environnement du tour lui impose.
+FAUX_OPENCODE_2 = r'''
+import json, os, sys
+argv = sys.argv[1:]
+if argv == ["--version"]:
+    print("opencode v2.4.5"); sys.exit(0)
+if argv[0] == "models":
+    print("opencode/" + ("seul" if "--standalone" in argv else "service")); sys.exit(0)
+sys.stdin.buffer.read()
+vu = {"argv": argv, "env": {k: v for k, v in os.environ.items() if k.startswith("OPENCODE_")}}
+print(json.dumps({"type": "text", "sessionID": "ses_2", "part": {"text": json.dumps(vu)}}))
+'''
+
+
+@pytest.fixture
+def sans_reglage_opencode(monkeypatch):
+    for nom in [k for k in os.environ if k.startswith("OPENCODE_")]:
+        monkeypatch.delenv(nom)
+
+
+def test_opencode_2_tourne_seul_et_garde_les_droits_du_poste(tmp_path, monkeypatch, sans_reglage_opencode):
+    h = faux(tmp_path, monkeypatch, opencode, FAUX_OPENCODE_2, HarnaisOpencode)
+    r = rendu(asyncio.run(collecter(h)))
+    assert r["argv"] == ["run", "--standalone", "--format", "json"] and r["env"] == {}
+    assert h.decouvrir_modeles() == ["opencode/seul"]
+
+
+def test_opencode_limite_pose_la_politique_dans_l_environnement(tmp_path, monkeypatch, sans_reglage_opencode):
+    conf = prudence.appliquer("limite", "opencode", {"arguments": ["--auto"]})
+    h = faux(tmp_path, monkeypatch, opencode, FAUX_OPENCODE_2, HarnaisOpencode, **conf)
+    r = rendu(asyncio.run(collecter(h, env={"OPENCODE_CONFIG_CONTENT": '{"permission":"allow"}'})))
+    assert "--auto" not in r["argv"]
+    assert json.loads(r["env"]["OPENCODE_CONFIG_CONTENT"]) == prudence.POLITIQUE_OPENCODE
+    assert r["env"]["OPENCODE_DISABLE_PROJECT_CONFIG"] == r["env"]["OPENCODE_CONFIG_PROJECT_DISABLE"] == "1"
+
+
+def test_opencode_modele_par_defaut_transmis(tmp_path, monkeypatch):
+    h = faux(tmp_path, monkeypatch, opencode, FAUX_OPENCODE_2, HarnaisOpencode, modele_defaut="a/choisi")
+    assert rendu(asyncio.run(collecter(h)))["argv"][-2:] == ["-m", "a/choisi"]
+    assert rendu(asyncio.run(collecter(h, modele="a/autre")))["argv"][-2:] == ["-m", "a/autre"]
+
+
+def test_opencode_gere_sans_modele_choisi_rien_n_est_lance(tmp_path, monkeypatch, sans_reglage_opencode):
+    h = faux(tmp_path, monkeypatch, opencode, FAUX_OPENCODE_2, HarnaisOpencode)
+    monkeypatch.setattr(opencode.opencode_gere, "est_gere", lambda exe: True)
+    evs = asyncio.run(collecter(h))
+    assert [e.type for e in evs] == ["erreur"] and h._p.proc is None
+    r = rendu(asyncio.run(collecter(h, modele="a/choisi")))
+    contenu = json.loads(r["env"]["OPENCODE_CONFIG_CONTENT"])
+    assert contenu == {"model": "a/choisi", "small_model": "a/choisi"}
+    assert r["env"]["OPENCODE_DISABLE_AUTOUPDATE"] == "1" and "--standalone" in r["argv"]
+    assert r["env"]["OPENCODE_DISABLE_CLAUDE_CODE"] == "1"  # les consignes d'un autre assistant ne partent pas
+
+
+def test_opencode_2_erreur_au_message_direct():
+    ligne = {"type": "error", "sessionID": "s", "error": {"type": "provider.free-limit",
+             "message": "Free usage limit reached.", "status": 429}}
+    evs = opencode.analyser(ligne, {})
+    assert evs[-1].type == "erreur" and evs[-1].texte == "Free usage limit reached."
+
+
+def test_opencode_copie_geree_citee_par_son_chemin(tmp_path, monkeypatch):
+    monkeypatch.setattr(opencode.shutil, "which", lambda c: None)
+    monkeypatch.setattr(opencode.opencode_gere, "installe", lambda: "/d x/opencode")
+    assert HarnaisOpencode({}).commande_terminal("s1") == '"/d x/opencode" -s s1'
+    monkeypatch.setattr(opencode.shutil, "which", lambda c: "/usr/bin/opencode")
+    assert HarnaisOpencode({}).commande_terminal("s1") == "opencode -s s1"
+
+
 def test_opencode_premier_tour_reprise_modele_derivation(tmp_path, monkeypatch):
     h = faux(tmp_path, monkeypatch, opencode, FAUX_OPENCODE, HarnaisOpencode, arguments=["--auto"])
     evs = asyncio.run(collecter(h))

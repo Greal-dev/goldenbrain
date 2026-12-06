@@ -5,7 +5,8 @@ réécrire la seule section `[interface]` de `config.toml`.
 Frontières : aucune logique métier ; les tours (propagation, revues, jardinage, avis) sont
 retenus par leurs modules, pas ici.
 Invariants portés : INV-INTERFACE-1 (famille débrayée = aucun tour et routes en 409),
-INV-INTERFACE-2 (la persistance ne touche que `[interface]`).
+INV-INTERFACE-2 (la persistance ne touche que `[interface]`), INV-PALIER-1 (en `chat`/`kanban`, les agents
+gardent accès aux routes de structuration).
 """
 
 from __future__ import annotations
@@ -36,8 +37,13 @@ FERMEES = [
 ]
 
 
-def famille_fermee(interface: ConfigInterface, chemin: str, methode: str) -> str | None:
-    """Famille débrayée qui interdit cette requête, sinon None."""
+def famille_fermee(interface: ConfigInterface, chemin: str, methode: str, agent: str = "") -> str | None:
+    """Famille débrayée qui interdit cette requête, sinon None.
+    INV-PALIER-1 : en paliers `chat` et `kanban`, l'interface masque l'arborescence mais le manager
+    (et les agents via X-Orch-Tache) continue de structurer le second cerveau ; `simple` reste strict (INV-INTERFACE-1).
+    """
+    if interface.mode in ("chat", "kanban") and agent:
+        return None
     for famille, motif, ecriture in FERMEES:
         if motif.search(chemin) and not interface.actif(famille) and (methode != "GET" or not ecriture):
             return famille

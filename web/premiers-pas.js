@@ -1,12 +1,13 @@
 // Rôle : premiers pas d'un nouvel arrivant, en 2 écrans — 1. quels assistants IA sont prêts sur ce poste (et comment installer celui
-// qui manque : page officielle, commande à copier, « Vérifier à nouveau ») ; 2. une tâche de démonstration qui répond en une ou deux minutes.
+// qui manque : page officielle, commande à copier, « Vérifier à nouveau » ; sans aucun, OpenCode proposé, `opencode.js`) ; 2. une tâche de démonstration qui répond en une ou deux minutes.
 // Frontières : GET /api/accueil/premiers-pas(/assistants), POST /api/accueil/premiers-pas/fait (poste seulement), GET /api/modeles,
-// POST /api/taches ; réflexes de l'agent (`reflexes.js`, proposés au 2e écran). N'installe rien (INV-PREMIERS-PAS-1) ; choix de la prudence des agents (`prudence.js`, INV-PRUDENCE-1) ; enchaîne sur l'accueil existant (`suite`) sans le refaire. INV-WEB-1 : tout passe par h().
+// POST /api/taches ; réflexes de l'agent (`reflexes.js`, proposés au 2e écran). N'installe rien sans geste (INV-PREMIERS-PAS-1) ; choix de la prudence des agents (`prudence.js`, INV-PRUDENCE-1) ; enchaîne sur l'accueil existant (`suite`) sans le refaire. INV-WEB-1 : tout passe par h().
 import { h, remplacer } from './dom.js';
 import { api, post } from './api.js';
 import { erreur, emit, ouvrir } from './store.js';
 import { t } from './langues.js';
 import { sectionReflexes } from './reflexes.js';
+import { sectionOpencode } from './opencode.js';
 
 const NODE = 'https://nodejs.org/';
 const DEMO = 'premiere-tache';
@@ -24,6 +25,8 @@ export async function initPremiersPas(apres) {
 export function ouvrirPremiersPas(apres = null) {
   suite = apres;
   E = { ecran: 1, assistants: null, defaut: '', choix: '' };
+  // Bloc persistant : le redessin de la carte ne doit pas effacer un choix en cours (INV-OPENCODE-1).
+  E.opencode = sectionOpencode({ autre: () => pilotables().length > 0, surPret: () => verifier(), copiable });
   boite?.remove();
   boite = h('div', { class: 'accueil', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('premiers-pas.titre'), 'data-id': 'premiers-pas' });
   document.body.append(boite);
@@ -37,6 +40,7 @@ async function verifier() {
   const prets = pilotables();
   if (!prets.some((a) => a.id === E.choix)) E.choix = (prets.find((a) => a.id === E.defaut) || prets[0])?.id || '';
   dessiner();
+  E?.opencode.charger();
 }
 
 const pilotables = () => (E?.assistants || []).filter((a) => a.pilotable);
@@ -58,6 +62,7 @@ function dessiner() {
   if (!boite || !E) return;
   const pas = h('ol', { class: 'ac-pas' }, [t('premiers-pas.pas_assistant'), t('premiers-pas.pas_tache')].map((x, i) => h('li', { class: i + 1 === E.ecran ? 'en-cours' : i + 1 < E.ecran ? 'fait' : null }, `${i + 1}. ${x}`)));
   remplacer(boite, h('div', { class: 'ac-carte' }, h('h2', null, t('premiers-pas.titre')), pas, E.ecran === 1 ? ecranAssistants() : ecranDemo()));
+  if (E.assistants) E.opencode.dessiner(); // tant que la recherche dure, on ne sait pas s'il faut le proposer
 }
 
 function copiable(texte, cle) {
@@ -86,6 +91,7 @@ function ligne(a) {
 function ecranAssistants() {
   const liste = E.assistants;
   return [
+    E.opencode.element, // en tête : sous cinq modes d'installation dépliés, l'offre ne se voyait pas (essai du 05/12)
     h('p', null, t('premiers-pas.intro')),
     h('p', { class: 'note', 'data-id': 'pp-prerequis' }, t('premiers-pas.prerequis')),
     liste ? h('ul', { class: 'pp-liste', 'data-id': 'pp-liste' }, liste.map(ligne)) : h('p', { class: 'note' }, t('premiers-pas.lecture')),

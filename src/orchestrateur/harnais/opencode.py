@@ -9,12 +9,19 @@ Guet du journal (incident du 18/11) : sur un quota épuisé, `opencode run` écr
 journal (`~/.local/share/opencode/log/*.log`) et reste vivant ; le guet la lit et arrête le tour.
 Invariants portés : INV-QUOTA-2 (quota lu dans le journal du harnais) ; INV-EXEC-3 repose sur
 l'événement `session` émis tôt.
+OpenCode 2 : `--standalone` (sans lui, un service persistant qui ignorerait l'environnement du tour) ;
+copie gérée : aucun tour sans modèle choisi, et modèle imposé aussi aux usages annexes (INV-OPENCODE-1) ;
+niveau « limité » : politique de permissions passée par l'environnement (INV-PRUDENCE-1).
 """
 
 from __future__ import annotations
 
 import asyncio
+import functools
+import json
+import os
 import re
+import shutil
 import subprocess
 from contextlib import aclosing, suppress
 from pathlib import Path
@@ -22,7 +29,7 @@ from typing import AsyncIterator
 
 from . import Evenement, Message, suivi as _suivi
 from .processus import Processus, resoudre
-from .. import echecs
+from .. import echecs, langues, opencode_gere
 
 GUET_S = 3.0  # INV-QUOTA-2 : intervalle de lecture du journal d'OpenCode
 ERREUR_JOURNAL = re.compile(r'error\.error="((?:[^"\\]|\\.)*)"')
@@ -33,6 +40,25 @@ def _journal_courant(dossier: Path) -> Path | None:
         return max(dossier.glob("*.log"), key=lambda f: f.stat().st_mtime, default=None)
     except OSError:
         return None
+
+
+@functools.lru_cache(maxsize=8)
+def _majeure(tete: tuple[str, ...], date: float) -> int:
+    sortie = subprocess.run([*tete, "--version"], capture_output=True, timeout=20, stdin=subprocess.DEVNULL)
+    m = re.search(rb"(\d+)\.\d+\.\d+", sortie.stdout)
+    return int(m[1]) if m else 1
+
+
+def version_majeure(tete: list[str]) -> int:
+    """Version majeure de l'exécutable, relue quand le fichier change ; un échec n'est pas retenu."""
+    try:
+        date = os.stat(tete[-1]).st_mtime
+    except OSError:
+        date = 0.0
+    try:
+        return _majeure(tuple(tete), date)
+    except (OSError, subprocess.SubprocessError):
+        return 1
 
 
 def quota_du_journal(lignes: list[str], session: str) -> str:
@@ -79,7 +105,8 @@ def analyser(brut: dict, etat: dict) -> list[Evenement]:
         donnees = erreur.get("data") if isinstance(erreur.get("data"), dict) else {}
         etat["conclu"] = True
         out.append(Evenement("erreur", brut=brut, texte=str(
-            donnees.get("message") or erreur.get("name") or "erreur opencode")))
+            donnees.get("message") or erreur.get("message") or erreur.get("name")  # `message` direct : OpenCode 2
+            or erreur.get("type") or "erreur opencode")))
     return out
 
 
@@ -98,26 +125,55 @@ class HarnaisOpencode:
         self.commande = conf.get("commande", "opencode")
         self.dossier = conf.get("dossier") or str(Path.home())
         self.arguments = list(conf.get("arguments", []))
+        self.modele_defaut = str(conf.get("modele_defaut") or "")
+        self.politique = dict(conf.get("politique") or {})  # posée par `prudence` au niveau « limité »
         self.journal = Path(conf.get("journal") or "~/.local/share/opencode/log").expanduser()
         self._p = Processus()
         self._trace = ""
 
+    def _tete(self) -> tuple[list[str], bool, bool]:
+        """(argv de tête, copie gérée, OpenCode 2 ou plus)."""
+        tete = resoudre(self.commande)
+        gere = opencode_gere.est_gere(tete[0])
+        return tete, gere, gere or version_majeure(tete) >= 2
+
     def _argv(self, session: str | None, deriver: bool, modele: str) -> list[str]:
         # Message par stdin (lu par `opencode run` quand stdin n'est pas un terminal).
-        argv = [*resoudre(self.commande), "run", "--format", "json", *self.arguments]
+        tete, _, v2 = self._tete()
+        argv = [*tete, "run", *(["--standalone"] if v2 else []), "--format", "json", *self.arguments]
         if session:
             argv += ["-s", session] + (["--fork"] if deriver else [])
         if modele:
             argv += ["-m", modele]
         return argv
 
+    def _environnement(self, env: dict[str, str], gere: bool, modele: str) -> dict[str, str]:
+        """INV-OPENCODE-1, INV-PRUDENCE-1 : réglages imposés au tour, qui priment ceux du poste et du dossier."""
+        contenu, env = dict(self.politique), dict(env)
+        if self.politique:
+            env.update(OPENCODE_DISABLE_PROJECT_CONFIG="1", OPENCODE_CONFIG_PROJECT_DISABLE="1")
+        if gere:
+            env["OPENCODE_DISABLE_AUTOUPDATE"] = "1"  # copie épinglée : elle ne change que par GoldenBrain
+            # Sans cela elle joint `~/.claude/CLAUDE.md` à chaque envoi au modèle (essai réel du 05/12, 2.4.5).
+            env["OPENCODE_DISABLE_CLAUDE_CODE"] = "1"
+            contenu.update(model=modele, small_model=modele)  # rien ne part vers un modèle non choisi
+        if contenu:
+            env["OPENCODE_CONFIG_CONTENT"] = json.dumps(contenu)
+        return env
+
     async def lancer(self, message: str, *, session: str | None, deriver: bool,
                      consigne: str, env: dict[str, str], modele: str = "") -> AsyncIterator[Evenement]:
         etat: dict = {}
+        modele = modele or self.modele_defaut
+        gere = (await asyncio.to_thread(self._tete))[1]
+        if gere and not modele:  # INV-OPENCODE-1 : sans choix, OpenCode prendrait de lui-même un modèle tiers
+            yield Evenement("erreur", texte=langues.t("serveur.opencode.modele_requis"))
+            return
+        argv = await asyncio.to_thread(self._argv, session, deriver, modele)
+        env = self._environnement(env, gere, modele)
         guet = asyncio.ensure_future(self._guetter(etat))
         try:
-            async with aclosing(self._p.lignes(self._argv(session, deriver, modele), message,
-                                               self.dossier, env)) as flux:
+            async with aclosing(self._p.lignes(argv, message, self.dossier, env)) as flux:
                 async for brut in flux:
                     for ev in analyser(brut, etat):
                         yield ev
@@ -173,10 +229,15 @@ class HarnaisOpencode:
 
     def decouvrir_modeles(self) -> list[str]:
         """`opencode models` (appel bloquant : à lancer hors de la boucle d'événements)."""
-        sortie = subprocess.run([*resoudre(self.commande), "models"], cwd=self.dossier,
-                                capture_output=True, timeout=60, stdin=subprocess.DEVNULL)
+        tete, gere, v2 = self._tete()
+        env = {**os.environ, "OPENCODE_DISABLE_AUTOUPDATE": "1"} if gere else None
+        sortie = subprocess.run([*tete, "models", *(["--standalone"] if v2 else [])], cwd=self.dossier,
+                                capture_output=True, timeout=60, stdin=subprocess.DEVNULL, env=env)
         lignes = sortie.stdout.decode("utf-8", "replace").splitlines()
         return [m.strip() for m in lignes if "/" in m and " " not in m.strip()]
 
     def commande_terminal(self, session: str) -> str:
-        return " ".join([self.commande, "-s", session])
+        commande = self.commande
+        if not shutil.which(commande) and commande == "opencode" and (gere := opencode_gere.installe()):
+            commande = f'"{gere}"'  # copie gérée : absente du PATH
+        return " ".join([commande, "-s", session])

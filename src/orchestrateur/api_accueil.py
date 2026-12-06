@@ -15,7 +15,7 @@ import json
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from . import accueil, accueil_ecriture, accueil_sources, api_cerveau, api_reflexes, cerveau, fiches, premiers_pas, squelette
+from . import accueil, accueil_ecriture, accueil_sources, api_cerveau, api_opencode, api_reflexes, cerveau, fiches, premiers_pas, squelette
 
 ROUTE = "/api/accueil"
 
@@ -68,5 +68,6 @@ def routes(config, moteur, vault) -> APIRouter:
 
     r.include_router(api_cerveau.routes(config, moteur, vault))  # INV-CERVEAU-1 : même garde, poste seulement
     r.include_router(premiers_pas.routes(config, moteur, vault))  # même préfixe : poste seulement (INV-ACCUEIL-1)
+    r.include_router(api_opencode.routes(config, moteur))  # INV-OPENCODE-1 : OpenCode proposé, modèle choisi
     r.include_router(api_reflexes.routes(config))  # INV-REFLEXES-1 : écrit hors du vault, poste seulement
     return r

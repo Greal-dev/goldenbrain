@@ -15,6 +15,7 @@ function etatHarnais(x, niveau) {
   if (x.personnalise) return t('prudence.harnais_perso', { nom });
   if (niveau === 'libre') return t('prudence.harnais_libre', { nom });
   if (!x.limitable) return t('prudence.harnais_incapable', { nom });
+  if (x.nom === 'opencode') return t('prudence.harnais_limite_opencode', { nom });
   if (x.bac === true) return t('prudence.harnais_limite_bac', { nom });
   return t(x.bac === false ? 'prudence.harnais_limite_sans_bac' : 'prudence.harnais_limite', { nom });
 }

@@ -7,3 +7,9 @@ python-macos-x86_64 https://github.com/astral-sh/python-build-standalone/release
 python-windows-x86_64 https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-pc-windows-msvc-install_only.tar.gz e23fe5b16926de1d81661b1a97352e89fb167549c55a6825796ccd0f32ec7f1b
 mingit-windows-x86_64 https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.1/MinGit-2.56.1-64-bit.zip 4a92850b6e917da4fd010669b614b55dccf5b0ec333a534cc4be4700dfefdafd
 innosetup https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c
+# OpenCode (MIT) : téléchargé sur demande par l'application (`opencode_gere`), jamais mis dans un paquet.
+opencode-linux-x86_64 https://github.com/anomalyco/opencode/releases/download/v2.4.5/opencode-linux-x64.tar.gz 51a439e5522d4dd05c2ac8e97cf3cfddeffdc3d4116f644acb901741d940fdff
+opencode-linux-aarch64 https://github.com/anomalyco/opencode/releases/download/v2.4.5/opencode-linux-arm64.tar.gz d9728b00903624972871c9c19d5c66a1851f8499d532c93666acf5a465454a5e
+opencode-macos-arm64 https://github.com/anomalyco/opencode/releases/download/v2.4.5/opencode-darwin-arm64.zip 97077ee772f5ec5f6a5ab9c8365b1022c3fe83368f4aec83d38eb544dfb3400e
+opencode-macos-x86_64 https://github.com/anomalyco/opencode/releases/download/v2.4.5/opencode-darwin-x64.zip 22dd67fc7d02acae1e9d0a3241fc39212aad43357bfee97bd2344f8da2bf1c86
+opencode-windows-x86_64 https://github.com/anomalyco/opencode/releases/download/v2.4.5/opencode-windows-x64.zip 81c16317fe4edc8cdc550219b059cf57baa585bbf63c0233700add9eefe04c20

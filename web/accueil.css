@@ -27,6 +27,11 @@
 .pp-assistant details p { margin: 6px 0; font-size: 13px; }
 .pp-commande { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pp-commande code { padding: 4px 6px; border: 1px solid var(--bord); border-radius: 4px; user-select: all; overflow-wrap: anywhere; }
+.pp-opencode { border: 1px solid var(--accent); border-radius: 6px; margin: 10px 0; padding: 4px 12px 12px; }
+.pp-opencode h3 { margin: 8px 0; font-size: 15px; }
+.pp-modeles { border: 1px solid var(--bord); border-radius: 6px; margin: 8px 0; max-height: 220px; overflow: auto; }
+.pp-modeles label, .pp-accord { display: flex; gap: 8px; align-items: baseline; margin: 6px 0; }
+.pp-accord { font-size: 13px; }
 .modeles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; margin: 0 0 10px; }
 .modele { text-align: left; border: 1px solid var(--bord); border-radius: 6px; padding: 6px 8px; background: none; color: inherit; cursor: pointer; font: inherit; }
 .modele b { display: block; font-size: 13px; }

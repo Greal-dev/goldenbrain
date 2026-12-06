@@ -78,6 +78,7 @@ def test_panneau_des_propositions(navigateur, srv):
     p.goto(srv.url + "/")
     expect(p.locator("#n-props")).to_have_text("6")
     p.click("#btn-props")
+    p.mouse.move(1, 1)  # la barre peut se replier après le clic : une autre pastille glisserait sous le curseur et prendrait le panneau
     expect(p.locator("#panneau-props")).to_be_visible()
     p.wait_for_timeout(300)
     replie = hauteur(p, "#panneau-props .props")

@@ -25,7 +25,7 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Callable
 
-from . import executeur, langues
+from . import executeur, langues, opencode_gere
 from .harnais.processus import resoudre
 
 W, L, M = "win32", "linux", "darwin"
@@ -215,6 +215,9 @@ class Assistant:
     def ligne(self, ident: str) -> dict:
         o, cmd, connexion = self._commande(ident)
         attend = [d for d in ([o.id] if connexion else o.apres) if not self._present(PAR_ID[d])]
+        if attend and not connexion and o.id == "opencode" \
+                and opencode_gere.est_gere(self.systeme.trouver(o.binaire, (), True)):
+            attend = []  # INV-OPENCODE-1 : la copie gérée est un exécutable autonome, elle n'attend pas Node.js
         if connexion and not attend:
             etat = self._etat_connexion(o)
         elif attend:

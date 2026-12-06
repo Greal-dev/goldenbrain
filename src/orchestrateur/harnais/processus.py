@@ -4,7 +4,8 @@ Rôle : outillage commun aux adaptateurs `codex` et `opencode` (lancement, lectu
 JSON de stdout, arrêt de l'arbre de processus) ; point unique de l'environnement d'un tour (`environnement`,
 employé aussi par `claude`).
 Frontières : ne connaît aucun format d'événement ; n'écrit pas dans le vault.
-Invariants portés : INV-HYGIENE-1 (dossier temporaire de la tâche, sur disque), INV-FENETRES-2 (bureau des fenêtres).
+Invariants portés : INV-HYGIENE-1 (dossier temporaire de la tâche, sur disque), INV-FENETRES-2 (bureau des fenêtres),
+INV-OPENCODE-1.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ import sys
 from pathlib import Path
 from typing import AsyncIterator
 
-from .. import fenetres, hygiene, poste_ram
+from .. import fenetres, hygiene, opencode_gere, poste_ram
 
 LIMITE_LIGNE = 64 * 1024 * 1024  # une ligne d'événement dépasse souvent les 64 Ko par défaut
 
@@ -31,7 +32,8 @@ def resoudre(commande: str) -> list[str]:
     Un `.cmd` npm ne se lance pas par `create_subprocess_exec` et ses guillemets sont fragiles :
     on lit sa cible (`"%dp0%\\…\\x.exe"` ou `x.js` lancé par node) et on lance celle-ci.
     """
-    exe = shutil.which(commande)
+    # INV-OPENCODE-1 : la copie gérée ne sert qu'à défaut d'un OpenCode de l'utilisateur sur son PATH.
+    exe = shutil.which(commande) or (opencode_gere.installe() if commande == "opencode" else "")
     if not exe:
         raise FileNotFoundError(f"exécutable introuvable : {commande}")
     lanceur = Path(exe)
