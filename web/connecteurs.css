@@ -21,6 +21,7 @@
 .cx-declare { margin: 0 0 8px; padding: 6px 10px; border: 1px solid var(--bord); border-radius: 6px; }
 .cx-apercu { margin: 4px 0; padding: 4px 8px; background: var(--panneau-2); border-radius: 4px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
 .cx-secrets { margin: 2px 0 4px; padding-left: 18px; font-size: 12px; }
+.cx-outils-liste { margin: 2px 0 4px; padding-left: 18px; font-size: 12px; font-family: monospace; overflow-wrap: anywhere; }
 .cx-form { margin: 6px 0; padding: 8px 10px; border: 1px solid var(--bord-fort); border-radius: 6px; background: var(--panneau-2); }
 .cx-champ { display: block; margin: 0 0 8px; }
 .cx-champ > span:first-child { display: block; font-size: 12px; font-weight: 600; }

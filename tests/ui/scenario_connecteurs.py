@@ -1,12 +1,14 @@
-"""INV-CONN-1, INV-CONN-2 : écran « Connecteurs » et choix par tâche — inventaire sans secret, essai, repère de poids, case cochée
+"""INV-CONN-1, INV-CONN-2, INV-CONN-3 : écran « Connecteurs » et choix par tâche — inventaire sans secret, essai, repère de poids, case cochée
 écrite dans la fiche puis retirée, avertissement quand l'assistant ne fournit pas un connecteur choisi ; connecteur déclaré dans
-GoldenBrain (aperçu relu, secret au coffre jamais réaffiché, choix par tâche, retrait).
+GoldenBrain (aperçu relu, secret au coffre jamais réaffiché, choix par tâche, retrait) ; « Lister les outils » d'un serveur
+stdio (noms seuls, en texte, jamais en HTML).
 Vault temporaire, poste factice (`ORCH_ACCUEIL_HOME`) ; les « assistants » désignent l'interpréteur Python : rien
 d'autre n'est jamais lancé."""
 
 import json
 import shutil
 import sys
+from pathlib import Path
 
 import pytest
 from playwright.sync_api import expect
@@ -239,3 +241,42 @@ def test_connecteur_declare_choisi_par_tache_puis_retire(poste, srv):
     assert "mon-outil" not in (srv.dossier / "etat" / "connecteurs.toml").read_text(encoding="utf-8")
     assert not secret.exists()
     assert not page.erreurs, page.erreurs
+
+
+SERVEUR_FAUX = Path(__file__).resolve().parents[1] / "faux_serveur_mcp.py"
+EN_TETE = {"X-Orchestrateur": "1"}
+
+
+def declarer_par_api(page, srv, corps: dict) -> None:
+    """Déclare un connecteur comme le fait l'écran : aperçu relu, puis enregistrement confirmé."""
+    apercu = page.request.post(srv.url + "/api/connecteurs/apercu", data=corps, headers=EN_TETE).json()["apercu"]
+    r = page.request.post(srv.url + "/api/connecteurs/declares", data={**corps, "confirmation": apercu}, headers=EN_TETE)
+    assert r.ok, r.text()
+
+
+def test_lister_les_outils_noms_en_texte_seulement(poste, srv):
+    page = poste
+    trace = srv.dossier / "trace-sonde"
+    trace.mkdir(exist_ok=True)
+    noms = ("sonde-hostile", "sonde-erreur", "sonde-en-ligne")
+    for nom, mode in (("sonde-hostile", "hostiles"), ("sonde-erreur", "erreur")):
+        declarer_par_api(page, srv, {"nom": nom, "transport": "stdio", "commande": sys.executable,
+                                     "arguments": [str(SERVEUR_FAUX), mode, str(trace)], "secrets": []})
+    declarer_par_api(page, srv, {"nom": "sonde-en-ligne", "transport": "http", "url": "https://exemple.invalid/mcp", "secrets": []})
+    try:
+        ouvrir_ecran(page)
+        hostile = page.locator('[data-id="cx-declare"][data-nom="sonde-hostile"]')
+        hostile.locator('[data-id="cx-outils-lister"]').click()
+        expect(hostile.locator('[data-id="cx-outil"]')).to_have_text(["ok_outil", "b.c:d-e"])
+        expect(hostile.locator('[data-id="cx-outils-ecartes"]')).to_contain_text("7 nom(s) écarté(s)")
+        assert page.locator("img[src='x']").count() == 0 and "onerror" not in page.content()  # un nom piégé n'est jamais rendu
+        assert "SENTINELLE" not in page.content()
+        erreur = page.locator('[data-id="cx-declare"][data-nom="sonde-erreur"]')
+        erreur.locator('[data-id="cx-outils-lister"]').click()
+        expect(erreur.locator('[data-id="cx-outils-erreur"]')).to_contain_text("Réponse invalide")
+        assert "SENTINELLE" not in page.content() and "token=abc" not in page.content()
+        expect(page.locator('[data-id="cx-declare"][data-nom="sonde-en-ligne"] [data-id="cx-outils-lister"]')).to_have_count(0)  # http : pas de sonde
+        assert not page.erreurs, page.erreurs
+    finally:
+        for nom in noms:
+            page.request.delete(srv.url + f"/api/connecteurs/declares/{nom}", headers=EN_TETE)

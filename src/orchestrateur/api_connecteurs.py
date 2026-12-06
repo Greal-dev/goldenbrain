@@ -1,13 +1,13 @@
 """Routes des connecteurs : inventaire, sonde, registre GoldenBrain, choix des connecteurs d'une tâche.
 
 Rôle : traduire HTTP en gestes de `connecteurs` et `connecteurs_registre` (déclarer, modifier, retirer
-un connecteur, avec aperçu intégral et confirmation) ; écrire la clé `connecteurs:` d'une fiche ;
-effacer à la création les fichiers de tour laissés par un arrêt brutal et achever une écriture du registre interrompue.
+un connecteur, avec aperçu intégral et confirmation ; lister les outils d'un connecteur stdio déclaré) ;
+écrire la clé `connecteurs:` d'une fiche ; effacer à la création les fichiers de tour laissés par un arrêt brutal et achever une écriture du registre interrompue.
 Frontières : aucune lecture de configuration d'assistant ici ; routes réservées au poste
 (`api_appareils.POSTE_SEUL`) et refusées à tout agent, lecture comprise : l'inventaire dit les accès
 dont dispose la personne. Une valeur de secret entre par le corps d'une requête et va au coffre ;
 aucune réponse ne la rend, aucun message ne la cite.
-Invariants portés : INV-CONN-1, INV-CONN-2, INV-VERROU-1, INV-VAULT-1.
+Invariants portés : INV-CONN-1, INV-CONN-2, INV-CONN-3, INV-VERROU-1, INV-VAULT-1.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 
 from . import api_executeurs, connecteurs, fiches, langues
 from . import connecteurs_registre as registre
+from . import connecteurs_sonde as sonde
 from . import connecteurs_sources as sources
 from .api_appareils import Reserve
 from .harnais import mcp_tour
@@ -137,6 +138,17 @@ def routes(config, moteur, tache) -> APIRouter:
         if not await asyncio.to_thread(registre.retirer, config.donnees, nom):
             raise NonTrouve(langues.t("serveur.connecteurs.inconnu"))
         return {"ok": True}
+
+    @r.post("/api/connecteurs/declares/{nom}/outils")
+    async def outils(nom: str):
+        """INV-CONN-3 : la commande lancée est celle du registre, relue ici ; la requête ne porte que le nom."""
+        e = next((x for x in await asyncio.to_thread(registre.lire, config.donnees) if x.nom == nom), None)
+        if e is None:
+            raise NonTrouve(langues.t("serveur.connecteurs.inconnu"))
+        try:
+            return {"ok": True, **await sonde.sonder(config.donnees, e)}
+        except sonde.Echec as f:
+            return {"ok": False, "erreur": f.code, "message": langues.t(f"serveur.connecteurs.sonde_{f.code}")}
 
     @r.put("/api/taches/{ident}/connecteurs")
     async def choisir(ident: str, c: CorpsChoix):

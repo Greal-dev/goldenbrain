@@ -1,9 +1,11 @@
 // Rôle : section « Déclarés dans GoldenBrain » de l'écran Connecteurs — voir, ajouter, modifier, retirer un connecteur du
 //        registre (programme sur cet ordinateur ou service en ligne). Ses secrets se saisissent ici, une fois, et ne se réaffichent jamais.
-// Frontières : /api/connecteurs/declares et /api/connecteurs/apercu (poste seulement) ; ne choisit rien par tâche (connecteurs-tache.js).
+// Frontières : /api/connecteurs/declares, /api/connecteurs/apercu et la sonde des outils (poste seulement) ; ne choisit rien par tâche (connecteurs-tache.js).
 //        Aucune valeur de secret dans le DOM (INV-CONN-2) : un champ de saisie ne garde que ce que la personne y tape, il part
 //        avec l'enregistrement puis disparaît avec le formulaire.
 // INV-CONN-2 : rien ne s'enregistre sans l'aperçu intégral de la commande ou de l'adresse, relu et confirmé. INV-WEB-1 : tout passe par h().
+// INV-CONN-3 : les noms d'outils que le serveur déclare sont des données non fiables : ils ne s'affichent que comme texte (jamais
+//        en HTML), et le résultat reste dans la mémoire de l'écran (rien n'est écrit, rien ne repart vers un agent).
 import { h, remplacer } from './dom.js';
 import { api, post } from './api.js';
 import { erreur } from './store.js';
@@ -87,6 +89,33 @@ function formulaire(existant, fini) {
   return forme;
 }
 
+// Résultat de la dernière sonde, par connecteur ET par commande : une commande modifiée n'hérite pas d'une liste d'avant.
+const sondes = new Map();
+const cleSonde = (c) => `${c.nom}\n${c.apercu}`;
+
+function rendreSonde(zone, r) {
+  if (!r) return remplacer(zone);
+  if (!r.ok) return remplacer(zone, h('p', { class: 'avertissement', role: 'alert', 'data-id': 'cx-outils-erreur' }, r.message));
+  remplacer(zone,
+    h('p', { class: 'note', 'data-id': 'cx-outils-titre' }, r.noms.length ? t('connecteurs.outils_titre', { n: r.noms.length }) : t('connecteurs.outils_aucun')),
+    r.noms.length ? h('ul', { class: 'cx-outils-liste', 'data-id': 'cx-outils-liste' }, r.noms.map((n) => h('li', { 'data-id': 'cx-outil' }, n))) : null,
+    r.ecartes ? h('p', { class: 'note', 'data-id': 'cx-outils-ecartes' }, t('connecteurs.outils_ecartes', { n: r.ecartes })) : null,
+    r.tronque ? h('p', { class: 'note', 'data-id': 'cx-outils-partiel' }, t('connecteurs.outils_partiel', { n: r.noms.length })) : null);
+}
+
+function boutonSonde(c) {
+  const zone = h('div', { 'data-id': 'cx-outils' });
+  rendreSonde(zone, sondes.get(cleSonde(c)));
+  const bouton = h('button', { class: 'btn petit', type: 'button', 'data-id': 'cx-outils-lister', onclick: async () => {
+    bouton.disabled = true; remplacer(zone, h('p', { class: 'note' }, t('connecteurs.outils_en_cours')));
+    let r;
+    try { r = await post(`/connecteurs/declares/${encodeURIComponent(c.nom)}/outils`, {}); } catch (e) { r = { ok: false, message: e.message }; }
+    sondes.set(cleSonde(c), r);
+    bouton.disabled = false; rendreSonde(zone, r);
+  } }, t('connecteurs.outils_lister'));
+  return [bouton, zone];
+}
+
 function fiche(c, modifier, retirer) {
   const secrets = c.secrets.map((s) => h('li', { 'data-id': 'cx-secret' }, `${s.cle} : `, t(s.secret_present ? 'connecteurs.decl_au_coffre' : 'connecteurs.decl_a_saisir')));
   return h('li', { class: 'cx-declare', 'data-id': 'cx-declare', 'data-nom': c.nom },
@@ -95,7 +124,8 @@ function fiche(c, modifier, retirer) {
     h('pre', { class: 'cx-apercu' }, c.apercu),
     secrets.length ? h('ul', { class: 'cx-secrets' }, secrets) : null,
     h('button', { class: 'btn petit', type: 'button', 'data-id': 'cx-modifier', onclick: () => modifier(c) }, t('connecteurs.decl_modifier')), ' ',
-    h('button', { class: 'btn petit', type: 'button', 'data-id': 'cx-retirer', onclick: () => retirer(c) }, t('connecteurs.decl_retirer')));
+    h('button', { class: 'btn petit', type: 'button', 'data-id': 'cx-retirer', onclick: () => retirer(c) }, t('connecteurs.decl_retirer')),
+    c.transport === 'stdio' ? boutonSonde(c) : null);
 }
 
 // `apres()` : l'inventaire de l'écran se redessine quand le registre a changé.
@@ -113,6 +143,7 @@ export function sectionDeclares(apres) {
   return h('section', { class: 'cx-assistant cx-declares', 'data-id': 'cx-declares' }, h('h3', null, t('connecteurs.decl_titre')),
     h('p', { class: 'note' }, t('connecteurs.decl_intro')),
     h('p', { class: 'note cx-sans-filtre', 'data-id': 'cx-sans-filtre' }, `⚠ ${t('connecteurs.decl_sans_filtre')}`),
+    h('p', { class: 'note', 'data-id': 'cx-outils-aide' }, t('connecteurs.outils_aide')),
     liste, h('p', null, bouton), zone);
 }
 
