@@ -14,7 +14,7 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from . import api_executeurs, executant, langues
+from . import api_executeurs, executant, identite_agent, langues
 from .vault import ErreurOrch, Invalide
 from .verrou import Occupee
 
@@ -28,6 +28,7 @@ class Interdit(ErreurOrch):
 
 async def recevoir(moteur, ident: str, c, request) -> dict:
     """Route des messages : envoi ordinaire, ou immédiat si `c.maintenant`."""
+    c = identite_agent.signer(request, c)  # INV-IDENTITE-1
     agent = bool(c.de or request.headers.get("x-orch-tache") or request.headers.get(api_executeurs.ENTETE))
     statut, interrompt = moteur.vault.tache(ident).statut, bool(c.maintenant) and ident in moteur.tours
     if not c.maintenant:

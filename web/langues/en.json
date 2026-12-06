@@ -2744,6 +2744,7 @@
  "serveur.hygiene.pas_orphelin": "Process {pid} is not a program left open by a task.",
  "serveur.hygiene.poste_seul": "This action is done on this computer.",
  "serveur.hygiene.rendus": "{go} GB freed: {n} item(s) of the system temporary folder moved to {dossier} (recoverable)",
+ "serveur.identite.humain_seul": "This action belongs to the user: an agent cannot perform it. Ask for it in your reply.",
  "serveur.incidents.absent": "AI assistant not installed",
  "serveur.incidents.absent_geste": "Install {h} (Settings → Installation) or remove {h} from [credits].",
  "serveur.incidents.arret": "Stop requested",

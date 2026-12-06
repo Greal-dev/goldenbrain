@@ -2744,6 +2744,7 @@
  "serveur.hygiene.pas_orphelin": "Le processus {pid} n'est pas un programme resté ouvert par une tâche.",
  "serveur.hygiene.poste_seul": "Ce geste se fait sur ce poste.",
  "serveur.hygiene.rendus": "{go} Go rendus : {n} élément(s) du dossier temporaire du système déplacé(s) dans {dossier} (récupérables)",
+ "serveur.identite.humain_seul": "Ce geste revient à l'utilisateur : un agent ne peut pas le faire. Fais-en la demande dans ta réponse.",
  "serveur.incidents.absent": "Assistant IA non installé",
  "serveur.incidents.absent_geste": "Installer {h} (Réglages → Installation) ou retirer {h} de [credits].",
  "serveur.incidents.arret": "Arrêt demandé",

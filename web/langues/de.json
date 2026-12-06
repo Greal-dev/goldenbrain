@@ -2744,6 +2744,7 @@
  "serveur.hygiene.pas_orphelin": "Der Prozess {pid} ist kein von einer Aufgabe offen gelassenes Programm.",
  "serveur.hygiene.poste_seul": "Diese Aktion erfolgt an diesem Rechner.",
  "serveur.hygiene.rendus": "{go} GB freigegeben: {n} Element(e) des temporären Systemordners nach {dossier} verschoben (wiederherstellbar)",
+ "serveur.identite.humain_seul": "Diese Aktion ist dem Benutzer vorbehalten: Ein Agent kann sie nicht ausführen. Bitte in deiner Antwort darum.",
  "serveur.incidents.absent": "KI-Assistent nicht installiert",
  "serveur.incidents.absent_geste": "Installieren Sie {h} (Einstellungen → Installation) oder entfernen Sie {h} aus [credits].",
  "serveur.incidents.arret": "Stopp angefordert",

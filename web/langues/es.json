@@ -2744,6 +2744,7 @@
  "serveur.hygiene.pas_orphelin": "El proceso {pid} no es un programa que una tarea haya dejado abierto.",
  "serveur.hygiene.poste_seul": "Esta acción se hace en este equipo.",
  "serveur.hygiene.rendus": "{go} GB liberados: {n} elemento(s) de la carpeta temporal del sistema movido(s) a {dossier} (recuperables)",
+ "serveur.identite.humain_seul": "Esta acción corresponde al usuario: un agente no puede realizarla. Pídela en tu respuesta.",
  "serveur.incidents.absent": "Asistente de IA no instalado",
  "serveur.incidents.absent_geste": "Instale {h} (Ajustes → Instalación) o quite {h} de [credits].",
  "serveur.incidents.arret": "Detención solicitada",

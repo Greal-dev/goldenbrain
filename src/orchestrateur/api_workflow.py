@@ -4,15 +4,15 @@ Rôle : traduire HTTP en appels à `workflow.Workflow` et `workflow_vue`, hors d
 La pose et le retrait des arêtes passent par les routes des liens (`POST /api/taches/{id}/liens`, types `relais`
 et `controle_par`). Les erreurs du vault (`Invalide`, `NonTrouve`, `Conflit`) sont traduites par `api.py`.
 Frontières : aucune logique d'enchaînement ici ; la garde INV-API-1 reste celle d'`api.py`.
-Invariants portés : INV-WORKFLOW-3 (décisions : contrôleur désigné ou humain), INV-WORKFLOW-6 (contrat du graphe).
+Invariants portés : INV-WORKFLOW-3 (décisions : contrôleur désigné ou humain), INV-WORKFLOW-6 (contrat du graphe), INV-IDENTITE-1 (auteur d'une décision).
 """
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
-from . import langues, workflow_vue
+from . import identite_agent, langues, workflow_vue
 from .vault import Invalide
 
 
@@ -55,13 +55,13 @@ def routes(moteur) -> APIRouter:
         return workflow_vue.vue(w, ident)
 
     @r.post("/taches/{ident}/valider")
-    async def valider(ident: str, c: CorpsDecision):
-        w.valider(ident, c.de.strip())
+    async def valider(ident: str, c: CorpsDecision, request: Request):
+        w.valider(ident, identite_agent.auteur(request, c.de.strip()))
         return workflow_vue.vue(w, ident)
 
     @r.post("/taches/{ident}/refuser")
-    async def refuser(ident: str, c: CorpsDecision):
-        w.refuser(ident, c.remarques, c.de.strip())
+    async def refuser(ident: str, c: CorpsDecision, request: Request):
+        w.refuser(ident, c.remarques, identite_agent.auteur(request, c.de.strip()))
         return workflow_vue.vue(w, ident)
 
     return r

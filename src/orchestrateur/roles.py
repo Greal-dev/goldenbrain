@@ -19,7 +19,7 @@ from collections import Counter, deque
 from dataclasses import dataclass, field, replace
 from typing import AsyncIterator, Callable
 
-from . import echecs, prudence
+from . import echecs, identite_agent, prudence
 from .config import ROLES, ConfigRole
 from .harnais import Evenement
 from .harnais.processus import resoudre
@@ -179,6 +179,8 @@ class Roles:
         est destiné au journal. Pas de repli une fois un outil lancé (effet de bord possible).
         """
         candidats, secouru = [(choix.harnais, choix.modele), *choix.repli], False
+        env = {**identite_agent.environnement(self.config.donnees, env.get("ORCH_TACHE", ""),  # INV-IDENTITE-1 : tout tour de rôle
+                                              int(env.get("ORCH_SAUTS") or 0)), **env}
 
         def secourir(nom: str, motif: str, modele_courant: str = "") -> bool:
             # INV-QUOTA-1 : le dernier moteur en quota épuisé cède UNE fois au meilleur autre compte.

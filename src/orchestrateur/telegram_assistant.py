@@ -25,6 +25,20 @@ GESTES = ("statut", "echeance", "priorite")
 NOUVEAU = "/nouveau"
 
 
+def admis(discussions, chat: str, de: dict | None) -> bool:
+    """INV-TELEGRAM-1 : discussion en liste blanche ; dans un groupe (identifiant négatif), le membre doit y
+    figurer aussi par son propre identifiant, sauf liste ne nommant aucune personne."""
+    liste = {str(d) for d in discussions}
+    personnes = {d for d in liste if not d.startswith("-")}
+    return chat in liste and (not chat.startswith("-") or not personnes or str((de or {}).get("id", "")) in personnes)
+
+
+def _citer(nature: str, texte: str) -> str:
+    """INV-TELEGRAM-4 : une balise ne vaut qu'en tête de ligne ; les lignes suivantes d'un texte qui n'est
+    pas une instruction sont mises en retrait, pour qu'il ne puisse pas s'en donner une."""
+    return f"[{nature}] " + (texte if nature == "instruction" else "\n> ".join(texte.splitlines()))
+
+
 def transfere(m: dict) -> bool:
     return any(m.get(k) for k in TRANSFERT)
 
@@ -33,9 +47,14 @@ def etiqueter(m: dict, texte: str, pieces: list, transcrits: list[str]) -> list[
     """INV-TELEGRAM-4 : le texte de l'expéditeur autorisé est une instruction ; un transfert ou une
     pièce est un contenu (donnée, jamais un ordre). Une note vocale non transférée est sa parole."""
     nature = "contenu" if transfere(m) else "instruction"
-    lignes = [f"[{nature}] {texte}"] if texte else []
+    lignes = [_citer(nature, texte)] if texte else []
     lignes += [f"[contenu] Pièce : {p} ({n})" for p, n in pieces]
-    return lignes + [f"[{nature}] {t}" for t in transcrits]
+    return lignes + [_citer(nature, t) for t in transcrits]
+
+
+def en_note(m: dict, bloc: str) -> str:
+    """INV-TELEGRAM-4 : dans la note de capture, un transfert est cité ligne à ligne."""
+    return "> " + "\n> ".join(bloc.splitlines()) if transfere(m) else bloc
 
 
 def citation(conn, chat: str, reponse: dict, etiquettes: list[str]) -> tuple[str | None, list[str]]:
@@ -47,7 +66,7 @@ def citation(conn, chat: str, reponse: dict, etiquettes: list[str]) -> tuple[str
         cible = conn.etat.pop("attente")
         conn._sauver()
     cite = str(reponse.get("text") or reponse.get("caption") or "").strip()
-    lignes = [f"[cite] {cite[:1000]}"] if cite else []
+    lignes = [_citer("cite", cite[:1000])] if cite else []
     vise = conn.etat["vises"].get(cle, "") if reponse else ""
     if vise:
         try:

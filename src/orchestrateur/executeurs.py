@@ -430,7 +430,7 @@ class HarnaisDistant:
                  "compactage": list(self.compactage) if self.compactage else None,
                  "prudence": prudence.niveau_de(self.r.m.config),  # INV-PRUDENCE-1 : le poste fait foi
                  # INV-DISTANT-3 : ni ORCH_URL ni chemin du chef ; l'exécuteur pose les siens.
-                 "env": {k: v for k, v in env.items() if k in ("ORCH_TACHE", "ORCH_SAUTS")},
+                 "env": {k: v for k, v in env.items() if k in ("ORCH_TACHE", "ORCH_SAUTS", "ORCH_CLE")},
                  "depot": self.r.origine(self.tache), "orch": pilotage._orch()}
         self.tour = t = TourDistant(ordre["tour"], self.tache, self.executeur, ordre)
         self.r.tours[t.id] = t

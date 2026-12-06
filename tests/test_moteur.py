@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from orchestrateur import fiches
+from orchestrateur import fiches, identite_agent
 from orchestrateur.harnais import Evenement
 from orchestrateur.moteur import Moteur
 from orchestrateur.vault import Conflit, Invalide, NonTrouve
@@ -54,8 +54,9 @@ def test_tour_complet(config, vault, faux):
     assert types[:3] == ["arbre", "tour_debut", "arbre"] and "tour_texte" in types and "tour_outil" in types
     lance = faux.lances[0]
     assert lance["session"] is None and lance["deriver"] is False
-    assert lance["env"] == {"ORCH_TACHE": "mere", "ORCH_SAUTS": "0",
-                            "ORCH_URL": "http://127.0.0.1:8399"}
+    env = dict(lance["env"])
+    assert identite_agent.lire(config.donnees, env.pop("ORCH_CLE")) == ("mere", 0)  # INV-IDENTITE-1
+    assert env == {"ORCH_TACHE": "mere", "ORCH_SAUTS": "0", "ORCH_URL": "http://127.0.0.1:8399"}
     assert "Tâche Mère" in lance["consigne"] and "C1 > Operation-X > Alpha" in lance["consigne"]
     assert "{autre}" in lance["consigne"] and "orch.py" in lance["consigne"]
     journaux = list((config.donnees / "journal").rglob("mere-*.jsonl"))

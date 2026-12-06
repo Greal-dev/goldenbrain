@@ -237,9 +237,9 @@ class Connecteur:
             return
         chat = str(m.get("chat", {}).get("id", ""))
         self.vues[chat] = m.get("chat") or {}  # identifiant et nom seulement, jamais le contenu
-        if chat not in {str(d) for d in self.cfg.discussions}:
+        if not assistant.admis(self.cfg.discussions, chat, m.get("from")):
             # INV-TELEGRAM-1 : ni contenu ni nom de l'expéditeur au journal.
-            log.warning("Telegram : envoi ignoré, discussion %s hors liste blanche", chat)
+            log.warning("Telegram : envoi ignoré, discussion %s ou expéditeur hors liste blanche", chat)
             return
         texte = str(m.get("text") or m.get("caption") or "").strip()
         if texte == assistant.NOUVEAU and not assistant.transfere(m):
@@ -319,10 +319,10 @@ class Connecteur:
         dossier.mkdir(parents=True, exist_ok=True)
         chemin = dossier / f"{self._prefixe(m)}-telegram.md"
         corps = [f"---\ntype: capture\nsource: telegram\nenvoi: {n}\ncreated: {dt.date.today()}\n---\n",
-                 f"# Envoi Telegram n°{n}\n", texte or "(sans texte)"]
+                 f"# Envoi Telegram n°{n}\n", assistant.en_note(m, texte) if texte else "(sans texte)"]
         if pieces:
             corps += ["\n## Pièces", *(f"- {nature} : ![[{p}]]" for p, nature in pieces)]
-        corps += [f"\n{t}" for t in transcrits]
+        corps += [f"\n{assistant.en_note(m, t)}" for t in transcrits]
         fiches.ecrire_atomique(chemin, "\n".join(corps) + "\n")
         return chemin.relative_to(self.config.vault.racine.resolve()).as_posix()
 
@@ -449,6 +449,7 @@ class Connecteur:
         voie humaine (`poser_statut`) ; Renvoyer ouvre l'attente de la remarque ; `appareil:` : INV-APPAIRAGE-2."""
         m = cb.get("message") if isinstance(cb.get("message"), dict) else {}
         chat, data = str(m.get("chat", {}).get("id", "")), str(cb.get("data") or "")
+        chat = chat if assistant.admis(self.cfg.discussions, chat, cb.get("from")) else ""  # INV-TELEGRAM-3
         tache = self.etat["routes"].get(f"{chat}:{m.get('message_id')}")
         texte = langues.t("serveur.telegram.compte_rendu_inactif")
         if data.startswith(telegram_appairage.PREFIXE):

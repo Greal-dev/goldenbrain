@@ -9,10 +9,10 @@ sous-tâche écrite par la seule conversation de sa mère, en exécution regroup
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
-from . import regroupement
+from . import identite_agent, regroupement
 
 
 class CorpsReglage(BaseModel):
@@ -44,7 +44,8 @@ def routes(moteur) -> APIRouter:
         return {"noeud": c.noeud, **regroupement.vue(moteur, c.noeud)}
 
     @r.post("/api/taches/{ident}/fiche-regroupee")
-    async def fiche(ident: str, c: CorpsFiche):
+    async def fiche(ident: str, c: CorpsFiche, request: Request):
+        c = identite_agent.signer(request, c)  # INV-IDENTITE-1
         champs = c.model_dump(exclude={"de", "statut"})
         return {"tache": ident, "statut": regroupement.ecrire_fiche(moteur, ident, c.de, c.statut, champs)}
 

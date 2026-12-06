@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request, Response
@@ -23,7 +24,7 @@ from . import (api_lecteur, api_styles, api_compagnon, api_apprendre, api_accuei
                api_rapprochement, api_resultat, api_routines, api_simultanes, api_manager, api_telegram, api_temps, api_titre, api_conteneurs_titre,
                api_reflexes, api_travaux, api_validation, api_vigie, api_chaines, api_lots, api_etiquettes, api_bases, api_suppression, api_mail, api_prudence, api_developpement, api_consignes, api_conversion, api_brouillons, api_urgence, urgence, api_commandes, api_dictee, api_workflow)
 from .api_temps import CorpsTache
-from . import (appareils, codespace, conseil, console, decisions, depot, documents, envoi_immediat, etat_main, executant, geste, guide, langues, liens, recherche, regroupement,
+from . import (appareils, identite_agent, codespace, conseil, console, decisions, depot, documents, envoi_immediat, etat_main, executant, geste, guide, langues, liens, recherche, regroupement,
                prechauffage, recent, reprise, temps, transformations, version, vigie)
 from .alignement import Aligneur
 from .catalogue import Catalogue
@@ -158,9 +159,8 @@ def creer_app(config: Config, moteur: Moteur | None = None) -> FastAPI:
         connecteur.arreter()
         await moteur.fermer()  # INV-EXEC-1 : à l'arrêt, aucun processus d'agent ne survit
 
-    app = FastAPI(title="orchestrateur", lifespan=cycle)
-    app.state.moteur, app.state.jardinier = moteur, jardinier
-    app.state.telegram = connecteur
+    app = FastAPI(title="orchestrateur", lifespan=cycle, openapi_url="/openapi.json" if os.environ.get("ORCH_DOCS_API") else None)  # INV-API-1 : ni /docs ni /redoc hors développement
+    app.state.moteur, app.state.jardinier, app.state.telegram = moteur, jardinier, connecteur
     app.state.aligneur, app.state.version = aligneur, version.Version()  # INV-VERSION-1 : empreinte au démarrage
     app.state.appareils = connecteur.appareils = registre = appareils.Appareils(config.donnees)  # INV-DISTANT-6, INV-APPAIRAGE-2
     hotes = {f"{h}:{config.port}" for h in ("127.0.0.1", "localhost", config.executeurs.ecoute,  # INV-DISTANT-1
@@ -171,8 +171,8 @@ def creer_app(config: Config, moteur: Moteur | None = None) -> FastAPI:
         # INV-API-1 : défense contre le DNS rebinding et les requêtes intersites du navigateur.
         if request.headers.get("host") not in hotes:
             reponse = JSONResponse({"detail": langues.t("serveur.api.hote_refuse")}, status_code=403)
-        elif refus := api_appareils.refus(registre, moteur.executeurs, config, request):
-            reponse = JSONResponse({"detail": refus[1]}, status_code=refus[0])  # INV-DISTANT-1, INV-DISTANT-6
+        elif refus := api_appareils.refus(registre, moteur.executeurs, config, request) or identite_agent.refus(config, request):
+            reponse = JSONResponse({"detail": refus[1]}, status_code=refus[0])  # INV-DISTANT-1, INV-DISTANT-6, INV-IDENTITE-2
         elif request.method != "GET" and request.headers.get("x-orchestrateur") != "1":
             reponse = JSONResponse({"detail": langues.t("serveur.api.entete_requis")}, status_code=403)
         elif refus := executant.refus_agent(vault, request.method, request.url.path, request.headers.get("x-orch-tache") or ""):
@@ -252,7 +252,7 @@ def creer_app(config: Config, moteur: Moteur | None = None) -> FastAPI:
 
     @app.post("/api/taches", status_code=201)
     async def creer(c: CorpsTache, request: Request):
-        return api_rapprochement.creer(moteur, tache, c, request.headers.get("x-orch-tache"))  # INV-RAPPROCHEMENT-1
+        return api_rapprochement.creer(moteur, tache, identite_agent.signer(request, c), request.headers.get("x-orch-tache"))  # INV-RAPPROCHEMENT-1
 
     @app.post("/api/taches/{ident}/messages", status_code=202)
     async def message(ident: str, c: CorpsMessage, request: Request):
@@ -282,8 +282,8 @@ def creer_app(config: Config, moteur: Moteur | None = None) -> FastAPI:
         return {"etat_execution": reprise.relancer(moteur, ident)}  # INV-EXEC-1 : geste humain
 
     @app.post("/api/taches/{ident}/statut")
-    async def statut(ident: str, c: CorpsStatut):
-        moteur.demi_verrou(ident, c.forcer, seule=True)  # INV-VERROU-1
+    async def statut(ident: str, c: CorpsStatut, request: Request):
+        identite_agent.exiger_humain_pour(request, c.statut, vault.cfg.statuts_ouverts); moteur.demi_verrou(ident, c.forcer, seule=True)  # INV-IDENTITE-2, INV-VERROU-1
         vault.poser_statut(ident, c.statut, humain=True)
         moteur.liberer(ident); moteur.publier("arbre")  # INV-EXEC-11 : geste humain, la file retenue repart (ou tombe si close) ; INV-URGENT-1 : les autres écrans relisent le bandeau
         return tache(ident)
@@ -412,8 +412,8 @@ def creer_app(config: Config, moteur: Moteur | None = None) -> FastAPI:
         return moteur.propositions.liste
 
     @app.post("/api/propositions", status_code=201)
-    async def proposer(c: api_arbre.CorpsProposition):
-        return moteur.proposer(c.type, c.tache, c.valeur, c.de or "", c.motif or "", annexe={"taches": c.taches or []} if c.type == "rattacher" else None)
+    async def proposer(c: api_arbre.CorpsProposition, request: Request):
+        return moteur.proposer(c.type, c.tache, c.valeur, identite_agent.signer(request, c).de or "", c.motif or "", annexe={"taches": c.taches or []} if c.type == "rattacher" else None)
 
     @app.post("/api/propositions/{n}/accepter")
     async def accepter(n: int):

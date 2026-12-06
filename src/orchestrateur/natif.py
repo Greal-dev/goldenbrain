@@ -23,7 +23,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import codespace, depot, fiches, langues, pilotage, sessions
+from . import identite_agent, codespace, depot, fiches, langues, pilotage, sessions
 from .config import RACINE_DEPOT
 from .propositions import maintenant
 from .vault import Conflit, NonTrouve
@@ -120,7 +120,7 @@ class Natifs:
         session = str(t.fm.get("session") or "")
         modele = str(t.fm.get("modele") or "")
         spec: dict = {"dossier": getattr(h, "dossier", "") or conf.get("dossier") or str(Path.home()),
-                      "env": {"ORCH_TACHE": ident, "ORCH_SAUTS": "0",
+                      "env": {"ORCH_TACHE": ident, "ORCH_SAUTS": "0", **identite_agent.environnement(m.config.donnees, ident),  # INV-IDENTITE-1
                               "ORCH_URL": f"http://127.0.0.1:{m.config.port}"}}
         if hasattr(h, "argv_natif"):
             consigne = m._consigne(ident)

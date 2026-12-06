@@ -7,12 +7,13 @@ Invariants portés : INV-API-1 (écoute sur 127.0.0.1), INV-DISTANT-1 (plus, sur
 adresse d'interface précise pour les exécuteurs et les appareils — jamais toutes), INV-DISTANT-7
 (cette adresse sert en HTTPS quand le certificat Tailscale est posé, la boucle locale reste en
 HTTP), INV-VERSION-1 (sortie 3 après la fermeture propre), INV-INSTANCE-1 (un seul moteur par
-vault : un second refuse de démarrer).
+vault : un second refuse de démarrer), INV-ETAT-1 (`etat/` fermé aux autres comptes).
 """
 
 import asyncio
 import hashlib
 import json
+import logging
 import os
 import socket
 import sys
@@ -93,10 +94,30 @@ async def _servir(paires: list) -> None:
     await asyncio.gather(*(un(s, p) for s, p in paires))
 
 
+def proteger_etat(donnees: Path) -> None:
+    """INV-ETAT-1 : `etat/` en 0700, ses fichiers en 0600. Sans descendre dans les sous-dossiers : des
+    copies de travail y portent des scripts exécutables, que le dossier fermé protège déjà."""
+    etat = Path(donnees) / "etat"
+    try:
+        etat.mkdir(parents=True, exist_ok=True)
+        etat.chmod(0o700)
+        fichiers = list(etat.iterdir())
+    except OSError as e:  # un disque sans droits POSIX n'empêche pas de servir
+        logging.getLogger(__name__).warning("droits de %s non resserrés : %s", etat, e)
+        return
+    for f in fichiers:
+        try:  # un fichier disparu ou d'un autre compte n'arrête pas les suivants
+            if f.is_file() and not f.is_symlink():
+                f.chmod(0o600)
+        except OSError as e:
+            logging.getLogger(__name__).warning("droits de %s non resserrés : %s", f, e)
+
+
 def main() -> None:
     config = charger()
     verrou = prendre_verrou(fichier_verrou(config.vault.racine), config.vault.racine, config.port)  # noqa: F841
     app = creer_app(config)
+    proteger_etat(config.donnees)
     clair, chiffre = adresses(config)
     # INV-API-1 : la boucle locale ; INV-DISTANT-1 : plus l'adresse `executeurs.ecoute` si posée.
     # Délai de grâce borné : un flux SSE ouvert ne retient pas l'arrêt indéfiniment.

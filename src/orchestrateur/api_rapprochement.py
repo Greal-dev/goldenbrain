@@ -16,11 +16,11 @@ from __future__ import annotations
 
 import asyncio
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from . import etiquettes, executant, fiches, langues, liens, notes, rangement, rapprochement, rattachement, recent, tache_unique, transformations
+from . import identite_agent, etiquettes, executant, fiches, langues, liens, notes, rangement, rapprochement, rattachement, recent, tache_unique, transformations
 from .api_temps import CorpsGroupe
 from .vault import Conflit, Invalide, NonTrouve, exiger_description
 
@@ -228,7 +228,8 @@ def routes(moteur, index=None, tache=None) -> APIRouter:
         return rapprochement.Mesure(moteur.config.donnees).vue()
 
     @r.post("/taches/{ident}/completer", status_code=202)
-    async def completer(ident: str, c: CorpsComplement):
+    async def completer(ident: str, c: CorpsComplement, request: Request):
+        c = identite_agent.signer(request, c)  # INV-IDENTITE-1
         # Chemin existant des messages d'une tâche : relance le tour si elle est confiée à un agent.
         etat = moteur.soumettre(ident, f"[Complément demandé à la place d'une nouvelle tâche]\n{c.texte}",
                                 c.de, c.sauts)

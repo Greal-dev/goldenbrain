@@ -89,7 +89,7 @@ def test_agent_peut_ajouter_une_ligne_sur_une_tache_tenue_par_l_humain(client, r
     ecrire(racine, f"{ALPHA}/taches/moi.md", tache_md(titre="Mienne", extra="executant: humain\n"))
     h = {**H, "X-Orch-Tache": "chantier"}
     assert client.post("/api/taches/moi/lignes", json={"texte": "ajout"}, headers=h).status_code == 201
-    assert client.post("/api/taches/moi/en-ligne", json={"vers": "chantier"}, headers=h).status_code == 409
+    assert client.post("/api/taches/moi/en-ligne", json={"vers": "chantier"}, headers=h).status_code == 403  # INV-IDENTITE-2 : clôture
 
 
 # --- natures ----------------------------------------------------------------------------------

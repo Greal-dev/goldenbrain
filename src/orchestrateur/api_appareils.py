@@ -34,7 +34,8 @@ LIBRES = {"/appairer.html", "/appairer.js", "/favicon.svg", "/style.css", "/icon
           "/langues.js", *(f"/langues/{c}.json" for c in ("fr", "en", "de", "es"))}  # INV-LANGUE-1 : ses textes (dictionnaires publics)
 POSTE_SEUL = ("/api/appareils", "/api/installation", "/api/executeurs/jetons", "/api/executeurs/appairage",
               "/api/executeurs/reparations", "/api/lecteur/ouvrir", "/api/lecteur/dossier", "/api/lecteur/reglages",
-              "/api/mail/reglages", "/api/mail/mdp", "/api/mail/tester", "/api/prudence", "/api/dossier-travail", "/api/pilotage/natif", "/api/consignes", "/api/documents/")  # INV-MAIL-7 : réglages (adresse, mot de passe) au poste ; le reste de la messagerie est ouvert aux appareils appairés
+              "/api/mail/reglages", "/api/mail/mdp", "/api/mail/tester", "/api/prudence", "/api/dossier-travail", "/api/pilotage/natif", "/api/consignes", "/api/documents/",
+              "/api/accueil", "/api/telegram/jeton")  # INV-MAIL-7 : réglages (adresse, mot de passe) au poste ; le reste de la messagerie est ouvert aux appareils appairés
 POSTE_SEUL_RE = re.compile(r"/api/taches/[^/]+/(natif|console|resultat(/ouvrir)?|livrables/ouvrir)")  # terminal, fichiers et navigateur du poste
 RISQUE_RE = re.compile(r"/api/(redemarrer|mise-a-jour|lots(/[^/]+/annuler)?|taches/[^/]+/(arret|vigie/arreter-enfant))")
 TAILSCALE = "https://tailscale.com/download"
@@ -56,6 +57,11 @@ def _ip(request: Request) -> str:
     return (request.client.host if request.client else "") or "?"
 
 
+def reserve_au_poste(chemin: str) -> bool:
+    """INV-DISTANT-7 : terminaux, fichiers, réglages et historiques du poste, ni appareil ni exécuteur."""
+    return chemin.startswith(POSTE_SEUL) or bool(POSTE_SEUL_RE.fullmatch(chemin))
+
+
 def risque(methode: str, chemin: str) -> bool:
     """Arrêt, redémarrage, mise à jour, suppression (INV-DISTANT-7)."""
     return methode == "DELETE" or (methode == "POST" and bool(RISQUE_RE.fullmatch(chemin)))
@@ -68,8 +74,11 @@ def refus(registre, executeurs, config, request: Request) -> tuple[int, str] | N
     chemin, methode = request.url.path, request.method
     # INV-DISTANT-1 : un exécuteur se présente par son jeton ; son échange de code est le sien.
     if request.headers.get(api_executeurs.ENTETE) or chemin == api_executeurs.ROUTE_ECHANGE:
-        motif = api_executeurs.refus_distant(executeurs, config, request)
-        return (401, motif) if motif else None
+        if motif := api_executeurs.refus_distant(executeurs, config, request):
+            return 401, motif
+        if chemin != api_executeurs.ROUTE_ECHANGE and reserve_au_poste(chemin):  # INV-DISTANT-7
+            return 403, langues.t("serveur.api_appareils.poste_seul")
+        return None
     ip = _ip(request)
     origine = request.headers.get("origin")
     if origine and origine != f"{request.url.scheme}://{request.headers.get('host')}":
@@ -84,7 +93,7 @@ def refus(registre, executeurs, config, request: Request) -> tuple[int, str] | N
     if appareil is None:
         registre.noter("refus", ip, chemin[:80])
         return 401, langues.t("serveur.api_appareils.non_appaire")
-    if chemin.startswith(POSTE_SEUL) or POSTE_SEUL_RE.fullmatch(chemin):
+    if reserve_au_poste(chemin):
         return 403, langues.t("serveur.api_appareils.poste_seul")
     if risque(methode, chemin):
         if config.distant.gestes == "interdire":

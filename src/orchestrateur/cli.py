@@ -42,9 +42,8 @@ def appeler(methode: str, chemin: str, corps: dict | None = None):
     donnees = json.dumps(corps).encode("utf-8") if corps is not None else None
     req = urllib.request.Request(base + "/api" + chemin, data=donnees, method=methode, headers={
         "Content-Type": "application/json", "X-Orchestrateur": "1",
-        **({"X-Orch-Tache": os.environ["ORCH_TACHE"]} if os.environ.get("ORCH_TACHE") else {}),
-        # INV-DISTANT-1 : sur un exécuteur, chaque appel porte son jeton.
-        **({"X-Orch-Jeton": os.environ["ORCH_JETON"]} if os.environ.get("ORCH_JETON") else {})})
+        # INV-IDENTITE-1 (clé de tâche) et INV-DISTANT-1 (jeton d'un exécuteur) suivent chaque appel.
+        **{h: os.environ[v] for v, h in (("ORCH_TACHE", "X-Orch-Tache"), ("ORCH_CLE", "X-Orch-Cle"), ("ORCH_JETON", "X-Orch-Jeton")) if os.environ.get(v)}})
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             return json.loads(r.read().decode("utf-8") or "null")
