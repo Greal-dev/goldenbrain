@@ -11,7 +11,8 @@ Invariants portés : INV-QUOTA-2 (quota lu dans le journal du harnais) ; INV-EXE
 l'événement `session` émis tôt.
 OpenCode 2 : `--standalone` (sans lui, un service persistant qui ignorerait l'environnement du tour) ;
 copie gérée : aucun tour sans modèle choisi, et modèle imposé aussi aux usages annexes (INV-OPENCODE-1) ;
-niveau « limité » : politique de permissions passée par l'environnement (INV-PRUDENCE-1).
+niveau « limité » : politique de permissions passée par l'environnement (INV-PRUDENCE-1) ;
+INV-CONN-1 (connecteurs du tour fondus dans cette variable, sans écrire la conf d'OpenCode).
 """
 
 from __future__ import annotations
@@ -31,6 +32,7 @@ from . import Evenement, Message, suivi as _suivi
 from .processus import Processus, resoudre
 from .. import echecs, langues, opencode_gere
 
+VARIABLE_CONF = "OPENCODE_CONFIG_CONTENT"
 GUET_S = 3.0  # INV-QUOTA-2 : intervalle de lecture du journal d'OpenCode
 ERREUR_JOURNAL = re.compile(r'error\.error="((?:[^"\\]|\\.)*)"')
 
@@ -110,6 +112,22 @@ def analyser(brut: dict, etat: dict) -> list[Evenement]:
     return out
 
 
+def _fondre(base: dict, ajout: dict) -> dict:
+    sortie = dict(base)
+    for cle, v in ajout.items():
+        sortie[cle] = _fondre(sortie[cle], v) if isinstance(v, dict) and isinstance(sortie.get(cle), dict) else v
+    return sortie
+
+
+def _env_mcp(choix: dict, env: dict[str, str]) -> dict[str, str]:
+    """Connecteurs du tour par `OPENCODE_CONFIG_CONTENT`, sans effacer ce qu'il portait déjà."""
+    try:
+        deja = json.loads(env.get(VARIABLE_CONF) or os.environ.get(VARIABLE_CONF) or "{}")
+    except ValueError:
+        deja = {}
+    return {VARIABLE_CONF: json.dumps(_fondre(deja if isinstance(deja, dict) else {}, choix))}
+
+
 class HarnaisOpencode:
     nom = "opencode"
     # Pas d'option de consigne système en `run` : le moteur la place en tête du 1er message.
@@ -128,6 +146,7 @@ class HarnaisOpencode:
         self.modele_defaut = str(conf.get("modele_defaut") or "")
         self.politique = dict(conf.get("politique") or {})  # posée par `prudence` au niveau « limité »
         self.journal = Path(conf.get("journal") or "~/.local/share/opencode/log").expanduser()
+        self.mcp_env: dict = conf.get("opencode_mcp_env") or {}  # INV-CONN-1 : choix de la tâche
         self._p = Processus()
         self._trace = ""
 
@@ -171,6 +190,8 @@ class HarnaisOpencode:
             return
         argv = await asyncio.to_thread(self._argv, session, deriver, modele)
         env = self._environnement(env, gere, modele)
+        if self.mcp_env:  # INV-CONN-1 : fondu après la politique et le modèle imposés, qu'il ne remplace pas
+            env = {**env, **_env_mcp(self.mcp_env, env)}
         guet = asyncio.ensure_future(self._guetter(etat))
         try:
             async with aclosing(self._p.lignes(argv, message, self.dossier, env)) as flux:

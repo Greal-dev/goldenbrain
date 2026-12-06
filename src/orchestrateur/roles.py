@@ -19,7 +19,7 @@ from collections import Counter, deque
 from dataclasses import dataclass, field, replace
 from typing import AsyncIterator, Callable
 
-from . import echecs, identite_agent, prudence
+from . import connecteurs, echecs, identite_agent, prudence
 from .config import ROLES, ConfigRole
 from .harnais import Evenement
 from .harnais.processus import resoudre
@@ -204,7 +204,9 @@ class Roles:
             if not motif:
                 outil, erreur, harnais = False, "", None
                 try:
-                    harnais = self.registre[nom](prudence.du_tour(self.config, nom, self.config.harnais.get(nom, {})))  # INV-PRUDENCE-1
+                    conf = prudence.du_tour(self.config, nom, self.config.harnais.get(nom, {}))  # INV-PRUDENCE-1
+                    # INV-MCP-1 : un rôle n'a pas de fiche ; seul le réglage `mcp = "aucun"` du poste le coupe.
+                    harnais = self.registre[nom](connecteurs.conf_tour(nom, conf, {}, connecteurs.maison()))
                     sur_harnais(harnais, nom)
                     ouverture = session(nom)
                     texte = message

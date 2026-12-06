@@ -69,7 +69,7 @@ def test_tache_forme_et_404(client):
                       "controle", "attente_prerequis", "rang_file", "execution", "executant", "notes", "registre", "signe", "raison_attente", "incident", "fiche",
                       "corps", "main", "attendu", "enfants", "parent", "liens", "revues", "renvois", "echeance", "priorite",
                       "retard", "dossier_travail", "dossier_travail_origine",
-                      "etiquettes", "consignes_etiquettes", "liees_etiquette"}
+                      "etiquettes", "consignes_etiquettes", "liees_etiquette", "connecteurs"}
     assert t["parent"] == "mere" and t["enfants"] == ["petit"]
     r = client.get("/api/taches/inconnue")
     assert r.status_code == 404 and r.json()["detail"]

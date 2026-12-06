@@ -19,7 +19,7 @@ import time
 from dataclasses import replace
 from functools import cached_property
 
-from . import codespace, depot, economie, instrumentation, prudence
+from . import codespace, connecteurs, depot, economie, instrumentation, prudence
 from .propositions import maintenant
 
 log = logging.getLogger(__name__)
@@ -179,6 +179,8 @@ class MixinCompactage:
             self.config, harnais, self.config.harnais.get(harnais, {})), ident), harnais, self.vault, t)
         if t.fm.get("mcp") == "heritage":  # INV-MCP-1 : dérogation par tâche (navigateur, etc.)
             conf = {**conf, "mcp": "heritage"}
+        # INV-CONN-1 : `connecteurs:` de la fiche, traduit sans toucher la conf des assistants.
+        conf = connecteurs.conf_tour(harnais, conf, t.fm, connecteurs.maison(), getattr(self.config, "donnees", None))
         instance = fabrique(conf)
         s = self.seuil_de(t, harnais, modele)
         instance.compactage = (100 * s["seuil"] / s["fenetre"], s["seuil"])

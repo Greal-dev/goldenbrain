@@ -173,18 +173,20 @@ niveau = "libre"
 commande = "claude"
 # dossier = "~"                       # dossier de lancement forcé (INV-DEPOT-2) ; sans lui : dépôt du projet, sinon son dossier dans le vault, sinon le dossier personnel
 arguments = ["--dangerously-skip-permissions"]
-mcp = "aucun"                         # "aucun" (défaut) : `--strict-mcp-config`, aucun serveur MCP de l'utilisateur par tour (≈ 200 Mo économisés par tour pour une chaîne navigateur) ; "heritage" : tous. Une tâche peut déroger par `mcp: heritage` dans son frontmatter
+mcp = "aucun"                         # "aucun" (défaut) : `--strict-mcp-config`, aucun serveur MCP de l'utilisateur par tour (≈ 200 Mo économisés par tour pour une chaîne navigateur) ; "heritage" : tous. Une tâche peut déroger par `mcp: heritage` dans son frontmatter, ou n'en recevoir que certains par `connecteurs: [nom, …]`
 modeles = ["fable", "opus", "sonnet", "haiku"]
 familles = { rapide = "haiku", sonnet = "sonnet", opus = "opus" }   # modèle de chaque famille (voir [credits])
 
 [harnais.codex]
 commande = "codex"
+# mcp = "aucun"                       # coupe les connecteurs d'une tâche sans `connecteurs:` (défaut : rien n'est coupé)
 arguments = ["--dangerously-bypass-approvals-and-sandbox", "--skip-git-repo-check"]
 modeles = []                          # vide = modèle par défaut du harnais ; saisie libre dans l'interface ; « modèle@effort » règle la réflexion (ex. gpt-6-astra@high)
 # familles = { rapide = "gpt-6-astra@low", sonnet = "gpt-6-astra@medium", opus = "gpt-6-astra@high" }   # table d’équivalence (INV-ECO-1) : à poser pour que l'équilibrage puisse partir sur Codex
 
 [harnais.opencode]
 commande = "opencode"
+# mcp = "aucun"                       # coupe les connecteurs d'une tâche sans `connecteurs:` (défaut : rien n'est coupé)
 arguments = ["--auto"]                # approuve les permissions en mode non interactif
 modeles = "auto"                      # découverts par `opencode models`
 # journal = "~/.local/share/opencode/log"  # guetté pendant le tour : un quota y est lu et arrête le tour

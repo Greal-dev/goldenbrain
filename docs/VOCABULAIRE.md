@@ -7,6 +7,7 @@ Mis à jour le 2026-11-23. Tout texte montré à l'utilisateur (dictionnaires `w
 | Terme de développeur | fr (source) | en | de | es |
 |---|---|---|---|---|
 | harnais | assistant IA | AI assistant | KI-Assistent | asistente de IA |
+| connecteur (serveur MCP, extension, connecteur d'éditeur) | connecteur | connector | Konnektor | conector |
 | tour (d'agent) | séance de travail | work session | Arbeitssitzung | sesión de trabajo |
 | branche | version | version | Version | versión |
 | porte (gate, check.py) | vérification | check | Prüfung | comprobación |

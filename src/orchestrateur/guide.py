@@ -56,6 +56,7 @@ SECTIONS: dict[str, str] = {
     "workflow": "Relais et contrôle entre tâches",
     "equipe": "Équipe",
     "consignes-et-skills": "Consignes et skills",
+    "connecteurs": "Connecteurs",
     "reglages": "Réglages",
     "mise-a-jour-d-un-clic": "Mise à jour d'un clic",
     "manager": "Manager",

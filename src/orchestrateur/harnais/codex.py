@@ -5,7 +5,8 @@ sur codex-cli 0.167.0, extraits dans `tests/donnees/codex-*.jsonl`).
 Frontières : n'écrit pas dans le vault ; une instance par tour ; pas de transcript lisible
 (la route `/conversation` se rabat sur les journaux).
 Invariants portés : INV-QUOTA-1 pour sa part (un Codex sans exécuteur de commandes échoue au lieu
-d'« aboutir » sans rien faire) ; INV-EXEC-3 repose sur l'événement `session` émis tôt.
+d'« aboutir » sans rien faire) ; INV-EXEC-3 repose sur l'événement `session` émis tôt ; INV-CONN-1 (surcharges
+de connecteurs par lancement).
 """
 
 from __future__ import annotations
@@ -88,12 +89,14 @@ class HarnaisCodex:
         self._p = Processus()
         self.compactage: tuple[float, int] | None = None  # posé par le moteur (INV-COMPACT-1)
         self.distant: dict | None = conf.get("distant")  # INV-CODESPACE-1
+        # INV-CONN-1 : surcharges `-c` de ce tour ; ~/.codex/config.toml n'est jamais écrit.
+        self.mcp_overrides: list[str] = list(conf.get("mcp_overrides", []))
 
     def _argv(self, session: str | None, deriver: bool, modele: str) -> list[str]:
         argv = [*([self.commande] if self.distant else resoudre(self.commande)), "exec"]
         if session:
             argv.append("fork" if deriver else "resume")
-        argv += ["--json", *self.arguments]
+        argv += ["--json", *self.arguments, *self.mcp_overrides]
         if self.compactage:
             argv += ["-c", f"model_auto_compact_token_limit={int(self.compactage[1])}"]
         if modele:

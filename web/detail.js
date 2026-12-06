@@ -15,6 +15,7 @@ import { carteRevues, solliciter } from './revues.js';
 import { chargerHarnais, selecteurMoteur, libelleMoteur } from './moteur.js';
 import { blocEconomie } from './economie.js';
 import { selecteurApprendre } from './apprendre.js';
+import { choixConnecteurs } from './connecteurs-tache.js';
 import { modifierMessage, blocVersions } from './modifier.js';
 import { selecteurExecution, motifExecution } from './execution.js';
 import { epurerFil } from './fil-epure.js';
@@ -223,6 +224,7 @@ function dessinerTete() {
       selecteurMoteur(tk.harnais || '', modeleDe(tk), changerMoteur),
       selecteurApprendre(tk, appliquer),  // INV-APPRENDRE-1
       selecteurNature(tk, appliquer),  // INV-NATURE-1
+      choixConnecteurs(tk, appliquerOuRecharger),  // INV-CONN-1 : réponse tardive écartée si la fiche a changé
       tk.fil?.length > 1 ? b(t('lignes.en_ligne'), async () => { if (await enLigne(tk)) { emit('recharger'); rafraichir(); } }, { titre: t('lignes.en_ligne_titre') }) : null,
       blocEconomie(tk, (vers) => changerMoteur(vers, '')),  // INV-ECO-1 : bascule acceptée d'un geste
       blocCodespace(tk, appliquer),

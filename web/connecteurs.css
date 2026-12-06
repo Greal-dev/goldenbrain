@@ -1,0 +1,29 @@
+/* Rôle : écran « Connecteurs » et choix des connecteurs dans la fiche d'une tâche (INV-CONN-1). Chargé avant telephone.css.
+   Frontières : aucune logique ; ne touche pas aux autres écrans. */
+.connecteurs { padding: 14px 20px 28px; max-width: 980px; }
+.cx-assistant { margin: 0 0 18px; }
+.cx-assistant h3 { margin: 0 0 4px; }
+.cx-assistant > p { margin: 0 0 4px; }
+.cx-defile { overflow-x: auto; }
+.cx-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.cx-table th, .cx-table td { padding: 4px 8px; border-bottom: 1px solid var(--bord); text-align: left; vertical-align: top; }
+.cx-table thead th { font-size: 11px; color: var(--texte-2); font-weight: 600; }
+.cx-table th .note { font-weight: 400; } /* seul le nom du connecteur est un titre de ligne */
+.cx-cible { overflow-wrap: anywhere; }
+.cx-essai.ok { color: var(--ok); }
+.cx-essai.ko { color: var(--c-bloque); }
+.cx-poids { display: inline-block; padding: 0 6px; border: 1px solid var(--bord-fort); border-radius: 8px; font-size: 11px; font-weight: 400; color: var(--texte-2); white-space: nowrap; }
+.cx-present { color: var(--ok); }
+.cx-alerte { border-color: var(--c-bloque); color: var(--c-bloque); }
+
+/* Fiche de tâche : replié, il tient sur la ligne des réglages ; ouvert, il prend la ligne entière. */
+.cx-choix > summary { cursor: pointer; }
+.cx-choix > summary > span { margin-left: 4px; }
+.cx-choix[open] { flex: 1 1 100%; }
+.cx-corps { margin: 4px 0 0; padding: 6px 10px; border: 1px solid var(--bord); border-radius: 6px; background: var(--panneau-2); }
+.cx-corps > p { margin: 0 0 4px; }
+.cx-cases { list-style: none; margin: 4px 0; padding: 0; columns: 2 220px; }
+.cx-cases li { break-inside: avoid; margin: 0 0 2px; }
+/* INV-BARRE-1 : en disposition complète la barre tient sur deux rangées pleines ; « Connecteurs » n'y garde que son icône (le libellé reste dans « Menu » et dans le nom accessible). */
+body:not(.barre-fine) #btn-connecteurs > span { display: none; }
+body:not(.barre-fine) #btn-connecteurs .ico { margin-right: 0; }

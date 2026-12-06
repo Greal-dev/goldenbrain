@@ -4,7 +4,7 @@ Rôle : traduire le flux `stream-json` en `Evenement`, arrêter l'arbre de proce
 lire `~/.claude/projects/*/<session>.jsonl`.
 Frontières : n'écrit pas dans le vault ; une instance par tour.
 Invariants portés : INV-COMMANDES-2 (commande native rendue telle que tapée dans le fil) ; INV-EXEC-3 repose sur
-l'événement `session` émis tôt.
+l'événement `session` émis tôt ; INV-CONN-1 (fichier des serveurs du tour effacé après lui).
 """
 
 from __future__ import annotations
@@ -15,10 +15,11 @@ import json
 import re
 import shutil
 import threading
+from contextlib import aclosing
 from pathlib import Path
 from typing import AsyncIterator
 
-from . import Evenement, Message, distant as _distant, suivi as _suivi
+from . import Evenement, Message, distant as _distant, mcp_tour, suivi as _suivi
 from .processus import SESSION_PROPRE, arreter_arbre, environnement
 
 
@@ -101,6 +102,10 @@ class HarnaisClaude:
         self.arguments = list(conf.get("arguments", []))
         # INV-MCP-1 : sans « heritage », le tour ne charge aucun serveur MCP de l'utilisateur.
         self.mcp = "heritage" if conf.get("mcp") == "heritage" else "aucun"
+        # INV-CONN-1 : serveurs que la tâche demande (posés par le moteur) et leur fichier du tour.
+        self.mcp_serveurs: dict = conf.get("mcp_serveurs") or {}
+        self.mcp_dossier = conf.get("mcp_dossier") or ""
+        self.mcp_fichier: Path | None = None
         self.transcripts = Path(conf.get("transcripts") or Path.home() / ".claude" / "projects")
         self._proc: asyncio.subprocess.Process | None = None
         self.compactage: tuple[float, int] | None = None  # posé par le moteur (INV-COMPACT-1)
@@ -123,6 +128,8 @@ class HarnaisClaude:
                 argv.append("--fork-session")
         if self.mcp == "aucun":
             argv.append("--strict-mcp-config")  # sans --mcp-config : aucun serveur MCP
+            if self.mcp_fichier:
+                argv += ["--mcp-config", str(self.mcp_fichier)]
         if consigne:
             argv += ["--append-system-prompt", consigne]
         if modele:
@@ -151,6 +158,21 @@ class HarnaisClaude:
     async def lancer(self, message: str, *, session: str | None, deriver: bool,
                      consigne: str, env: dict[str, str],
                      modele: str = "") -> AsyncIterator[Evenement]:
+        # INV-CONN-1 : la sélection peut porter un secret ; elle ne reste sur disque que le temps du tour.
+        if self.mcp == "aucun" and self.mcp_serveurs and self.mcp_dossier:
+            self.mcp_fichier = mcp_tour.ecrire(self.mcp_dossier, self.mcp_serveurs)
+        try:
+            async with aclosing(self._tour(message, session=session, deriver=deriver,
+                                           consigne=consigne, env=env, modele=modele)) as flux:
+                async for ev in flux:
+                    yield ev
+        finally:
+            mcp_tour.effacer(self.mcp_fichier)
+            self.mcp_fichier = None
+
+    async def _tour(self, message: str, *, session: str | None, deriver: bool,
+                    consigne: str, env: dict[str, str],
+                    modele: str) -> AsyncIterator[Evenement]:
         env = {**env, **self._env_compactage()}  # INV-COMPACT-1 (transmis aussi au codespace)
         argv = await _distant.envelopper(self._argv(session, deriver, consigne, modele),
                                          self.distant, env)
