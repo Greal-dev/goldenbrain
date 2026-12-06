@@ -67,10 +67,11 @@ def systeme_fichiers(chemin: Path, proc: Path) -> str:
     return genre
 
 
-def occupation(chemin: Path, statvfs=os.statvfs) -> tuple[int, int]:
+def occupation(chemin: Path, statvfs=None) -> tuple[int, int]:
     """(octets utilisés, octets totaux) du système de fichiers de `chemin` ; (0, 0) si illisible."""
     try:
-        s = statvfs(chemin)
+        # Lu à l'appel : `os.statvfs` n'existe pas sous Windows, le citer en valeur par défaut empêchait l'import.
+        s = (statvfs or os.statvfs)(chemin)
     except (OSError, AttributeError):
         return 0, 0
     total = s.f_blocks * s.f_frsize

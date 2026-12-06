@@ -72,7 +72,7 @@ def _go(o: int) -> str:
 
 
 class Hygiene:
-    def __init__(self, moteur, tmp: Path | None = None, proc: Path | None = None, statvfs=os.statvfs,
+    def __init__(self, moteur, tmp: Path | None = None, proc: Path | None = None, statvfs=None,
                  arret=None, horloge=time.time, monotone=time.monotonic, linux: bool = LINUX,
                  uid: int | None = None):
         defaut_tmp, defaut_proc = _systeme()
