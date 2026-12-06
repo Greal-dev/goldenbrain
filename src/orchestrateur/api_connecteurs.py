@@ -77,6 +77,8 @@ class CorpsChoix(BaseModel):
 def routes(config, moteur, tache) -> APIRouter:
     mcp_tour.purger(config.donnees / "etat")  # INV-CONN-1
     try:
+        if registre.dossier_prive(config.donnees):  # INV-CONN-2 : droits trop larges corrigés, signalés
+            logging.getLogger(__name__).warning("dossier des secrets des connecteurs : droits corrigés en 0700")
         registre.reprise(config.donnees)  # INV-CONN-2 : un arrêt en pleine écriture ne laisse ni demi-état ni secret orphelin
     except OSError:
         logging.getLogger(__name__).warning("registre des connecteurs : reprise inachevée")
@@ -141,12 +143,13 @@ def routes(config, moteur, tache) -> APIRouter:
 
     @r.post("/api/connecteurs/declares/{nom}/outils")
     async def outils(nom: str):
-        """INV-CONN-3 : la commande lancée est celle du registre, relue ici ; la requête ne porte que le nom."""
-        e = next((x for x in await asyncio.to_thread(registre.lire, config.donnees) if x.nom == nom), None)
-        if e is None:
+        """INV-CONN-3 : commande et secrets lus d'un seul geste sous le verrou du registre ; la requête ne porte que le nom."""
+        lu = await asyncio.to_thread(registre.instantane, config.donnees, nom)
+        if lu is None:
             raise NonTrouve(langues.t("serveur.connecteurs.inconnu"))
+        e, env = lu
         try:
-            return {"ok": True, **await sonde.sonder(config.donnees, e)}
+            return {"ok": True, **await sonde.sonder(e, env)}
         except sonde.Echec as f:
             return {"ok": False, "erreur": f.code, "message": langues.t(f"serveur.connecteurs.sonde_{f.code}")}
 

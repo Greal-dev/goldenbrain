@@ -173,24 +173,14 @@ def _balayer(groupe: int, marque: str) -> None:
             break
 
 
-def _secrets(donnees, e: registre.Entree) -> dict[str, str]:
-    """Ce que le serveur reçoit d'un tour : chaque secret présent sous son nom, et sous `GB_MCP_<NOM>_<CLE>`."""
-    env = {}
-    for cle in e.secrets:
-        if registre.etat_secret(donnees, e.nom, cle)["secret_present"]:  # une valeur en attente de validation ne sert pas
-            valeur = registre.valeur_secret(donnees, e.nom, cle)
-            env[cle] = env[registre.variable(e.nom, cle)] = valeur
-    return env
-
-
-async def sonder(donnees, e: registre.Entree) -> dict:
+async def sonder(e: registre.Entree, env: dict[str, str]) -> dict:
     """`{"noms": [...], "ecartes": n, "tronque": bool}` pour un connecteur stdio ; `Echec` sinon (INV-CONN-3).
 
-    La commande est celle de l'entrée du registre, relue par l'appelant : jamais une chaîne de requête.
+    `e` et `env` viennent d'une même lecture du registre (`registre.instantane`) : la commande lancée
+    est celle que l'utilisateur a confirmée, et les secrets sont ceux de cette version-là, jamais un mélange.
     """
     if e.transport != "stdio":
         raise Echec("http")
-    env = await asyncio.to_thread(_secrets, donnees, e)
     try:
         argv = [*processus.resoudre(e.commande), *e.arguments]
     except FileNotFoundError:

@@ -177,7 +177,7 @@ def _rendu(entrees: list[Entree], jeton: str) -> str:
 
 
 def _poser(donnees, texte: str) -> None:
-    """Le remplacement atomique du registre : le point de validation d'une écriture."""
+    """Le remplacement atomique du registre : le point de validation d'une écriture, durable (fsync)."""
     fichier = _chemin(donnees)
     fichier.parent.mkdir(parents=True, exist_ok=True)
     tmp = fichier.with_name(fichier.name + ".tmp")
@@ -186,7 +186,10 @@ def _poser(donnees, texte: str) -> None:
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)  # adresses et commandes : lisibles du seul utilisateur
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(texte)
+            f.flush()
+            os.fsync(f.fileno())
         os.replace(tmp, fichier)
+        coffre.fsync_dossier(fichier.parent)
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise
@@ -203,6 +206,11 @@ def _jeton(donnees) -> str:
 
 def _dossier_secrets(donnees) -> Path:
     return Path(donnees) / "etat" / DOSSIER_SECRETS
+
+
+def dossier_prive(donnees) -> bool:
+    """Le dossier des secrets en 0700 (INV-CONN-2) ; vrai si des droits trop larges ont été corrigés."""
+    return coffre.dossier_prive(_dossier_secrets(donnees))
 
 
 def _attente(donnees, nom: str, cle: str, jeton: str) -> Path:
@@ -224,13 +232,15 @@ def reprise(donnees) -> None:
         declares = {(e.nom, c) for e in lire(donnees, strict=True) for c in e.secrets}
     except Invalide:
         return  # registre écrit à la main et illisible : on ne purge rien dont on ne sait pas la raison
-    jeton, inacheve = _jeton(donnees), False
+    jeton, inacheve, change = _jeton(donnees), False, False
     for f in sorted(dossier.iterdir()):
         try:
             if f.name.endswith(".tmp"):
+                change = True
                 f.unlink(missing_ok=True)
             elif f.name.endswith(ATTENTE):
                 nom, cle, jeune = (f.name[:-len(ATTENTE)].split(".") + ["", "", ""])[:3]
+                change = True
                 if jeton and jeune == jeton and (nom, cle) in declares:
                     os.replace(f, fichier_secret(donnees, nom, cle))
                 else:
@@ -238,10 +248,13 @@ def reprise(donnees) -> None:
             else:
                 nom, _, cle = f.name.partition(".")
                 if NOM.fullmatch(nom) and CLE.fullmatch(cle) and (nom, cle) not in declares:
+                    change = True
                     f.unlink(missing_ok=True)
         except (OSError, Invalide):
             JOURNAL.warning("reprise du coffre des connecteurs inachevée")
             inacheve = True
+    if change:
+        coffre.fsync_dossier(dossier)  # les renommages et suppressions sont durables avant de répondre
     if inacheve:
         raise OSError("reprise du coffre des connecteurs inachevée")
 
@@ -256,6 +269,24 @@ def fichier_secret(donnees, nom: str, cle: str) -> Path:
 def valeur_secret(donnees, nom: str, cle: str) -> str:
     """La valeur : réservée au lancement d'un tour (INV-CONN-2)."""
     return coffre.lire("", fichier_secret(donnees, nom, cle))[0]
+
+
+def instantane(donnees, nom: str) -> tuple[Entree, dict[str, str]] | None:
+    """L'entrée et les valeurs de ses secrets, lues d'un seul geste sous le verrou (INV-CONN-3).
+
+    Un lancement qui vérifie la cible puis lit les secrets ne doit pas voir une écriture entre les deux :
+    la commande exécutée et les valeurs fournies viennent de la même version du registre. Rend
+    `{variable: valeur}` pour l'environnement (le nom simple et `GB_MCP_…`) ; `None` si l'entrée manque.
+    """
+    with VERROU:
+        e = next((x for x in lire(donnees) if x.nom == nom), None)
+        if e is None:
+            return None
+        env: dict[str, str] = {}
+        for cle in e.secrets:
+            if etat_secret(donnees, e.nom, cle)["secret_present"]:  # une valeur en attente de validation ne sert pas
+                env[cle] = env[variable(e.nom, cle)] = valeur_secret(donnees, e.nom, cle)
+        return e, env
 
 
 def _en_attente(donnees, nom: str) -> bool:
@@ -288,6 +319,7 @@ def enregistrer(donnees, e: Entree, valeurs: dict[str, str], creation: bool) -> 
             not isinstance(v, str) or len(v) > 8192 or not v.strip().isprintable() for v in valeurs.values()):
         raise Invalide(langues.t("serveur.connecteurs.secrets_invalides"))
     with VERROU:
+        dossier_prive(donnees)
         reprise(donnees)
         entrees = lire(donnees, strict=True)
         ancien = next((x for x in entrees if x.nom == e.nom), None)

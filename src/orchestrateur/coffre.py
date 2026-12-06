@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ctypes
 import os
+import stat
 import sys
 from pathlib import Path
 
@@ -47,8 +48,38 @@ def lire(variable: str, fichier: Path | None) -> tuple[str, str]:
     return "", ""
 
 
+def dossier_prive(dossier: Path) -> bool:
+    """Crée le dossier en 0700 et le remet en 0700 s'il est plus ouvert ; vrai si des droits ont été corrigés.
+
+    Les secrets d'un dossier lisible par les autres utilisateurs ne le sont pas moins par leurs noms.
+    """
+    dossier.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if WINDOWS or not stat.S_IMODE(dossier.stat().st_mode) & 0o077:
+        return False
+    os.chmod(dossier, 0o700)
+    return True
+
+
+def fsync_dossier(dossier: Path) -> None:
+    """Rend durable le renommage ou la suppression d'un fichier de ce dossier (fsync du dossier).
+
+    Sans effet là où le système n'ouvre pas un dossier (Windows) : la donnée reste écrite et fsyncée.
+    """
+    try:
+        fd = os.open(dossier, os.O_RDONLY, 0o600)  # mode de création : sans effet en lecture seule
+    except OSError:
+        return
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def proteger(texte: str, fichier: Path) -> None:
-    """Écrit le secret (DPAPI sous Windows, sinon 0600) ; vide = efface le fichier (INV-TELEGRAM-2)."""
+    """Écrit le secret (DPAPI sous Windows, sinon 0600) ; vide = efface le fichier (INV-TELEGRAM-2).
+
+    Durable : le contenu est fsyncé avant le renommage, le dossier après (INV-CONN-2, arrêt brutal).
+    """
     if not texte.strip():
         fichier.unlink(missing_ok=True)
         return
@@ -56,11 +87,17 @@ def proteger(texte: str, fichier: Path) -> None:
     tmp = fichier.with_name(fichier.name + ".tmp")
     octets = texte.strip().encode("utf-8")
     if WINDOWS:
-        tmp.write_bytes(_dpapi(octets, True))
+        with open(tmp, "wb") as f:
+            f.write(_dpapi(octets, True))
+            f.flush()
+            os.fsync(f.fileno())
     else:
         # Droits 0600 dès la création : jamais lisible par un autre utilisateur, même un instant.
         tmp.unlink(missing_ok=True)
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "wb") as f:
             f.write(octets)
+            f.flush()
+            os.fsync(f.fileno())
     os.replace(tmp, fichier)
+    fsync_dossier(fichier.parent)
