@@ -12,7 +12,7 @@ Tient aussi le suivi du tour (sous-agents lancés, avancement, fichiers modifié
 Invariants portés : INV-VIGIE-1 (détection seule ; un arrêt n'atteint qu'un descendant du tour),
 INV-VIGIE-2 (raison d'attente d'un tour en file), INV-TRAVAUX-1 (suivi lu dans le flux, borné),
 INV-HYGIENE-2 (la veille porte aussi l'hygiène mémoire, sans second planificateur), INV-FENETRES-1 (elle démarre
-et arrête le fil de la garde des fenêtres).
+et arrête le fil de la garde des fenêtres), INV-SUPERVISION-3 (et l'échéance du rapport du manager).
 """
 
 from __future__ import annotations
@@ -313,6 +313,8 @@ class Vigie:
         await self.figees.examiner_si_du()  # INV-REPRISE-3 : même veille, pas de second planificateur
         self.workflow.reconcilier()  # INV-WORKFLOW-2 : rattrapage sur la même veille
         await self.hygiene.examiner_si_du()  # INV-HYGIENE-2 : purge, garde /tmp, orphelins, au plus toutes les 10 min
+        if sup := getattr(self.m, "superviseur", None):  # INV-SUPERVISION-3 : rapport du manager, même veille
+            await sup.examiner_si_du()
 
     async def diagnostiquer(self, ident: str) -> dict:
         s = self._signe(ident)

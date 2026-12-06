@@ -63,9 +63,15 @@ async function charger() {
 // Reconnexion SSE ou redémarrage du serveur : le fil se relit, s'il a déjà été chargé.
 export function rechargerManager() { if (charge) charger(); }
 
+// Redessiné seulement si son état change : un fil qui se relit (réponse de l'assistant, fin de tour) ne doit pas
+// détacher le sélecteur pendant une saisie en cours (« Autre… » ouvert, modèle à moitié tapé).
+let signatureMoteur = '';
 function dessinerMoteur() {
   const zone = $('#mgr-moteur');
   if (!zone || !fil) return;
+  const signature = JSON.stringify([fil.auto, fil.harnais, fil.modele, fil.effectif, fil.en_cours, listeHarnais().length]);
+  if (signature === signatureMoteur && zone.firstChild) return;
+  signatureMoteur = signature;
   const auto = Boolean(fil.auto);
   const btnAuto = h('button', {
     type: 'button', id: 'mgr-auto', class: `btn petit${auto ? ' primaire' : ''}`,
@@ -92,6 +98,7 @@ async function changerMoteur(harnais, modele, auto = false) {
     dessinerFil();
   } catch (e) {
     erreur(e.message);
+    signatureMoteur = ''; // choix refusé : le sélecteur revient à l'état réel
     dessinerMoteur();
   }
 }
@@ -113,11 +120,20 @@ function elMessage(m) {
   const actifs = !m.issue && (m.boutons || []).length;
   return h('article', { class: `msg ${moi ? 'user' : 'agent'}`, 'data-n': String(m.n) },
     h('header', null, h('b', null, moi ? t('manager.vous') : t('manager.manager')), m.quand ? h('time', null, heure(m.quand)) : null,
-      m.canal === 'telegram' ? h('span', { class: 'mgr-canal' }, t('manager.via_telegram')) : null),
+      elCanal(m.canal)),
     rendreMd(h('div', { class: 'md' }), m.texte || ''),
     actifs ? h('div', { class: 'mgr-boutons' }, ...m.boutons.map((b) =>
       h('button', { type: 'button', class: `btn${b.data === 'confirmer' ? ' primaire' : ''}`, onclick: (e) => trancher(m.n, b.data, e.currentTarget) }, b.texte))) : null,
     m.issue ? h('p', { class: 'mgr-issue' }, m.issue) : null);
+}
+
+// INV-MANAGER-2 : canal d'origine de chaque message, en petite icône (libellé au survol et pour les lecteurs d'écran).
+const ICONES = { telegram: '✈︎', volet: '⌨︎', systeme: '⚙︎' };
+const LIBELLES = { telegram: 'manager.via_telegram', volet: 'manager.via_volet', systeme: 'manager.via_systeme' };
+function elCanal(canal) {
+  if (!ICONES[canal]) return null;
+  const libelle = t(LIBELLES[canal]);
+  return h('span', { class: `mgr-canal mgr-canal-${canal}`, title: libelle, 'aria-label': libelle, role: 'img' }, ICONES[canal]);
 }
 
 async function envoyer(zone) {

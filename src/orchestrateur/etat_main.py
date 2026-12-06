@@ -20,7 +20,7 @@ import re
 import unicodedata
 from collections import defaultdict
 
-from . import decisions, depot, echecs, langues, liens, reseau, temps, workflow
+from . import attendu, decisions, depot, echecs, langues, liens, reseau, temps, workflow
 from .vault import Tache
 
 ETATS = ("ia", "file", "humain", "termine")
@@ -177,6 +177,12 @@ def lire(m, t: Tache, ctx: Contexte | None = None, profond: bool = False) -> dic
     if not profond:
         ctx._lu[t.id] = e
     return e
+
+
+def vue(m, t: Tache) -> dict:
+    """Champs `main` et `attendu` du détail d'une tâche : la boîte de décision dérive de la même lecture (INV-ATTENDU-1)."""
+    e = lire(m, t, profond=True)
+    return {"main": e, "attendu": attendu.de(t, e)}
 
 
 def _veille(motif: str, phrase: str, libelle: str = "") -> dict:

@@ -135,6 +135,12 @@ def verifier_geste(geste: str, statuts: tuple[str, ...]) -> tuple[str, str]:
     return cle, valeur
 
 
+def clavier_validation() -> dict:
+    """Compte rendu : Valider clôt la tâche, Renvoyer attend la remarque suivante (volet ou Telegram)."""
+    return {"inline_keyboard": [[{"text": langues.t("serveur.telegram.valider"), "callback_data": "valider"},
+                                 {"text": langues.t("serveur.telegram.renvoyer"), "callback_data": "renvoyer"}]]}
+
+
 def clavier_geste() -> dict:
     return {"inline_keyboard": [[{"text": langues.t("serveur.telegram_assistant.confirmer"), "callback_data": "confirmer"},
                                  {"text": langues.t("serveur.telegram_assistant.annuler"), "callback_data": "annuler"}]]}
@@ -151,6 +157,11 @@ def appliquer(moteur, choix: str, g: dict) -> tuple[str, str]:
     """Bouton d'un choix ou d'un geste ; rend (texte du toast, message pour l'assistant)."""
     tache, cle, valeur = g["tache"], g.get("cle", ""), g.get("valeur", "")
     titre = moteur.vault.tache(tache).titre
+    if g.get("validation"):  # INV-TELEGRAM-3 : Valider = geste humain, comme POST /statut ; Renvoyer ne change rien
+        if choix == "valider":
+            moteur.vault.poser_statut(tache, "fait", humain=True)
+            return langues.t("serveur.telegram.tache_validee"), ""
+        return langues.t("serveur.telegram.ecris_remarque"), ""
     if g.get("choix"):
         return langues.t("serveur.telegram_assistant.note", titre=titre), f"[Choix Telegram — instruction] Tâche visée : {tache} ({titre})"
     if choix == "annuler":
@@ -171,7 +182,7 @@ def trancher(conn, cle: str, data: str) -> tuple[str, str | None]:
     l'assistant, None si rien n'est appliqué). INV-TELEGRAM-3 : appliqué une seule fois, quel que soit
     le canal (même clé d'attente) ; INV-MANAGER-1 : le volet voit tomber les boutons."""
     g = conn.etat["boutons"].get(cle)
-    if not g:
+    if not g or g.get("issue"):
         return langues.t("serveur.telegram_assistant.choix_inactif"), None
     # INV-TELEGRAM-3 : donnée validée AVANT de consommer l'attente, sinon un appui malformé la perdrait
     if g.get("choix"):
@@ -179,6 +190,10 @@ def trancher(conn, cle: str, data: str) -> tuple[str, str | None]:
         if not 0 <= i < len(g["choix"]):
             raise Invalide(langues.t("serveur.telegram_assistant.choix_inconnu"))
         g = {"choix": True, "tache": g["choix"][i]}
+    elif g.get("validation"):
+        if data not in ("valider", "renvoyer"):
+            raise Invalide(langues.t("serveur.telegram_assistant.geste_bouton"))
+        g = {**g, "tache": g["validation"]}
     elif data not in ("confirmer", "annuler"):
         raise Invalide(langues.t("serveur.telegram_assistant.geste_bouton"))
     attente = conn.etat["boutons"].pop(cle)
@@ -191,6 +206,10 @@ def trancher(conn, cle: str, data: str) -> tuple[str, str | None]:
         conn._sauver()
         raise
     conn.etat["derniere"] = g["tache"]
+    if g.get("validation") and data == "renvoyer":
+        conn.etat["attente"] = g["tache"]  # la remarque suivante, du volet ou de Telegram, revient à la tâche
+    # INV-MANAGER-1 : trace du bouton tranché ; un compte rendu antérieur au miroir ne la recrée pas (telegram.bouton)
+    conn.etat["boutons"][cle] = {"issue": texte}
     conn._sauver()
     conn.fil.clore(cle, texte)
     return texte, message

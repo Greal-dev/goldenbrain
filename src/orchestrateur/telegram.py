@@ -14,7 +14,7 @@ dans `<donnees>/etat/telegram.json`.
 Invariants portés : INV-TELEGRAM-1 (désactivé par défaut, un seul lecteur, liste blanche),
 INV-TELEGRAM-2 (jeton jamais écrit en clair ni journalisé), INV-TELEGRAM-3 (un message ou un bouton
 n'est jamais un ordre de paiement ; seul un bouton humain change une tâche), INV-TELEGRAM-4 (nature
-posée par le code), INV-APPAIRAGE-2.
+posée par le code), INV-APPAIRAGE-2, INV-MANAGER-2 (tout message de la discussion autorisée paraît dans le fil, une fois).
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import coffre, fiches, langues, manager, recent, telegram_appairage, telegram_connexion
+from . import coffre, fiches, langues, manager, miroir, recent, telegram_appairage, telegram_connexion
 from . import telegram_assistant as assistant
 from .vault import Conflit, Invalide, NonTrouve
 
@@ -137,6 +137,8 @@ class Connecteur:
         self.chemin = moteur.config.donnees / "etat" / "telegram.json"
         self.etat = self._lire()
         self.tache: asyncio.Task | None = None
+        self.ecoute: asyncio.Task | None = None
+        self.a_parle = False  # l'assistant a parlé par `orch telegram` pendant son tour (INV-MANAGER-2)
         self.vues: dict[str, dict] = {}  # INV-TELEGRAM-5 : discussions lues par la boucle (« Me reconnaître »)
         self.appareils = None  # registre posé par `api.creer` ; INV-APPAIRAGE-2
         self.erreur = ""
@@ -185,20 +187,24 @@ class Connecteur:
     # --- cycle ---------------------------------------------------------------------------------
     def demarrer(self) -> None:
         # INV-TELEGRAM-1 : un seul lecteur par bot ; rien ne lit sans réglage explicite.
+        if not self.ecoute:  # INV-MANAGER-2 : la réponse finale d'un tour paraît au fil, Telegram ou non
+            self.ecoute = asyncio.get_running_loop().create_task(miroir.ecouter(self))
         if self.tache or not self.cfg.actif or not self.jeton()[0]:
             return
         self.tache = asyncio.get_running_loop().create_task(self.boucle())
 
     def arreter(self) -> None:
-        if self.tache:
-            self.tache.cancel()
-        self.tache = None
+        for t in (self.tache, self.ecoute):
+            if t:
+                t.cancel()
+        self.tache = self.ecoute = None
 
     async def boucle(self) -> None:
         while True:
             try:
                 await self.relever()
                 self.erreur = ""
+                await miroir.vider(self)  # INV-MANAGER-2 : Telegram rétabli, la file du volet part
             except asyncio.CancelledError:
                 raise
             except Exception as e:  # le connecteur survit à une coupure ; jamais le jeton au journal
@@ -236,15 +242,17 @@ class Connecteur:
         if not isinstance(m, dict):
             return
         chat = str(m.get("chat", {}).get("id", ""))
+        if (m.get("from") or {}).get("is_bot"):
+            return  # INV-MANAGER-2 : un message de bot (le nôtre compris) n'est jamais une entrée
         self.vues[chat] = m.get("chat") or {}  # identifiant et nom seulement, jamais le contenu
         if not assistant.admis(self.cfg.discussions, chat, m.get("from")):
             # INV-TELEGRAM-1 : ni contenu ni nom de l'expéditeur au journal.
             log.warning("Telegram : envoi ignoré, discussion %s ou expéditeur hors liste blanche", chat)
             return
-        texte = str(m.get("text") or m.get("caption") or "").strip()
+        texte, ref = str(m.get("text") or m.get("caption") or "").strip(), f"{chat}:{m.get('message_id')}"
         if texte == assistant.NOUVEAU and not assistant.transfere(m):
-            self.fil.ajouter("vous", texte, "telegram")
-            r = self.fil.ajouter("manager", assistant.nouveau_fil(self), "telegram")["texte"]
+            self.fil.ajouter("vous", texte, "telegram", ref=ref)
+            r = self.fil.ajouter("manager", assistant.nouveau_fil(self), "systeme")["texte"]
             await self.envoyer(chat, r, self.tache_tri(), m.get("message_id"))
             return
         if texte.split(None, 1)[:1] == [telegram_appairage.APPAIRER] and not assistant.transfere(m):
@@ -255,12 +263,13 @@ class Connecteur:
         reponse = m.get("reply_to_message") or {}
         cible, etiquettes = assistant.citation(self, chat, reponse, etiquettes)
         if cible and cible != self.etat.get("tache_tri"):
+            self.fil.ajouter("vous", texte or "\n".join(etiquettes), "telegram", ref=ref)  # INV-MANAGER-2
             recent.geste_humain(self.moteur, cible, hors=self.etat.get("tache_tri"))  # INV-RECENT-2
             self.moteur.soumettre(cible, "\n".join(["[Réponse Telegram]", *etiquettes]))
             return
         if texte and not pieces and not assistant.transfere(m):  # instruction libre : à l'assistant, sans note
             ident = self.tache_tri()
-            self.fil.ajouter("vous", texte, "telegram")
+            self.fil.ajouter("vous", texte, "telegram", ref=ref)
             self.moteur.soumettre(ident, "\n".join([*assistant.entete(self, ident, texte),
                                                     "[Instruction Telegram]", *etiquettes]))
             self._sauver()
@@ -270,7 +279,7 @@ class Connecteur:
         note = self._noter(n, m, texte, pieces, transcrits)
         self.etat["envois"][str(n)] = {"chat": chat, "message": m.get("message_id"), "note": note}
         ident = self.tache_tri()
-        self.fil.ajouter("vous", texte or langues.t("serveur.telegram.envoi_resume", n=n, pieces=len(pieces)), "telegram")
+        self.fil.ajouter("vous", texte or langues.t("serveur.telegram.envoi_resume", n=n, pieces=len(pieces)), "telegram", ref=ref)
         self.moteur.soumettre(ident, self._consigne(n, note, etiquettes, assistant.entete(self, ident)))
         self._sauver()
 
@@ -358,20 +367,16 @@ class Connecteur:
 
     # --- retours sur Telegram -------------------------------------------------------------------
     async def envoyer(self, chat: str, texte: str, tache: str, reponse_a: int | None = None,
-                      boutons: bool = False, clavier: dict | None = None) -> str:
-        params = {"chat_id": chat, "text": texte[:4000]}
-        if reponse_a:
-            params["reply_to_message_id"] = reponse_a
-        if boutons:  # compte rendu : Valider clôt la tâche, Renvoyer attend la remarque suivante
-            params["reply_markup"] = {"inline_keyboard": [[
-                {"text": langues.t("serveur.telegram.valider"), "callback_data": "valider"},
-                {"text": langues.t("serveur.telegram.renvoyer"), "callback_data": "renvoyer"}]]}
-        if clavier:
-            params["reply_markup"] = clavier
-        r = await dans_un_fil(self.client().appel, "sendMessage", params)
-        cle = f"{chat}:{r['message_id']}"
-        self.etat["routes"][cle] = tache  # une réponse à ce message va à `tache`
-        self._sauver()
+                      clavier: dict | None = None) -> str:
+        """Texte découpé sous le plafond de Telegram ; le clavier va au dernier morceau, dont la clé est rendue."""
+        morceaux = miroir.decouper(texte)
+        for i, morceau in enumerate(morceaux):
+            params = {"chat_id": chat, "text": morceau, **({"reply_to_message_id": reponse_a} if reponse_a and not i else {}),
+                      **({"reply_markup": clavier} if clavier and i == len(morceaux) - 1 else {})}
+            r = await dans_un_fil(self.client().appel, "sendMessage", params)
+            cle = f"{chat}:{r['message_id']}"
+            self.etat["routes"][cle] = tache  # une réponse à ce message va à `tache`
+            self._sauver()
         return cle
 
     def _place(self, tache: str) -> tuple[str, str]:
@@ -390,7 +395,8 @@ class Connecteur:
         note = self.config.vault.racine / e["note"]
         if note.is_file():
             fiches.ecrire_atomique(note, fiches.lire(note).rstrip("\n") + f"\n\nRangé : [[{tache}]]\n")
-        self.fil.ajouter("manager", texte, "telegram")
+        self.fil.ajouter("manager", texte, "systeme")
+        self.a_parle = True
         await self.envoyer(e["chat"], texte, tache, e["message"])
         return {"envoi": n, "tache": tache, "texte": texte}
 
@@ -411,7 +417,7 @@ class Connecteur:
             raise Invalide(langues.t("serveur.telegram.question_vide"))
         if geste and not vise:
             raise Invalide(langues.t("serveur.telegram.geste_sans_tache"))
-        clavier, attente = None, {}
+        clavier, attente = (assistant.clavier_validation(), {"validation": tache}) if boutons else (None, {})
         if choix:
             clavier, attente = assistant.clavier_choix(self.moteur, list(choix)), {"choix": list(choix)}
         elif geste:
@@ -423,18 +429,20 @@ class Connecteur:
         if vise:
             corps += "\n" + assistant.ligne_tache(self.moteur, vise)
             self.etat["derniere"] = vise  # reconnaissance par le contexte du fil
-        cle = f"volet:{self.fil.prochain()}"
+        cle, envoye = f"volet:{self.fil.prochain()}", False
         try:
             if actif:
-                cle = await self.envoyer(str(self.cfg.discussions[0]), corps, tache, boutons=boutons,
-                                         clavier=clavier)
+                cle, envoye = await self.envoyer(str(self.cfg.discussions[0]), corps, tache, clavier=clavier), True
         except ErreurTelegram:
             if not gere:
                 raise  # le volet garde la réponse de l'assistant même si Telegram est injoignable
-        if gere:
-            touches = [{"texte": b["text"], "data": b["callback_data"]}
-                       for ligne in (clavier or {}).get("inline_keyboard", []) for b in ligne]
-            self.fil.ajouter("manager", corps, "volet", **({"cle": cle, "boutons": touches} if touches else {}))
+        touches = [{"texte": b["text"], "data": b["callback_data"]}
+                   for ligne in (clavier or {}).get("inline_keyboard", []) for b in ligne]
+        # INV-MANAGER-2 : toute parole d'agent paraît dans le fil, une fois ; Telegram la reçoit plus tard s'il l'a manquée
+        self.fil.ajouter("manager", corps, "systeme", **({"cle": cle, "boutons": touches} if touches else {}))
+        self.a_parle = self.a_parle or gere
+        if not envoye:
+            miroir.reproduire(self, corps)
         if vise:
             self.etat["vises"][cle] = vise  # répondre à ce message vise cette tâche
         if attente:
@@ -455,25 +463,17 @@ class Connecteur:
         if data.startswith(telegram_appairage.PREFIXE):
             texte = await telegram_appairage.trancher(self, chat, m.get("message_id"), data)
         elif tache and chat in {str(d) for d in self.cfg.discussions}:
-            if data == "valider":
-                try:
-                    self.moteur.vault.poser_statut(tache, "fait", humain=True)
-                    texte = langues.t("serveur.telegram.tache_validee")
-                except (Invalide, Conflit, NonTrouve) as e:
-                    texte = str(e)
-            elif data == "renvoyer":
-                self.etat["attente"] = tache
-                self._sauver()
-                texte = langues.t("serveur.telegram.ecris_remarque")
-            else:  # choix ou geste : une seule fois, volet ou Telegram (INV-TELEGRAM-3)
-                try:
-                    toast, message = assistant.trancher(self, f"{chat}:{m.get('message_id')}", data)
-                    if message:
-                        texte = toast
-                        recent.geste_humain(self.moteur, tache, hors=self.etat.get("tache_tri"))  # INV-RECENT-2
-                        self.moteur.soumettre(tache, message)
-                except (Invalide, Conflit, NonTrouve) as e:
-                    texte = str(e)
+            cle = f"{chat}:{m.get('message_id')}"
+            if data in ("valider", "renvoyer"):  # compte rendu antérieur au miroir : tranché une fois, lui aussi
+                self.etat["boutons"].setdefault(cle, {"validation": tache})
+            try:  # Valider, Renvoyer, choix ou geste : une seule fois, volet ou Telegram (INV-TELEGRAM-3)
+                toast, message = assistant.trancher(self, cle, data)
+                texte = texte if message is None else toast
+                if message:
+                    recent.geste_humain(self.moteur, tache, hors=self.etat.get("tache_tri"))  # INV-RECENT-2
+                    self.moteur.soumettre(tache, message)
+            except (Invalide, Conflit, NonTrouve) as e:
+                texte = str(e)
         await dans_un_fil(client.appel, "answerCallbackQuery",
                           {"callback_query_id": cb.get("id"), "text": texte})
 

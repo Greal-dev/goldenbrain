@@ -17,7 +17,7 @@ from pathlib import Path
 from .config_compactage import ConfigCompactage  # noqa: F401  (réexport)
 from .config_distant import ConfigDistant, ConfigExecuteurs  # noqa: F401  (réexport)
 from .apprendre import ConfigApprendre
-from .config_commandes import ConfigCommandes; from .config_dictee import ConfigDictee; from .config_lecteur import ConfigLecteur; from .config_rangement import ConfigRangement; from .config_messagerie import ConfigMessagerie; from .config_synchro import ConfigSynchro; from .config_reprise import ConfigReprise; from .config_workflow import ConfigWorkflow; from .config_hygiene import ConfigHygiene; from .config_fenetres import ConfigFenetres  # noqa: E702
+from .config_commandes import ConfigCommandes; from .config_dictee import ConfigDictee; from .config_lecteur import ConfigLecteur; from .config_rangement import ConfigRangement; from .config_messagerie import ConfigMessagerie; from .config_synchro import ConfigSynchro; from .config_reprise import ConfigReprise; from .config_workflow import ConfigWorkflow; from .config_hygiene import ConfigHygiene; from .config_fenetres import ConfigFenetres; from .config_supervision import ConfigSupervision  # noqa: E702
 from .consigne_tri import TRI
 from .config_recents import ConfigRecents
 from .config_economie import FAMILLES_MODELE, POSITIONS, ConfigEconomie  # noqa: F401  (réexport)
@@ -401,7 +401,7 @@ class Config:
     lecteur: ConfigLecteur = field(default_factory=ConfigLecteur)
     commandes: ConfigCommandes = field(default_factory=ConfigCommandes)  # INV-COMMANDES-1
     dictee: ConfigDictee = field(default_factory=ConfigDictee); hygiene: ConfigHygiene = field(default_factory=ConfigHygiene); fenetres: ConfigFenetres = field(default_factory=ConfigFenetres)  # noqa: E702  INV-DICTEE-1, INV-FENETRES-1
-    prudence: ConfigPrudence = field(default_factory=ConfigPrudence)  # INV-PRUDENCE-1
+    prudence: ConfigPrudence = field(default_factory=ConfigPrudence); supervision: ConfigSupervision = field(default_factory=ConfigSupervision)  # noqa: E702  INV-PRUDENCE-1, INV-SUPERVISION-3
     synchro_config: ConfigSynchro = field(default_factory=ConfigSynchro)  # INV-SYNCCFG-1
     moteurs_par_role: dict[str, ConfigRole] = field(default_factory=dict)
     telegram: ConfigTelegram = field(default_factory=ConfigTelegram); messagerie: ConfigMessagerie = field(default_factory=ConfigMessagerie)  # noqa: E702
@@ -490,7 +490,7 @@ def charger(chemin: Path | str | None = None) -> Config:
         rangement=ConfigRangement(**brut.get("rangement", {})),
         lecteur=ConfigLecteur(**brut.get("lecteur", {})), commandes=ConfigCommandes(**brut.get("commandes", {})),
         dictee=ConfigDictee(**brut.get("dictee", {})), hygiene=ConfigHygiene(**brut.get("hygiene", {})), fenetres=ConfigFenetres(**brut.get("fenetres", {})),
-        prudence=ConfigPrudence(**brut.get("prudence", {})), synchro_config=ConfigSynchro(**brut.get("synchro_config", {})),
+        prudence=ConfigPrudence(**brut.get("prudence", {})), supervision=ConfigSupervision(**brut.get("supervision", {})), synchro_config=ConfigSynchro(**brut.get("synchro_config", {})),
         moteurs_par_role=_roles(brut.get("moteurs_par_role", {})),
         credits=_credits(brut.get("credits", {})),
         telegram=ConfigTelegram(**brut.get("telegram", {})), messagerie=ConfigMessagerie(**brut.get("messagerie", {})),

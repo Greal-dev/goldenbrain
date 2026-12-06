@@ -208,7 +208,7 @@ function blocs(L, ctx) {
     }
     if (!l.trim()) { fin(); i++; continue; }
     if (/^\s*<!--.*-->\s*$/.test(l)) { fin(); i++; continue; }
-    if ((m = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(l))) { fin(); const n = Math.min(m[1].length, 4) + 2; out.push(`<h${n}>${inline(m[2], ctx)}</h${n}>`); i++; continue; }
+    if ((m = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(l))) { fin(); const n = Math.min(m[1].length, 4) + 2; out.push(`<h${n} data-n="${m[1].length}">${inline(m[2], ctx)}</h${n}>`); i++; continue; }
     if (REGLE.test(l)) { fin(); out.push('<hr>'); i++; continue; }
     if (/^\s{0,3}>/.test(l)) {
       fin();

@@ -21,16 +21,29 @@ def _ranger(serveur):
     univers.ecrire(serveur.vault, "Projets/C1-Encart/contexte.md", "---\ntype: contexte\ncasquette: C1-Pro\nnom: Encart\n---\n")
 
 
-def test_encart_trois_lignes_avec_question_attendue(page, serveur):
-    texte = univers.tache("Encart Trois", statut="retour-humain", extra='commentaire: "Quelle option : A ou B ?"\n')
+def test_encart_trois_lignes_quand_aucune_boite_ne_porte_la_decision(page, serveur):
     univers.ecrire(serveur.vault, "Projets/C1-Encart/taches/en-trois.md",
-                   texte + BLOC.format(fait="x", res="La page est livrée. Le reste suit.", pas="Brancher le paiement. Puis tester."))
+                   univers.tache("Encart Trois", statut="a-faire")
+                   + BLOC.format(fait="x", res="La page est livrée. Le reste suit.", pas="Brancher le paiement. Puis tester."))
     _ouvrir(page, serveur, "en-trois")
     encart = page.locator("[data-id=encart-etat]")
     expect(encart.locator("[data-ligne=fait] .encart-txt")).to_have_text("La page est livrée.")
-    expect(encart.locator("[data-ligne=attendu] .encart-txt")).to_contain_text("Quelle option : A ou B ?")
+    expect(encart.locator("[data-ligne=attendu] .encart-txt")).not_to_be_empty()  # « à confier » : pas une décision, pas de boîte
     expect(encart.locator("[data-ligne=prochaine] .encart-txt")).to_have_text("Brancher le paiement.")
+    expect(page.locator("[data-id=boite-decision]")).to_have_count(0)
     assert encart.bounding_box()["height"] <= 70
+    assert not page.erreurs
+
+
+def test_encart_sans_ligne_attendu_quand_la_boite_la_porte(page, serveur):
+    texte = univers.tache("Encart Question", statut="retour-humain", extra='commentaire: "Quelle option : A ou B ?"\n')
+    univers.ecrire(serveur.vault, "Projets/C1-Encart/taches/en-question.md",
+                   texte + BLOC.format(fait="x", res="La page est livrée.", pas="Brancher le paiement ?"))
+    _ouvrir(page, serveur, "en-question")
+    # INV-ATTENDU-1 : une seule place pour la décision ; INV-ATTENDU-2 : le prochain pas passe avant un `commentaire:` ancien.
+    expect(page.locator("[data-id=boite-decision] .boite-texte")).to_have_text("Brancher le paiement ?")
+    expect(page.locator("[data-id=encart-etat] [data-ligne=fait]")).to_be_visible()
+    expect(page.locator("[data-id=encart-etat] [data-ligne=attendu]")).to_have_count(0)
     assert not page.erreurs
 
 

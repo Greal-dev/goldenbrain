@@ -80,7 +80,7 @@ class FauxTelegram:
                     return self._repondre(200, {"ok": True, "result": True})
                 if methode == "getMe":
                     return self._repondre(200, {"ok": True, "result": {"username": "essai_bot"}})
-                if methode in ("answerCallbackQuery", "editMessageText"):
+                if methode in ("answerCallbackQuery", "editMessageText", "editMessageReplyMarkup"):
                     return self._repondre(200, {"ok": True, "result": True})
                 return self._repondre(404, {"ok": False, "description": "Not Found"})
 

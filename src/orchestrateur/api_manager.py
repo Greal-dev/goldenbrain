@@ -3,8 +3,10 @@
 Rôle : lire le fil commun, y écrire une instruction, presser un bouton de choix ou de geste.
 Frontières : aucune logique ici (`manager.Fil`) ; l'assistant est la tâche permanente du connecteur
 Telegram, qu'il soit configuré ou non.
+Branche aussi le rapport d'avancement (`superviseur`, routes `/api/manager/supervision`), posé sur le moteur
+pour que la veille de la vigie l'examine.
 Invariants portés : INV-MANAGER-1, INV-API-1 (écritures sous l'en-tête X-Orchestrateur, contrôlé par le
-garde commun), INV-TELEGRAM-3.
+garde commun), INV-TELEGRAM-3, INV-SUPERVISION-3.
 """
 
 from __future__ import annotations
@@ -12,7 +14,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
-from . import langues
+from . import api_supervision, langues, superviseur
 from .vault import Conflit
 
 
@@ -57,4 +59,7 @@ def routes(connecteur) -> APIRouter:
             raise Conflit(langues.t("serveur.api_manager.agent_moteur"))
         return fil.moteur(c.harnais, c.modele, c.auto)
 
+    # INV-SUPERVISION-3 : un seul superviseur, examiné par la veille de la vigie (pas de second planificateur).
+    connecteur.moteur.superviseur = sup = superviseur.Superviseur(connecteur)
+    r.include_router(api_supervision.routes(sup))
     return r

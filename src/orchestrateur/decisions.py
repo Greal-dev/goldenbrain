@@ -47,9 +47,11 @@ def derniere_question(texte: str) -> str:
 
 
 def question_de(t: Tache) -> tuple[str, str]:
-    """(texte, source) : `commentaire:` de la fiche, sinon son « Prochain pas » ; « » si rien."""
-    for source, valeur in (("commentaire", t.fm.get("commentaire")),
-                           ("prochain_pas", t.fiche.get("prochain_pas"))):
+    """(texte, source) : le « Prochain pas » de la fiche, sinon la clé `commentaire:` ; « » si rien."""
+    # INV-ATTENDU-2 : la fiche est réécrite à chaque tour conclu, `commentaire:` jamais (clé libre, INV-VAULT-1) :
+    # lu d'abord, il gardait une question déjà tranchée (constat du 05/12).
+    for source, valeur in (("prochain_pas", t.fiche.get("prochain_pas")),
+                           ("commentaire", t.fm.get("commentaire"))):
         if valeur and str(valeur).strip():
             return _court(valeur), source
     return "", ""

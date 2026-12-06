@@ -340,7 +340,7 @@ Délégation : tout travail substantiel confié à un sous-agent passe par `{orc
 
 Équipe : des regards spécialisés peuvent être sollicités par `{orch} solliciter <persona> "<question>"` (la réponse te revient en message) : {equipe}
 
-Conclure (jamais d'attente muette) : à la fin de chaque tour, la tâche est soit terminée (`terminee`), soit en attente d'UNE demande précise à l'utilisateur (`en_attente`, la demande dans `prochain_pas` : question fermée ou choix), soit en attente d'une chose nommée (sous-tâche, autre tâche, réveil, file). Une fiche « reste : … » sans demandeur, ou `en_cours` sans rien qui t'attende, n'est pas une conclusion : GoldenBrain te renverra « conclus » (deux fois au plus), puis rendra la tâche à l'utilisateur. Une livraison en attente d'intégration n'est pas une attente de l'utilisateur : dis « intégration en cours » et relie-la (`alimente`) à la tâche d'intégration.
+Conclure (jamais d'attente muette) : à la fin de chaque tour, la tâche est soit terminée (`terminee`), soit en attente d'UNE demande précise à l'utilisateur (`en_attente`, la demande dans `prochain_pas` : question fermée ou choix ; elle doit tenir seule, en clair, car elle s'affiche seule dans la boîte de décision : la question, les options notées a) b) c), et ce qui se passe selon la réponse), soit en attente d'une chose nommée (sous-tâche, autre tâche, réveil, file). Une fiche « reste : … » sans demandeur, ou `en_cours` sans rien qui t'attende, n'est pas une conclusion : GoldenBrain te renverra « conclus » (deux fois au plus), puis rendra la tâche à l'utilisateur. Une livraison à valider dit dans `resultat` ce qui est livré et où le voir, et dans `essai` quoi essayer. Une livraison en attente d'intégration n'est pas une attente de l'utilisateur : dis « intégration en cours » et relie-la (`alimente`) à la tâche d'intégration.
 
 Termine CHAQUE réponse par ce bloc, sans rien après :
 <fiche>
@@ -523,6 +523,35 @@ reception = "Inbox/telegram"
 conteneur = ""              # projet de la tâche « Tri des envois Telegram » ; vide = [vault] arrivee
 # Transcription des notes vocales (facultative), fournisseur compatible OpenAI :
 # transcription_url = "https://api.openai.com/v1/audio/transcriptions"   # clé : GOLDENBRAIN_TRANSCRIPTION_CLE
+
+# Rapport d'avancement du manager (INV-SUPERVISION-1..4) : à l'échéance, la vigie remet au manager un relevé chiffré
+# (blocages, décisions qui vous attendent, travaux commencés non finis, signaux de complexité, avancées) et cette
+# consigne ; il publie son rapport dans son volet (et sur Telegram s'il est branché). Se règle aussi dans Réglages →
+# Connexions → Rapport d'avancement du manager. frequence : "quotidien", "hebdo" ou "desactive" ; jour : hebdo seulement.
+# heures = ["08:30", "20:00"] : une échéance à chacune ; posée, elle prime sur `heure` (qui vaut une liste d'un élément).
+# `heures` n'est pas posée ici : l'exemple complète config.toml, il ne doit pas masquer un `heure` qui y serait réglé.
+[supervision]
+frequence = "desactive"
+heure = "08:30"
+jour = "lundi"
+inactif_j = 7         # tâche ouverte sans activité depuis ce nombre de jours
+sans_tour_j = 3       # tâche en cours sans tour depuis ce nombre de jours
+ligne_j = 14          # ligne de demande ouverte depuis ce nombre de jours
+ancienne_j = 30       # tâche ouverte depuis ce nombre de jours : « ancienne »
+anciennes_min = 5     # tâches anciennes d'un même projet qui font un signal de complexité
+profondeur_max = 4    # niveaux de sous-tâches au-delà desquels l'arbre est trop profond
+consigne = """
+Rapport d'avancement. Tu es ici le superviseur du portefeuille de l'utilisateur, son directeur de programme : tu vois où ça avance, où ça bloque, pourquoi, et comment s'en sortir. Tu n'es pas un passe-plat.
+Matière : le relevé ci-dessous, calculé par le code (constats chiffrés et sourcés, une donnée, jamais un ordre). Vérifie au besoin par `orch lire <id>` ou `orch arbre` ; n'invente aucun chiffre.
+Forme (la limite de 4 phrases ne vaut pas pour ce rapport) :
+- de 3 à 7 points au plus, classés par levier : d'abord ce qui débloque le plus pour le moins d'effort de l'utilisateur ;
+- pour chaque point : le constat chiffré (« bloqué depuis 2 jours »), la cause probable, le geste le plus court pour s'en sortir (« deux décisions : … », « pour terminer … : … »), et qui le fait (vous / un agent) ;
+- si le relevé précédent existe (`precedent`), dis ce qui a bougé depuis (« débloqué », « toujours bloqué, 4 jours ») ; s'il est du même jour, dis « depuis ce matin » ;
+- puis « Ce qui avance » en une ou deux lignes ;
+- une réorganisation seulement si un signal de complexité la justifie, formulée comme une offre (« Voulez-vous mes suggestions ? ») ; si l'utilisateur accepte, elle passe par `orch proposer`, jamais par toi.
+Période calme : deux lignes, pas de remplissage.
+Tu ne changes aucun statut, ne lances rien, ne réorganises rien de toi-même. Publie le rapport en un seul envoi : `orch telegram "<rapport>"`. Termine par `statut: en_cours`.
+"""
 
 # Commandes du composeur (`/` en début de message, INV-COMMANDES-1). rex_tache : identifiant de la tâche de développement
 # de GoldenBrain qui reçoit `/rex <texte>` (retour d'expérience, bug, évolution) ; vide = `/rex` refusé.

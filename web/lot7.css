@@ -55,3 +55,43 @@
 .vie-age { opacity: .7; }
 .vie-gestes { display: inline-flex; gap: 6px; margin-left: 10px; }
 .tour.silence .tour-act { color: var(--c-bloque); }
+
+/* Boîte de décision (INV-ATTENDU-1) : hors du défilement, entre le fil et la saisie ; au plus un tiers de la hauteur, puis défile. */
+.boite-decision { position: relative; flex: none; margin: -10px -20px 8px; padding: 6px 20px 8px; border-top: 2px solid var(--c-attente); background: var(--panneau); font-size: 13px; }
+.boite-decision.boite-livre { border-top-color: var(--c-terminee); }
+.boite-decision.boite-bloque { border-top-color: var(--c-bloque); }
+.boite-decision .boite-ligne { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.boite-decision .boite-titre { flex: none; color: var(--texte); }
+.boite-decision .boite-extrait { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--texte); }
+.boite-decision .boite-voir { flex: none; margin-left: auto; }
+.boite-decision .boite-corps { max-height: calc(33vh - 40px); overflow: auto; }
+.boite-decision .boite-texte, .boite-decision .boite-essai { margin-top: 4px; color: var(--texte); }
+.boite-decision .boite-essai .md { display: inline; }
+.boite-decision .boite-choix { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.boite-decision .boite-livrables { margin: 4px 0 0; padding-left: 18px; }
+/* Dépliée : l'extrait se tait (le texte entier est dessous) ; repliée : une ligne. Le libellé du bouton suit l'état visible. */
+.boite-decision:not(.repliee) .boite-extrait { visibility: hidden; }
+.boite-decision.repliee .boite-corps, .boite-decision .l-voir, .boite-decision.repliee .l-replier { display: none; }
+.boite-decision.repliee .l-voir { display: inline; }
+/* « Détails » épinglé : une ligne ; « Voir » déplie en superposition au-dessus du fil, la saisie ne bouge pas. */
+.detail:has(.d-details.epingle:not([hidden])) .boite-decision .boite-extrait { visibility: visible; }
+.detail:has(.d-details.epingle:not([hidden])) .boite-decision:not(.deployee) .boite-corps { display: none; }
+.detail:has(.d-details.epingle:not([hidden])) .boite-decision:not(.deployee) .l-voir { display: inline; }
+.detail:has(.d-details.epingle:not([hidden])) .boite-decision:not(.deployee) .l-replier { display: none; }
+.detail:has(.d-details.epingle:not([hidden])) .boite-decision.deployee .boite-corps { display: block; position: absolute; left: 0; right: 0; bottom: 100%; z-index: 5;
+  max-height: 50vh; padding: 8px 20px; background: var(--panneau); border-top: 2px solid var(--c-attente); box-shadow: var(--ombre); }
+/* Au téléphone, la boîte est toujours compacte : le fil et la saisie gardent l'écran. */
+@media (max-width: 480px) {
+  .boite-decision { margin: -8px -12px 6px; padding: 2px 12px 4px; } /* marges de la saisie au téléphone (telephone.css) */
+  .boite-decision .boite-extrait { visibility: visible; }
+  .boite-decision:not(.deployee) .boite-corps { display: none; }
+  .boite-decision:not(.deployee) .l-voir { display: inline; }
+  .boite-decision:not(.deployee) .l-replier { display: none; }
+  .boite-decision.deployee .boite-corps { display: block; position: absolute; left: 0; right: 0; bottom: 100%; z-index: 5;
+  max-height: 50vh; padding: 8px 20px; background: var(--panneau); border-top: 2px solid var(--c-attente); box-shadow: var(--ombre); }
+}
+/* INV-ATTENDU-1 : « Détails » épinglé défile dans sa zone bornée, avec ou sans boîte, pour que le fil garde au moins 40 % de la
+   vue de la tâche (à 1366×768, l'ancien plafond de 55vh laissait au fil une vingtaine de pixels). Hors téléphone (feuille du bas). */
+@media (min-width: 481px) { .d-details.epingle { max-height: 18vh; overflow-y: auto; } }
+/* Messages postérieurs à la dernière réponse de l'agent, quand une boîte attend : journal atténué au-dessus d'elle. */
+.p-corps.a-boite .conv > .tour-c:not(:has(~ .tour-c)) ~ .msg { opacity: .7; font-size: .92em; }

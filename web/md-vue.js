@@ -6,6 +6,7 @@
 import { h } from './dom.js';
 import { rendreMd } from './md.js';
 import { t } from './langues.js';
+import { plier } from './md-plis.js';
 
 const FRONT = /^﻿?---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/;
 export function separerFrontmatter(texte) {
@@ -19,7 +20,7 @@ const lire = (cle) => { try { return localStorage.getItem(stock(cle)); } catch {
 /** `cle` : écran (choix mémorisé par écran) ; `texte()` : contenu courant ; `source` : élément d'édition de l'écran (sinon un `<pre>` en lecture) ;
  *  `ctx` : contexte de md() (objet ou fonction) ; `proprietes: false` si l'écran montre déjà les propriétés ; `classe` : celle du rendu.
  *  Renvoie `{ el, maj, mode }` ; `maj()` redessine après un changement du texte. */
-export function vueMd({ cle, texte, source = null, ctx = {}, proprietes = true, classe = 'md', defaut = 'forme' }) {
+export function vueMd({ cle, texte, source = null, ctx = {}, proprietes = true, classe = 'md', defaut = 'forme', clePlis = cle }) {
   const m0 = lire(cle);
   let mode = m0 === 'source' || m0 === 'forme' ? m0 : defaut;
   const forme = h('div', { class: classe, 'data-id': 'md-rendu' });
@@ -34,6 +35,7 @@ export function vueMd({ cle, texte, source = null, ctx = {}, proprietes = true, 
     if (mode === 'forme') {
       const { tete, corps } = separerFrontmatter(texte());
       rendreMd(forme, corps, typeof ctx === 'function' ? ctx() : ctx);
+      plier(forme, clePlis);
       if (tete && proprietes) forme.prepend(h('details', { class: 'mv-props', 'data-id': 'md-props' }, h('summary', null, t('md_vue.proprietes')), h('pre', null, tete)));
     } else if (!source) src.textContent = texte();
   };

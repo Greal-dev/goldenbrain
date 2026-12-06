@@ -4,9 +4,11 @@ Rôle : journal du fil (instructions de l'utilisateur, réponses de l'assistant,
 entrée d'une instruction tapée dans le volet, bouton Confirmer / Annuler / choix pressé dans le volet.
 Frontières : l'assistant reste la tâche permanente du connecteur (`Connecteur.tache_tri`) : même
 conversation, même entête (`telegram_assistant.entete`), mêmes gestes (`telegram_assistant.trancher`) ;
-aucun appel à Telegram ici ; état dans `<donnees>/etat/manager.json`, jamais dans le vault.
-Invariants portés : INV-MANAGER-1 (un seul fil pour les deux canaux), INV-TELEGRAM-3 (un geste n'est
-appliqué que sur un bouton humain, une seule fois), INV-TELEGRAM-4 (nature posée par le code).
+aucun appel direct à Telegram ici : ce qui naît dans le volet part par la file de `miroir` ; état dans
+`<donnees>/etat/manager.json`, jamais dans le vault.
+Invariants portés : INV-MANAGER-1 (un seul fil pour les deux canaux), INV-MANAGER-2 (un journal, chaque
+message une fois, avec son canal d'origine), INV-TELEGRAM-3 (un geste n'est appliqué que sur un bouton
+humain, une seule fois), INV-TELEGRAM-4 (nature posée par le code).
 """
 
 from __future__ import annotations
@@ -14,7 +16,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 
-from . import economie, fiches, langues, sessions
+from . import economie, fiches, langues, miroir, recent, sessions
 from . import telegram_assistant as assistant
 from .vault import Conflit, Invalide, NonTrouve
 
@@ -41,7 +43,12 @@ class Fil:
         return int(self.etat.get("n", 0)) + 1
 
     def ajouter(self, de: str, texte: str, canal: str, **extra) -> dict:
-        """`de` : `vous` ou `manager` ; `canal` : `volet` ou `telegram` ; publié en direct (SSE)."""
+        """`de` : `vous` ou `manager` ; `canal` : `volet`, `telegram` ou `systeme` (l'assistant, une autre
+        tâche) ; publié en direct (SSE). INV-MANAGER-2 : un message Telegram (`ref` = discussion:message)
+        relu après une coupure n'est pas inscrit deux fois."""
+        ref = extra.get("ref")
+        if ref and (deja := next((x for x in self.etat["messages"] if x.get("ref") == ref), None)):
+            return deja
         n = self.prochain()
         m = {"n": n, "de": de, "texte": texte, "canal": canal,
              "quand": dt.datetime.now().isoformat(timespec="seconds"), **extra}
@@ -118,8 +125,16 @@ class Fil:
         if not texte:
             raise Invalide(langues.t("serveur.manager.message_vide"))
         if texte == assistant.NOUVEAU:
-            self.ajouter("vous", texte, "volet")
-            return self.ajouter("manager", assistant.nouveau_fil(self.conn), "volet")
+            m = self.ajouter("vous", texte, "volet")
+            reponse = self.ajouter("manager", assistant.nouveau_fil(self.conn), "systeme")["texte"]
+            miroir.reproduire(self.conn, miroir.depuis_volet(texte))
+            miroir.reproduire(self.conn, reponse)
+            return m
+        if cible := self.conn.etat.get("attente"):  # INV-MANAGER-2 : une question en attente se répond d'un canal ou de l'autre
+            self.conn.moteur.soumettre(cible, f"[Réponse du volet]\n[instruction] {texte}", humain=True)
+            self.conn.etat.pop("attente", None)
+            recent.geste_humain(self.conn.moteur, cible, hors=self.conn.etat.get("tache_tri"))  # INV-RECENT-2
+            return self._du_volet(texte)
         ident = self.conn.tache_tri()
         # INV-MANAGER-1 : même tâche, même entête que Telegram ; seule l'étiquette du canal change.
         resume = self.conn.etat.get("resume", "")  # `entete` le consomme (pop) : à rendre si soumettre échoue
@@ -132,7 +147,12 @@ class Fil:
                 self.conn.etat["resume"] = resume
             raise
         # Journalisé après soumettre : un échec ne laisse pas de doublon au renvoi (tour asynchrone, la réponse suit).
+        return self._du_volet(texte)
+
+    def _du_volet(self, texte: str) -> dict:
+        """INV-MANAGER-2 : inscrit une fois, puis reproduit sur Telegram, préfixé « (depuis GoldenBrain) »."""
         m = self.ajouter("vous", texte, "volet")
+        miroir.reproduire(self.conn, miroir.depuis_volet(texte))
         self.conn._sauver()
         return m
 
@@ -143,5 +163,7 @@ class Fil:
         texte, message = assistant.trancher(self.conn, m["cle"], choix)
         if message is None:
             raise Conflit(texte)
-        self.conn.moteur.soumettre(self.conn.tache_tri(), message, humain=True)
+        miroir.retirer_clavier(self.conn, m["cle"])  # INV-MANAGER-2 : le même choix tombe sur Telegram
+        if message:  # Valider / Renvoyer d'un compte rendu : rien à dire à l'assistant
+            self.conn.moteur.soumettre(self.conn.tache_tri(), message, humain=True)
         return {"texte": texte}

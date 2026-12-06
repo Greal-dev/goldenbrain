@@ -27,7 +27,7 @@ MAX_RENVOIS = 2
 MESSAGE = ("[GoldenBrain — conclus] Ton dernier tour ne conclut pas : la tâche n'est ni terminée ni en attente "
            "d'une demande précise. Ne refais pas le travail. Rends seulement un bloc <fiche> final : statut "
            "terminee si c'est fini ; sinon statut en_attente avec, dans prochain_pas, UNE demande humaine "
-           "précise (question fermée ou choix). Une fiche « reste : … » sans demandeur n'est pas une conclusion.")
+           "précise qui tient seule : la question, les options a) b) c), ce qui se passe selon la réponse. Une fiche « reste : … » sans demandeur n'est pas une conclusion.")
 VIDE = re.compile(r"^\W*(rien|aucun[e]?|néant|n/?a|none|tout est fait)?\W*$", re.I)
 
 

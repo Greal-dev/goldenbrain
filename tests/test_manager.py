@@ -75,7 +75,7 @@ def test_fil_commun_avec_telegram_et_bouton_consomme_une_fois(config, vault, fau
     assert "Tu es l'assistant" not in faux.lances[1]["message"]  # même conversation, consigne non redite
     fil = [(m["de"], m["canal"], m["texte"].split("\n")[0]) for m in c.fil.etat["messages"]]
     assert fil == [("vous", "telegram", "Où en est la mère ?"), ("vous", "volet", "Et sa priorité ?"),
-                   ("manager", "volet", "Priorité haute ?")]
+                   ("manager", "systeme", "Priorité haute ?")]
     assert c.fil.etat["messages"][-1]["issue"] == "Fait : priorite = haute"
     assert str(vault.tache("mere").fm.get("priorite")) == "haute"
 
@@ -112,7 +112,8 @@ def _essai_api(client):
     r = client.post("/api/manager/message", json={"texte": "Bonjour"}, headers=h)
     assert r.status_code == 200 and r.json()["de"] == "vous"
     lu = client.get("/api/manager").json()
-    assert lu["tache"] and lu["auto"] is True and [m["texte"] for m in lu["messages"]] == ["Bonjour"]
+    # la réponse finale du tour factice (« je lis ») peut déjà suivre (INV-MANAGER-2)
+    assert lu["tache"] and lu["auto"] is True and [m["texte"] for m in lu["messages"]][:1] == ["Bonjour"]
     assert client.post("/api/manager/bouton", json={"n": 1, "choix": "confirmer"}, headers=h).status_code == 409
 
 
