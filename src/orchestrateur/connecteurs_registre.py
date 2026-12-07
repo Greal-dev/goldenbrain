@@ -65,6 +65,7 @@ class Entree:
     url: str = ""
     secrets: list[str] = field(default_factory=list)  # NOMS de variables ; les valeurs sont au coffre
     surcharges: dict[str, str] = field(default_factory=dict)  # classement posé par la personne : outil -> lecture|ecriture
+    vus: list[str] = field(default_factory=list)  # noms d'outils de la dernière sonde (noms seuls, jamais de description)
 
 
 def variable(nom: str, cle: str) -> str:
@@ -90,6 +91,16 @@ def _texte(v, maxi: int, nettoyer: bool = True) -> str:
     if not isinstance(v, str) or len(v) > maxi or not v.isprintable() or any(r in v for r in REFERENCES):
         raise Invalide(langues.t("serveur.connecteurs.valeur_invalide"))
     return v.strip() if nettoyer else v
+
+
+def _vus(v) -> list[str]:
+    """Noms d'outils mémorisés par la dernière sonde : seuls des noms bien formés, bornés, sans doublon."""
+    if v is None:
+        return []
+    if not isinstance(v, list) or len(v) > 200 or not all(isinstance(n, str) and classement.NOM_OUTIL.fullmatch(n) for n in v) \
+            or len(set(v)) != len(v):
+        raise Invalide(langues.t("serveur.connecteurs.valeur_invalide"))
+    return list(v)
 
 
 def _surcharges(v) -> dict[str, str]:
@@ -144,6 +155,7 @@ def valider(corps: dict) -> Entree:
         if not ok or any(c.isspace() for c in e.url):
             raise Invalide(langues.t("serveur.connecteurs.url_invalide"))
     e.surcharges = _surcharges(corps.get("outils"))
+    e.vus = _vus(corps.get("vus"))
     return e
 
 
@@ -192,6 +204,8 @@ def _rendu(entrees: list[Entree], jeton: str) -> str:
         else:
             lignes.append(f"url = {_chaine(e.url)}\n")
         lignes.append(f"secrets = [{', '.join(_chaine(c) for c in e.secrets)}]\n")
+        if e.vus:
+            lignes.append("vus = [" + ", ".join(_chaine(n) for n in e.vus) + "]\n")
         if e.surcharges:
             lignes.append("outils = [" + ", ".join(f"{{nom = {_chaine(n)}, classe = {_chaine(c)}}}"
                                                    for n, c in sorted(e.surcharges.items())) + "]\n")
@@ -350,7 +364,7 @@ def enregistrer(donnees, e: Entree, valeurs: dict[str, str], creation: bool) -> 
         if not creation and not ancien:
             raise NonTrouve(langues.t("serveur.connecteurs.inconnu"))
         if ancien:  # le classement pose à l'écran survit à une modification de la déclaration
-            e = replace(e, surcharges=dict(ancien.surcharges))
+            e = replace(e, surcharges=dict(ancien.surcharges), vus=list(ancien.vus))
         pris = {variable(x.nom, c) for x in entrees if x.nom != e.nom for c in x.secrets}
         if any(variable(e.nom, c) in pris for c in e.secrets):  # `a-b`+`C_D` et `a`+`B_C_D` : même variable, un secret pour deux
             raise Invalide(langues.t("serveur.connecteurs.variable_prise"))
@@ -410,3 +424,20 @@ def classer(donnees, nom: str, outil: str, classe: str) -> Entree:
         nouveau = replace(ancien, surcharges={**ancien.surcharges, outil: classe})
         _poser(donnees, _rendu([x for x in entrees if x.nom != nom] + [nouveau], token_hex(8)))
     return nouveau
+
+
+def memoriser_vus(donnees, nom: str, noms: list[str]) -> None:
+    """Mémorise les noms d'outils que la sonde vient de lire (INV-CONN-3) : ce sont eux que la garde autorise.
+
+    Seuls les noms bien formés entrent (la sonde les a déjà filtrés) ; une entrée absente ne fait rien. Le
+    registre n'en est réécrit que si la liste change.
+    """
+    propres = sorted({n for n in noms if classement.NOM_OUTIL.fullmatch(n)})[:200]
+    with VERROU:
+        reprise(donnees)
+        entrees = lire(donnees, strict=True)
+        ancien = next((x for x in entrees if x.nom == nom), None)
+        if ancien is None or sorted(ancien.vus) == propres:
+            return
+        nouveau = replace(ancien, vus=propres)
+        _poser(donnees, _rendu([x for x in entrees if x.nom != nom] + [nouveau], token_hex(8)))

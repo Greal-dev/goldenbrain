@@ -161,6 +161,7 @@ def routes(config, moteur, tache) -> APIRouter:
         e, env = lu
         try:
             trouve = await sonde.sonder(e, env)
+            await asyncio.to_thread(registre.memoriser_vus, config.donnees, nom, trouve["noms"])  # la garde n'autorise que ces noms
             classes = {n: classement.effectif(n, e.surcharges) for n in trouve["noms"]}  # le classement que l'écran affiche
             return {"ok": True, **trouve, "classes": classes}
         except sonde.Echec as f:

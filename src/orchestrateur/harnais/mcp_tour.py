@@ -36,6 +36,17 @@ def ecrire(dossier: str | Path, serveurs: dict) -> Path:
     return fichier
 
 
+def ecrire_json(dossier: str | Path, genre: str, contenu: dict) -> Path:
+    """Fichier JSON de tour (liste blanche, réglages de hook) : mêmes droits et mêmes purges que `ecrire`."""
+    cible = Path(dossier)
+    cible.mkdir(parents=True, exist_ok=True)
+    fichier = cible / f"{PREFIXE}{genre}-{uuid.uuid4().hex}.json"
+    fd = os.open(fichier, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(contenu, f)
+    return fichier
+
+
 def effacer(fichier: Path | None) -> None:
     if fichier:
         try:

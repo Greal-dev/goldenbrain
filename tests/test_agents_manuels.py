@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -33,6 +34,9 @@ def processus(racine: Path, pid: int, argv: list[str], ppid: int = 1, etat: str 
 
 @pytest.fixture
 def proc(tmp_path: Path) -> Path:
+    # Le faux /proc repose sur des liens symboliques et la détection ne vaut que sous Linux (INV-MANUELS-1).
+    if sys.platform != "linux":
+        pytest.skip("faux /proc : Linux seul (INV-MANUELS-1)")
     r = tmp_path / "proc"
     r.mkdir()
     (r / "stat").write_text("cpu 0 0 0\nbtime 1764900000\n", encoding="utf-8")

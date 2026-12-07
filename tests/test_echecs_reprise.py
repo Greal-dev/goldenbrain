@@ -1,11 +1,11 @@
 """Reprise hebdomadaire lue par `echecs.heure_reprise` (INV-QUOTA-3) : jour, date, fuseau, formes réelles."""
 
 import datetime as dt
-from zoneinfo import ZoneInfo
 
 import pytest
 
 from orchestrateur import echecs
+from conftest import fuseau
 
 VENDREDI = dt.datetime(2026, 12, 4, 10, 0)  # vendredi
 SAMEDI_16H = dt.datetime(2026, 12, 5, 16, 0)
@@ -35,7 +35,7 @@ def test_reprise_hebdomadaire_veille_de_samedi_vise_le_lendemain():
 
 
 def test_reprise_hebdomadaire_convertit_le_fuseau_connu_et_ignore_l_inconnu():
-    attendu = dt.datetime(2026, 12, 5, 16, 0, tzinfo=ZoneInfo("Asia/Tokyo")).astimezone().replace(tzinfo=None)
+    attendu = dt.datetime(2026, 12, 5, 16, 0, tzinfo=fuseau("Asia/Tokyo")).astimezone().replace(tzinfo=None)
     assert echecs.heure_reprise("resets Sat 4pm (Asia/Tokyo)", VENDREDI) == attendu
     assert echecs.heure_reprise("resets Sat 4pm (Mars/Olympus)", VENDREDI) == SAMEDI_16H
 
@@ -53,7 +53,7 @@ def test_reprise_heure_ambigue_reste_none_et_formes_existantes_inchangees():
 def test_formes_reelles_des_incidents_claude_antigravity_codex():
     claude = "You've hit your weekly limit · resets 4pm (Europe/Paris) · out of usage credits"
     assert echecs.est_quota(claude)
-    attendu = dt.datetime(2026, 12, 4, 16, 0, tzinfo=ZoneInfo("Europe/Paris")).astimezone().replace(tzinfo=None)
+    attendu = dt.datetime(2026, 12, 4, 16, 0, tzinfo=fuseau("Europe/Paris")).astimezone().replace(tzinfo=None)
     assert echecs.heure_reprise(claude, dt.datetime(2026, 12, 4, 10, 0)).time() == attendu.time()
     agy = "Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 3h9m45s."
     assert echecs.heure_reprise(agy, VENDREDI) == VENDREDI + dt.timedelta(hours=3, minutes=9, seconds=45)

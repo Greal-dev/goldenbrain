@@ -346,6 +346,7 @@ def test_api_choix_par_tache_d_un_connecteur_goldenbrain_puis_retrait_du_registr
 @pytest.fixture
 def declare(config):
     registre.enregistrer(config.donnees, entree(), {"API_TOKEN": SECRET}, creation=True)
+    registre.memoriser_vus(config.donnees, "mon-outil", ["get_x"])  # sondé : un outil de lecture seul (lot 3)
     registre.enregistrer(config.donnees, registre.valider(
         {"nom": "agenda-web", "transport": "http", "url": "https://agenda.invalid/mcp", "secrets": ["JETON"]}),
         {"JETON": "jeton-FACTICE-http-666"}, creation=True)
@@ -353,6 +354,7 @@ def declare(config):
 
 
 FM = {"connecteurs": ["mon-outil", "agenda-web"]}
+FM_UN = {"connecteurs": ["mon-outil"]}  # le connecteur sondé en lecture seule ; agenda-web (http) est écarté (lot 3)
 
 
 def test_claude_configuration_a_references_fichier_0600_efface_et_aucun_secret_dans_argv(
@@ -395,24 +397,25 @@ def test_claude_configuration_a_references_fichier_0600_efface_et_aucun_secret_d
 
 
 def test_codex_references_par_nom_de_variable_et_aucune_valeur_dans_les_arguments(declare, maison):
-    conf = connecteurs.conf_tour("codex", {}, FM, maison, declare)
+    conf = connecteurs.conf_tour("codex", {}, FM_UN, maison, declare)
     paires = conf["mcp_overrides"]
     assert paires.count("-c") * 2 == len(paires)
     for attendu in ('mcp_servers.mon-outil.command="python3"', 'mcp_servers.mon-outil.args=["-m", "x"]',
                     'mcp_servers.mon-outil.env_vars=["API_TOKEN"]', "mcp_servers.mon-outil.enabled=true",
-                    'mcp_servers.agenda-web.url="https://agenda.invalid/mcp"',
-                    'mcp_servers.agenda-web.bearer_token_env_var="GB_MCP_AGENDA_WEB_JETON"',
                     "mcp_servers.alpha.enabled=false"):
         assert attendu in paires
     assert "FACTICE" not in json.dumps(conf)
     # `env_vars` transmet par NOM : Codex a donc aussi le secret sous son nom simple, et lui seul
-    assert set(conf["mcp_secrets"]) == {VARIABLE, "API_TOKEN", "GB_MCP_AGENDA_WEB_JETON"}
+    assert set(conf["mcp_secrets"]) == {VARIABLE, "API_TOKEN"}
+    assert "agenda-web" not in json.dumps(conf)  # http : aucun outil sondé, donc non proposé sur Codex (lot 3)
     assert conf["mcp_secrets"]["API_TOKEN"] == conf["mcp_secrets"][VARIABLE]
 
 
 def test_codex_deux_connecteurs_de_meme_variable_ne_se_melangent_pas(config, maison, caplog):
     registre.enregistrer(config.donnees, entree(), {"API_TOKEN": "premier-FACTICE"}, creation=True)
     registre.enregistrer(config.donnees, entree(nom="second"), {"API_TOKEN": "second-FACTICE"}, creation=True)
+    registre.memoriser_vus(config.donnees, "mon-outil", ["get_x"])
+    registre.memoriser_vus(config.donnees, "second", ["get_x"])
     with caplog.at_level(logging.WARNING):
         conf = connecteurs.conf_tour("codex", {}, {"connecteurs": ["mon-outil", "second"]}, maison, config.donnees)
     assert "mcp_servers.mon-outil.enabled=true" in conf["mcp_overrides"]
@@ -421,12 +424,10 @@ def test_codex_deux_connecteurs_de_meme_variable_ne_se_melangent_pas(config, mai
 
 
 def test_opencode_definitions_a_references_fusionnees_v1_et_v2(declare, maison, monkeypatch):
-    conf = connecteurs.conf_tour("opencode", {}, FM, maison, declare)
+    conf = connecteurs.conf_tour("opencode", {}, FM_UN, maison, declare)
     assert conf["opencode_mcp_definitions"] == {
         "mon-outil": {"type": "local", "command": ["python3", "-m", "x"],
-                      "environment": {"API_TOKEN": "{env:" + VARIABLE + "}"}},
-        "agenda-web": {"type": "remote", "url": "https://agenda.invalid/mcp", "oauth": False,
-                       "headers": {"Authorization": "Bearer {env:GB_MCP_AGENDA_WEB_JETON}"}}}
+                      "environment": {"API_TOKEN": "{env:" + VARIABLE + "}"}}}
     assert "FACTICE" not in json.dumps(conf)
     for v2 in (False, True):
         h = HarnaisOpencode(conf)

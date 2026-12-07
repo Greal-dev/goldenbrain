@@ -27,7 +27,8 @@ async def finir(m: Moteur):
 async def attendre(condition, delai=5.0):
     fin = asyncio.get_running_loop().time() + delai
     while not condition():
-        assert asyncio.get_running_loop().time() < fin, "condition jamais atteinte"
+        # <= : l'horloge Windows (~15 ms) peut rendre deux fois le même instant.
+        assert asyncio.get_running_loop().time() <= fin, "condition jamais atteinte"
         await asyncio.sleep(0.02)
 
 

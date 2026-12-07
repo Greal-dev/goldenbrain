@@ -15,6 +15,7 @@ import json
 import logging
 from pathlib import Path
 
+from . import connecteurs_classement as classement
 from . import connecteurs_registre as registre
 from . import connecteurs_sources as sources
 from .connecteurs_registre import Entree, variable
@@ -79,6 +80,11 @@ def references(assistant: str, e: Entree, donnees) -> dict[str, str]:
     return refs
 
 
+def lecture_seule(e: Entree) -> bool:
+    """Vrai si la dernière sonde a vu des outils de ce connecteur et qu'ils sont tous classés lecture."""
+    return bool(e.vus) and all(classement.effectif(n, e.surcharges) == classement.LECTURE for n in e.vus)
+
+
 def fournis(assistant: str, choix: list[str], base: Path, donnees, conf: dict) -> list[Entree]:
     """Connecteurs GoldenBrain cochés que ce tour peut recevoir.
 
@@ -93,6 +99,10 @@ def fournis(assistant: str, choix: list[str], base: Path, donnees, conf: dict) -
     noms_simples: set[str] = set()
     for e in registre.lire(donnees):
         if e.nom not in choix or e.nom in pris or not registre.secrets_presents(donnees, e):
+            continue
+        if assistant in ("codex", "opencode") and not lecture_seule(e):
+            # INV-CONN-3 : sans garde de hook éprouvée sur ce harnais, un connecteur qui peut écrire n'est pas proposé.
+            JOURNAL.warning("connecteur %s écarté pour %s : outils d'écriture ou non sondés", e.nom, assistant)
             continue
         if assistant == "codex" and e.transport == "stdio":
             if noms_simples & set(e.secrets):

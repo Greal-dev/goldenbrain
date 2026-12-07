@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 
 import pytest
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from orchestrateur.config import Config, ConfigMoteur, ConfigVault
 from orchestrateur.harnais import Evenement, Message
@@ -178,3 +179,11 @@ def fenetres_isolees(monkeypatch):
     monkeypatch.setattr(fenetres, "X", interdit)
     monkeypatch.setattr(fenetres, "BUREAU", 0)
     monkeypatch.delenv("DISPLAY", raising=False)
+
+
+def fuseau(nom: str) -> ZoneInfo:
+    """Fuseau IANA, ou saut du test : Windows n'a pas la base sans tzdata (dépendance exclue)."""
+    try:
+        return ZoneInfo(nom)
+    except ZoneInfoNotFoundError:
+        pytest.skip(f"base IANA absente : fuseau {nom} introuvable")

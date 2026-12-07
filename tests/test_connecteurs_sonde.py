@@ -232,7 +232,10 @@ def test_secret_recu_par_le_serveur_mais_absent_de_toute_reponse_et_de_tout_jour
     recu = json.loads((trace / "environnement.json").read_text(encoding="utf-8"))
     assert recu == {"API_TOKEN": SECRET, "GB_MCP_FAUX_MCP_API_TOKEN": SECRET}  # le serveur l'a bien reçu, par l'environnement
     assert SECRET not in r.text and SECRET not in caplog.text
-    assert empreintes(config.donnees) == avant, "la sonde n'écrit rien : ni registre, ni coffre, ni journal"
+    apres = empreintes(config.donnees)
+    modifies = {k for k in apres if apres.get(k) != avant.get(k)}
+    assert modifies <= {"etat/connecteurs.toml"}, "la sonde ne touche ni le coffre ni les journaux : seul le registre (noms d'outils)"
+    assert SECRET not in (config.donnees / "etat" / "connecteurs.toml").read_text(encoding="utf-8")
     assert SECRET not in (trace / "argv.json").read_text(encoding="utf-8")  # ni dans la ligne de commande
 
 

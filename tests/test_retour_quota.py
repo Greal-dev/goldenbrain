@@ -4,14 +4,13 @@ hebdomadaire « resets 4pm », bascule, secours inutilisable, puis plus rien. Fa
 import asyncio
 import datetime as dt
 
-from zoneinfo import ZoneInfo
 
 import pytest
 
 from orchestrateur import echecs, reprise, roles
 from orchestrateur.harnais import Evenement, codex
 from orchestrateur.moteur import Moteur
-from conftest import FauxHarnais, scenario_ok
+from conftest import FauxHarnais, fuseau, scenario_ok
 from test_moteur import executer, finir
 
 HEBDO = "You've hit your weekly limit · resets 4pm (Europe/Paris) · out of usage credits"
@@ -53,7 +52,7 @@ def lancer(config, vault, reg):
 
 def test_heure_lue_dans_la_limite_hebdomadaire():
     assert echecs.est_quota(HEBDO)
-    attendu = dt.datetime(2026, 12, 5, 16, 0, tzinfo=ZoneInfo("Europe/Paris")).astimezone().replace(tzinfo=None)
+    attendu = dt.datetime(2026, 12, 5, 16, 0, tzinfo=fuseau("Europe/Paris")).astimezone().replace(tzinfo=None)
     assert echecs.heure_reprise(HEBDO, dt.datetime(2026, 12, 5, 9, 58)) == attendu
 
 

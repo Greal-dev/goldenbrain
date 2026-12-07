@@ -18,6 +18,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from . import connecteurs_classement as classement
 from . import connecteurs_registre as registre
 from . import connecteurs_sources as sources
 from . import connecteurs_traduction as traduction
@@ -216,6 +217,16 @@ def _secrets(conf: dict, assistant: str, propres: list, donnees) -> dict:
     return {"mcp_secrets": {**conf.get("mcp_secrets", {}), **refs}} if refs else {}
 
 
+def _garde(propres: list) -> dict:
+    """Liste blanche des outils d'un tour (INV-CONN-3) : les outils que la dernière sonde a vus ET que la personne
+    a classés lecture. Un connecteur jamais sondé n'expose aucun outil ; un nom inconnu ou nouveau est refusé."""
+    if not propres:
+        return {}
+    autorises = [f"mcp__{e.nom}__{n}" for e in propres for n in sorted(e.vus)
+                 if classement.effectif(n, e.surcharges) == classement.LECTURE]
+    return {"mcp_garde": {"serveurs": [e.nom for e in propres], "autorises": autorises}}
+
+
 def _conf_claude(conf: dict, choix: list[str], base: Path, donnees, propres: list) -> dict:
     serveurs = {d.nom: d.definition for d in sources.declarations(base, "claude")
                 if d.source == "utilisateur" and d.nom in choix}
@@ -224,7 +235,7 @@ def _conf_claude(conf: dict, choix: list[str], base: Path, donnees, propres: lis
     # Au codespace, les définitions du poste (chemins, secrets) ne partent pas.
     if serveurs and donnees and not conf.get("distant"):
         sortie |= {"mcp_serveurs": serveurs, "mcp_dossier": str(Path(donnees) / "etat"),
-                   **_secrets(conf, "claude", propres, donnees)}
+                   **_secrets(conf, "claude", propres, donnees), **_garde(propres)}
     return sortie
 
 

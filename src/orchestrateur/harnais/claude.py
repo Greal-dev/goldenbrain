@@ -14,6 +14,7 @@ import datetime as dt
 import json
 import re
 import shutil
+import sys
 import threading
 from contextlib import aclosing
 from pathlib import Path
@@ -106,6 +107,10 @@ class HarnaisClaude:
         self.mcp_serveurs: dict = conf.get("mcp_serveurs") or {}
         self.mcp_dossier = conf.get("mcp_dossier") or ""
         self.mcp_fichier: Path | None = None
+        # INV-CONN-3 : liste blanche des outils d'un connecteur déclaré, et son réglage de hook, du tour seul.
+        self.mcp_garde: dict = conf.get("mcp_garde") or {}
+        self.garde_fichiers: list[Path] = []
+        self.garde_reglages: Path | None = None
         self.transcripts = Path(conf.get("transcripts") or Path.home() / ".claude" / "projects")
         self._proc: asyncio.subprocess.Process | None = None
         self.compactage: tuple[float, int] | None = None  # posé par le moteur (INV-COMPACT-1)
@@ -130,6 +135,8 @@ class HarnaisClaude:
             argv.append("--strict-mcp-config")  # sans --mcp-config : aucun serveur MCP
             if self.mcp_fichier:
                 argv += ["--mcp-config", str(self.mcp_fichier)]
+        if self.garde_reglages:  # INV-CONN-3 : le hook de la liste blanche, valable même sous --dangerously-skip-permissions
+            argv += ["--settings", str(self.garde_reglages)]
         if consigne:
             argv += ["--append-system-prompt", consigne]
         if modele:
@@ -167,6 +174,8 @@ class HarnaisClaude:
         # INV-CONN-1 : la sélection peut porter un secret ; elle ne reste sur disque que le temps du tour.
         if self.mcp == "aucun" and self.mcp_serveurs and self.mcp_dossier:
             self.mcp_fichier = mcp_tour.ecrire(self.mcp_dossier, self.mcp_serveurs)
+        if self.mcp_garde and self.mcp_dossier:
+            self.garde_fichiers = self._garde_ecrire()
         try:
             async with aclosing(self._tour(message, session=session, deriver=deriver,
                                            consigne=consigne, env=env, modele=modele)) as flux:
@@ -175,6 +184,23 @@ class HarnaisClaude:
         finally:
             mcp_tour.effacer(self.mcp_fichier)
             self.mcp_fichier = None
+            for fichier in self.garde_fichiers:
+                mcp_tour.effacer(fichier)
+            self.garde_fichiers, self.garde_reglages = [], None
+
+    def _garde_ecrire(self) -> list[Path]:
+        """INV-CONN-3 : la liste blanche et le réglage de hook du tour, à 0600 ; effacés en fin de tour.
+
+        Le hook refuse tout outil d'un serveur déclaré qui n'est pas sur la liste (inconnu, nouveau, écriture).
+        Si le hook ne peut pas tourner (interpréteur absent), la commande sort en 2 : Claude bloque l'appel.
+        """
+        liste = mcp_tour.ecrire_json(self.mcp_dossier, "garde", {"autorises": list(self.mcp_garde.get("autorises", []))})
+        script = Path(__file__).with_name("garde_mcp.py")
+        commande = f'"{sys.executable}" "{script}" "{liste}" || exit 2'
+        matcheurs = [{"matcher": f"mcp__{s}__.*", "hooks": [{"type": "command", "command": commande}]}
+                     for s in self.mcp_garde.get("serveurs", [])]
+        self.garde_reglages = mcp_tour.ecrire_json(self.mcp_dossier, "reglages", {"hooks": {"PreToolUse": matcheurs}})
+        return [liste, self.garde_reglages]
 
     async def _tour(self, message: str, *, session: str | None, deriver: bool,
                     consigne: str, env: dict[str, str],
