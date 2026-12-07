@@ -6,7 +6,7 @@ Telegram, qu'il soit configuré ou non.
 Branche aussi le rapport d'avancement (`superviseur`, routes `/api/manager/supervision`), posé sur le moteur
 pour que la veille de la vigie l'examine.
 Invariants portés : INV-MANAGER-1, INV-API-1 (écritures sous l'en-tête X-Orchestrateur, contrôlé par le
-garde commun), INV-TELEGRAM-3, INV-SUPERVISION-3, INV-PALIER-2 (champ optionnel `tache` depuis le Kanban).
+garde commun), INV-TELEGRAM-3, INV-SUPERVISION-3.
 """
 
 from __future__ import annotations
@@ -20,7 +20,6 @@ from .vault import Conflit
 
 class CorpsMessage(BaseModel):
     texte: str = Field(max_length=8000)
-    tache: str | None = Field(None, max_length=200)
 
 
 class CorpsBouton(BaseModel):
@@ -44,7 +43,7 @@ def routes(connecteur) -> APIRouter:
 
     @r.post("/message")
     async def message(c: CorpsMessage):
-        return fil.instruction(c.texte, tache=c.tache)
+        return fil.instruction(c.texte)
 
     @r.post("/bouton")
     async def bouton(c: CorpsBouton, req: Request):

@@ -46,6 +46,7 @@ _RESERVES = tuple((methodes, re.compile(chemin)) for methodes, chemin in (
     (_ECRITURES, r"/api/installation(/.*)?"),
     (("PUT",), r"/api/(interface|prudence|dossier-travail)"),
     (("POST",), r"/api/manager/message"),
+    (("POST",), r"/api/sujets(/[^/]+/(message|deplacer))?"),  # tableau des sujets : la parole de l’utilisateur au Manager
     (("POST",), r"/api/validation-auto/reglage"),
     # Un agent ne valide ni ne clôt : le contrôle passe par /api/workflow (INV-WORKFLOW-3).
     (("POST",), r"/api/taches/[^/]+/(valider|renvoyer|en-ligne)"),

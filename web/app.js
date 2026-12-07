@@ -31,7 +31,7 @@ const droit = () => $('#volet-droit');
 // INV-REACTIVITE-1 : ces modules ne sont pas chargés au premier affichage ; tant qu'ils ne sont pas prêts, leurs événements n'ont rien à mettre à jour.
 const rafraichir = sur('detail', 'rafraichir'), evtDetail = sur('detail', 'evtDetail'), tacheOuverte = () => pret('detail')?.tacheOuverte() ?? null;
 const rechargerManager = sur('manager', 'rechargerManager'), evtManager = sur('manager', 'evtManager'), evtTourManager = sur('manager', 'evtTourManager');
-const rafraichirKanban = sur('kanban', 'rafraichirKanban');
+const rafraichirSujets = sur('sujets', 'rafraichirSujets');
 const rechargerSimultanes = surCharge('simultanes', 'recharger'), rechargerCompactage = surCharge('compactage', 'recharger'), rechargerExecuteurs = surCharge('executeurs', 'recharger');
 const rechargerEconomie = surCharge('economie', 'recharger'), actualiserTravaux = sur('travaux', 'actualiserTravaux'), evtNoteVue = sur('note-vue', 'evtNote');
 const managerPret = () => charger('manager', (m) => m.initManager());
@@ -59,9 +59,9 @@ function planifier(tache = null, arbreSeul = false) {
   minuteurArbre = setTimeout(async () => {
     const seul = autres; autres = true;
     const ouverte = tacheOuverte(), avant = signe(ouverte);
-    if (!seul) { chargerArbre(); chargerEtat(); chargerProps(); rafraichir(); rechargerManager(); if (palier() === 'kanban') rafraichirKanban(); return; }
+    if (!seul) { chargerArbre(); chargerEtat(); chargerProps(); rafraichir(); rechargerManager(); if (palier() === 'kanban') rafraichirSujets(); return; }
     chargerEtat();
-    if (palier() === 'kanban') rafraichirKanban();
+    if (palier() === 'kanban') rafraichirSujets();
     await chargerArbre();
     if (ouverte && ouverte === tacheOuverte() && signe(ouverte) !== avant) rafraichir();
   }, 300);
@@ -86,6 +86,7 @@ function surEvenement(e) {
     }
     case 'tour_debut': chargerEtat(); evtDetail(e); evtTourManager(e); planifier(e.tache); break;
     case 'manager': evtManager(e); break; // INV-MANAGER-1
+    case 'sujets': if (palier() === 'kanban') rafraichirSujets(); break; // INV-SUJETS-2 : réponse ou placement du Manager sur une carte
     case 'revue': evtDetail(e); chargerEtat(); break;
     case 'remontee': evtDetail(e); break; // INV-PILOTAGE-3 : ligne d’une descendante, sans tour
     case 'natif_fin': chargerEtat(); evtDetail(e); planifier(e.tache); break; // INV-NATIF-1
@@ -160,7 +161,7 @@ function majVoletDroit() {
     return;
   }
   if (p === 'kanban' && S.vue !== 'reglages') {
-    ecran('kanban', (m) => m.dessinerKanban(droit()));
+    ecran('sujets', (m) => m.dessinerSujets(droit()));
     pousserUrl(premier); premier = false;
     return;
   }

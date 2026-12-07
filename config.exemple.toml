@@ -504,6 +504,11 @@ mode = "avance"
 # Propositions d'agent : "montrer" (à valider), "accepter" ou "ignorer" en silence (absent : selon le mode).
 # propositions = "montrer"
 
+[kanban]
+# Palier « 2 · Kanban » : un fichier Markdown par sujet (carte), dans ce dossier du vault.
+# Vide = « sujets » sous le conteneur du Manager (`[telegram] conteneur`, sinon `[vault] arrivee`).
+dossier = ""
+
 [messagerie]
 # Page « Email » : une boîte Gmail par IMAP/SMTP. Se règle dans l'interface (Réglages → Connexions → Messagerie).
 # Le mot de passe d'application n'est JAMAIS écrit ici : variable `mdp_variable`, ou coffre du poste

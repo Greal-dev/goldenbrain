@@ -1,17 +1,38 @@
-"""Scénario Playwright des 3 paliers de complexité (INV-PALIER-1, INV-PALIER-2) :
-bascule 1 (Chat) <-> 2 (Kanban) <-> 3 (Complet), chat plein écran, Kanban 4 colonnes,
-déplacement au clavier, journal chronologique et envoi au manager depuis une carte.
-Captures écrites dans `GB_CAPTURES` si posé, sinon dans le dossier temporaire du test."""
+"""Scénario Playwright des 3 paliers (INV-PALIER-1, INV-PALIER-2) et du tableau des sujets (INV-SUJETS-1, INV-SUJETS-2) :
+bascule 1 (Chat) <-> 2 (Kanban) <-> 3 (Complet), chat plein écran ; au bureau et au téléphone (390×844) : 4 colonnes,
+nouvelle demande, carte glissée à la souris et au doigt (poignée) → message au Manager, menu « Déplacer vers… »,
+réponse du Manager sur la carte qui change de colonne, contraste AA en clair et en sombre, texte échappé, aucun
+débordement horizontal. Captures écrites dans `GB_CAPTURES` si posé, sinon dans le dossier temporaire du test."""
 
 import os
 import shutil
 from pathlib import Path
 
-import univers
 from aides_arbre import nettoyer_vault  # noqa: F401  (fixture autouse)
 from playwright.sync_api import expect
 
 H = {"X-Orchestrateur": "1"}
+
+# Rapport de contraste WCAG du texte de chaque sélecteur sur son fond effectif (premier ancêtre opaque).
+CONTRASTE = """(sels) => {
+  const rgb = (s) => { const n = (s.match(/[\\d.]+/g) || []).map(Number); return s.startsWith('color(') ? n.map((x, i) => (i < 3 ? x * 255 : x)) : n; };
+  const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const fond = (el) => { for (let e = el; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.length === 3 || c[3] > 0.5) return c; } return [255, 255, 255]; };
+  return sels.map((s) => { const el = document.querySelector(s); if (!el) return [s, 0];
+    const a = lum(rgb(getComputedStyle(el).color)), b = lum(fond(el)); return [s, (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)]; });
+}"""
+TEXTES = [".sj-barre h1", ".sj-carte-titre", ".sj-dernier", ".sj-pied", ".sj-deplacer", "#sj-saisie"]
+
+# Glisser au doigt : événements de pointeur « touch » sur la poignée, relâchés sur l'onglet visé.
+TOUCHER = """([id, col]) => {
+  const p = document.querySelector(`.sj-carte[data-sujet="${id}"] .sj-poignee`), c = document.querySelector(`.sj-onglet[data-col="${col}"]`);
+  const a = p.getBoundingClientRect(), b = c.getBoundingClientRect();
+  const ev = (type, el, x, y) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: 'touch', pointerId: 7, isPrimary: true, clientX: x, clientY: y, button: 0 }));
+  const x0 = a.x + a.width / 2, y0 = a.y + a.height / 2, x1 = b.x + b.width / 2, y1 = b.y + b.height / 2;
+  ev('pointerdown', p, x0, y0);
+  for (let i = 1; i <= 8; i++) ev('pointermove', document, x0 + (x1 - x0) * i / 8, y0 + (y1 - y0) * i / 8);
+  ev('pointerup', document, x1, y1);
+}"""
 
 
 def _dossier(tmp_path) -> Path:
@@ -20,42 +41,34 @@ def _dossier(tmp_path) -> Path:
     return d
 
 
-def test_paliers_chat_kanban_complet_et_captures(page, serveur, tmp_path):
-    univers.ecrire(serveur.vault, "Projets/C1-Paliers/contexte.md",
-                   "---\ntype: contexte\ncasquette: C1-Pro\nnom: Paliers\n---\n")
-    univers.ecrire(serveur.vault, "Projets/C1-Paliers/taches/p-afaire.md",
-                   "---\ntype: tache\ntitre: Préparer la démo client\nstatut: a-faire\nupdated: 2026-12-05\n---\n\n"
-                   "# Préparer la démo client\n\n"
-                   "<!-- orchestrateur:debut -->\n## Fiche\n"
-                   "- **Situation** : plan de démonstration validé\n"
-                   "<!-- orchestrateur:fin -->\n")
-    univers.ecrire(serveur.vault, "Projets/C1-Paliers/taches/p-encours.md",
-                   "---\ntype: tache\ntitre: Rédiger la synthèse produit\nstatut: en-cours\nupdated: 2026-12-05\n---\n\n"
-                   "# Rédiger la synthèse produit\n\n"
-                   "## Traces\n"
-                   "- 2026-12-04 10:00 — Collecte des retours utilisateurs\n"
-                   "- 2026-12-05 09:30 — Première version rédigée\n\n"
-                   "<!-- orchestrateur:notes -->\n## Notes\n"
-                   "<!-- note 2026-12-05 10:15 -->\nAjouter un exemple concret pour le palier Kanban.\n"
-                   "<!-- orchestrateur:notes-fin -->\n\n"
-                   "<!-- orchestrateur:debut -->\n## Fiche\n"
-                   "- **Fait** : structure et deux premiers chapitres\n"
-                   "- **Situation** : relecture finale en cours\n"
-                   "- **Prochain pas** : partager au comité\n"
-                   "<!-- orchestrateur:fin -->\n")
-    univers.ecrire(serveur.vault, "Projets/C1-Paliers/taches/p-bloquee.md",
-                   "---\ntype: tache\ntitre: Arbitrer le budget hébergement\nstatut: retour-humain\nupdated: 2026-12-05\n---\n\n"
-                   "# Arbitrer le budget hébergement\n\n"
-                   "<!-- orchestrateur:debut -->\n## Fiche\n"
-                   "- **Situation** : deux devis en attente de choix\n"
-                   "<!-- orchestrateur:fin -->\n")
-    univers.ecrire(serveur.vault, "Projets/C1-Paliers/taches/p-terminee.md",
-                   "---\ntype: tache\ntitre: Mettre à jour le guide utilisateur\nstatut: fait\nupdated: 2026-12-05\n---\n\n"
-                   "# Mettre à jour le guide utilisateur\n\n"
-                   "<!-- orchestrateur:debut -->\n## Fiche\n"
-                   "- **Fait** : quatre langues synchronisées\n"
-                   "<!-- orchestrateur:fin -->\n")
+def _carte(page, col: str, ident: str):
+    return page.locator(f'.sj-col[data-col="{col}"] .sj-carte[data-sujet="{ident}"]')
 
+
+def _creer(page, texte: str) -> str:
+    page.locator("#sj-saisie").fill(texte)
+    page.locator("#sj-saisie").press("Enter")
+    carte = page.locator('.sj-col[data-col="a_faire"] .sj-carte').filter(has_text=texte.split("<")[0].strip())
+    expect(carte).to_have_count(1)
+    return carte.get_attribute("data-sujet")
+
+
+def _contrastes(page) -> None:
+    for theme in ("clair", "sombre"):
+        page.evaluate(f"document.documentElement.dataset.theme = '{theme}'")
+        for sel, ratio in page.evaluate(CONTRASTE, TEXTES):
+            assert ratio >= 4.5, f"{theme} : {sel} contraste {ratio:.2f} < 4.5 (AA)"
+    page.evaluate("delete document.documentElement.dataset.theme")
+
+
+def _repondre(page, ident: str, texte: str, colonne: str) -> None:
+    tri = page.request.get(page.url_serveur + "/api/manager").json()["tache"]
+    r = page.request.post(page.url_serveur + f"/api/sujets/{ident}/reponse", headers={**H, "X-Orch-Tache": tri},
+                          data={"texte": texte, "colonne": colonne})
+    assert r.ok, r.text()
+
+
+def test_paliers_et_tableau_des_sujets_bureau_et_telephone(page, navigateur, serveur, tmp_path):
     captures = _dossier(tmp_path)
     try:
         page.set_viewport_size({"width": 1366, "height": 840})
@@ -63,56 +76,104 @@ def test_paliers_chat_kanban_complet_et_captures(page, serveur, tmp_path):
         page.wait_for_selector("#arbre .ligne")
         expect(page.locator("#selecteur-palier")).to_be_visible()
         page.wait_for_selector("body.palier-complet")
-        page.screenshot(path=str(captures / "palier-3-complet.png"))
 
         # --- Palier 1 : Chat plein écran ---
         page.locator('#selecteur-palier [data-palier="chat"]').click()
         page.wait_for_selector("body.palier-chat")
         expect(page.locator("#volet-gauche")).to_be_hidden()
         expect(page.locator("#volet-manager")).to_be_visible()
-        expect(page.locator("#btn-reglages")).to_be_visible()
         saisie = page.locator("#mgr-saisie")
-        expect(saisie).to_be_visible()
         saisie.fill("Où en est la synthèse produit ?")
         saisie.press("Enter")
         expect(page.locator("#volet-manager .msg.user").last).to_contain_text("Où en est la synthèse produit ?")
-        page.screenshot(path=str(captures / "palier-1-chat.png"))
 
-        # --- Palier 2 : Kanban 4 colonnes + journal + message au manager ---
+        # --- Palier 2 : tableau des sujets, quatre colonnes fixes ---
         page.locator('#selecteur-palier [data-palier="kanban"]').click()
         page.wait_for_selector("body.palier-kanban")
         expect(page.locator("#volet-gauche")).to_be_hidden()
-        expect(page.locator('[data-id="kanban-tableau"]')).to_be_visible()
-        for col in ("a_faire", "en_cours", "bloquee", "terminee"):
-            expect(page.locator(f'.kb-col[data-col="{col}"]')).to_be_visible()
-        expect(page.locator('.kb-col[data-col="en_cours"] .kb-carte[data-tache="p-encours"]')).to_be_visible()
-        expect(page.locator('.kb-col[data-col="bloquee"] .kb-carte[data-tache="p-bloquee"] .kb-badge-attente')).to_be_visible()
-        page.screenshot(path=str(captures / "palier-2-kanban.png"))
+        expect(page.locator('[data-id="sujets-tableau"]')).to_be_visible()
+        noms = {"a_faire": "À faire", "en_cours": "En cours", "attente": "Attend votre réponse", "fait": "Fait"}
+        for col, nom in noms.items():
+            expect(page.locator(f'.sj-col[data-col="{col}"] .sj-col-tete h2')).to_have_text(nom)
+        expect(page.locator(".sj-onglets")).to_be_hidden()
 
-        # Déplacement accessible au clavier via le sélecteur de colonne.
-        sel = page.locator('[data-id="kb-deplacer-p-afaire"]')
-        sel.select_option("en_cours")
-        expect(page.locator('.kb-col[data-col="en_cours"] .kb-carte[data-tache="p-afaire"]')).to_be_visible()
+        # Nouvelle demande : une carte, et un message au Manager. Le texte est échappé (INV-WEB-1).
+        ident = _creer(page, "Ranger mes factures <b>gras</b>")
+        titre = _carte(page, "a_faire", ident).locator(".sj-carte-titre")
+        expect(titre).to_have_text("Ranger mes factures <b>gras</b>")
+        expect(titre.locator("b")).to_have_count(0)
+        page.locator("#btn-manager-secours").click()
+        fil = page.locator("#volet-manager .msg.user")
+        expect(fil.last).to_contain_text("Nouvelle demande : Ranger mes factures <b>gras</b>")
 
-        # Ouverture de la modale de carte : journal chronologique + envoi au manager.
-        page.locator('.kb-carte[data-tache="p-encours"] .kb-carte-titre').click()
-        modale = page.locator('[data-id="kb-modale"]')
-        expect(modale).to_be_visible()
-        journal = modale.locator('[data-id="kb-journal"]')
-        expect(journal).to_contain_text("Collecte des retours utilisateurs")
-        expect(journal).to_contain_text("Ajouter un exemple concret pour le palier Kanban.")
-        page.screenshot(path=str(captures / "palier-2-kanban-modale.png"))
+        # Glisser à la souris vers « En cours » : un message, la carte attend le Manager dans la colonne visée.
+        source = _carte(page, "a_faire", ident).locator(".sj-carte-titre").bounding_box()
+        cible = page.locator('.sj-col[data-col="en_cours"] .sj-liste').bounding_box()
+        page.mouse.move(source["x"] + 20, source["y"] + 8)
+        page.mouse.down()
+        page.mouse.move(cible["x"] + cible["width"] / 2, cible["y"] + 60, steps=12)
+        page.mouse.up()
+        expect(_carte(page, "en_cours", ident)).to_have_class("sj-carte sj-en-demande")
+        expect(fil.last).to_contain_text("Je place ce sujet dans « En cours ».")
 
-        modale.locator("#kb-mgr-saisie").fill("Relance la relecture dès que possible")
-        modale.locator('[data-id="kb-mgr-envoyer"]').click()
-        expect(modale.locator(".kb-manager-ok")).to_be_visible()
-        expect(page.locator("#volet-manager")).to_be_visible()
-        expect(page.locator("#volet-manager .msg.user").last).to_contain_text("Relance la relecture dès que possible")
-        expect(page.locator("#volet-manager .mgr-tache-visee").last).to_contain_text("Rédiger la synthèse produit")
+        # Au clavier : « Déplacer vers… ».
+        menu = page.locator(f'[data-id="sj-deplacer-{ident}"]')
+        menu.focus()
+        menu.select_option("fait")
+        expect(_carte(page, "fait", ident)).to_be_visible()
+        expect(fil.last).to_contain_text("Je place ce sujet dans « Fait ».")
 
-        # Fermer la modale au clavier (Escape) et revenir en Palier 3 (Complet).
+        # Le Manager répond sur la carte et la place : elle change de colonne, sa réponse y paraît.
+        _repondre(page, ident, "Rattaché à « Mère » ; quelle échéance ?", "attente")
+        carte = _carte(page, "attente", ident)
+        expect(carte).to_have_class("sj-carte")
+        expect(carte.locator(".sj-dernier")).to_contain_text("Rattaché à « Mère » ; quelle échéance ?")
+        expect(page.locator("#volet-manager .msg.agent").last).to_contain_text("Rattaché à « Mère »")
+        _contrastes(page)
+        page.screenshot(path=str(captures / "palier-2-sujets-bureau.png"))
+
+        # Ouvrir la carte : son fil court et la saisie (un message de plus au Manager).
+        carte.locator(".sj-carte-titre").click()
+        dialogue = page.locator('[data-id="sj-dialogue"]')
+        expect(dialogue).to_be_visible()
+        expect(dialogue.locator('[data-id="sj-d-fil"] li')).to_have_count(4)
+        dialogue.locator("#sj-d-saisie").fill("Avant le 31 décembre")
+        dialogue.locator('[data-id="sj-d-envoyer"]').click()
+        expect(dialogue.locator('[data-id="sj-d-fil"] li').last).to_contain_text("Avant le 31 décembre")
+        page.screenshot(path=str(captures / "palier-2-sujet-ouvert.png"))
         page.keyboard.press("Escape")
-        expect(modale).to_have_count(0)
+        expect(dialogue).to_be_hidden()
+        assert not page.erreurs, page.erreurs
+
+        # --- Téléphone : une colonne visible, onglets, saisie en bas, glisser au doigt ---
+        ctx = navigateur.new_context(viewport={"width": 390, "height": 844}, locale="fr-FR", has_touch=True, is_mobile=True)
+        tel = ctx.new_page()
+        tel.erreurs = []
+        tel.on("pageerror", lambda e: tel.erreurs.append(str(e)))
+        try:
+            tel.goto(serveur.url + "/")
+            expect(tel.locator('[data-id="sujets-tableau"]')).to_be_visible()
+            expect(tel.locator('.sj-onglet[data-col="a_faire"]')).to_have_attribute("aria-selected", "true")
+            assert tel.evaluate("document.documentElement.scrollWidth <= innerWidth"), "débordement horizontal"
+            assert tel.locator('.sj-col[data-col="en_cours"]').bounding_box()["x"] >= 390  # une seule colonne à l'écran
+            bas = tel.locator('[data-id="sj-nouvelle"]').bounding_box()
+            assert bas["y"] + bas["height"] >= 844 - 4, bas
+            autre = _creer(tel, "Appeler le plombier")
+            tel.evaluate(TOUCHER, [autre, "en_cours"])
+            tel.locator('.sj-onglet[data-col="en_cours"]').click()
+            tel.wait_for_function("() => { const g = document.querySelector('.sj-grille'); return Math.abs(g.scrollLeft - g.clientWidth) < 2; }")
+            expect(_carte(tel, "en_cours", autre)).to_be_in_viewport(ratio=1)
+            expect(tel.locator('.sj-onglet[data-col="en_cours"]')).to_have_attribute("aria-selected", "true")
+            assert tel.evaluate("document.documentElement.scrollWidth <= innerWidth"), "débordement horizontal"
+            _contrastes(tel)
+            tel.screenshot(path=str(captures / "palier-2-sujets-telephone.png"))
+            tel.locator("#btn-manager-secours").click()
+            expect(tel.locator("#volet-manager .msg.user").last).to_contain_text("[Appeler le plombier] Je place ce sujet dans « En cours ».")
+            assert not tel.erreurs, tel.erreurs
+        finally:
+            ctx.close()
+
+        # --- Retour au palier 3 (Complet) ---
         page.locator('#selecteur-palier [data-palier="complet"]').click()
         page.wait_for_selector("body.palier-complet")
         expect(page.locator("#volet-gauche")).to_be_visible()
@@ -120,4 +181,5 @@ def test_paliers_chat_kanban_complet_et_captures(page, serveur, tmp_path):
         assert not page.erreurs, page.erreurs
     finally:
         page.request.put(page.url_serveur + "/api/interface", headers=H, data={"mode": "avance"})
-        shutil.rmtree(serveur.vault / "Projets/C1-Paliers", ignore_errors=True)  # serveur partagé par toute la session
+        for d in serveur.vault.glob("**/sujets"):  # serveur partagé par toute la session
+            shutil.rmtree(d, ignore_errors=True)

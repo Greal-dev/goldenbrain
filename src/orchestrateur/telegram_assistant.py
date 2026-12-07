@@ -10,7 +10,7 @@ Frontières : aucun appel HTTP ici (le connecteur `telegram.py` envoie) ; n'écr
 Invariants portés : INV-TELEGRAM-3 (un geste n'est appliqué que sur le bouton d'une discussion
 autorisée), INV-TELEGRAM-4 (la nature est posée par le code, jamais par l'agent), INV-RAPPROCHEMENT-1
 (ressemblance calculée par `rapprochement.proches` seul, jamais ici), INV-PALIER-1 (consigne adaptée
-aux paliers `chat`/`kanban`).
+aux paliers `chat`/`kanban`), INV-SUJETS-2 (gestes du tableau des sujets appris au Manager).
 """
 
 from __future__ import annotations
@@ -103,6 +103,12 @@ def entete(conn, ident: str, instruction: str = "") -> list[str]:
                          "Crée les tâches par `orch creer`, jamais en écrivant leur fichier. Un conteneur ne mêle pas développement, "
                          "opération et pilotage : si la création est refusée pour ce motif ou parce que le parent est plein, ne "
                          "remonte pas le refus ; range sous un regroupement proposé (`--parent`), au besoin créé d'abord.]")
+        if conn.config.interface.mode == "kanban":  # INV-SUJETS-2 : le tableau est un support de conversation
+            consigne += ("\n\n[Tableau des sujets : l'utilisateur t'écrit par des cartes (`[Sujet du tableau]`), avec ses mots ; "
+                         "une carte peut viser une tâche, un projet ou plusieurs. Rattache avant de créer : cherche l'existant "
+                         "(`orch chercher`, `orch rapprochement`), puis `orch sujet lier <sujet> <tâche|projet>` ; crée seulement "
+                         "si rien ne correspond. Agis sur les vraies tâches, puis réponds sur la carte (`orch sujet repondre`) et "
+                         "place-la (`orch sujet deplacer`) ; si c'est ambigu, `orch sujet preciser`. `orch sujet lister` les montre.]")
         lignes.append(consigne + "\n" + langues.t("serveur.consigne.langue_telegram",
                       langue=langues.LANGUES[langues.courante()]))  # INV-LANGUE-1
     if resume := conn.etat.pop("resume", ""):

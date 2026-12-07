@@ -184,7 +184,6 @@ function elMessage(m) {
   return h('article', { class: `msg ${moi ? 'user' : 'agent'}`, 'data-n': String(m.n) },
     h('header', null, h('b', null, moi ? t('manager.vous') : t('manager.manager')), m.quand ? h('time', null, heure(m.quand)) : null,
       elCanal(m.canal)),
-    m.tache_titre ? h('p', { class: 'mgr-tache-visee' }, t('manager.tache_visee', { titre: m.tache_titre })) : null,
     rendreMd(h('div', { class: 'md' }), m.texte || ''),
     actifs ? h('div', { class: 'mgr-boutons' }, ...m.boutons.map((b) =>
       h('button', { type: 'button', class: `btn${b.data === 'confirmer' ? ' primaire' : ''}`, onclick: (e) => trancher(m.n, b.data, e.currentTarget) }, b.texte))) : null,
