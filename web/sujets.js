@@ -2,8 +2,11 @@
 //        Manager : quatre colonnes fixes, une carte par sujet formulé avec les mots de l'utilisateur. Créer une carte, y
 //        écrire, la glisser (souris ou doigt sur la poignée) ou la déplacer au clavier (« Déplacer vers… ») = un message au
 //        Manager ; c'est lui qui répond sur la carte et la place. Téléphone : une colonne à la fois (onglets, défilement aimanté).
+//        Synthèse (INV-SUJETS-4) : les cartes proposées par le Manager portent une marque discrète ; renommer, fusionner, écarter
+//        = message au Manager ; « Fait » plafonnée (« Voir plus ») ; tableau vide à la première ouverture → une passe de synthèse.
 // Frontières : chargé paresseusement (`paresseux.js`) ; styles `sujets.css` servis dans `/style-tout.css` (INV-REACTIVITE-1) ;
-//        lit `/api/sujets`, écrit par `POST /api/sujets[/{id}/message|deplacer]` ; relu sur l'événement SSE `sujets` (app.js).
+//        lit `/api/sujets`, écrit par `POST /api/sujets[/synthese|/{id}/message|deplacer|geste]` ; relu sur l'événement SSE
+//        `sujets` (app.js).
 //        Aucun statut réel n'est touché ici ; ni arbre ni fiche technique. Tout texte passe par h() (INV-WEB-1).
 import { t } from './langues.js';
 import { h, remplacer } from './dom.js';
@@ -14,7 +17,7 @@ import { charger } from './paresseux.js';
 const COLONNES = ['a_faire', 'en_cours', 'attente', 'fait'];
 const LIB = { a_faire: 'sujets.col_a_faire', en_cours: 'sujets.col_en_cours', attente: 'sujets.col_attente', fait: 'sujets.col_fait' };
 let conteneur = null, racine = null, grille = null, onglets = null, donnees = null, envoi = false;
-let dialogue = null, ouvert = null, glisse = null, finGlisse = 0;
+let dialogue = null, ouvert = null, glisse = null, finGlisse = 0, tout = false, synthese = false;
 
 const colonneDe = (s) => s.demande || s.colonne; // déplacement demandé : la carte attend le Manager dans la colonne visée
 const auteur = (de) => t(de === 'vous' ? 'sujets.vous' : 'sujets.manager');
@@ -129,6 +132,7 @@ function elCarte(s) {
     h('span', { class: 'sj-poignee', title: t('sujets.glisser'), 'aria-hidden': 'true' }, '⠿')),
   dernier ? h('p', { class: 'sj-dernier' }, h('span', { class: 'sj-auteur' }, `${auteur(dernier.de)} · `), dernier.texte) : null,
   h('div', { class: 'sj-pied' },
+    s.origine === 'manager' ? h('span', { class: 'sj-origine', title: t('sujets.propose_titre') }, t('sujets.propose')) : null,
     av.total ? h('span', { class: 'sj-avancement', title: t('sujets.avancement_titre') }, t('sujets.avancement', { faites: av.faites, total: av.total })) : null,
     etat ? h('span', { class: 'sj-etat' }, etat) : null,
     selectDeplacer(s)));
@@ -172,9 +176,34 @@ function rendre() {
   for (const c of COLONNES) {
     const liste = donnees.sujets.filter((s) => colonneDe(s) === c);
     racine.querySelectorAll(`[data-col="${c}"] .sj-n`).forEach((n) => { n.textContent = String(liste.length); });
+    const plus = c === 'fait' && (tout || donnees.fait_masques) ? h('button', {
+      type: 'button', class: 'sj-plus', 'data-id': 'sj-voir-plus', onclick: () => { tout = !tout; rafraichirSujets(); },
+    }, tout ? t('sujets.voir_moins') : t('sujets.voir_plus', { n: donnees.fait_masques })) : null;
     remplacer(grille.querySelector(`.sj-col[data-col="${c}"] .sj-liste`),
-      liste.length ? liste.map(elCarte) : h('p', { class: 'sj-vide' }, t(c === 'a_faire' ? 'sujets.vide_a_faire' : 'sujets.vide')));
+      liste.length ? liste.map(elCarte) : h('p', { class: 'sj-vide' }, t(c === 'a_faire' ? 'sujets.vide_a_faire' : 'sujets.vide')), plus);
   }
+}
+
+// Renommer, fusionner, écarter : un message au Manager, qui exécute (INV-SUJETS-4) ; le titre neuf est le texte saisi.
+function selectGeste(s, zone) {
+  return h('select', {
+    class: 'sj-deplacer sj-geste', 'data-id': `sj-geste-${s.id}`, 'aria-label': t('sujets.geste'),
+    onchange: async (e) => {
+      const [geste, avec = ''] = e.target.value.split(':');
+      e.target.value = '';
+      const texte = zone.value.trim();
+      if (!geste || envoi) return;
+      if (geste === 'renommer' && !texte) { erreur(t('sujets.renommer_aide')); zone.focus(); return; }
+      envoi = true;
+      try {
+        remplacerSujet(await post(`/sujets/${encodeURIComponent(s.id)}/geste`, { geste, texte: geste === 'renommer' ? texte : '', avec }));
+        if (geste === 'renommer') zone.value = '';
+      } catch (err) { erreur(err.message); } finally { envoi = false; }
+    },
+  }, h('option', { value: '', selected: true }, t('sujets.geste')),
+  h('option', { value: 'renommer' }, t('sujets.renommer')),
+  donnees.sujets.filter((x) => x.id !== s.id).map((x) => h('option', { value: `fusionner:${x.id}` }, t('sujets.fusionner_avec', { titre: x.titre }))),
+  h('option', { value: 'ecarter' }, t('sujets.ecarter')));
 }
 
 // --- un sujet ouvert : son fil court et la saisie (= message au Manager) ---------------------------------------------------
@@ -211,22 +240,27 @@ function majDialogue() {
   const av = s.avancement;
   dialogue.querySelector('#sj-d-titre').textContent = s.titre;
   dialogue.querySelector('.sj-d-meta').textContent = [t(LIB[colonneDe(s)]),
-    av.total ? t('sujets.avancement', { faites: av.faites, total: av.total }) : ''].filter(Boolean).join(' · ');
+    av.total ? t('sujets.avancement', { faites: av.faites, total: av.total }) : '',
+    s.origine === 'manager' ? t('sujets.propose') : ''].filter(Boolean).join(' · ');
   const fil = dialogue.querySelector('.sj-d-fil');
   remplacer(fil, s.echanges.map((e) => h('li', { class: `sj-echange sj-de-${e.de}` },
     h('div', { class: 'sj-echange-meta' }, h('b', null, auteur(e.de)), h('time', null, e.quand)),
     h('p', null, e.texte))));
   fil.scrollTop = fil.scrollHeight;
-  remplacer(dialogue.querySelector('.sj-d-deplacer'), selectDeplacer(s));
+  remplacer(dialogue.querySelector('.sj-d-deplacer'), selectDeplacer(s), selectGeste(s, dialogue.querySelector('#sj-d-saisie')));
 }
 
 export async function rafraichirSujets() {
   if (!conteneur || (racine && !racine.isConnected)) return; // un autre écran occupe le volet
   try {
-    donnees = await api('/sujets');
+    donnees = await api(tout ? '/sujets?tout=true' : '/sujets');
     if (!racine) cadre();
     rendre();
     majDialogue();
+    if (!synthese && !donnees.sujets.length) { // INV-SUJETS-4 : le serveur ne la lance qu'une fois, tableau vide
+      synthese = true;
+      post('/sujets/synthese', {}).catch((e) => erreur(e.message));
+    }
   } catch (e) {
     erreur(e.message);
   }

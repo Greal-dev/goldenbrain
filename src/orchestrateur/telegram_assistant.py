@@ -10,7 +10,8 @@ Frontières : aucun appel HTTP ici (le connecteur `telegram.py` envoie) ; n'écr
 Invariants portés : INV-TELEGRAM-3 (un geste n'est appliqué que sur le bouton d'une discussion
 autorisée), INV-TELEGRAM-4 (la nature est posée par le code, jamais par l'agent), INV-RAPPROCHEMENT-1
 (ressemblance calculée par `rapprochement.proches` seul, jamais ici), INV-PALIER-1 (consigne adaptée
-aux paliers `chat`/`kanban`), INV-SUJETS-2 (gestes du tableau des sujets appris au Manager).
+aux paliers `chat`/`kanban`), INV-SUJETS-2 (gestes du tableau des sujets appris au Manager), INV-SUJETS-4 (règle de
+synthèse du tableau).
 """
 
 from __future__ import annotations
@@ -108,7 +109,17 @@ def entete(conn, ident: str, instruction: str = "") -> list[str]:
                          "une carte peut viser une tâche, un projet ou plusieurs. Rattache avant de créer : cherche l'existant "
                          "(`orch chercher`, `orch rapprochement`), puis `orch sujet lier <sujet> <tâche|projet>` ; crée seulement "
                          "si rien ne correspond. Agis sur les vraies tâches, puis réponds sur la carte (`orch sujet repondre`) et "
-                         "place-la (`orch sujet deplacer`) ; si c'est ambigu, `orch sujet preciser`. `orch sujet lister` les montre.]")
+                         "place-la (`orch sujet deplacer`) ; si c'est ambigu, `orch sujet preciser`. `orch sujet lister` les montre.]"
+                         # INV-SUJETS-4 : le tableau est aussi le regard stratège sur les tâches (niveau 3 = regard PMO).
+                         "\n\n[Synthèse du tableau : le tableau est aussi la synthèse stratégique des tâches. À chaque rapport "
+                         "de supervision et à la première ouverture du tableau, fais une passe de factorisation : couvre toutes "
+                         "les tâches ouvertes non triviales (`orch sujet couverture` liste celles qu'aucun sujet ne couvre) par un "
+                         "sujet existant d'abord (`orch sujet lier`), sinon proposé (`orch sujet proposer \"<enjeu>\" --lier "
+                         "<id>…`). Vise 5 à 12 cartes hors « Fait », formulées en enjeu (« Sécuriser la trésorerie des SCI », "
+                         "pas « Relancer Geredis »), de plusieurs projets au besoin ; regroupe par `orch sujet fusionner` et "
+                         "`orch sujet renommer`. Ne duplique jamais une carte de l'utilisateur, ne repropose pas une carte écartée "
+                         "(`orch sujet ecarter` quand l'utilisateur le demande), ne change jamais un statut réel. Une carte "
+                         "proposée suit l'agrégat de ses tâches ; ne la place que si cet agrégat ne dit pas sa colonne.]")
         lignes.append(consigne + "\n" + langues.t("serveur.consigne.langue_telegram",
                       langue=langues.LANGUES[langues.courante()]))  # INV-LANGUE-1
     if resume := conn.etat.pop("resume", ""):

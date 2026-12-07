@@ -31,6 +31,11 @@
 .sj-pied { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: 12px; color: var(--texte-2); }
 .sj-avancement { font-variant-numeric: tabular-nums; padding: 1px 7px; border: 1px solid var(--bord); border-radius: 999px; }
 .sj-etat { font-style: italic; }
+/* INV-SUJETS-4 : carte proposée par le Manager — petit libellé gris, jamais une couleur. */
+.sj-origine { font-size: 11.5px; color: var(--texte-2); }
+.sj-plus { align-self: center; margin-top: 2px; padding: 4px 10px; border: 1px solid var(--bord); border-radius: 999px; background: transparent; color: var(--texte-2); font: inherit; font-size: 12.5px; cursor: pointer; }
+.sj-plus:hover, .sj-plus:focus-visible { border-color: var(--bord-fort); color: var(--texte); }
+.sj-d-deplacer { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .sj-deplacer { margin-left: auto; max-width: 150px; font-size: 12px; padding: 2px 6px; border: 1px solid var(--bord); border-radius: 6px; background: transparent; color: var(--texte-2); }
 .sj-deplacer:focus-visible, .sj-deplacer:hover { border-color: var(--bord-fort); color: var(--texte); }
 

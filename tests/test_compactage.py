@@ -28,7 +28,9 @@ async def finir(m: Moteur):
 # --- fenêtre, seuil, configuration --------------------------------------------------------
 def test_fenetre_par_modele_defauts_et_table_reglable():
     f = compactage.fenetre
-    assert f("claude-opus-5-5") == 200_000 and f("sonnet") == 200_000
+    # Famille 5.5 et ses alias : un million (contextWindow du result de claude 2.1.337, 07/12).
+    assert f("claude-opus-5-5") == 1_000_000 and f("sonnet") == 1_000_000 and f("haiku@high") == 1_000_000
+    assert f("claude-sonnet-4-5") == 200_000 and f("fable") == 200_000
     assert f("opus[1m]") == 1_000_000  # la variante à un million l'emporte sur la famille
     assert f("gpt-6-astra@high") == 272_000  # l'effort n'entre pas dans la recherche
     assert f("gemini-3.8-flash-low") == 1_048_576
@@ -95,7 +97,7 @@ def test_seuil_franchi_sans_compactage_claude_fenetre_des_reglages_utilisateur_e
     seulement vers 170-200 k. `modelSettings.<modèle>.autoCompactWindow` des réglages de l'utilisateur
     (450 k) servait de base au pourcentage ; la fenêtre de référence est désormais imposée."""
     h = HarnaisClaude({})
-    fen = compactage.fenetre("sonnet@high")
+    fen = compactage.fenetre("claude-sonnet-4-5@high")
     s = compactage.seuil_jetons(45, 150_000, fen)
     h.compactage = (100 * s / fen, s)
     assert h._env_compactage() == {"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "45",

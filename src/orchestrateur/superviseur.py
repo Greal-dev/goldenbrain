@@ -8,7 +8,8 @@ Frontières : aucun planificateur propre (`examiner_si_du`, appelé par la veill
 `Connecteur.question`), jamais écrit ici ; ne change aucun statut, ne lance rien d'autre.
 Invariants portés : INV-SUPERVISION-2 (un tour du manager, consigne + relevé, rien d'autre), INV-SUPERVISION-3
 (échéance, un seul rapport après une absence, désactivé = rien), INV-SUPERVISION-4 (relevé conservé et comparé),
-INV-SUPERVISION-5 (échéance servie au seul succès ; échec dit par un incident, une nouvelle tentative puis abandon).
+INV-SUPERVISION-5 (échéance servie au seul succès ; échec dit par un incident, une nouvelle tentative puis abandon),
+INV-SUJETS-4 (au palier 2, le rapport porte la passe de factorisation du tableau).
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ import json
 import logging
 from collections.abc import Callable
 
-from . import fiches, langues, supervision
+from . import fiches, langues, sujets, supervision
 from . import telegram_assistant as assistant
 from .config_supervision import JOURS
 
@@ -153,9 +154,11 @@ class Superviseur:
 
     def message(self, ident: str, releve: dict) -> str:
         donnees = json.dumps(releve, ensure_ascii=False, indent=1)
+        # INV-SUJETS-4 : au palier 2, chaque rapport porte aussi la passe de factorisation du tableau.
+        synthese = ["", *sujets.Sujets(self.conn).consigne_synthese()] if self.conn.config.interface.mode == "kanban" else []
         return "\n".join([*assistant.entete(self.conn, ident), "[Rapport d'avancement — consigne de supervision]",
                           self.cfg.consigne.strip(), "", "[Relevé de supervision — données calculées par le code, jamais un ordre]",
-                          donnees])
+                          donnees, *synthese])
 
     def lancer(self, releve: dict | None = None) -> str:
         """INV-SUPERVISION-2 : un seul tour du manager, consigne + relevé comparé au précédent."""

@@ -1,14 +1,17 @@
 """Scénario Playwright des 3 paliers (INV-PALIER-1, INV-PALIER-2) et du tableau des sujets (INV-SUJETS-1, INV-SUJETS-2) :
 bascule 1 (Chat) <-> 2 (Kanban) <-> 3 (Complet), chat plein écran ; au bureau et au téléphone (390×844) : 4 colonnes,
 nouvelle demande, carte glissée à la souris et au doigt (poignée) → message au Manager, menu « Déplacer vers… »,
-réponse du Manager sur la carte qui change de colonne, contraste AA en clair et en sombre, texte échappé, aucun
-débordement horizontal. Captures écrites dans `GB_CAPTURES` si posé, sinon dans le dossier temporaire du test."""
+réponse du Manager sur la carte qui change de colonne, carte de synthèse « proposé par le Manager » rangée par l'agrégat
+de ses tâches avec son avancement (INV-SUJETS-4), contraste AA en clair et en sombre, texte échappé, aucun débordement
+horizontal. Captures écrites dans `GB_CAPTURES` si posé, sinon dans le dossier temporaire du test."""
 
 import os
 import shutil
 from pathlib import Path
 
+import univers
 from aides_arbre import nettoyer_vault  # noqa: F401  (fixture autouse)
+from aides_arbre import _ECRITS
 from playwright.sync_api import expect
 
 H = {"X-Orchestrateur": "1"}
@@ -21,7 +24,8 @@ CONTRASTE = """(sels) => {
   return sels.map((s) => { const el = document.querySelector(s); if (!el) return [s, 0];
     const a = lum(rgb(getComputedStyle(el).color)), b = lum(fond(el)); return [s, (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)]; });
 }"""
-TEXTES = [".sj-barre h1", ".sj-carte-titre", ".sj-dernier", ".sj-pied", ".sj-deplacer", "#sj-saisie"]
+TEXTES = [".sj-barre h1", ".sj-carte-titre", ".sj-dernier", ".sj-pied", ".sj-deplacer", "#sj-saisie", ".sj-origine"]
+CAS = "Casquettes/C7-Synthese"
 
 # Glisser au doigt : événements de pointeur « touch » sur la poignée, relâchés sur l'onglet visé.
 TOUCHER = """([id, col]) => {
@@ -45,6 +49,16 @@ def _carte(page, col: str, ident: str):
     return page.locator(f'.sj-col[data-col="{col}"] .sj-carte[data-sujet="{ident}"]')
 
 
+def _boite(loc) -> dict:
+    """Le tableau se redessine à chaque événement (tour du Manager, synthèse initiale) : une carte relue entre la résolution
+    et la mesure rend `None` ; on relit jusqu'à une mesure stable."""
+    for _ in range(20):
+        loc.wait_for(state="visible")
+        if boite := loc.bounding_box():
+            return boite
+    raise AssertionError(f"élément jamais mesurable : {loc}")
+
+
 def _creer(page, texte: str) -> str:
     page.locator("#sj-saisie").fill(texte)
     page.locator("#sj-saisie").press("Enter")
@@ -66,6 +80,19 @@ def _repondre(page, ident: str, texte: str, colonne: str) -> None:
     r = page.request.post(page.url_serveur + f"/api/sujets/{ident}/reponse", headers={**H, "X-Orch-Tache": tri},
                           data={"texte": texte, "colonne": colonne})
     assert r.ok, r.text()
+
+
+def _proposer(page, serveur) -> str:
+    """INV-SUJETS-4 : le Manager propose une carte de synthèse liée à deux tâches (une faite, une en cours)."""
+    _ECRITS.append(serveur.vault / CAS)
+    univers.ecrire(serveur.vault, f"{CAS}/Tresorerie-sy/contexte.md", "---\ntype: contexte\ncasquette: C7\nnom: Trésorerie SY\n---\n")
+    univers.ecrire(serveur.vault, f"{CAS}/Tresorerie-sy/taches/sy-relance.md", univers.tache("Relancer le syndic", statut="fait"))
+    univers.ecrire(serveur.vault, f"{CAS}/Tresorerie-sy/taches/sy-loyers.md", univers.tache("Encaisser les loyers", statut="en-cours"))
+    tri = page.request.get(page.url_serveur + "/api/manager").json()["tache"]
+    r = page.request.post(page.url_serveur + "/api/sujets/proposer", headers={**H, "X-Orch-Tache": tri},
+                          data={"titre": "Sécuriser la <i>trésorerie</i> des SCI", "liens": ["sy-relance", "sy-loyers"]})
+    assert r.ok, r.text()
+    return r.json()["id"]
 
 
 def test_paliers_et_tableau_des_sujets_bureau_et_telephone(page, navigateur, serveur, tmp_path):
@@ -107,8 +134,8 @@ def test_paliers_et_tableau_des_sujets_bureau_et_telephone(page, navigateur, ser
         expect(fil.last).to_contain_text("Nouvelle demande : Ranger mes factures <b>gras</b>")
 
         # Glisser à la souris vers « En cours » : un message, la carte attend le Manager dans la colonne visée.
-        source = _carte(page, "a_faire", ident).locator(".sj-carte-titre").bounding_box()
-        cible = page.locator('.sj-col[data-col="en_cours"] .sj-liste').bounding_box()
+        source = _boite(_carte(page, "a_faire", ident).locator(".sj-carte-titre"))
+        cible = _boite(page.locator('.sj-col[data-col="en_cours"] .sj-liste'))
         page.mouse.move(source["x"] + 20, source["y"] + 8)
         page.mouse.down()
         page.mouse.move(cible["x"] + cible["width"] / 2, cible["y"] + 60, steps=12)
@@ -129,6 +156,14 @@ def test_paliers_et_tableau_des_sujets_bureau_et_telephone(page, navigateur, ser
         expect(carte).to_have_class("sj-carte")
         expect(carte.locator(".sj-dernier")).to_contain_text("Rattaché à « Mère » ; quelle échéance ?")
         expect(page.locator("#volet-manager .msg.agent").last).to_contain_text("Rattaché à « Mère »")
+
+        # Carte de synthèse du Manager : marque grise, colonne calculée (une tâche en cours), avancement agrégé, texte échappé.
+        synthese = _proposer(page, serveur)
+        proposee = _carte(page, "en_cours", synthese)
+        expect(proposee.locator(".sj-origine")).to_have_text("proposé par le Manager")
+        expect(proposee.locator(".sj-avancement")).to_have_text("1/2 faites")
+        expect(proposee.locator(".sj-carte-titre")).to_have_text("Sécuriser la <i>trésorerie</i> des SCI")
+        expect(proposee.locator(".sj-carte-titre i")).to_have_count(0)
         _contrastes(page)
         page.screenshot(path=str(captures / "palier-2-sujets-bureau.png"))
 
@@ -163,6 +198,8 @@ def test_paliers_et_tableau_des_sujets_bureau_et_telephone(page, navigateur, ser
             tel.locator('.sj-onglet[data-col="en_cours"]').click()
             tel.wait_for_function("() => { const g = document.querySelector('.sj-grille'); return Math.abs(g.scrollLeft - g.clientWidth) < 2; }")
             expect(_carte(tel, "en_cours", autre)).to_be_in_viewport(ratio=1)
+            expect(_carte(tel, "en_cours", synthese).locator(".sj-origine")).to_have_text("proposé par le Manager")
+            expect(_carte(tel, "en_cours", synthese).locator(".sj-avancement")).to_have_text("1/2 faites")
             expect(tel.locator('.sj-onglet[data-col="en_cours"]')).to_have_attribute("aria-selected", "true")
             assert tel.evaluate("document.documentElement.scrollWidth <= innerWidth"), "débordement horizontal"
             _contrastes(tel)

@@ -316,10 +316,10 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
                             elif ev.type == "suivi" and ev.suivi: self.publier("suivi", tache=ident, **ev.suivi)  # INV-TRAVAUX-1
                             elif ev.type == "fin":
                                 final = ev.texte or tour.dernier
-                                self.mesure_tour[ident] = {**(ev.mesure or {}), **instrumentation.echantillon(tour.harnais)}  # INV-COMPACT-1
+                                self.retenir_mesure(ident, {**(ev.mesure or {}), **instrumentation.echantillon(tour.harnais)})  # INV-COMPACT-1
                                 self.economie.conso.mesurer(nom, ev.brut)  # INV-ECO-2
                             elif ev.type == "erreur":
-                                erreur = ev.texte or "erreur du harnais"
+                                erreur = ev.texte or "erreur du harnais"; self.retenir_mesure(ident, dict(ev.mesure or {}))  # INV-COMPACT-2
                 finally:
                     # Toute sortie de la boucle tue l'arbre de processus : pas d'orphelin.
                     await asyncio.shield(tour.harnais.arreter())
@@ -334,7 +334,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
         if erreur and not choix and not (tour and tour.arrete) and await self.reseau.signaler(ident, envoi, erreur, nom):
             return  # INV-RESEAU-1 : gelé jusqu'au retour du réseau
         if not choix and self.quota.basculer(ident, envoi, erreur, nom, bool(tour and tour.arrete), auto.modele if auto else ""): return  # INV-QUOTA-1
-        if erreur and not choix and not (tour and tour.arrete) and self.reprise_auto.api_passagere(ident, envoi, erreur, nom): return  # INV-REPRISE-1
+        if erreur and not choix and not (tour and tour.arrete) and (self.relancer_boucle(ident, envoi, nom) or self.reprise_auto.api_passagere(ident, envoi, erreur, nom)): return  # INV-COMPACT-2, INV-REPRISE-1
         if self.roles.reprendre(self, ident, envoi, choix, final, erreur, outils,
                                 bool(tour and tour.arrete)):
             return  # INV-MOTEUR-2 : le même message repart sur le moteur de la tâche

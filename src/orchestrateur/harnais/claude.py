@@ -71,7 +71,16 @@ def _contexte(message) -> int | None:
     return total or None
 
 
-_NOM = re.compile(r"<command-name>/?([\w:-]+)</command-name>")
+def _mesure(brut: dict, contexte, socle) -> dict:
+    """Mesure de fin de tour (INV-COMPACT-1) : fenêtre réelle du modèle (`modelUsage.<m>.contextWindow`,
+    la plus grande si plusieurs modèles ont servi), socle de la séance, compactage en boucle signalé."""
+    fenetres = [v.get("contextWindow") for v in (brut.get("modelUsage") or {}).values() if isinstance(v, dict)]
+    fenetres = [f for f in fenetres if isinstance(f, int) and not isinstance(f, bool) and f > 0]
+    return {"contexte": contexte, "cout": brut.get("total_cost_usd"), "fenetre": max(fenetres, default=None),
+            "socle": socle, "boucle": brut.get("api_error") == "autocompact_thrashing"}
+
+
+_NOM =re.compile(r"<command-name>/?([\w:-]+)</command-name>")
 _ARGS = re.compile(r"<command-args>(.*?)</command-args>", re.S)
 _SORTIE = re.compile(r"<local-command-stdout>(.*?)</local-command-stdout>", re.S)
 
@@ -221,6 +230,8 @@ class HarnaisClaude:
             await proc.stdin.drain()
             proc.stdin.close()
             vue, conclu, contexte = "", False, None
+            # INV-COMPACT-1 : socle = premier contexte d'une séance neuve ou premier après un compactage.
+            socle, a_mesurer = None, not session
             ouverts: set[str] = set()  # sous-agents lancés, pas encore revenus (INV-TRAVAUX-1)
             # Tous les textes du tour : un hook de fin de session (ex. « LIAGE TÂCHE ») force un
             # second message après la vraie réponse, et `result` ne porte que le dernier. Les
@@ -237,8 +248,12 @@ class HarnaisClaude:
                 if (sid := brut.get("session_id")) and sid != vue:
                     vue = sid
                     yield Evenement("session", session=sid, brut=brut)
+                if brut.get("type") == "system" and brut.get("subtype") == "compact_boundary":
+                    a_mesurer = True
                 if brut.get("type") == "assistant":
                     contexte = _contexte(brut.get("message")) or contexte  # dernier appel = contexte courant
+                    if a_mesurer and contexte:
+                        socle, a_mesurer = contexte, False
                     for bloc in _blocs((brut.get("message") or {}).get("content")):
                         if bloc.get("type") == "text" and bloc.get("text"):
                             textes.append(bloc["text"])
@@ -252,13 +267,12 @@ class HarnaisClaude:
                         # quand `result` est absent : INV-SESSION-1 la reconnaît.
                         cause = (brut.get("result") or "; ".join(map(str, brut.get("errors") or []))
                                  or brut.get("subtype"))
-                        yield Evenement("erreur", brut=brut,
+                        yield Evenement("erreur", brut=brut, mesure=_mesure(brut, contexte, socle),
                                         texte=_distant.indice(str(cause), self.distant))
                     else:
                         yield Evenement("fin", session=brut.get("session_id", vue),
                                         texte=_texte_du_tour(textes, str(brut.get("result") or "")),
-                                        brut=brut, mesure={"contexte": contexte,
-                                                           "cout": brut.get("total_cost_usd")})
+                                        brut=brut, mesure=_mesure(brut, contexte, socle))
                 for ev in _suivi.claude(brut, ouverts):
                     yield ev
             code = await proc.wait()

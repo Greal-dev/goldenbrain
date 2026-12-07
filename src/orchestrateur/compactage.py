@@ -1,14 +1,16 @@
 """Compactage automatique des conversations d'agents : seuil général, héritage, repli, mesure.
 
 Rôle : calculer le seuil de compactage d'une tâche (% de la fenêtre du modèle, plafond absolu en
-jetons facultatif ; héritage tâche -> contexte du projet -> réglage général), le faire traduire par
+jetons facultatif ; héritage tâche -> contexte du projet -> réglage général ; fenêtre rapportée par le
+harnais ; plancher au socle de la séance ; relance d'un tour coupé pour compactage en boucle), le faire traduire par
 l'adaptateur du harnais (`harnais.compactage`), envoyer l'ordre de compactage entre deux tours quand
 le harnais n'a pas de mécanisme natif, et consigner chaque tour dans le journal de mesure
 (`<donnees>/etat/mesures.jsonl`) pour régler le seuil sur des données.
 Frontières : ne lance un tour que par `_tour_au_poste` du moteur (un seul chemin de lancement) ;
-n'écrit rien dans le vault ; lit seulement les frontmatters de la tâche et du contexte de son projet.
+n'écrit dans le vault que l'effacement de `session:` d'une conversation qui compacte en boucle
+(INV-COMPACT-2) ; lit seulement les frontmatters de la tâche et du contexte de son projet.
 Mélangé au `Moteur` (config, vault, registre, files, publier).
-Invariants portés : INV-COMPACT-1.
+Invariants portés : INV-COMPACT-1, INV-COMPACT-2.
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ import time
 from dataclasses import replace
 from functools import cached_property
 
-from . import codespace, connecteurs, depot, economie, instrumentation, prudence
+from . import codespace, connecteurs, depot, economie, instrumentation, langues, prudence, reprise
 from .harnais import mcp_tour
 from .propositions import maintenant
 
@@ -28,15 +30,20 @@ log = logging.getLogger(__name__)
 # Fenêtres par défaut, en jetons : motif cherché dans le nom du modèle (minuscules, sans `@effort`),
 # premier trouvé gagne. Valeurs de départ à vérifier à l'usage (la table se corrige dans
 # `[compactage.fenetres]` de config.toml, qui prime) ; le dernier recours est FENETRE_INCONNUE.
-FENETRES_DEFAUT = (("[1m]", 1_000_000), ("gemini", 1_048_576), ("gpt", 272_000), ("codex", 272_000),
-                   ("claude", 200_000), ("opus", 200_000), ("sonnet", 200_000), ("haiku", 200_000),
-                   ("fable", 200_000))
+# Famille 5.5 de Claude (et ses alias opus, sonnet, haiku) : un million, lu dans `modelUsage.<m>.contextWindow`
+# du `result` de claude 2.1.337 (07/12) ; la fenêtre rapportée par le harnais prime ensuite sur la table.
+FENETRES_DEFAUT = (("[1m]", 1_000_000), ("-5-5", 1_000_000), ("gemini", 1_048_576), ("gpt", 272_000),
+                   ("codex", 272_000), ("claude", 200_000), ("opus", 1_000_000), ("sonnet", 1_000_000),
+                   ("haiku", 1_000_000), ("fable", 200_000))
 FENETRE_INCONNUE = 200_000
 # Tranches de taille de contexte de la vue de mesure : borne basse en jetons.
 TRANCHES = (0, 50_000, 100_000, 200_000, 400_000)
 SIGNAUX_ECHEC = ("tour_en_echec", "relance", "porte_rouge", "terminee_refusee")  # « interrompu » est un geste humain, pas un échec
 BAISSE = 0.7  # un contexte tombé sous 70 % du précédent marque un compactage (natif, non vu)
 LIGNES_MAX = 20_000  # relecture bornée du journal de mesure
+PLANCHER = 1.5  # INV-COMPACT-2 : seuil jamais sous 1,5 × le socle mesuré de la séance
+RELEVE = 2      # INV-COMPACT-2 : après un compactage en boucle, seuil doublé pour la relance
+MOTIF_BOUCLE = "compactage en boucle"
 
 
 def fenetre(modele: str, personnalisees: dict | None = None) -> int:
@@ -168,6 +175,37 @@ class MixinCompactage:
     def mesure_tour(self) -> dict:
         return {}  # tâche -> `mesure` de l'événement `fin` du tour en cours
 
+    @cached_property
+    def _fenetres_lues(self) -> dict:
+        return {}  # modèle (sans `@effort`) -> fenêtre rapportée par le harnais (INV-COMPACT-1)
+
+    @cached_property
+    def _socles(self) -> dict:
+        return {}  # tâche -> socle mesuré de sa séance (INV-COMPACT-2)
+
+    @cached_property
+    def _boucles(self) -> dict:
+        return {}  # tâche -> compactages en boucle consécutifs (INV-COMPACT-2)
+
+    @cached_property
+    def _releves(self) -> set:
+        return set()  # tâches dont le seuil est relevé après un compactage en boucle
+
+    @cached_property
+    def _messages_boucle(self) -> dict:
+        return {}  # tâche -> message d'origine du tour coupé, repris par la conversation neuve
+
+    def retenir_mesure(self, ident: str, mesure: dict) -> None:
+        """Mesure d'un tour (fin ou erreur) : fenêtre réelle du modèle, socle de la séance, boucle."""
+        self.mesure_tour[ident] = mesure
+        cle = (self._suivi.get(ident) or {}).get("cle")
+        if cle and isinstance(f := mesure.get("fenetre"), int) and f > 0:
+            self._fenetres_lues[cle] = f
+        if isinstance(b := mesure.get("socle"), int) and b > 0:
+            self._socles[ident] = b
+        if mesure.get("boucle"):
+            self._boucles[ident] = self._boucles.get(ident, 0) + 1
+
     def _fm_projet(self, t) -> dict:
         try:
             return self.vault._lire_meta(self.vault.racine / t.conteneur / self.config.vault.contexte)[0]
@@ -178,8 +216,15 @@ class MixinCompactage:
         """Seuil effectif d'une tâche pour un harnais et un modèle (INV-COMPACT-1)."""
         r = reglage(self.config, t.fm, self._fm_projet(t))
         nom = modele or str(self.config.harnais.get(harnais, {}).get("modele_defaut") or harnais)
-        fen = fenetre(nom, self.config.compactage.fenetres)
-        return {**r, "fenetre": fen, "seuil": seuil_jetons(r["pct"], r["plafond"], fen)}
+        cle = nom.split("@")[0].lower()
+        fen = self._fenetres_lues.get(cle) or fenetre(nom, self.config.compactage.fenetres)
+        seuil = seuil_jetons(r["pct"], r["plafond"], fen)
+        # INV-COMPACT-2 : sous le socle incompressible (consigne, outils, résumé), Claude Code recompacte
+        # en moins de trois tours et coupe le tour (rapid_refill_breaker) : le plancher prime sur le plafond.
+        plancher = int(PLANCHER * self._socles.get(t.id, 0))
+        if t.id in self._releves:
+            plancher = max(plancher, RELEVE * seuil)
+        return {**r, "fenetre": fen, "cle": cle, "plancher": plancher, "seuil": min(fen, max(seuil, plancher))}
 
     def instancier(self, ident: str, t, harnais: str, modele: str, fabrique):
         """Adaptateur du tour : dossier de travail du projet, seuil de compactage posé (l'adaptateur le
@@ -195,7 +240,7 @@ class MixinCompactage:
         s = self.seuil_de(t, harnais, modele)
         instance.compactage = (100 * s["seuil"] / s["fenetre"], s["seuil"])
         self._suivi[ident] = {"debut": time.monotonic(), "harnais": harnais, "modele": modele,
-                              "fenetre": s["fenetre"], "seuil": s["seuil"]}
+                              "fenetre": s["fenetre"], "seuil": s["seuil"], "cle": s.get("cle")}
         return self.executeurs.envelopper(ident, harnais, instance)  # INV-DISTANT-2
 
     def noter_mesure(self, ident: str, envoi, tour, erreur, refus: bool = False) -> None:
@@ -218,11 +263,45 @@ class MixinCompactage:
                 contexte and avant and contexte < BAISSE * avant))})
         if not compacte:
             self._apres.discard(ident)
+        if not erreur:
+            self._boucles.pop(ident, None)  # INV-COMPACT-2 : un tour réussi clôt l'épisode de boucle
+            self._messages_boucle.pop(ident, None)
         if contexte and contexte > economie.CONTEXTE_ALERTE and not compacte:  # INV-ECO-1 : alerte, jamais d'arrêt
             self.publier("alerte_contexte", tache=ident, contexte=contexte, seuil=economie.CONTEXTE_ALERTE)
         # Après un compactage, le contexte connu est oublié : un second ordre n'est envoyé que si
         # le tour suivant dépasse de nouveau le seuil (pas d'ordre en boucle sur un compactage vain).
         self._dernier[ident] = None if compacte else (contexte if not erreur else avant)
+
+    def relancer_boucle(self, ident: str, envoi, nom: str) -> bool:
+        """INV-COMPACT-2 : tour coupé par Claude Code pour compactage en boucle. 1re fois : seuil relevé
+        et reprise dans la même conversation ; 2e : conversation neuve avec passation par la fiche ; au-delà,
+        échec ordinaire. Vrai : le tour est pris en charge (remis en tête de file)."""
+        n = self._boucles.get(ident, 0)
+        if not n or n > 2 or envoi.role not in ("", "tache"):
+            self._boucles.pop(ident, None)
+            return False
+        self.mesure_tour.pop(ident, None)
+        self._suivi.pop(ident, None)
+        if n == 1:
+            self._releves.add(ident)
+            self._messages_boucle[ident] = envoi.texte
+            suite, action = replace(envoi, texte=reprise.MESSAGE_REPRISE.format(motif=MOTIF_BOUCLE)), "boucle_releve"
+        else:
+            t = self.vault.tache(ident)
+            self.vault.modifier(ident, {"session": None})
+            self._socles.pop(ident, None)
+            self._releves.discard(ident)
+            passation = (f"[Nouvelle conversation : la précédente compactait en boucle. Relis d'abord ta fiche "
+                         f"({t.chemin}) et le contexte du projet "
+                         f"({self.vault.racine / t.conteneur / self.config.vault.contexte}), puis poursuis "
+                         f"sans refaire ce qui y est noté comme fait.]\n\n")
+            texte = self._messages_boucle.pop(ident, envoi.texte)
+            suite, action = replace(envoi, texte=passation + texte), "boucle_seance"
+        self.incidents.noter(ident, nom, MOTIF_BOUCLE, langues.t(f"serveur.compactage.{action}"))
+        self.files[ident].appendleft(suite)
+        self.publier("arbre")
+        log.warning("%s : %s (%s)", ident, MOTIF_BOUCLE, action)
+        return True
 
     async def _preparer_compactage(self, ident: str, envoi):
         """Repli commun (INV-COMPACT-1) : avant le message suivant, si le dernier tour a dépassé le
