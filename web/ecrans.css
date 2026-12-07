@@ -53,7 +53,7 @@
 .d-une > .btn, .d-une > .a-valider { flex: none; white-space: nowrap; }
 .d-une { position: relative; }
 /* INV-REMONTER-1 : la flèche vit dans la marge gauche de l'en-tête, hors du flux : le titre et la hauteur de l'en-tête ne bougent pas. */
-.d-une > .d-remonter { position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 16px; min-width: 0; padding: 2px 0; line-height: 1; border-color: transparent; background: none; }
+.d-une > .d-remonter { position: absolute; left: 0; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 24px; min-width: 0; padding: 0; line-height: 1; text-align: center; border-color: transparent; background: none; }
 .d-une .a-valider { display: inline-flex; gap: 6px; margin: 0; padding: 0; border: 0; background: none; }
 .d-une .etat { flex: none; white-space: nowrap; }
 .d-alerte { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 6px; max-width: 26ch; padding: 2px 8px; border: 1px solid var(--c-bloque); border-radius: 12px; background: none; color: var(--c-bloque); font-size: 12px; font-weight: 600; cursor: pointer; }
