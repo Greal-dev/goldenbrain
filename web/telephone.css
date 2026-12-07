@@ -81,6 +81,7 @@
   .d-tete { max-height: none; overflow: visible; padding: 0; }
   .d-une { flex-wrap: wrap; padding: 4px 12px; gap: 4px 8px; }
   .d-une { gap: 0 8px; padding: 0 12px; }
+  .d-une > .d-remonter { width: 12px; }
   .d-une .d-titre { order: 1; flex: 1 1 0; }
   .d-bascule { order: 2; margin-left: 0; }
   .d-une > :not(.d-titre, .d-bascule) { order: 3; }

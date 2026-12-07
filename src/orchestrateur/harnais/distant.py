@@ -23,7 +23,7 @@ NOM = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
 DEPOT = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}")
 INSTALLATION = {"claude": "npm install -g @anthropic-ai/claude-code",
                 "codex": "npm install -g @openai/codex"}
-ENV_TRANSMIS = ("ORCH_TACHE", "ORCH_SAUTS", "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE")  # ORCH_URL désigne le poste : injoignable du codespace
+ENV_TRANSMIS = ("ORCH_TACHE", "ORCH_SAUTS", "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", "CLAUDE_CODE_AUTO_COMPACT_WINDOW")  # ORCH_URL désigne le poste : injoignable du codespace
 GH = "gh"  # posé depuis `Config.gh` au démarrage de l'API
 DELAI_S = 30
 FRAICHEUR_S = 15

@@ -11,8 +11,8 @@ import { rendreMd } from './md.js';
 import { simple, palier } from './interface.js';
 import { chargerHarnais, listeHarnais, selecteurMoteur } from './moteur.js';
 
-const CLE = 'orch.manager';
-let el = null, fil = null, charge = false, envoi = false, enCharge = false, perime = false;
+const CLE = 'orch.manager', CLE_L = 'orch.manager.largeur', PAS = 40; // INV-MANAGER-3
+let bornes = [0, 0], el = null, fil = null, charge = false, envoi = false, enCharge = false, perime = false;
 
 export const ouvertManager = () => localStorage.getItem(CLE) === '1';
 
@@ -21,6 +21,7 @@ export function initManager() {
   const btn = $('#btn-manager');
   if (!el || !btn) return;
   btn.addEventListener('click', () => basculer(!ouvertManager()));
+  window.addEventListener('resize', () => ajuster());
   basculer(palier() === 'chat' || ouvertManager());
 }
 
@@ -38,22 +39,75 @@ function basculer(ouvrir) {
   $('#btn-manager').setAttribute('aria-pressed', String(ouvrir));
   el.hidden = !ouvrir;
   if (ouvrir && !charge) { dessinerCadre(); charger(); }
+  ajuster();
   if (ouvrir) $('#mgr-saisie')?.focus({ preventScroll: true });
 }
 
 function dessinerCadre() {
   const zone = h('textarea', { id: 'mgr-saisie', rows: '2', placeholder: t('manager.saisie'), 'aria-label': t('manager.saisie') });
   zone.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); envoyer(zone); } });
-  remplacer(el,
+  remplacer(el, poignee(),
     h('header', { class: 'mgr-tete' },
       h('button', { type: 'button', class: 'btn mgr-retour', onclick: () => basculer(false) }, t('manager.retour')),
       h('b', null, t('manager.titre')),
       h('span', { class: 'mgr-tg', id: 'mgr-tg', hidden: '' }, t('manager.telegram')),
       h('button', { type: 'button', class: 'mgr-fermer', title: t('manager.fermer'), 'aria-label': t('manager.fermer'), onclick: () => basculer(false) }, '×')),
     h('div', { class: 'mgr-moteur', id: 'mgr-moteur' }),
-    h('div', { class: 'mgr-fil', id: 'mgr-fil', role: 'log', 'aria-live': 'polite' }),
+    h('div', { class: 'mgr-fil', id: 'mgr-fil', role: 'log', 'aria-live': 'polite', onclick: lienTache }),
     h('form', { class: 'mgr-saisie', onsubmit: (e) => { e.preventDefault(); envoyer(zone); } },
       zone, h('button', { type: 'submit', class: 'btn primaire' }, t('manager.envoyer'))));
+}
+
+// Largeur réglable (INV-MANAGER-3) : minimum = largeur par défaut de la mise en page, maximum = 70 % de la fenêtre ;
+// la variable `--l-manager` n'est posée que pour une largeur choisie, la mise en page par défaut reste celle du CSS.
+function ajuster(px = Number(localStorage.getItem(CLE_L)) || 0) {
+  if (!el || el.hidden) return;
+  document.body.style.removeProperty('--l-manager');
+  const min = Math.round(el.getBoundingClientRect().width);
+  bornes = [min, Math.max(min, Math.floor(window.innerWidth * 0.7))];
+  poser(px ? Math.min(bornes[1], Math.max(bornes[0], px)) : min, Boolean(px));
+}
+
+function poser(largeur, memoire = true) {
+  if (memoire) document.body.style.setProperty('--l-manager', `${largeur}px`);
+  const p = $('.mgr-poignee', el);
+  if (!p) return;
+  p.setAttribute('aria-valuenow', String(largeur));
+  p.setAttribute('aria-valuemin', String(bornes[0]));
+  p.setAttribute('aria-valuemax', String(bornes[1]));
+}
+
+function poignee() {
+  const p = h('div', { class: 'mgr-poignee', role: 'separator', 'aria-orientation': 'vertical', tabindex: '0', 'aria-label': t('manager.largeur'), title: t('manager.largeur') });
+  const choisir = (px) => {
+    const v = Math.min(bornes[1], Math.max(bornes[0], Math.round(px)));
+    poser(v);
+    localStorage.setItem(CLE_L, String(v));
+  };
+  p.addEventListener('pointerdown', (e) => {
+    ajuster();
+    p.setPointerCapture(e.pointerId);
+    p.classList.add('glisse');
+    e.preventDefault();
+  });
+  p.addEventListener('pointermove', (e) => { if (p.classList.contains('glisse')) choisir(window.innerWidth - e.clientX); });
+  const fin = () => p.classList.remove('glisse');
+  p.addEventListener('pointerup', fin);
+  p.addEventListener('pointercancel', fin);
+  p.addEventListener('keydown', (e) => {
+    const sens = e.key === 'ArrowLeft' ? 1 : e.key === 'ArrowRight' ? -1 : 0;
+    if (!sens) return;
+    e.preventDefault();
+    ajuster();
+    choisir((Number(p.getAttribute('aria-valuenow')) || bornes[0]) + sens * PAS);
+  });
+  p.addEventListener('dblclick', () => { localStorage.removeItem(CLE_L); ajuster(0); });
+  return p;
+}
+
+// Téléphone : le volet couvre l'écran, il se referme pour laisser voir la tâche ouverte par ponts.js.
+function lienTache(e) {
+  if (e.target.closest?.('a.lien-tache') && window.matchMedia('(max-width: 480px)').matches) basculer(false);
 }
 
 // Un événement arrivé pendant la lecture du fil peut lui être postérieur : on relit alors (course vue sous charge).

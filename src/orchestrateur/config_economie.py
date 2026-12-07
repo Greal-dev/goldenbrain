@@ -24,7 +24,7 @@ class ConfigEconomie:
     `quotas` : fenêtres de quota par harnais, ex. `{ claude = { source = "fichier", chemin = "…" } }`.
     `quota_bascule`, `quota_attente` : sur quota épuisé, bascule ou attente de la reprise (INV-QUOTA-1)."""
     position: str = "intelligent"
-    famille_defaut: str = "opus"
+    famille_defaut: str = "sonnet"     # INV-ECO-3 : exécution ; opus vient des règles de conception
     effort_defaut: str = "high"        # INV-ECO-3 : effort passé au lancement (claude --effort, codex @effort)
     effort_conception: str = "xhigh"   # conception, débogage, architecture
     seuil_haut: float = 1.15     # rythme au-delà duquel on consomme trop vite

@@ -168,6 +168,7 @@ def test_moteur_cascade_claude_vers_agy_claude_puis_google_puis_retour_16h01(con
 
     faux.scenario = erreur("You've hit your weekly limit · resets 4pm (Europe/Paris) · out of usage credits")
     config.moteur.harnais_defaut = "faux"
+    config.economie.famille_defaut = "opus"  # scénario écrit pour la famille opus (défaut sonnet depuis le 06/12)
     config.harnais = {
         "faux": {"familles": {"opus": "opus"}},
         "agy": {"familles": {"opus": "claude-opus-5-5-medium"}, "pools": [

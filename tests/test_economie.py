@@ -22,7 +22,7 @@ H = {"X-Orchestrateur": "1"}
 def m(config, vault, faux):
     config.harnais = {"faux": {"familles": FAMILLES}, "autre": {"familles": {"sonnet": "autre-moyen"}}}
     config.credits = {f: ["faux", "autre"] for f in FAMILLES}
-    config.economie.famille_defaut = "sonnet"  # les scénarios ci-dessous partent de sonnet ; le défaut opus a ses tests (INV-ECO-3)
+    config.economie.famille_defaut = "sonnet"  # défaut d'INV-ECO-3, posé ici pour rester explicite
     return Moteur(config, vault, {"faux": faux, "autre": faux})
 
 
@@ -59,11 +59,13 @@ def test_modele_pose_a_la_main_l_emporte(m, faux):
 @pytest.mark.parametrize("texte,depot,oracle,attendu", [
     ("Trier les mails de la semaine", False, False, "rapide"),
     ("Refonte de l'architecture du moteur", False, False, "opus"),
-    ("Corriger l'affichage", True, False, "opus"),  # INV-ECO-3 : du code sans oracle part sur opus
+    ("Corriger l'affichage", True, False, "sonnet"),  # INV-ECO-3 : implémenter est de l'exécution
+    ("Concevoir l'architecture du dépôt", True, False, "opus"),  # la conception garde opus
     ("Corriger l'affichage", True, True, "sonnet"),  # oracle déterministe : sonnet
     ("Rédiger une note", False, False, "sonnet"),
     ("Refonte du module", True, True, "sonnet"),  # descente : le contrôle requis sert d'oracle
-    ("Rédiger " + "x" * 7000, False, False, "opus"),  # tâche longue : un cran au-dessus
+    ("Rédiger " + "x" * 7000, False, False, "sonnet"),  # tâche longue : jamais opus (INV-ECO-3)
+    ("Trier " + "x" * 7000, False, False, "sonnet"),  # tâche longue : un cran au-dessus
     ("Intégrer les branches du lot dans mvp " + "x" * 7000, True, False, "sonnet"),  # jamais opus : on délègue
     ("Rejeu de la porte après fusion des correctifs", True, False, "sonnet"),
     ("Relever les ventes du mois", False, False, "rapide"),
@@ -258,11 +260,17 @@ def test_consigne_de_tour_demande_de_trancher_seul():
     assert "envoi, une dépense, une décision de fond ou un secret" in g and "(mvp)" in g and "`en_cours`" in g
 
 
-# --- INV-ECO-3 : opus et effort élevé par défaut ---------------------------------------------
-def test_defaut_de_config_opus_et_effort_high_xhigh():
+# --- INV-ECO-3 : sonnet pour l'exécution, opus pour la conception, effort élevé -------------
+def test_defaut_de_config_sonnet_et_effort_high_xhigh():
     from orchestrateur.config import ConfigEconomie
     c = ConfigEconomie()
-    assert (c.famille_defaut, c.effort_defaut, c.effort_conception) == ("opus", "high", "xhigh")
+    assert (c.famille_defaut, c.effort_defaut, c.effort_conception) == ("sonnet", "high", "xhigh")
+
+
+def test_tache_de_code_sans_conception_ne_part_plus_sur_opus():
+    """Régression (bilan du 06/12) : toute tâche d'un projet à dépôt partait sur opus."""
+    assert economie.profil("Implémenter la route d'export", True, False, "sonnet")[0] == "sonnet"
+    assert economie.profil("Déboguer la file d'attente", True, False, "sonnet")[0] == "opus"
 
 
 @pytest.mark.parametrize("harnais,modele,famille,effort,attendu", [

@@ -12,7 +12,8 @@ import { rendreChangeable } from './statut.js';
 import { pastilleMoi } from './executant.js';
 import { pastilleNature, compteLignes } from './lignes.js';
 import { pastilleRetard } from './integration.js';
-import { appliquer, actif as filtreActif, badgeStatut, libelleCourt, compteur, initFiltres } from './filtres.js';
+import { fixerTerme } from './recherche.js';
+import { appliquer, razFiltres, actif as filtreActif, badgeStatut, libelleCourt, compteur, initFiltres } from './filtres.js';
 import { api, post } from './api.js';
 import { formulaire } from './dialogue.js';
 
@@ -217,6 +218,13 @@ export function dessiner() {
   $('#chip-filtre').hidden = !S.filtreAMoi;
 }
 
+// INV-REMONTER-1 : « Remonter » ouvre le parent et le rend visible ; s'il est masqué par la recherche ou un filtre, ceux-ci sont effacés
+// (plus simple que forcer le parent : l'arbre redevient celui qu'on connaît, d'où l'on se resitue).
+function remonter({ type, id }) {
+  const k = `${type}:${id}`;
+  if (!chemin(arbreFiltre(), (n) => cle(n) === k)) { fixerTerme(''); razFiltres(); }
+  if (type === 'tache') ouvrir(id); else ouvrirVue('cascade', k);
+}
 function basculer(n) {
   if (forcer()) {
     const k = cle(n);
@@ -324,6 +332,7 @@ export function initArbre() {
   surOccupees(dessiner);
   on('filtre', () => { dessiner(); });
   on('selection', (id) => { if (id) reveler(`tache:${id}`); else if (S.portee) reveler(S.portee); else dessiner(); });
+  on('remonter', remonter);
   on('deplier', (k) => { ouverts[k] = true; sauver(); dessiner(); });
   on('deplace', ({ cle: k, depuis }) => reveler(k, depuis === cont));
   initFiltres();

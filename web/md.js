@@ -87,6 +87,8 @@ function lienMd(txt, url, ctx) {
   let cible = u;
   try { cible = decodeURIComponent(u); } catch { /* tel quel */ }
   if (CHEMIN_ENTIER.test(cible)) return lienFichier(cible, txt);
+  const tache = /^#t=(.+)$/.exec(u); // INV-MANAGER-3 : lien vers une tâche, ouvert par ponts.js
+  if (tache) return `<a class="wl lien-tache" href="#t=${encodeURIComponent(tache[1])}" data-tache="${echapper(tache[1])}">${txt}</a>`;
   if (ctx.depuis === undefined && ctx.noms && FICHIER_ENTIER.test(cible) && cible.includes('/')) return lienFichier(cible, txt); // relatif au vault
   if (ctx.depuis === undefined || /^[a-z][a-z0-9+.-]*:/i.test(u) || u.startsWith('#')) return txt;
   const chemin = joindre(ctx.depuis, u);

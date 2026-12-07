@@ -31,7 +31,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import coffre, fiches, langues, manager, miroir, recent, telegram_appairage, telegram_connexion
+from . import coffre, fiches, langues, liens_taches, manager, miroir, recent, telegram_appairage, telegram_connexion
 from . import telegram_assistant as assistant
 from .vault import Conflit, Invalide, NonTrouve
 
@@ -369,7 +369,7 @@ class Connecteur:
     async def envoyer(self, chat: str, texte: str, tache: str, reponse_a: int | None = None,
                       clavier: dict | None = None) -> str:
         """Texte découpé sous le plafond de Telegram ; le clavier va au dernier morceau, dont la clé est rendue."""
-        morceaux = miroir.decouper(texte)
+        morceaux = miroir.decouper(liens_taches.sans_liens(texte))
         for i, morceau in enumerate(morceaux):
             params = {"chat_id": chat, "text": morceau, **({"reply_to_message_id": reponse_a} if reponse_a and not i else {}),
                       **({"reply_markup": clavier} if clavier and i == len(morceaux) - 1 else {})}
@@ -425,7 +425,7 @@ class Connecteur:
             clavier, attente = assistant.clavier_geste(), {"tache": vise, "cle": cle, "valeur": valeur}
         titre, _ = self._place(tache)
         # l'assistant parle en son nom : son titre en tête n'apprend rien (retour d'essai, 18/11)
-        corps = texte.strip() if tache == self.etat.get("tache_tri") else f"[{titre}] {texte.strip()}"
+        corps = liens_taches.degrader(texte.strip(), self.moteur.vault) if gere else f"[{titre}] {texte.strip()}"
         if vise:
             corps += "\n" + assistant.ligne_tache(self.moteur, vise)
             self.etat["derniere"] = vise  # reconnaissance par le contexte du fil

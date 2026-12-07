@@ -92,7 +92,7 @@ class HarnaisClaude:
     nom = "claude"
     consigne_native = True  # --append-system-prompt
     sait_deriver = True     # --fork-session
-    compactage_natif = True  # CLAUDE_AUTOCOMPACT_PCT_OVERRIDE (vérifié dans claude 2.1.325)
+    compactage_natif = True  # CLAUDE_AUTOCOMPACT_PCT_OVERRIDE + CLAUDE_CODE_AUTO_COMPACT_WINDOW (claude 2.1.337)
     ordre_compactage = "/compact"
 
     def __init__(self, conf: dict | None = None):
@@ -150,10 +150,16 @@ class HarnaisClaude:
         return self.dossier
 
     def _env_compactage(self) -> dict[str, str]:
-        # Pourcentage de la fenêtre propre à Claude ; le plafond en jetons y est déjà converti.
+        # INV-COMPACT-1 : pourcentage (plafond déjà converti) ET fenêtre de référence. Sans la seconde,
+        # `modelSettings.<modèle>.autoCompactWindow` des réglages de l'utilisateur (400-450 k) sert de
+        # base au pourcentage et le seuil passe au-delà de la fenêtre réelle : aucun compactage avant la
+        # limite de l'API (essai réel claude 2.1.337, 06/12 : 113 k non compactés à 45 %, compactés
+        # avec la fenêtre posée).
         if not self.compactage:
             return {}
-        return {"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": str(max(1, min(100, round(self.compactage[0]))))}
+        pct, jetons = self.compactage
+        return {"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": str(max(1, min(100, round(pct)))),
+                "CLAUDE_CODE_AUTO_COMPACT_WINDOW": str(round(100 * jetons / pct))}
 
     async def lancer(self, message: str, *, session: str | None, deriver: bool,
                      consigne: str, env: dict[str, str],

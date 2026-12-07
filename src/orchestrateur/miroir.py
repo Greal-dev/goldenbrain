@@ -15,7 +15,7 @@ import asyncio
 import datetime as dt
 import logging
 
-from . import langues
+from . import langues, liens_taches
 
 log = logging.getLogger(__name__)
 LIMITE = 4096  # plafond d'un message Telegram (sendMessage)
@@ -101,6 +101,7 @@ async def ecouter(conn) -> None:
                 dernier = ev["texte"].strip()
             elif ev["type"] == "tour_fin":
                 if dernier and not ev.get("erreur") and not conn.a_parle:
+                    dernier = liens_taches.degrader(dernier, conn.moteur.vault)
                     conn.fil.ajouter("manager", dernier, "systeme")
                     reproduire(conn, dernier)
                 dernier, conn.a_parle = "", False

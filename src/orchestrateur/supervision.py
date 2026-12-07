@@ -147,7 +147,9 @@ def relever(moteur, maintenant: dt.datetime, cfg, exclure: tuple[str, ...] = ())
                                  f"{len(closes.get(pr, []))} clôture(s), {len(livrees.get(pr, []))} livraison(s) à valider",
                                  closes=len(closes.get(pr, [])), livrees=len(livrees.get(pr, []))))
     constats.sort(key=lambda c: (c["genre"], c["projet"], c["taches"]))
-    return {"date": maintenant.isoformat(timespec="seconds"), "periode_j": p, "constats": constats}
+    # INV-MANAGER-3 : le manager cite chaque tâche par `[titre](#t=<id>)` ; titre et id viennent d'ici, jamais de sa mémoire.
+    titres = {k: taches[k].titre for c in constats for k in c["taches"] if k in taches}
+    return {"date": maintenant.isoformat(timespec="seconds"), "periode_j": p, "titres": titres, "constats": constats}
 
 
 def _complexite(vault, taches, parents, projet, cfg, cfg_rangement, anciennes, suivie) -> list[dict]:
@@ -199,4 +201,5 @@ def comparer(precedent: dict | None, actuel: dict) -> dict:
     presents = {cle(c) for c in actuel["constats"]}
     leves = [{k: c[k] for k in ("genre", "projet", "taches", "depuis", "preuve")}
              for k2, c in avant.items() if k2 not in presents]
-    return {**actuel, "precedent": str(precedent.get("date") or ""), "leves": leves}
+    titres = {**(precedent.get("titres") or {}), **actuel.get("titres", {})}  # les tâches levées restent citables
+    return {**actuel, "titres": titres, "precedent": str(precedent.get("date") or ""), "leves": leves}

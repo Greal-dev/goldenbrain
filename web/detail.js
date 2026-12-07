@@ -189,7 +189,10 @@ function dessinerTete() {
   // Alertes : la plus importante en tête de ligne, les autres en compteur ; toutes se lisent dans « Détails » (INV-DETAIL-1).
   const alertes = [tk.incident && tk.incident.libelle, tk.pause_ram && t('detail.pause_ram'), tk.controle?.verdict && tk.controle.verdict.verdict !== 'reussi' && t('detail.controle_echoue')].filter(Boolean);
   const routine = tk.frontmatter?.nature === 'routine';
+  const parent = filVisible(tk.fil || []).filter((s) => s.titre !== '?' && !(simple() && s.titre === '_meta')).at(-1);
+  const remonte = parent ? t('detail.remonter', { titre: nomLisible(parent.titre) }) : null;
   remplacer(r.une,
+    parent ? h('button', { class: 'btn petit d-remonter', type: 'button', 'data-id': 'remonter', title: remonte, 'aria-label': remonte, onclick: () => emit('remonter', parent) }, h('span', { 'aria-hidden': 'true' }, '↑')) : null, // INV-REMONTER-1 : icône, le titre garde la place
     titreEditable(tk, appliquer, repereIA(tk.id)), // INV-RENOMMER-1
     ...(routine ? [] : [pastille(tk.statut), selecteurStatut(tk)]), // INV-ROUTINE-5 : état au lieu du statut
     tk.main ? pastilleMain(tk.main, `etat ${tk.etat_execution}`, () => envoyerIA(tk.id, tk.main, () => rafraichir())) : etat && !tk.pause_ram ? h('span', { class: `etat ${tk.etat_execution}`, title: etat }, tk.etat_execution === 'en_cours' ? h('span', { class: 'tourne' }) : null, etat) : null, // INV-MAIN-1 : une seule pastille d'état

@@ -29,8 +29,8 @@ body.barre-fine .b-menu > .btn { text-align: left; padding: 5px 10px; font-size:
 /* 2. Arbre : rail étroit à intercalaire (survol = aperçu, clic = épinglé). */
 body.discussion #corps { grid-template-columns: calc(30px + var(--l-arbre)) 1fr; }
 body.discussion:not(.arbre-epingle) #corps { grid-template-columns: 30px 1fr; }
-body.discussion.manager-ouvert #corps { grid-template-columns: calc(30px + var(--l-arbre)) 1fr clamp(300px, 26vw, 420px); }
-body.discussion.manager-ouvert:not(.arbre-epingle) #corps { grid-template-columns: 30px 1fr clamp(300px, 26vw, 420px); }
+body.discussion.manager-ouvert #corps { grid-template-columns: calc(30px + var(--l-arbre)) 1fr var(--l-manager, clamp(300px, 26vw, 420px)); }
+body.discussion.manager-ouvert:not(.arbre-epingle) #corps { grid-template-columns: 30px 1fr var(--l-manager, clamp(300px, 26vw, 420px)); }
 body.discussion #volet-gauche { position: relative; z-index: 12; flex-direction: row; }
 body.discussion .intercalaire { display: flex; flex: none; width: 30px; flex-direction: column; align-items: center; gap: 8px; padding: 8px 0;
   border: 0; border-right: 1px solid var(--bord); background: var(--panneau-2); color: var(--texte-2); cursor: pointer; }

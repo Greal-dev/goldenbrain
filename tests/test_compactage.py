@@ -85,9 +85,31 @@ def test_claude_recoit_le_pourcentage_par_variable_d_environnement():
     h = HarnaisClaude({})
     assert h._env_compactage() == {}
     h.compactage = (45.0, 90_000)
-    assert h._env_compactage() == {"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "45"}
+    assert h._env_compactage()["CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"] == "45"
     h.compactage = (22.4, 44_800)  # plafond absolu converti en % de la fenêtre
-    assert h._env_compactage() == {"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "22"}
+    assert h._env_compactage()["CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"] == "22"
+
+
+def test_seuil_franchi_sans_compactage_claude_fenetre_des_reglages_utilisateur_ecartee():
+    """Régression (06/12) : 1 161 tours Claude sur 7 jours au-dessus du seuil de 90 k, compactés
+    seulement vers 170-200 k. `modelSettings.<modèle>.autoCompactWindow` des réglages de l'utilisateur
+    (450 k) servait de base au pourcentage ; la fenêtre de référence est désormais imposée."""
+    h = HarnaisClaude({})
+    fen = compactage.fenetre("sonnet@high")
+    s = compactage.seuil_jetons(45, 150_000, fen)
+    h.compactage = (100 * s / fen, s)
+    assert h._env_compactage() == {"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "45",
+                                   "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "200000"}
+
+
+def test_plafond_absolu_declenche_sur_une_grande_fenetre_claude():
+    h = HarnaisClaude({})
+    fen = compactage.fenetre("opus[1m]")
+    s = compactage.seuil_jetons(45, 150_000, fen)
+    h.compactage = (100 * s / fen, s)
+    env = h._env_compactage()
+    assert env == {"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "15", "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "1000000"}
+    assert int(env["CLAUDE_CODE_AUTO_COMPACT_WINDOW"]) * int(env["CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"]) // 100 == 150_000
 
 
 def test_moteur_pose_le_seuil_sur_l_adaptateur_du_tour(config, vault, racine, faux):
@@ -338,3 +360,4 @@ def test_le_pourcentage_claude_est_transmis_au_codespace():
     h.compactage = (45.0, 90_000)
     script = distant.script_distant(["claude", "-p"], {"ORCH_URL": "x", **h._env_compactage()}, "~", "claude", "cs")
     assert "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=45" in script and "ORCH_URL" not in script  # INV-CODESPACE-1
+    assert "CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000" in script

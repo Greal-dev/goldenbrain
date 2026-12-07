@@ -74,11 +74,12 @@ def profil(texte: str, a_depot: bool, oracle: bool, defaut: str) -> tuple[str, s
     regle = next((x for x in REGLES if x[2].search(texte)), None)
     if regle:
         famille, motif = regle[0], regle[1]()
-    elif a_depot:  # INV-ECO-3 : opus ; sans oracle déterministe, le code demande du jugement
-        famille, motif = "opus", langues.t("serveur.economie.profil_depot")
+    elif a_depot:  # INV-ECO-3 : implémenter est de l'exécution ; opus reste à la conception
+        famille, motif = defaut, langues.t("serveur.economie.profil_depot")
     else:
         famille, motif = defaut, langues.t("serveur.economie.profil_defaut")
-    if len(texte) > LONGUE and famille != "opus" and regle is not REGLES[1]:  # jamais un cran de plus : on délègue
+    # INV-ECO-3 : la longueur ne mène jamais à opus (réservé à la conception) ; intégration : on délègue.
+    if len(texte) > LONGUE and famille == "rapide" and regle is not REGLES[1]:
         famille, motif = cran(famille, 1), langues.t("serveur.economie.tache_longue", motif=motif)
     if oracle and famille == "opus":
         famille, motif = "sonnet", langues.t("serveur.economie.oracle", motif=motif)

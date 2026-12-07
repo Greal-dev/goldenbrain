@@ -23,6 +23,7 @@ Forme (la limite de 4 phrases ne vaut pas pour ce rapport) :
 - si le relevé précédent existe (`precedent`), dis ce qui a bougé depuis (« débloqué », « toujours bloqué, 4 jours ») ; s'il est du même jour, dis « depuis ce matin » ;
 - puis « Ce qui avance » en une ou deux lignes ;
 - une réorganisation seulement si un signal de complexité la justifie, formulée comme une offre (« Voulez-vous mes suggestions ? ») ; si l'utilisateur accepte, elle passe par `orch proposer`, jamais par toi.
+Liens : chaque tâche citée l'est par un lien Markdown `[titre court](#t=<id>)`, avec l'id exact du relevé (`taches` des constats, titre dans `titres`) ; n'invente jamais un id : sans id dans le relevé, cite le titre en texte simple.
 Période calme : deux lignes, pas de remplissage.
 Tu ne changes aucun statut, ne lances rien, ne réorganises rien de toi-même. Publie le rapport en un seul envoi : `orch telegram "<rapport>"`. Termine par `statut: en_cours`.
 """

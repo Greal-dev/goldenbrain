@@ -1,7 +1,7 @@
 // Rôle : ponts entre tâches et notes — clic sur un wikilink ou un chemin de note (fiches, conversations, notes),
 // chemin vault d'une tâche ou d'un conteneur. Frontières : API /vault (résolution paresseuse au clic, jamais au rendu).
-import { ouvrirNote, erreur } from './store.js';
-import { ouvert } from './interface.js';
+import { ouvrir, ouvrirNote, erreur } from './store.js';
+import { ouvert, palier, changerInterface } from './interface.js';
 import { api } from './api.js';
 import { t } from './langues.js';
 
@@ -33,7 +33,8 @@ export function initPonts(creerNote) {
     if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
     e.preventDefault();
     const d = a.dataset;
-    if (d.note) ouvrirNote(d.note);
+    if (d.tache) { if (palier() === 'chat') changerInterface({ mode: 'complet' }).then(() => ouvrir(d.tache), (x) => erreur(x.message)); else ouvrir(d.tache); } // en Chat, l'écran de la tâche n'existe pas : palier Complet, sélecteur pour revenir
+    else if (d.note) ouvrirNote(d.note);
     else if (d.chemin) ouvrirLien(d.chemin);
     else if (d.lien) ouvrirLien(d.lien);
     else if (d.fichier) import('./lecteur.js').then((m) => m.ouvrirFichier(d.fichier, true)); // hors racines : le motif du serveur s'affiche

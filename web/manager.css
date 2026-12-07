@@ -1,6 +1,11 @@
 /* Volet « manager » (INV-MANAGER-1) : troisième colonne à droite quand il est ouvert ; plein écran sur téléphone. */
-body.manager-ouvert #corps { grid-template-columns: var(--l-arbre) 1fr clamp(300px, 26vw, 420px); }
-#volet-manager { background: var(--panneau); border-left: 1px solid var(--bord); display: flex; flex-direction: column; min-height: 0; }
+body.manager-ouvert #corps { grid-template-columns: var(--l-arbre) 1fr var(--l-manager, clamp(300px, 26vw, 420px)); }
+#volet-manager { background: var(--panneau); border-left: 1px solid var(--bord); display: flex; flex-direction: column; min-height: 0; position: relative; }
+/* INV-MANAGER-3 : poignée sur le bord intérieur ; en Chat (colonne de lecture) et sur téléphone, pas de poignée. */
+.mgr-poignee { position: absolute; left: -4px; top: 0; bottom: 0; width: 8px; cursor: col-resize; z-index: 2; touch-action: none; }
+.mgr-poignee:hover, .mgr-poignee:focus-visible, .mgr-poignee.glisse { background: var(--accent); opacity: .45; outline: none; }
+body.palier-chat .mgr-poignee { display: none; }
+.mgr-fil a.lien-tache, .sans-notes .mgr-fil a.wl.lien-tache { text-decoration: underline; pointer-events: auto; }
 #volet-manager[hidden] { display: none; }
 .mgr-tete { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--bord); flex: none; }
 .mgr-moteur { padding: 6px 10px; border-bottom: 1px solid var(--bord); flex: none; }
@@ -63,7 +68,7 @@ body.palier-chat.vue-reglages #volet-droit { max-width: 820px; width: 100%; marg
 
 /* Palier 2 — Kanban 4 colonnes + volet Manager à droite (INV-PALIER-2) */
 body.palier-kanban #corps { grid-template-columns: 1fr !important; }
-body.palier-kanban.manager-ouvert #corps { grid-template-columns: 1fr clamp(320px, 28vw, 420px) !important; }
+body.palier-kanban.manager-ouvert #corps { grid-template-columns: 1fr var(--l-manager, clamp(320px, 28vw, 420px)) !important; }
 @media (max-width: 900px) {
   body.palier-kanban.manager-ouvert #corps { grid-template-columns: 1fr !important; }
 }
@@ -71,11 +76,12 @@ body.palier-kanban.manager-ouvert #corps { grid-template-columns: 1fr clamp(320p
 /* Écran étroit : le volet passe par-dessus, à droite. */
 @media (max-width: 900px) {
   body.manager-ouvert #corps { grid-template-columns: 1fr; }
-  #volet-manager { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 100vw); z-index: 30; box-shadow: var(--ombre); }
+  #volet-manager { position: fixed; top: 0; right: 0; bottom: 0; width: min(var(--l-manager, 420px), 100vw); z-index: 30; box-shadow: var(--ombre); }
 }
 /* Téléphone : plein écran, bouton de retour. */
 @media (max-width: 480px) {
   #volet-manager { width: 100vw; border-left: 0; padding-bottom: env(safe-area-inset-bottom); }
+  .mgr-poignee { display: none; }
   .mgr-retour { display: inline-flex; min-height: 40px; }
   .mgr-fermer { display: none; }
   .mgr-tete { min-height: 52px; }

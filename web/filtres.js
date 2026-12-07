@@ -133,6 +133,7 @@ function coche(id, libelle, val, quand) {
   const c = h('input', { type: 'checkbox', id, ...(val ? { checked: '' } : {}), onchange: () => quand(c.checked) });
   return h('label', { class: 'f-coche', for: id }, c, h('span', null, libelle));
 }
+export function razFiltres() { F = { ...VIDE }; S.filtreAMoi = false; sauver(); emit('filtre'); }
 const changer = (patch) => { Object.assign(F, patch); sauver(); emit('filtre'); };
 
 let dernier = 0, der = null;
@@ -172,7 +173,7 @@ function contenu(corps) {
       coche('f-attend', t('filtres.attend'), F.attend, (v) => changer({ attend: v })),
       coche('f-routines', t('filtres.routines'), F.routines, (v) => changer({ routines: v })),
       coche('f-amoi', t('filtres.a_moi'), S.filtreAMoi, (v) => { S.filtreAMoi = v; sauver(); emit('filtre'); }),
-      h('button', { type: 'button', class: 'btn petit', id: 'f-raz', onclick: () => { F = { ...VIDE }; S.filtreAMoi = false; sauver(); emit('filtre'); } }, t('filtres.raz'))));
+      h('button', { type: 'button', class: 'btn petit', id: 'f-raz', onclick: razFiltres }, t('filtres.raz'))));
   if (reperer) corps.querySelector(reperer)?.focus();
 }
 export function dessinerBarre() {
