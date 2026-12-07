@@ -24,7 +24,7 @@ import re
 import time
 from dataclasses import dataclass, field
 
-from . import diagnostic, echecs, fenetres, hygiene, langues, poste_ram, reprise_figees, workflow
+from . import diagnostic, echecs, fenetres, hygiene, langues, poste_ram, reprise_figees, veille, workflow
 from .propositions import maintenant
 from .simultanes import GO, pid_de
 from .vault import Conflit, Invalide
@@ -163,6 +163,7 @@ class Vigie:
         self.m, self.horloge, self.sonde, self.arret = moteur, horloge, sonde, arret
         self.signes: dict[str, Signe] = {}
         self._taches: list[asyncio.Task] = []; self.figees = reprise_figees.RepriseFigees(moteur); self.workflow = workflow.Workflow(moteur); self.hygiene = hygiene.Hygiene(moteur); self.fenetres = fenetres.Fenetres(moteur)  # INV-REPRISE-3, INV-WORKFLOW-2, INV-HYGIENE-2, INV-FENETRES-1
+        self.veille = veille.Veille(moteur)  # INV-VEILLE-1
 
     @property
     def cfg(self):
@@ -175,12 +176,14 @@ class Vigie:
         self._taches = [boucle.create_task(self._ecouter(q)), boucle.create_task(self._veiller())]
         self.hygiene.demarrer()  # INV-HYGIENE-1 : dossier temporaire par tâche dès le premier tour
         self.fenetres.demarrer()  # INV-FENETRES-1 : fil léger, arrêté avec le serveur
+        self.veille.demarrer()  # INV-VEILLE-1 : verrou d’inactivité tenu seulement pendant un tour
 
     def fermer(self) -> None:
         for t in self._taches:
             t.cancel()
         self.hygiene.fermer()
         self.fenetres.fermer()
+        self.veille.fermer()
 
     async def _ecouter(self, q: asyncio.Queue) -> None:
         while True:
