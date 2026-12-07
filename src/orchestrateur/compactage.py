@@ -10,7 +10,7 @@ Frontières : ne lance un tour que par `_tour_au_poste` du moteur (un seul chemi
 n'écrit dans le vault que l'effacement de `session:` d'une conversation qui compacte en boucle
 (INV-COMPACT-2) ; lit seulement les frontmatters de la tâche et du contexte de son projet.
 Mélangé au `Moteur` (config, vault, registre, files, publier).
-Invariants portés : INV-COMPACT-1, INV-COMPACT-2.
+Invariants portés : INV-COMPACT-1, INV-COMPACT-2, INV-BUT-1 (tour « /goal » sans fiche conclu sans statut).
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ import time
 from dataclasses import replace
 from functools import cached_property
 
-from . import codespace, connecteurs, depot, economie, instrumentation, langues, prudence, reprise
+from . import buts, codespace, connecteurs, depot, economie, instrumentation, langues, prudence, reprise
 from .harnais import mcp_tour
 from .propositions import maintenant
 
@@ -339,8 +339,8 @@ class MixinCompactage:
         ordre de compactage ne passe ni par le contrôle ni par le statut."""
         refus = False
         try:
-            if envoi.role == "compactage":
-                return self._conclure_compactage(ident, tour, final, erreur)
+            if envoi.role == "compactage" or buts.sans_fiche(envoi, final, erreur):  # INV-BUT-1 : le tour « /goal » sans fiche, de même
+                return self._conclure_compactage(ident, tour, final, erreur, envoi.role == "compactage")
             await self._controler(ident, final, erreur, tour)  # INV-CONTROLE-1
             v = self._verdicts_tour.get(ident)  # lu avant `_conclure`, qui le consomme
             refus = bool(v and v["verdict"] != "reussi")
@@ -348,12 +348,12 @@ class MixinCompactage:
         finally:
             self.noter_mesure(ident, envoi, tour, erreur, refus)
 
-    def _conclure_compactage(self, ident: str, tour, final, erreur) -> None:
+    def _conclure_compactage(self, ident: str, tour, final, erreur, compactage: bool = True) -> None:
         """Fin d'un tour d'ordre de compactage : ni statut ni fiche (le texte rendu n'est pas une
         fiche) ; un échec se journalise, la file continue."""
         if erreur and not (tour and tour.arrete):
             self._journaliser_echec(ident, erreur, f"Compactage non fait : {erreur}")
-        self.publier("tour_fin", tache=ident, statut="en-cours", fiche_absente=False, compactage=True,
+        self.publier("tour_fin", tache=ident, statut="en-cours", fiche_absente=False, compactage=compactage,
                      **({"erreur": erreur} if erreur else {}))
         self.publier("arbre")
 

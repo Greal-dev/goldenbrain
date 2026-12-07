@@ -12,7 +12,7 @@ Frontières : stdlib seule (hors `console`, `m365`, `executeur`, `installation`,
 non nul en cas d'erreur.
 Invariants portés : INV-MSG-1 (transmet `ORCH_SAUTS` + 1), INV-EXEC-5 (ne fait que proposer), `reflexes` et `tracer` : `cli_reflexes.py`,
 INV-EQUIPE-1 (un tour de persona, marqué `ORCH_PERSONA`, ne sollicite pas l'équipe),
-INV-FEU-1 (`feu-vert verifier` rend 0 seulement pour un feu vert accordé à ce sha exact ; serveur
+INV-BUT-1 (`--but` de `creer` et `deleguer`), INV-FEU-1 (`feu-vert verifier` rend 0 seulement pour un feu vert accordé à ce sha exact ; serveur
 injoignable = non nul).
 """
 
@@ -31,8 +31,6 @@ import urllib.request
 from . import cli_chaines, cli_documents, cli_etiquettes, cli_hygiene, cli_liens, cli_lignes, cli_reflexes, cli_sujets, cli_workflow
 from .cli_divers import _agents_cc, _m365, natif  # noqa: F401  (réexportés : `orch natif`, `m365`, `agents-cc`)
 from .cli_erreurs import ErreurCli, ParseurFr
-
-
 
 
 def appeler(methode: str, chemin: str, corps: dict | None = None):
@@ -185,7 +183,7 @@ def feu_vert(a, source: str, sauts: int) -> tuple[list[str], int]:
             f"{f['sha']} ; consigné sur la tâche {f['demandeur']}"], 0
 
 
-def deleguer(titre: str, brief: str, source: str, sauts: int, forcer: bool = False) -> list[str]:
+def deleguer(titre: str, brief: str, source: str, sauts: int, forcer: bool = False, but: str = "") -> list[str]:
     """Sous-agent par GoldenBrain : tâche enfant de l'appelante, qui l'alimente, lancée avec un brief
     explicite (un autre fournisseur ne partage pas le contexte de l'appelant) ; son résultat revient à
     l'appelante par la propagation des liens (INV-LIEN-1), plafonnée par les sauts (INV-MSG-1)."""
@@ -194,7 +192,7 @@ def deleguer(titre: str, brief: str, source: str, sauts: int, forcer: bool = Fal
     if not brief.strip():
         raise ErreurCli("deleguer attend un brief : objectif, contexte utile, livrable attendu")
     t = appeler("POST", "/taches", {"titre": titre, "description": brief, "parent": source,
-                                  **({"forcer": True} if forcer else {})})
+                                  **({"forcer": True} if forcer else {}), **({"but": but} if but else {})})  # INV-BUT-1
     if t.get("tache_unique"): return [f"projet en tâche unique : demande {'déjà en ligne de' if t.get('doublon') else 'ajoutée en ligne à'} {t['id']} ({t['titre']}) ; {'rien ajouté ni envoyé' if t.get('doublon') else 'aucun sous-agent lancé'}"]  # INV-UNIQUE-1 : rien à lancer
     appeler("POST", f"/taches/{_q(t['id'])}/liens", {"type": "alimente", "cible": source})
     texte = (f"{brief}\n\n[Travail délégué par la tâche {source} (`orch lire {source}` donne sa fiche). "
@@ -223,6 +221,7 @@ def main(argv: list[str] | None = None) -> int:
     de.add_argument("titre")
     de.add_argument("brief", help="objectif, contexte utile, livrable attendu")
     de.add_argument("--nouvelle", dest="forcer", action="store_true", help="créer malgré une tâche proche (sinon : orch dire)")
+    de.add_argument("--but", default="", help="but de la séance et critère d'achèvement vérifiable, une ligne (INV-BUT-1)")
     cr = sous.add_parser("creer", help="créer une tâche (description d'au moins une phrase exigée)")
     cr.add_argument("titre")
     cr.add_argument("--description", default="", help="de quoi il s'agit, au moins une phrase")
@@ -236,6 +235,7 @@ def main(argv: list[str] | None = None) -> int:
     cli_liens.options_creer(cr)  # --lier TYPE:CIBLE (INV-LIEN-3)
     cr.add_argument("--lancer", action="store_true", help="lancer la tâche aussitôt (premier tour)")
     cr.add_argument("--mission", default="", help="consigne du premier tour (avec --lancer)")
+    cr.add_argument("--but", default="", help="but de la séance et critère d'achèvement vérifiable, une ligne (INV-BUT-1)")
     ra0 = sous.add_parser("rapprochement", help="tâches proches d'un titre ; sans titre : créations évitées")
     ra0.add_argument("titre", nargs="?", default="")
     ra0.add_argument("--etiquette", action="append", default=[], help="étiquette de la demande (une commune pèse fortement)")
@@ -380,7 +380,7 @@ def main(argv: list[str] | None = None) -> int:
             demandes = cli_liens.lire_options(a.lier)  # avant la création : rien de posé à moitié
             if a.hors_rangement:
                 corps["hors_rangement"] = True  # B3 : --nouvelle ne lève que la proximité
-            corps.update({k: v for k, v in (("conteneur", a.conteneur), ("parent", a.parent)) if v})
+            corps.update({k: v for k, v in (("conteneur", a.conteneur), ("parent", a.parent), ("but", a.but)) if v})
             corps.update({"forcer": True} if a.forcer else {})
             if a.etiquette:
                 corps["etiquettes"] = a.etiquette
@@ -419,7 +419,7 @@ def main(argv: list[str] | None = None) -> int:
             r = appeler("POST", f"/taches/{_q(a.id)}/{'arret' if a.commande == 'arreter' else 'relancer'}")
             sortie = [f"{a.id} : {r['etat_execution']}"]
         elif a.commande == "deleguer":
-            sortie = deleguer(a.titre, a.brief, source, sauts, a.forcer)
+            sortie = deleguer(a.titre, a.brief, source, sauts, a.forcer, a.but)
         elif a.commande == "fiche":  # INV-REGROUPE-2 : écrite par la conversation de la mère
             if not source:
                 raise ErreurCli("ORCH_TACHE absent : fiche s'emploie depuis la conversation de la mère")

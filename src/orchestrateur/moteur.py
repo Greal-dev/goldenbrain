@@ -7,7 +7,7 @@ Invariants portés : INV-EXEC-1 (interruption marquée, reprise unique via `repr
 événement), INV-EXEC-4 (journal brut par tour), INV-EXEC-5 révisé (propositions exécutées sur geste humain seulement ; `fait` écrit sur déclaration de l'agent, jamais `cloture` ni
 `abandonne`), INV-MSG-1 (plafond de sauts), INV-MSG-2 (pas d'accusé de retour vers la source), INV-EXEC-6 (aucune mort silencieuse), INV-EXEC-7 (tâche permanente jamais terminée), INV-
 TRANSFO-1 (un mandat n'est traité qu'à la fin d'un tour réussi ; interrompu, il reste en attente), INV-VERROU-1 (mise en file publiée et datée), INV-CONTROLE-1, INV-ECO-1, INV-COMPACT-1
-(seuil posé, tour mesuré), INV-RETOUR-1, INV-RETOUR-3 (point et reprise avant le tour), INV-REGROUPE-2 (message d'une sous-tâche regroupée acheminé vers sa mère), INV-RESEAU-1, INV-EXECUTANT-1, INV-EXECUTANT-2, INV-UNIQUE-1, INV-DOCS-1, INV-REGISTRE-1.
+(seuil posé, tour mesuré), INV-RETOUR-1, INV-RETOUR-3 (point et reprise avant le tour), INV-REGROUPE-2 (message d'une sous-tâche regroupée acheminé vers sa mère), INV-RESEAU-1, INV-EXECUTANT-1, INV-EXECUTANT-2, INV-UNIQUE-1, INV-DOCS-1, INV-REGISTRE-1, INV-BUT-1.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from collections import defaultdict, deque
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from . import (identite_agent, rex, commandes, apprendre, documents, etiquettes, assistant_absent, attente_muette, etat_main, instrumentation, agents_cc, langues, catalogue, codespace, decisions, depot, echecs, economie, executant, executeurs, fiches, incidents, liens, natif, ordonnancement, pilotage,
+from . import (buts, identite_agent, rex, commandes, apprendre, documents, etiquettes, assistant_absent, attente_muette, etat_main, instrumentation, agents_cc, langues, catalogue, codespace, decisions, depot, echecs, economie, executant, executeurs, fiches, incidents, liens, natif, ordonnancement, pilotage,
                quota, registre, regroupement, reprise, reprise_auto, reseau, retour, session_perdue, sessions, simultanes, tache_unique, temps, transformations, workflow)
 from .propagation import MixinPropagation
 from .config import RACINE_DEPOT, Config
@@ -219,7 +219,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
         soeurs = [str(s.chemin) for s in taches.values() if s.conteneur == t.conteneur
                   and s.id != ident and parents[s.id] == parents[ident]
                   and s.statut in self.config.vault.statuts_ouverts and not s.pilotage][:20]
-        return (self.config.consigne + liens.consigne()).format_map(_Gabarit(  # INV-LIEN-3 : même sans gabarit à jour
+        return (self.config.consigne + liens.consigne() + buts.consigne()).format_map(_Gabarit(  # INV-LIEN-3 : même sans gabarit à jour
             titre=t.titre, chemin=str(t.chemin),
             fil_ariane=" > ".join(self.vault.fil_ariane(ident)),
             contexte=str(self.vault.racine / t.conteneur / self.config.vault.contexte),
@@ -250,7 +250,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
             deriver = False
             if not session and not choix and ident in self.a_deriver:
                 session, deriver = self.a_deriver.pop(ident), True
-            self.etats[ident] = "en_cours"
+            self.etats[ident] = "en_cours"; envoi = buts.preceder(self, ident, envoi, t, nom, session, choix)  # INV-BUT-1 : « /goal <but> » d'abord
             self.envois[ident] = envoi
             if envoi.mandat:
                 self.mandats.demarrer(ident)
@@ -422,13 +422,13 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
     def creer(self, titre: str, description: str = "", conteneur: str | None = None,
               parent: str | None = None, lancer: bool = False, harnais: str | None = None,
               modele: str | None = None, echeance: str | None = None,
-              priorite: str | None = None, mission: str = "") -> str:
+              priorite: str | None = None, mission: str = "", but: str = "") -> str:
         harnais = harnais if self.config.interface.actif("moteurs") or harnais in self.registre else None  # INV-INTERFACE-1 : sauf l'assistant choisi aux premiers pas
         if harnais and harnais not in self.registre:
             raise Invalide(langues.t("serveur.moteur.harnais_inconnu", nom=harnais))
         catalogue.modele_valide(modele or "")
         if lancer: assistant_absent.exiger(self, None, harnais)  # INV-PREMIERS-PAS-2 : avant de créer
-        ident = self.vault.creer(titre, conteneur, parent, description, harnais, temps.valider(echeance or None, priorite or None))
+        ident = self.vault.creer(titre, conteneur, parent, description, harnais, temps.valider(echeance or None, priorite or None), buts.champ(but))  # INV-BUT-1
         if modele: self.vault.modifier(ident, {"modele": modele})
         self.publier("arbre")
         if lancer:  # la mission (consigne du premier tour) l'emporte sur la description

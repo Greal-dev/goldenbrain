@@ -11,13 +11,14 @@ Invariants portés : INV-TELEGRAM-3 (un geste n'est appliqué que sur le bouton 
 autorisée), INV-TELEGRAM-4 (la nature est posée par le code, jamais par l'agent), INV-RAPPROCHEMENT-1
 (ressemblance calculée par `rapprochement.proches` seul, jamais ici), INV-PALIER-1 (consigne adaptée
 aux paliers `chat`/`kanban`), INV-SUJETS-2 (gestes du tableau des sujets appris au Manager), INV-SUJETS-4 (règle de
-synthèse du tableau).
+synthèse du tableau), INV-BUT-2 (le Manager formule un but et répond lui-même au réversible, même sous une
+consigne personnalisée).
 """
 
 from __future__ import annotations
 
 
-from . import fiches, langues, rapprochement, temps
+from . import buts, fiches, langues, rapprochement, temps
 from .vault import Invalide
 
 # Champs qu'ajoute Telegram à un message transféré (API 7 : forward_origin ; versions antérieures).
@@ -94,7 +95,7 @@ def entete(conn, ident: str, instruction: str = "") -> list[str]:
     de l'instruction (mise à jour plutôt que création)."""
     lignes = []
     if not conn.moteur.vault.tache(ident).fm.get("session"):
-        consigne = conn.cfg.consigne.strip()
+        consigne = conn.cfg.consigne.strip() + "\n\n" + buts.LANCEUR  # INV-BUT-2
         if conn.config.interface.mode in ("chat", "kanban"):  # INV-PALIER-1 : l'utilisateur ne voit ni arbre ni Décisions
             consigne += ("\n\n[Mode d'affichage simplifié : l'utilisateur ne voit ni l'arborescence ni la page Décisions. "
                          "Organise les casquettes, projets et tâches en coulisses de façon transparente ; pour tout arbitrage, "

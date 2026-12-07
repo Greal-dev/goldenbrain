@@ -24,6 +24,7 @@ import { deplacerVers } from './glisser.js';
 import { promouvoir as promouvoirTache } from './transfo.js';
 import { editeurTemps } from './temps.js';
 import { titreEditable } from './renommer.js';
+import { butDe, ligneBut } from './but.js';
 import { repereIA, surOccupees } from './verrou.js';
 import { blocCodespace } from './codespace.js';
 import { ligneVie } from './vigie.js';
@@ -71,6 +72,7 @@ function squelette() {
   r = {};
   r.une = h('div', { class: 'd-une' });
   r.encart = h('div', { class: 'd-encart' });
+  r.but = h('div', { class: 'd-but-ligne' }); // INV-BUT-1 : le but, une ligne discrète sous l'en-tête quand il existe
   r.vie = h('div', { class: 'd-vie' });
   r.fiche = h('section', { class: 'fiche' });
   r.lignes = h('div', { class: 'liens f-lignes' });
@@ -91,7 +93,7 @@ function squelette() {
   r.details = h('div', { class: 'd-details', 'data-id': 'details', id: 'details', hidden: true }, r.detMeta, r.vie, r.fiche, r.lignes, r.liens, r.etiq, r.revues, r.corps);
   r.bascule = h('button', { class: 'btn petit d-bascule', type: 'button', 'data-id': 'details-bascule', title: t('detail.details_titre') }, t('detail.details'));
   r.der = deroulant({ bouton: r.bascule, panneau: r.details, garder: true, epingle: detOuvert, surEpingle: epinglerDetails });
-  r.tete = h('div', { class: 'd-tete' }, r.une, r.encart, r.details);
+  r.tete = h('div', { class: 'd-tete' }, r.une, r.but, r.encart, r.details);
   r.defile = h('div', { class: 'd-defile' }, h('div', { class: 'conv-tete' }, (r.convTitre = h('h3', { class: 'conv-titre' }, t('detail.echanges'))), r.etapes), r.conv);
   r.defile.addEventListener('scroll', () => { colle = r.defile.scrollHeight - r.defile.scrollTop - r.defile.clientHeight < 48; r.bas.hidden = colle; });
   r.bas = h('button', { class: 'btn petit retour-bas', type: 'button', hidden: true, onclick: () => descendre(true) }, t('detail.direct'));
@@ -210,6 +212,7 @@ function dessinerTete() {
     tk.etat_execution === 'interrompu' ? b(t('detail.relancer'), relancer, { cls: 'primaire', titre: t('detail.relancer_titre') }) : null,
     boutonUrgence(tk, b, 'urgente-entete'), // INV-URGENT-1
     r.bascule);
+  remplacer(r.but, butDe(tk) ? ligneBut(tk, appliquer) : null);
   remplacer(r.detMeta,
     h('nav', { class: 'fil', 'aria-label': t('detail.fil') }, segmentsFil(tk)),
     h('div', { class: 'd-resultat-det' }, b(t('resultat.bouton'), () => voirResultat(tk.id), { cls: 'primaire', titre: t('resultat.aide') })),
@@ -224,6 +227,7 @@ function dessinerTete() {
       (tk.enfants?.length && tk.execution) ? selecteurExecution(tk.id, tk.execution, () => rafraichir()) : null,
       tk.pause_ram ? h('span', { class: 'etat pause-ram', 'data-id': 'pause-ram', title: t('detail.pause_ram_titre') }, t('detail.pause_ram')) : null,
       editeurTemps(tk, appliquer),
+      butDe(tk) ? null : ligneBut(tk, appliquer), // INV-BUT-1 : sans but, « Fixer un but » vit dans « Détails »
       selecteurMoteur(tk.harnais || '', modeleDe(tk), changerMoteur),
       selecteurApprendre(tk, appliquer),  // INV-APPRENDRE-1
       selecteurNature(tk, appliquer),  // INV-NATURE-1

@@ -125,7 +125,7 @@ def creer(moteur, tache, c, source: str | None):
     if c.groupe:  # le regroupement demandé naît sous le parent ; la tâche s'y range
         parent = _regroupement(moteur, c.groupe, c.titre, genre, parent, conteneur)
     ident = moteur.creer(c.titre, c.description, conteneur, parent, c.lancer,
-                         c.harnais, c.modele, c.echeance, c.priorite, c.mission)
+                         c.harnais, c.modele, c.echeance, c.priorite, c.mission, c.but)  # INV-BUT-1
     if genre := (rangement.valide(c.genre) if c.groupe else genre):  # INV-PLAFOND-2 : sous un regroupement, jamais la nature déduite
         moteur.vault.modifier(ident, {"genre": genre})
     if c.executant and not agent:  # INV-EXECUTANT-1 : « Garder pour moi » — posé avant tout tour, `lancer` est alors faux

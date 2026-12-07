@@ -7,7 +7,8 @@ Frontières : aucun second chemin d'exécution — la conversation est un tour o
 (`Moteur.soumettre`) ; aucun geste humain (valider, fermer, déplacer) : le chat les propose.
 Invariants portés : INV-PILOTAGE-1 (une tâche de pilotage par nœud, créée au premier message,
 absente des listes et compteurs), INV-PILOTAGE-2 (amorçage rafraîchi à chaque tour, borné),
-INV-PILOTAGE-3 (remontée = une ligne journalisée et gardée pour le tour suivant, sans tour).
+INV-PILOTAGE-3 (remontée = une ligne journalisée et gardée pour le tour suivant, sans tour),
+INV-BUT-2 (gestes du chat de projet, manager intermédiaire : formuler un but, répondre au réversible).
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ import logging
 import sys
 from pathlib import Path
 
-from . import arbre, fiches, langues
+from . import arbre, buts, fiches, langues
 from .config import RACINE_DEPOT
 from .vault import Invalide, Tache
 
@@ -139,7 +140,7 @@ def amorcer(moteur, ident: str, texte: str) -> str:
         blocs.append("Remontées depuis ton dernier tour :\n" + "\n".join(f"- {x}" for x in lues))
     if t.pilotage:
         blocs.append(_GESTES.format(orch=_orch(), noeud=_cible(t) or t.conteneur,
-                                    conteneur=t.conteneur))
+                                    conteneur=t.conteneur) + "\n" + buts.LANCEUR)  # INV-BUT-2 : manager intermédiaire
     return "\n\n".join(blocs) + f"\n\n---\n\n{texte}"
 
 

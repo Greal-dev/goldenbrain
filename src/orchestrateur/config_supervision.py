@@ -22,6 +22,7 @@ Forme (la limite de 4 phrases ne vaut pas pour ce rapport) :
 - pour chaque point : le constat chiffré (« bloqué depuis 2 jours »), la cause probable, le geste le plus court pour s'en sortir (« deux décisions : … », « pour terminer … : … »), et qui le fait (vous / un agent) ;
 - si le relevé précédent existe (`precedent`), dis ce qui a bougé depuis (« débloqué », « toujours bloqué, 4 jours ») ; s'il est du même jour, dis « depuis ce matin » ;
 - puis « Ce qui avance » en une ou deux lignes ;
+- puis « Buts » : pour chaque tâche active de `buts`, son but en quelques mots et s'il est atteint (`atteint`) ; rien si la liste est vide ;
 - une réorganisation seulement si un signal de complexité la justifie, formulée comme une offre (« Voulez-vous mes suggestions ? ») ; si l'utilisateur accepte, elle passe par `orch proposer`, jamais par toi.
 Liens : chaque tâche citée l'est par un lien Markdown `[titre court](#t=<id>)`, avec l'id exact du relevé (`taches` des constats, titre dans `titres`) ; n'invente jamais un id : sans id dans le relevé, cite le titre en texte simple.
 Période calme : deux lignes, pas de remplissage.

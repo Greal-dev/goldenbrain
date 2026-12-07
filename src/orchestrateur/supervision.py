@@ -7,7 +7,8 @@ Frontières : code pur, déterministe, horloge passée en argument ; aucun LLM, 
 les décisions viennent de la page Décisions (`decisions.lignes`), le plafond par parent de `rangement.excedents`,
 la livraison à intégrer de `etat_main.livraison_a_integrer`.
 Invariants portés : INV-SUPERVISION-1 (constat `{genre, projet, taches, depuis, chiffres, preuve}`, faits seuls,
-période calme = aucun constat), INV-SUPERVISION-4 (comparaison au relevé précédent).
+période calme = aucun constat), INV-SUPERVISION-4 (comparaison au relevé précédent), INV-BUT-1 (`buts` : par tâche
+active, son but et s'il est atteint).
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from __future__ import annotations
 import datetime as dt
 from collections import defaultdict
 
-from . import decisions, etat_main, fiches, liens, rangement
+from . import buts, decisions, etat_main, fiches, liens, rangement
 from .vault import Tache
 
 FERMEES = ("fait", "cloture", "abandonne")
@@ -75,10 +76,13 @@ def relever(moteur, maintenant: dt.datetime, cfg, exclure: tuple[str, ...] = ())
     closes: dict[str, list] = defaultdict(list)
     livrees: dict[str, list] = defaultdict(list)
     closes_avant = 0
+    suivis: list[dict] = []
     for k, t in taches.items():
         if not suivie(k, t):
             continue
         pr, age = projet(t), _age(t)
+        if (b := buts.lire(t.fm)) and t.statut not in ("cloture", "abandonne"):  # INV-BUT-1 : atteint = déclaré terminé
+            suivis.append({"tache": k, "projet": pr, "but": b, "atteint": t.statut == "fait"})
         if age and age > activite.get(pr, dt.date.min):
             activite[pr] = age
         if t.statut in FERMEES and not vault.a_valider(t):
@@ -148,8 +152,9 @@ def relever(moteur, maintenant: dt.datetime, cfg, exclure: tuple[str, ...] = ())
                                  closes=len(closes.get(pr, [])), livrees=len(livrees.get(pr, []))))
     constats.sort(key=lambda c: (c["genre"], c["projet"], c["taches"]))
     # INV-MANAGER-3 : le manager cite chaque tâche par `[titre](#t=<id>)` ; titre et id viennent d'ici, jamais de sa mémoire.
-    titres = {k: taches[k].titre for c in constats for k in c["taches"] if k in taches}
-    return {"date": maintenant.isoformat(timespec="seconds"), "periode_j": p, "titres": titres, "constats": constats}
+    titres = {k: taches[k].titre for k in [k for c in constats for k in c["taches"]] + [x["tache"] for x in suivis] if k in taches}
+    return {"date": maintenant.isoformat(timespec="seconds"), "periode_j": p, "titres": titres, "constats": constats,
+            "buts": sorted(suivis, key=lambda x: (x["atteint"], x["projet"], x["tache"]))}
 
 
 def _complexite(vault, taches, parents, projet, cfg, cfg_rangement, anciennes, suivie) -> list[dict]:

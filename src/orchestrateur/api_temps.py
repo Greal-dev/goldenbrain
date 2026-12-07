@@ -1,9 +1,9 @@
 """Routes du temps : vue « Aujourd'hui » et pose d'échéance / priorité d'une tâche.
 
 Rôle : corps de `POST /taches` (qui porte aussi le temps, hors d'`api.py`, plafonné à 500 lignes) ;
-traduire HTTP en appels à `temps.py` et `Vault.poser_temps`.
+traduire HTTP en appels à `temps.py` et `Vault.poser_temps` ; poser le but d'une tâche (`buts.poser`).
 Frontières : aucune logique de date ici ; la garde INV-API-1 reste celle d'`api.py`.
-Invariants portés : INV-TEMPS-1 (écriture stricte via `temps.valider`), INV-VAULT-1 (par `Vault`).
+Invariants portés : INV-TEMPS-1 (écriture stricte via `temps.valider`), INV-VAULT-1 (par `Vault`), INV-BUT-1.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from . import temps
+from . import buts, temps
 from .vault import Vault
 
 
@@ -29,6 +29,7 @@ class CorpsTache(BaseModel):
     parent: str | None = None
     lancer: bool = False
     mission: str = ""  # consigne du premier tour quand `lancer` (sinon la description)
+    but: str = ""  # INV-BUT-1 : but et critère d'achèvement de la séance, une ligne (`but:` de la fiche)
     executant: str | None = None  # INV-EXECUTANT-1 : « humain » pose la tâche « Moi » dès la création (geste de l'interface)
     harnais: str | None = None
     modele: str | None = None
@@ -40,6 +41,10 @@ class CorpsTache(BaseModel):
     etiquettes: list[str] = []  # INV-ETIQUETTE-1 : posées à la création (un agent : existantes seulement)
     groupe: str | None = None  # titre d'un regroupement à créer sous le parent pour y ranger la tâche (INV-PLAFOND-1)
     nouveau_groupe: CorpsGroupe | None = None  # projet à créer d'abord, où la tâche se range
+
+
+class CorpsBut(BaseModel):
+    but: str = ""  # vide = retire
 
 
 class CorpsTemps(BaseModel):
@@ -59,6 +64,11 @@ def routes(vault: Vault, publier, tache, humain=None) -> APIRouter:  # humain : 
     async def poser(ident: str, c: CorpsTemps):
         temps.poser(vault, ident, c.echeance, c.priorite)
         publier("arbre")
+        return tache(ident)
+
+    @r.post("/taches/{ident}/but")
+    async def poser_but(ident: str, c: CorpsBut):
+        buts.poser(vault, ident, c.but)  # INV-BUT-1 : édité depuis la fiche
         return tache(ident)
 
     return r

@@ -56,6 +56,14 @@
 .d-une > .d-remonter { position: absolute; left: 0; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 24px; min-width: 0; padding: 0; line-height: 1; text-align: center; border-color: transparent; background: none; }
 .d-une .a-valider { display: inline-flex; gap: 6px; margin: 0; padding: 0; border: 0; background: none; }
 .d-une .etat { flex: none; white-space: nowrap; }
+/* INV-BUT-1 : le but de la séance, une ligne discrète sous l'en-tête ; clic = édition en place. */
+.d-but-ligne { padding: 0 16px 2px; min-width: 0; }
+.d-but-ligne:empty { display: none; }
+.d-but { display: block; max-width: 100%; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--texte-2); text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d-but:hover, .d-but:focus-visible { color: var(--texte); text-decoration: underline; }
+.d-meta .d-but { display: inline; }
+.d-but-l { font-weight: 600; }
+.d-but-champ { width: 100%; box-sizing: border-box; font-size: 12px; }
 .d-alerte { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 6px; max-width: 26ch; padding: 2px 8px; border: 1px solid var(--c-bloque); border-radius: 12px; background: none; color: var(--c-bloque); font-size: 12px; font-weight: 600; cursor: pointer; }
 .d-alerte-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .d-alerte-n { flex: none; }
