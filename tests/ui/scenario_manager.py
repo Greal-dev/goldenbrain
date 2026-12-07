@@ -24,9 +24,9 @@ def test_volet_manager_message_geste_confirme_et_memoire(page, serveur, tmp_path
     page.wait_for_selector("#arbre .ligne", state="attached")  # interface prête (dictionnaire chargé, volet branché)
     volet = page.locator("#volet-manager")
     expect(volet).to_be_hidden()  # fermé par défaut : rien n'est chargé
-    page.locator("#btn-manager").click()
+    page.locator("#onglet-manager").click()
     expect(volet).to_be_visible()
-    expect(page.locator("#btn-manager")).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#onglet-manager")).to_have_attribute("aria-pressed", "true")
 
     saisie = page.locator("#mgr-saisie")
     saisie.fill("Passe la tâche du manager en bloqué")
@@ -87,7 +87,7 @@ def test_volet_manager_plein_ecran_sur_telephone(navigateur, serveur, tmp_path):
     try:
         page.goto(serveur.url + "/")
         page.wait_for_selector("#arbre .ligne", state="attached")
-        bouton = page.locator("#btn-manager")
+        bouton = page.locator("#onglet-manager")
         expect(bouton).to_be_visible()
         bouton.tap()
         volet = page.locator("#volet-manager")

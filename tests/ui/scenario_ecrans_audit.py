@@ -94,7 +94,7 @@ def test_bandeau_deux_rangees_nettes_sans_orphelin(navigateur, srv):
 
 def test_colonnes_recherche_et_manager_non_tronques(navigateur, srv):
     p = ouvrir(navigateur, srv, "/")
-    tronques = p.evaluate("""() => [...document.querySelectorAll('.cl-tete > *, #btn-manager, #btn-travaux')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim())""")
+    tronques = p.evaluate("""() => [...document.querySelectorAll('.cl-tete > *, #onglet-manager, #btn-travaux')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim())""")
     assert not tronques, f"libellés tronqués : {tronques}"
     ph = p.evaluate("() => { const r = document.querySelector('#recherche'); return r.scrollWidth > r.clientWidth + 1 }")
     assert not ph, "recherche : texte ou repère tronqué"
@@ -177,7 +177,7 @@ def test_mode_simple_sans_prevu_ni_slash_nouveau(navigateur, srv_simple):
     p = ouvrir(navigateur, srv_simple, "/#t=mere")
     txt = p.inner_text("body")
     assert "Prévu" not in txt and "/nouveau" not in txt
-    p.click("#btn-manager")
+    p.click("#onglet-manager")
     p.wait_for_timeout(500)
     assert "/nouveau" not in p.inner_text("body"), "jargon « /nouveau » en mode simple"
     p.ctx.close()
@@ -185,7 +185,7 @@ def test_mode_simple_sans_prevu_ni_slash_nouveau(navigateur, srv_simple):
 
 def test_mobile_recherche_non_tronquee_et_manager_non_colle(navigateur, srv):
     p = ouvrir(navigateur, srv, "/", 390, 844)
-    r = p.evaluate("""() => { const i = document.querySelector('#recherche'); const m = document.querySelector('#btn-manager').getBoundingClientRect();
+    r = p.evaluate("""() => { const i = document.querySelector('#recherche'); const m = document.querySelector('#onglet-manager').getBoundingClientRect();
       return { tronque: i.scrollWidth > i.clientWidth + 1, droite: window.innerWidth - m.right, large: i.getBoundingClientRect().width } }""")
     assert not r["tronque"], "placeholder de recherche tronqué"
     assert r["droite"] >= 6, f"le bouton Manager touche le bord ({r['droite']}px)"

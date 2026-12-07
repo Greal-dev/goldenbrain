@@ -14,13 +14,14 @@ import { chargerHarnais, listeHarnais, selecteurMoteur } from './moteur.js';
 const CLE = 'orch.manager', CLE_L = 'orch.manager.largeur', PAS = 40; // INV-MANAGER-3
 let bornes = [0, 0], el = null, fil = null, charge = false, envoi = false, enCharge = false, perime = false;
 
+// INV-MANAGER-4 : l'onglet du volet gauche et le bouton de secours de l'en-tête ne sont qu'un seul geste, au même état.
+const boutons = () => document.querySelectorAll('[data-manager-bouton]');
 export const ouvertManager = () => localStorage.getItem(CLE) === '1';
 
 export function initManager() {
   el = $('#volet-manager');
-  const btn = $('#btn-manager');
-  if (!el || !btn) return;
-  btn.addEventListener('click', () => basculer(!ouvertManager()));
+  if (!el) return;
+  boutons().forEach((b) => b.addEventListener('click', () => basculer(!ouvertManager())));
   window.addEventListener('resize', () => ajuster());
   basculer(palier() === 'chat' || ouvertManager());
 }
@@ -36,7 +37,7 @@ export function ouvrirManager(focus = true) {
 function basculer(ouvrir) {
   localStorage.setItem(CLE, ouvrir ? '1' : '0');
   document.body.classList.toggle('manager-ouvert', ouvrir);
-  $('#btn-manager').setAttribute('aria-pressed', String(ouvrir));
+  boutons().forEach((b) => b.setAttribute('aria-pressed', String(ouvrir)));
   el.hidden = !ouvrir;
   if (ouvrir && !charge) { dessinerCadre(); charger(); }
   ajuster();

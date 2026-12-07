@@ -87,7 +87,7 @@
         <button id="btn-consignes" class="btn" type="button" title="Consignes et skills des assistants IA : lire, modifier, optimiser par IA" data-t-title="index.consignes_titre"><span data-t="index.consignes">Consignes</span></button>
         <button id="btn-connecteurs" class="btn" type="button" title="Outils branchés sur les assistants IA : les voir, les essayer" data-t-title="index.connecteurs_titre" aria-label="Connecteurs" data-t-aria-label="index.connecteurs"><svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 2v3M10 2v3M4.5 5h7v2.5a3.5 3.5 0 0 1-7 0zM8 11v3"/></svg><span data-t="index.connecteurs">Connecteurs</span></button>
         <button id="btn-reglages" class="btn" type="button" aria-pressed="false" title="Mode simple ou avancé, fonctions à afficher" data-t-title="index.mode_simple_ou_avance_fonctions"><span data-t="index.reglages">Réglages</span></button>
-        <button id="btn-manager" class="btn" type="button" aria-pressed="false" aria-controls="volet-manager" title="Converser avec le manager : il oriente, met à jour et relance toutes les tâches" data-t-title="index.manager_titre"><span data-t="index.manager">Manager</span></button>
+        <button id="btn-manager-secours" class="btn" type="button" data-manager-bouton aria-pressed="false" aria-controls="volet-manager" title="Converser avec le manager : il oriente, met à jour et relance toutes les tâches" data-t-title="index.manager_titre"><span data-t="index.manager">Manager</span></button>
         <button id="btn-guide" class="btn" type="button" aria-pressed="false" title="Guide : installation, premiers pas, chaque écran, dépannage" data-t-title="index.guide_installation_premiers_pas_chaque" aria-label="Guide" data-t-aria-label="index.guide">?</button>
         </div>
       </div>
@@ -111,6 +111,7 @@
     <nav id="volet-gauche" aria-label="Arbre des tâches" data-t-aria-label="index.arbre_des_taches">
       <button id="rail-arbre" class="intercalaire" type="button" aria-expanded="false" aria-controls="volet-gauche-corps" title="Arbre des tâches : survol pour un aperçu, clic pour l’épingler (Alt+T)" data-t-title="index.rail_arbre_titre"><span class="inter-fleche" aria-hidden="true">▸</span><span class="inter-texte" data-t="index.taches">Tâches</span></button>
       <div id="volet-gauche-corps">
+      <button id="onglet-manager" class="mgr-onglet" type="button" data-manager-bouton aria-pressed="false" aria-controls="volet-manager" title="Converser avec le manager : il oriente, met à jour et relance toutes les tâches" data-t-title="index.manager_titre"><span data-t="index.manager">Manager</span></button>
       <div id="onglets" class="onglets" role="tablist" aria-label="Navigation" data-t-aria-label="index.navigation">
         <button id="onglet-taches" class="onglet" type="button" role="tab" aria-selected="true" aria-controls="pan-taches"><span data-t="index.taches">Tâches</span></button>
         <button id="onglet-notes" class="onglet" type="button" role="tab" aria-selected="false" aria-controls="pan-notes" tabindex="-1"><span data-t="index.notes">Notes</span></button>

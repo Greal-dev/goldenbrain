@@ -201,10 +201,10 @@ def _parcours(page, url: str, code: str) -> list[str]:
     page.locator("#onglet-notes").click()
     page.wait_for_selector("#notes-arbre [role=treeitem], #notes-arbre .ligne")
     fuites += _fuites(page, motifs, "Notes")
-    page.locator("#btn-manager").click()  # volet « manager » (INV-MANAGER-1) : fil vide, aide et saisie
+    page.locator("#onglet-manager").click()  # volet « manager » (INV-MANAGER-1) : fil vide, aide et saisie
     page.wait_for_selector("#volet-manager .mgr-aide")
     fuites += _fuites(page, motifs, "Manager")
-    page.locator("#btn-manager").click()
+    page.locator("#onglet-manager").click()
     expect(page.locator("#volet-manager")).to_be_hidden()
     page.locator("#btn-guide").click()
     page.wait_for_selector(".guide-corps .guide-section")

@@ -303,7 +303,7 @@ async function demarrer() {
   on('etat', actualiserTravaux); // INV-TRAVAUX-1 : relu sur événement serveur, jamais par minuteur
   on('etat', () => { if (S.etat.urgentes?.length || pret('urgences')) charger('urgences').then((m) => m.dessinerUrgences(), (x) => erreur(x.message)); }); // INV-URGENT-1 : module chargé seulement s'il y a une urgence
   // Un clic sur « Manager » avant que son module soit prêt le charge, puis rejoue le clic.
-  $('#btn-manager').addEventListener('click', (e) => { if (pret('manager')) return; e.stopImmediatePropagation(); managerPret().then(() => $('#btn-manager').click(), (x) => erreur(x.message)); });
+  document.querySelectorAll('[data-manager-bouton]').forEach((b) => b.addEventListener('click', (e) => { if (pret('manager')) return; e.stopImmediatePropagation(); managerPret().then(() => b.click(), (x) => erreur(x.message)); }));
   on('etat', () => { if (cascadeVisible()) etatCascade(droit()); if (S.vue === 'reglages' && !S.selection) pret('reglages')?.etatReglages(droit()); });
   on('arbre', () => { if (!S.selection && S.vue === 'aujourdhui') pret('aujourdhui')?.dessinerAujourdhui(droit()); });
   for (const nom of ['arbre', 'props']) on(nom, () => { if (!S.selection && S.vue === 'decisions') pret('decisions')?.dessinerDecisions(droit()); });

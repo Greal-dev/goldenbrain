@@ -25,7 +25,7 @@ def _glisser(page, vers_x):
 def test_volet_manager_largeur_glissee_bornee_memorisee_clavier_et_defaut(page, serveur):
     page.goto(page.url_serveur + "/")
     page.wait_for_selector("#arbre .ligne", state="attached")
-    page.locator("#btn-manager").click()
+    page.locator("#onglet-manager").click()
     poignee = page.locator(".mgr-poignee")
     expect(poignee).to_have_attribute("role", "separator")
     expect(poignee).to_have_attribute("aria-label", "Largeur du volet (flèches gauche et droite, double-clic : largeur par défaut)")
@@ -71,7 +71,7 @@ def test_volet_manager_rapport_lien_vers_tache_ouvre_la_tache_et_id_inconnu_rest
     univers.ecrire(serveur.vault, "Projets/C1-Mgr/taches/mgr-lien.md", univers.tache("Tâche citée"))
     page.goto(page.url_serveur + "/")
     page.wait_for_selector("#arbre .ligne", state="attached")
-    page.locator("#btn-manager").click()
+    page.locator("#onglet-manager").click()
     page.locator("#mgr-saisie").fill("Où en est-on ?")  # la tâche de l'assistant naît au premier message
     page.locator("#mgr-saisie").press("Enter")
     expect(page.locator("#volet-manager .msg.user").last).to_contain_text("Où en est-on ?")
@@ -95,7 +95,7 @@ def test_volet_manager_lien_de_tache_en_palier_chat_bascule_en_complet_et_ouvre_
     univers.ecrire(serveur.vault, "Projets/C1-Mgr/taches/mgr-chat.md", univers.tache("Tâche du palier Chat"))
     page.goto(page.url_serveur + "/")
     page.wait_for_selector("#arbre .ligne", state="attached")
-    page.locator("#btn-manager").click()
+    page.locator("#onglet-manager").click()
     page.locator("#mgr-saisie").fill("Bonjour")
     page.locator("#mgr-saisie").press("Enter")
     expect(page.locator("#volet-manager .msg.user").last).to_contain_text("Bonjour")

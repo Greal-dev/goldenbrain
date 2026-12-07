@@ -54,9 +54,9 @@ body.palier-chat #btn-menu,
 body.palier-kanban #btn-menu { display: none !important; }
 
 body.palier-chat .b-menu > :not(#btn-reglages) { display: none !important; }
-body.palier-kanban .b-menu > :not(#btn-reglages):not(#btn-manager) { display: none !important; }
+body.palier-kanban .b-menu > :not(#btn-reglages):not(#btn-manager-secours) { display: none !important; }
 body.palier-chat #btn-reglages,
-body.palier-kanban #btn-manager { margin-left: auto; }
+body.palier-kanban #btn-manager-secours { margin-left: auto; }
 
 body.palier-chat #corps { grid-template-columns: 1fr !important; background: var(--fond); }
 body.palier-chat:not(.vue-reglages) #volet-droit { display: none !important; }
@@ -86,3 +86,12 @@ body.palier-kanban.manager-ouvert #corps { grid-template-columns: 1fr var(--l-ma
   .mgr-fermer { display: none; }
   .mgr-tete { min-height: 52px; }
 }
+
+/* INV-MANAGER-4 : entrée du Manager = onglet coloré en tête du volet gauche (accent du thème : AA clair et sombre) ;
+   le bouton de l'en-tête n'est qu'un secours (palier Kanban, fiche au téléphone). */
+.mgr-onglet { flex: none; margin: 6px 8px 2px; padding: 6px 10px; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: var(--accent-texte); font-weight: 700; font-size: 13px; cursor: pointer; }
+.mgr-onglet:hover { filter: brightness(1.08); }
+.mgr-onglet[aria-pressed="true"] { background: var(--accent-fond); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+#btn-manager-secours { display: none; }
+body.palier-kanban #btn-manager-secours { display: inline-flex; }
+body.palier-chat .mgr-onglet { display: none; }

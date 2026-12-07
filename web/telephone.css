@@ -15,7 +15,8 @@
   /* Bandeau : logo, recherche, nouvelle tâche ; le reste passe par la barre basse ou la page Décisions. */
   .b-haut { flex-wrap: nowrap; padding: 6px 8px; }
   .b-haut > :not(#marque, .rech-zone, #btn-nouvelle, .b-menu-zone, #conn, .etat-zone) { display: none; } /* INV-DEROULANT-1 : « Infos » reste joignable */
-  .b-menu > :not(#btn-manager) { display: none; } /* INV-DISCUSSION-1 : le menu n'existe pas au téléphone, le Manager garde sa place */
+  .b-menu > :not(#btn-manager-secours) { display: none; } /* INV-DISCUSSION-1 : le menu n'existe pas au téléphone ; le Manager y est dans l'onglet du volet gauche (INV-MANAGER-4) */
+  body[data-ecran="detail"] .b-menu > #btn-manager-secours { display: inline-flex; } /* le volet gauche est masqué sur la fiche : le Manager reste joignable */
   #marque { font-size: 0; min-width: 44px; justify-content: center; }
   .rech-zone { order: 0; flex: 1 1 auto; min-width: 0; }
   .b-bas { display: none; }
@@ -68,7 +69,7 @@
   /* A17 : « + » seul pour créer, la recherche garde la place ; le gestionnaire ne colle plus au bord. */
   #btn-nouvelle { font-size: 0; min-width: 44px; padding: 0; }
   #btn-nouvelle::before { content: "+"; font-size: 24px; line-height: 1; }
-  #btn-manager { margin-right: 4px; }
+  #btn-manager-secours { margin-right: 4px; }
   /* A19 : l'en-tête de conversation suit la gouttière de 12 px du détail (elle débordait de 8 px). */
   .conv-tete { margin-left: -12px; margin-right: -12px; padding: 5px 12px; flex-wrap: wrap; }
   .moteur select { max-width: 100%; }
