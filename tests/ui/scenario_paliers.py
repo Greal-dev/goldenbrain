@@ -217,6 +217,6 @@ def test_paliers_et_tableau_des_sujets_bureau_et_telephone(page, navigateur, ser
         expect(page.locator("#arbre")).to_be_visible()
         assert not page.erreurs, page.erreurs
     finally:
-        page.request.put(page.url_serveur + "/api/interface", headers=H, data={"mode": "avance"})
+        page.request.put(page.url_serveur + "/api/interface", headers=H, data={"mode": "avance", "palier": "complet"})
         for d in serveur.vault.glob("**/sujets"):  # serveur partagé par toute la session
             shutil.rmtree(d, ignore_errors=True)

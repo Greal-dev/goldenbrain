@@ -17,7 +17,7 @@ H = {"X-Orchestrateur": "1"}
 
 
 def _kanban(config):
-    config.interface = ConfigInterface(mode="kanban")
+    config.interface = ConfigInterface(palier="kanban")
     config.telegram = ConfigTelegram(actif=False, conteneur="Projets/C1-Alpha")
 
 
@@ -80,7 +80,7 @@ def test_deplacer_une_carte_est_un_message_et_ne_change_aucun_statut(config, vau
 
 
 def test_gestes_du_manager_lier_placer_repondre_preciser_et_telegram(config, vault, faux, tg):
-    config.interface = ConfigInterface(mode="kanban")
+    config.interface = ConfigInterface(palier="kanban")
     ecrire(config.vault.racine, "Projets/C2-Beta/taches/beta-faite.md", tache_md(statut="fait", titre="Beta faite"))
     sortie = {}
 

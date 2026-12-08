@@ -1,6 +1,8 @@
 """Volet « manager » (INV-MANAGER-3) : largeur réglable (glisser, clavier, double-clic, bornes, mémoire) et
 liens vers les tâches du rapport. La réponse du manager est simulée par `POST /api/telegram/question`."""
 
+import re
+
 import univers
 from aides_arbre import nettoyer_vault  # noqa: F401  (fixture autouse)
 from playwright.sync_api import expect
@@ -101,15 +103,15 @@ def test_volet_manager_lien_de_tache_en_palier_chat_bascule_en_complet_et_ouvre_
     expect(page.locator("#volet-manager .msg.user").last).to_contain_text("Bonjour")
     tri = page.request.get(serveur.url + "/api/manager").json()["tache"]
     try:
-        page.request.put(serveur.url + "/api/interface", headers=H, data={"mode": "chat"})
+        page.evaluate("sessionStorage.setItem('orch.palier', 'chat')")  # INV-PALIER-1 : le palier est celui de l'onglet
         page.reload()
         page.wait_for_selector("body.palier-chat")
         assert page.request.post(serveur.url + "/api/telegram/question", headers=H,
                                  data={"tache": tri, "texte": "Voir [la tâche](#t=mgr-chat) maintenant"}).ok
         page.locator("#volet-manager a.lien-tache[data-tache='mgr-chat']").click()
         page.wait_for_selector("body.palier-complet")
-        page.wait_for_function("location.hash === '#t=mgr-chat'")
+        expect(page).to_have_url(re.compile(r"#t=mgr-chat$"))
         expect(page.locator("#volet-droit")).to_contain_text("Tâche du palier Chat")
         assert not page.erreurs
     finally:
-        page.request.put(serveur.url + "/api/interface", headers=H, data={"mode": "avance"})
+        page.request.put(serveur.url + "/api/interface", headers=H, data={"mode": "avance", "palier": "complet"})

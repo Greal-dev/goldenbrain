@@ -11,10 +11,13 @@ export const FAMILLES = ['equipe', 'liens', 'alignement', 'jardinage', 'moteurs'
 // Tant que l'état n'est pas lu (ou si la lecture échoue), tout est ouvert : le serveur tranche par 409.
 export const ouvert = (f) => S.interface?.familles?.[f] !== false;
 export const simple = () => S.interface?.mode === 'simple';
-export const palier = () => {
-  const m = S.interface?.palier ?? S.interface?.mode;
-  return m === 'chat' || m === 'kanban' ? m : 'complet';
-};
+// INV-PALIER-1 : le palier est celui de l'onglet (sessionStorage) ; le serveur ne garde que le dernier choisi, valeur de départ d'un onglet neuf.
+const CLE_PALIER = 'orch.palier';
+const PALIERS = ['chat', 'kanban', 'complet'];
+const lirePalierOnglet = () => { try { const p = sessionStorage.getItem(CLE_PALIER); return PALIERS.includes(p) ? p : null; } catch { return null; } };
+const fixerPalierOnglet = (p) => { try { sessionStorage.setItem(CLE_PALIER, p); } catch { /* stockage refusé : l'onglet suit le serveur */ } };
+export const palier = () => lirePalierOnglet() ?? (PALIERS.includes(S.interface?.palier) ? S.interface.palier : 'complet');
+
 export const montrerPropositions = () => (S.interface?.propositions ?? 'montrer') === 'montrer';
 
 // En simple, « conteneur » et « opération » se disent « projet » (un seul vocabulaire : projet, tâche).
@@ -50,6 +53,7 @@ function poser() {
 function adopter(etat) {
   if (!etat || JSON.stringify(etat) === JSON.stringify(S.interface)) return false;
   reglerRetour(etat.statut_retour);  // INV-STATUT-1
+  if (!lirePalierOnglet() && PALIERS.includes(etat.palier)) fixerPalierOnglet(etat.palier); // onglet neuf : il garde ce palier jusqu'à son propre choix
   S.interface = etat;
   S.invaliderArbre();
   poser();
@@ -59,6 +63,16 @@ function adopter(etat) {
 
 export async function chargerInterface() { adopter(etatInterfaceInitial() || await api('/interface')); }
 export async function changerInterface(corps) { adopter(await api('/interface', { methode: 'PUT', corps })); }
+
+// Palier choisi dans CET onglet : appliqué aussitôt, puis mémorisé côté serveur comme « dernier choisi » (les autres onglets ne bougent pas).
+// La tâche ouverte n'est jamais lâchée : Chat et Kanban la gardent sélectionnée sans l'afficher, Complet la rouvre.
+export function choisirPalier(p) {
+  if (!PALIERS.includes(p) || p === palier()) return Promise.resolve();
+  fixerPalierOnglet(p);
+  poser();
+  emit('interface', S.interface);
+  return changerInterface({ palier: p });
+}
 
 // --- Barre haute : elle ne déborde jamais de la fenêtre et rien n'y chevauche rien (INV-BARRE-1). Chaque pastille est insécable
 // (libellé + compteur d'un bloc, jamais rétrécie) ; quand la rangée est trop large, elle se replie par niveaux cumulatifs, dans cet ordre :
@@ -126,7 +140,7 @@ export function initBarre() {
       const btn = e.target.closest('[data-palier]');
       if (!btn) return;
       if (btn.dataset.palier === palier()) { if (S.vue === 'reglages') ouvrir(null); return; }
-      changerInterface({ mode: btn.dataset.palier }).catch(() => {});
+      choisirPalier(btn.dataset.palier).catch(() => {});
     });
   }
   const barre = $('.b-haut');

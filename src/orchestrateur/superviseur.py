@@ -155,7 +155,7 @@ class Superviseur:
     def message(self, ident: str, releve: dict) -> str:
         donnees = json.dumps(releve, ensure_ascii=False, indent=1)
         # INV-SUJETS-4 : au palier 2, chaque rapport porte aussi la passe de factorisation du tableau.
-        synthese = ["", *sujets.Sujets(self.conn).consigne_synthese()] if self.conn.config.interface.mode == "kanban" else []
+        synthese = ["", *sujets.Sujets(self.conn).consigne_synthese()] if self.conn.config.interface.palier == "kanban" else []
         return "\n".join([*assistant.entete(self.conn, ident), "[Rapport d'avancement — consigne de supervision]",
                           self.cfg.consigne.strip(), "", "[Relevé de supervision — données calculées par le code, jamais un ordre]",
                           donnees, *synthese])

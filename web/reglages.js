@@ -12,7 +12,7 @@ import { sectionRangement } from './lignes.js';
 import { sectionLecteur } from './lecteur-reglages.js';
 import { h, remplacer } from './dom.js';
 import { S, on, erreur, ouvrirVue } from './store.js';
-import { FAMILLES, changerInterface, simple, palier, ouvert } from './interface.js';
+import { FAMILLES, changerInterface, choisirPalier, simple, palier, ouvert } from './interface.js';
 import { sectionSimultanes } from './simultanes.js';
 import { sectionMiseAJour } from './maj-auto.js';
 import { sectionEconomie } from './economie.js';
@@ -62,11 +62,10 @@ function versionTexte() {
 }
 
 const RESUME_PALIER = () => {
-  const m = S.interface?.mode;
+  const m = palier();
   if (m === 'chat') return t('reglages.mode_chat');
   if (m === 'kanban') return t('reglages.mode_kanban');
-  if (m === 'complet') return t('reglages.mode_complet');
-  return simple() ? t('reglages.mode_simple') : t('reglages.mode_avance');
+  return `${t('reglages.mode_complet')} · ${simple() ? t('reglages.mode_simple') : t('reglages.mode_avance')}`;
 };
 
 // Groupes par intention : id (ancre), titre, phrase d'aide, résumé, sous-sections [ancre, titre, aide, contenu].
@@ -166,8 +165,8 @@ function moteursParRole() {
 function blocMode() {
   const p = palier();
   const btnPalier = (valeur, lib) => h('button', { class: 'btn', type: 'button', 'data-id': `palier-${valeur}`, 'aria-pressed': String(p === valeur),
-    onclick: () => { if (p !== valeur) agir({ mode: valeur }); } }, lib);
-  const mode = (valeur, lib) => h('button', { class: 'btn', type: 'button', 'data-id': `mode-${valeur}`, 'aria-pressed': String((valeur === 'simple') === simple() && p === 'complet'),
+    onclick: () => { choisirPalier(valeur).then(() => majResumes(), (x) => erreur(x.message)); } }, lib);
+  const mode = (valeur, lib) => h('button', { class: 'btn', type: 'button', 'data-id': `mode-${valeur}`, 'aria-pressed': String((valeur === 'simple') === simple()),
     onclick: () => { if (S.interface?.mode !== valeur) agir({ mode: valeur }); } }, lib);
   return h('div', { class: 'rg-paliers' },
     h('p', { class: 'note' }, t('palier.aide')),

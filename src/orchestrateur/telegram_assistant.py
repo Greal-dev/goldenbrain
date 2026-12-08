@@ -96,7 +96,7 @@ def entete(conn, ident: str, instruction: str = "") -> list[str]:
     lignes = []
     if not conn.moteur.vault.tache(ident).fm.get("session"):
         consigne = conn.cfg.consigne.strip() + "\n\n" + buts.LANCEUR  # INV-BUT-2
-        if conn.config.interface.mode in ("chat", "kanban"):  # INV-PALIER-1 : l'utilisateur ne voit ni arbre ni Décisions
+        if conn.config.interface.palier in ("chat", "kanban"):  # INV-PALIER-1 (dernier palier choisi, hors onglet) : l'utilisateur ne voit ni arbre ni Décisions
             consigne += ("\n\n[Mode d'affichage simplifié : l'utilisateur ne voit ni l'arborescence ni la page Décisions. "
                          "Organise les casquettes, projets et tâches en coulisses de façon transparente ; pour tout arbitrage, "
                          "pose une question avec boutons (`orch telegram --choix` ou `--geste`), ne renvoie jamais vers Décisions. "
@@ -105,7 +105,7 @@ def entete(conn, ident: str, instruction: str = "") -> list[str]:
                          "Crée les tâches par `orch creer`, jamais en écrivant leur fichier. Un conteneur ne mêle pas développement, "
                          "opération et pilotage : si la création est refusée pour ce motif ou parce que le parent est plein, ne "
                          "remonte pas le refus ; range sous un regroupement proposé (`--parent`), au besoin créé d'abord.]")
-        if conn.config.interface.mode == "kanban":  # INV-SUJETS-2 : le tableau est un support de conversation
+        if conn.config.interface.palier == "kanban":  # INV-SUJETS-2 : le tableau est un support de conversation
             consigne += ("\n\n[Tableau des sujets : l'utilisateur t'écrit par des cartes (`[Sujet du tableau]`), avec ses mots ; "
                          "une carte peut viser une tâche, un projet ou plusieurs. Rattache avant de créer : cherche l'existant "
                          "(`orch chercher`, `orch rapprochement`), puis `orch sujet lier <sujet> <tâche|projet>` ; crée seulement "

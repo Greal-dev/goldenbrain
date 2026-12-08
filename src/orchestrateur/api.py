@@ -177,7 +177,7 @@ def creer_app(config: Config, moteur: Moteur | None = None) -> FastAPI:
             reponse = JSONResponse({"detail": langues.t("serveur.api.entete_requis")}, status_code=403)
         elif refus := executant.refus_agent(vault, request.method, request.url.path, request.headers.get("x-orch-tache") or ""):
             reponse = JSONResponse({"detail": refus}, status_code=409)  # INV-EXECUTANT-1
-        elif f := api_interface.famille_fermee(config.interface, request.url.path, request.method, request.headers.get("x-orch-tache") or ""):
+        elif f := api_interface.famille_fermee(config.interface, request.url.path, request.method):
             reponse = JSONResponse({"detail": langues.t("serveur.api.fonction_desactivee", fonction=f)}, status_code=409)
         else:
             reponse = await appel(request)

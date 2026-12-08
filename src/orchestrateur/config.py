@@ -310,7 +310,7 @@ class ConfigMiseAJour:
 
 FAMILLES = ("equipe", "liens", "alignement", "jardinage", "moteurs", "notes",
             "transformations", "conseil")
-MODES, LANGUES = ("chat", "kanban", "complet", "simple", "avance"), ("fr", "en", "de", "es")  # INV-PALIER-1
+MODES, PALIERS, LANGUES = ("simple", "avance"), ("chat", "kanban", "complet"), ("fr", "en", "de", "es")  # INV-PALIER-1
 POLITIQUES = ("montrer", "accepter", "ignorer")
 # INV-PROP-1 : familles de gestes proposés. Routine (réversible) : appliquée d'office, tracée, annulable ;
 # le reste engage (statut, projet, opération, périmètre) et suit la politique `propositions`.
@@ -321,8 +321,9 @@ GESTES_OFFICE = ("lier", "rattacher", "deplacer", "renommer", "echeance", "ticke
 
 @dataclass
 class ConfigInterface:
-    """Mode simple / avancé, drapeaux par famille (None = suit le mode ; débrayée : aucun tour, routes en 409, INV-INTERFACE-1)."""
+    """Mode simple / avancé, familles (None = suit le mode ; débrayée : routes en 409, INV-INTERFACE-1) ; `palier` : dernier choisi, INV-PALIER-1."""
     mode: str = "avance"  # sans section `[interface]`, une installation existante reste complète
+    palier: str = "complet"  # chat, kanban ou complet
     equipe: bool | None = None
     liens: bool | None = None
     alignement: bool | None = None
@@ -331,16 +332,17 @@ class ConfigInterface:
     notes: bool | None = None
     transformations: bool | None = None
     conseil: bool | None = None
-    propositions: str = ""  # sort des propositions d'agent : montrer (à valider), accepter ou ignorer en silence
+    propositions: str = ""  # propositions d'agent : montrer (à valider), accepter ou ignorer en silence
     langue: str = ""  # INV-LANGUE-1 : fr, en, de, es ; vide = pas encore choisie (détectée par le navigateur)
     office: list[str] | None = None  # INV-PROP-1 : gestes appliqués d'office ; None = GESTES_OFFICE
-    vus: list[str] | None = None  # INV-DISCUSSION-2 : bandeaux de premier usage déjà montrés sur ce poste
+    vus: list[str] | None = None  # INV-DISCUSSION-2 : bandeaux déjà montrés sur ce poste
 
     def __post_init__(self):
         from . import langues  # import tardif : langues importe config
+        if self.mode in PALIERS: self.palier, self.mode = self.mode, "avance"  # INV-PALIER-1 : ancienne config, le palier vivait dans `mode`
         if self.mode not in MODES:
             raise ValueError(langues.t("serveur.config.interface_mode", valeur=self.mode))
-        for cle, permis in (("propositions", POLITIQUES), ("langue", LANGUES)):
+        for cle, permis in (("propositions", POLITIQUES), ("langue", LANGUES), ("palier", PALIERS)):
             if getattr(self, cle) and getattr(self, cle) not in permis:
                 raise ValueError(langues.t("serveur.config.interface_cle", cle=cle, valeur=getattr(self, cle)))
         for cle, ok in (("office", lambda v: v in GESTES), ("vus", lambda v: isinstance(v, str) and re.fullmatch(r"[a-z-]{1,40}", v))):
@@ -349,7 +351,7 @@ class ConfigInterface:
 
     def actif(self, famille: str) -> bool:
         valeur = getattr(self, famille)
-        return self.mode in ("avance", "complet") if valeur is None else bool(valeur)
+        return self.mode == "avance" if valeur is None else bool(valeur)
 
     def politique(self) -> str:
         return self.propositions or ("ignorer" if self.mode == "simple" else "montrer")
@@ -358,7 +360,7 @@ class ConfigInterface:
         return GESTES_OFFICE if self.office is None else tuple(g for g in GESTES if g in self.office)
 
     def public(self) -> dict:
-        return {"mode": self.mode, "palier": self.mode if self.mode in ("chat", "kanban") else "complet", "familles": {f: self.actif(f) for f in FAMILLES},
+        return {"mode": self.mode, "palier": self.palier, "familles": {f: self.actif(f) for f in FAMILLES},
                 "propositions": self.politique(), "langue": self.langue,
                 "office": list(self.gestes_office()), "gestes": list(GESTES), "vus": list(self.vus or [])}
 

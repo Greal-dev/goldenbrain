@@ -5,8 +5,8 @@ réécrire la seule section `[interface]` de `config.toml`.
 Frontières : aucune logique métier ; les tours (propagation, revues, jardinage, avis) sont
 retenus par leurs modules, pas ici.
 Invariants portés : INV-INTERFACE-1 (famille débrayée = aucun tour et routes en 409),
-INV-INTERFACE-2 (la persistance ne touche que `[interface]`), INV-PALIER-1 (en `chat`/`kanban`, les agents
-gardent accès aux routes de structuration).
+INV-INTERFACE-2 (la persistance ne touche que `[interface]`), INV-PALIER-1 (le palier est une préférence d'affichage :
+le choisir ne touche ni `mode` ni les familles ; chaque onglet porte le sien, le serveur ne garde que le dernier choisi).
 """
 
 from __future__ import annotations
@@ -37,13 +37,8 @@ FERMEES = [
 ]
 
 
-def famille_fermee(interface: ConfigInterface, chemin: str, methode: str, agent: str = "") -> str | None:
-    """Famille débrayée qui interdit cette requête, sinon None.
-    INV-PALIER-1 : en paliers `chat` et `kanban`, l'interface masque l'arborescence mais le manager
-    (et les agents via X-Orch-Tache) continue de structurer le second cerveau ; `simple` reste strict (INV-INTERFACE-1).
-    """
-    if interface.mode in ("chat", "kanban") and agent:
-        return None
+def famille_fermee(interface: ConfigInterface, chemin: str, methode: str) -> str | None:
+    """Famille débrayée qui interdit cette requête, sinon None (INV-INTERFACE-1 ; le palier n'y change rien, INV-PALIER-1)."""
     for famille, motif, ecriture in FERMEES:
         if motif.search(chemin) and not interface.actif(famille) and (methode != "GET" or not ecriture):
             return famille
@@ -52,6 +47,7 @@ def famille_fermee(interface: ConfigInterface, chemin: str, methode: str, agent:
 
 class CorpsInterface(BaseModel):
     mode: str | None = None
+    palier: str | None = None
     familles: dict[str, bool | None] | None = None
     propositions: str | None = None
     langue: str | None = None
@@ -62,6 +58,8 @@ class CorpsInterface(BaseModel):
 def ecrire_section(chemin: Path, interface: ConfigInterface) -> None:
     """Remplace (ou ajoute) la section `[interface]` ; le reste du fichier est restitué tel quel."""
     cles = [("mode", f'"{interface.mode}"')]
+    if interface.palier != "complet":  # défaut : absent du fichier, rien à réécrire pour qui ne l'a jamais changé
+        cles.append(("palier", f'"{interface.palier}"'))
     cles += [(f, str(getattr(interface, f)).lower()) for f in FAMILLES if getattr(interface, f) is not None]
     if interface.propositions:
         cles.append(("propositions", f'"{interface.propositions}"'))
@@ -99,9 +97,11 @@ def remplacer_section(chemin: Path, nom: str, cles: list[tuple[str, str]], garde
 def appliquer(config: Config, c: CorpsInterface) -> dict:
     """Valide, applique en mémoire puis persiste. Changer de mode remet les familles au mode."""
     cible = ConfigInterface(**{k: getattr(config.interface, k) for k in
-                               ("mode", "propositions", "langue", "office", "vus", *FAMILLES)})
-    if c.mode is not None:  # la langue et les gestes d'office survivent au changement de mode
-        cible = ConfigInterface(mode=c.mode, langue=cible.langue, office=cible.office, vus=cible.vus)
+                               ("mode", "palier", "propositions", "langue", "office", "vus", *FAMILLES)})
+    if c.mode is not None:  # la langue, les gestes d'office et le palier survivent au changement de mode
+        cible = ConfigInterface(mode=c.mode, palier=cible.palier, langue=cible.langue, office=cible.office, vus=cible.vus)
+    if c.palier is not None:  # INV-PALIER-1 : le palier ne touche ni le mode ni les familles
+        cible.palier = c.palier
     for famille, valeur in (c.familles or {}).items():
         if famille not in FAMILLES:
             raise ValueError(f"famille inconnue : {famille}")

@@ -20,37 +20,59 @@ def client_paliers(config, vault, faux, tmp_path):
         yield c, app
 
 
-def test_modes_paliers_et_retrocompatibilite(tmp_path, racine):
-    for mode, attendu_palier, attendu_actif in [
-        ("chat", "chat", False),
-        ("kanban", "kanban", False),
-        ("complet", "complet", True),
-        ("simple", "complet", False),
-        ("avance", "complet", True),
-    ]:
-        i = ConfigInterface(mode=mode)
-        assert i.public()["palier"] == attendu_palier
-        assert i.actif("notes") is attendu_actif
+def test_mode_et_palier_sont_deux_champs_distincts():
+    for mode, actif in (("simple", False), ("avance", True)):
+        for palier in ("chat", "kanban", "complet"):
+            i = ConfigInterface(mode=mode, palier=palier)
+            assert (i.mode, i.palier, i.actif("notes")) == (mode, palier, actif)
+            assert i.public()["mode"] == mode and i.public()["palier"] == palier
+    assert ConfigInterface().palier == "complet"
+    with pytest.raises(ValueError):
+        ConfigInterface(palier="zen")
 
+
+@pytest.mark.parametrize("ancien", ["chat", "kanban", "complet"])
+def test_ancienne_config_ou_mode_vaut_un_palier(tmp_path, racine, ancien):
+    # Rétrocompatibilité : `mode = "chat"` d'avant la séparation → palier lu, Simple/Avancé retombe à « avance ».
     f = tmp_path / "c.toml"
-    f.write_text(f'[vault]\nracine = "{racine.as_posix()}"\ntaches = []\n[interface]\nmode = "kanban"\n', encoding="utf-8")
-    c = charger(f)
-    assert c.interface.mode == "kanban" and c.interface.public()["palier"] == "kanban"
+    f.write_text(f'[vault]\nracine = "{racine.as_posix()}"\ntaches = []\n[interface]\nmode = "{ancien}"\n', encoding="utf-8")
+    i = charger(f).interface
+    assert (i.mode, i.palier) == ("avance", ancien) and i.actif("notes") is True
 
 
-def test_manager_et_agents_gardent_acces_structuration_en_chat_et_kanban(client_paliers):
-    c, _ = client_paliers
-    # En mode simple : INV-INTERFACE-1 reste strict même avec X-Orch-Tache.
+def test_choisir_un_palier_ne_touche_ni_le_mode_ni_les_familles(client_paliers):
+    c, app = client_paliers
     c.put("/api/interface", headers=H, json={"mode": "simple"})
-    assert c.get("/api/vault/notes", headers={**H, "X-Orch-Tache": "mere"}).status_code == 409
+    c.put("/api/interface", headers=H, json={"familles": {"notes": True}})
+    for palier in ("chat", "kanban", "complet"):
+        r = c.put("/api/interface", headers=H, json={"palier": palier}).json()
+        assert r["palier"] == palier and r["mode"] == "simple" and r["familles"]["notes"] is True
+        assert r["familles"]["equipe"] is False
+    # Et inversement : changer Simple/Avancé garde le palier.
+    c.put("/api/interface", headers=H, json={"palier": "kanban"})
+    r = c.put("/api/interface", headers=H, json={"mode": "avance"}).json()
+    assert r["palier"] == "kanban" and r["mode"] == "avance"
+    assert c.put("/api/interface", headers=H, json={"palier": "zen"}).status_code == 400
 
-    # En paliers chat et kanban : les agents (X-Orch-Tache) peuvent structurer le vault,
-    # tandis que les requêtes sans X-Orch-Tache restent soumises au masquage.
-    for palier in ("chat", "kanban"):
-        r = c.put("/api/interface", headers=H, json={"mode": palier})
-        assert r.status_code == 200 and r.json()["palier"] == palier
-        assert c.get("/api/alignement", headers=H).status_code == 409
-        assert c.get("/api/alignement", headers={**H, "X-Orch-Tache": "mere"}).status_code == 200
-        r_lien = c.post("/api/taches/mere/liens", headers={**H, "X-Orch-Tache": "mere"},
-                        json={"type": "voir_aussi", "cible": "fille"})
-        assert r_lien.status_code != 409
+
+def test_palier_persiste_dans_config_toml(client_paliers, config):
+    c, _ = client_paliers
+    c.put("/api/interface", headers=H, json={"palier": "chat"})
+    toml = config.chemin.read_text(encoding="utf-8")
+    assert 'mode = "avance"' in toml and 'palier = "chat"' in toml
+
+
+def test_palier_n_ouvre_ni_ne_ferme_aucune_famille_pour_les_agents(client_paliers):
+    c, _ = client_paliers
+    agent = {**H, "X-Orch-Tache": "mere"}
+    # Simple : strict, palier sans effet (INV-INTERFACE-1).
+    c.put("/api/interface", headers=H, json={"mode": "simple"})
+    for palier in ("chat", "kanban", "complet"):
+        c.put("/api/interface", headers=H, json={"palier": palier})
+        assert c.get("/api/vault/notes", headers=agent).status_code == 409
+    # Avancé : ouvert pour tous, quel que soit le palier.
+    c.put("/api/interface", headers=H, json={"mode": "avance"})
+    for palier in ("chat", "kanban", "complet"):
+        c.put("/api/interface", headers=H, json={"palier": palier})
+        assert c.get("/api/alignement", headers=H).status_code == 200
+        assert c.get("/api/alignement", headers=agent).status_code == 200

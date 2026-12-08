@@ -194,7 +194,6 @@ const cascadeVisible = () => palier() === 'complet' && !S.selection && S.vue ===
 
 // Le mode ou une famille a changé : écarter les vues devenues interdites, relire ce qui vient de s'ouvrir, redessiner.
 function surInterface() {
-  if (palier() !== 'complet' && S.vue !== 'reglages') { S.selection = null; S.vue = 'cascade'; }
   if (S.vue === 'equipe' && !ouvert('equipe')) S.vue = 'cascade';
   if (['note', 'recherche', 'graphe', 'base'].includes(S.vue) && !ouvert('notes')) { S.vue = 'cascade'; S.note = null; S.requete = ''; }
   if (S.onglet === 'notes' && !ouvert('notes')) fixerOnglet('taches');
