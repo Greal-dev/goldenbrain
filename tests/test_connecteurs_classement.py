@@ -30,6 +30,36 @@ def test_un_nom_qui_mele_ou_imite_une_lecture_reste_en_ecriture(nom):
     assert classement.classer(nom) == classement.ECRITURE
 
 
+# Revue de sécurité du lot 3 : un verbe d'écriture absent de toute liste, mêlé à un verbe de lecture, ne doit
+# pas donner « lecture » (INV-CONN-3 : inconnu = écriture). Liste blanche : un seul jeton inconnu suffit.
+@pytest.mark.parametrize("nom", ["cancel_status", "reset_info", "notify_and_get", "list_and_unsubscribe",
+                                 "fetch_and_deploy", "check_and_cancel", "disable_check", "unsubscribe_list",
+                                 "check_in", "get_user_then_ban", "describeAndRestart", "get_user_2fa_reset"])
+def test_un_verbe_d_ecriture_hors_liste_ne_passe_pas_pour_une_lecture(nom):
+    assert classement.classer(nom) == classement.ECRITURE
+
+
+@pytest.mark.parametrize("nom", [  # noms réels de connecteurs courants (courrier, agenda, fichiers, code)
+    "search_threads", "get_thread", "list_labels", "get_message", "list_drafts", "list_events", "get_event",
+    "list_calendars", "search_events", "get_file_metadata", "get_file_permissions", "list_file_revisions",
+    "list_recent_files", "read_file_content", "search_files", "list_shared_drives", "list_commits",
+    "getUserById", "list_issues_v2", "get-repository", "get_mail", "list_folders"])
+def test_les_lectures_courantes_restent_classees_en_lecture(nom):
+    assert classement.classer(nom) == classement.LECTURE
+
+
+def test_aucun_mot_neutre_n_est_un_verbe_d_ecriture_connu():
+    ecriture = {"create", "update", "delete", "remove", "send", "post", "put", "patch", "write", "share", "move",
+                "trash", "edit", "add", "set", "insert", "upsert", "drop", "reply", "forward", "publish", "submit",
+                "approve", "pay", "transfer", "execute", "exec", "run", "call", "invoke", "modify", "rename",
+                "revoke", "grant", "archive", "purge", "clear", "restore", "label", "unshare", "mark", "copy",
+                "save", "import", "upload", "commit", "push", "merge", "close", "book", "order", "invite",
+                "cancel", "reset", "notify", "unsubscribe", "deploy", "disable", "enable", "restart", "ban",
+                "and", "then", "or", "in", "out", "on", "off", "comment", "tag", "log", "record", "note"}
+    assert classement.MOTS_NEUTRES.isdisjoint(ecriture)
+    assert classement.VERBES_LECTURE.isdisjoint(ecriture)
+
+
 def test_surcharge_posee_par_la_personne_l_emporte_sur_le_nom():
     assert classement.effectif("get_and_delete", {"get_and_delete": "lecture"}) == classement.LECTURE
     assert classement.effectif("get_user", {"get_user": "ecriture"}) == classement.ECRITURE

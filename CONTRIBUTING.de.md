@@ -30,14 +30,14 @@ Die bevorzugten Erweiterungspunkte fügen eine Fähigkeit hinzu, ohne den Kern a
 1. **Zuerst ein Ticket.** Eröffnen Sie ein Issue mit dem passenden Formular (*Bug report* oder *Feature request*); eine Frage gehört in die Discussions. In der Anwendung öffnet *Einstellungen → Installation und Version → Problem melden* das Formular mit bereits eingetragener Version und System. Labels: `bug`, `évolution` (Erweiterung), `à trier` (zu sichten) sowie `bon premier ticket` (gutes erstes Ticket) oder `aide bienvenue` (Hilfe willkommen) für Tickets, die sich an Neue richten.
 2. **Ein Branch.** Forken Sie das Repository und arbeiten Sie auf einem nach dem Ticket benannten Branch (`fix/123-kurzer-titel`).
 3. **Ein Pull Request** gegen `main` dieses Repositorys, mit Verweis auf das Ticket (`Fixes #123`).
-4. **Automatische Prüfungen** (GitHub Actions): das Gate unter Linux und Windows sowie die DCO-Signatur. Beide müssen grün sein.
+4. **Lokale Prüfungen**: Ein Betreuer führt das Gate unter Linux und Windows auf der lokalen CI der Betreuer vor der Übernahme aus und prüft die DCO-Signatur von Hand. Beide müssen grün sein.
 5. **Automatische Durchsicht.** Ein KI-Prüfer liest den Diff (Sicherheit, Invarianten `INV-*`, Tests, Umfang) und kommentiert mit P1 (blockierend), P2 (nachbessern), P3 (optional). Er führt Ihren Code nie aus und führt nie zusammen: Er informiert einen Maintainer, der entscheidet.
 6. **Übernahme.** Das Projekt wird in einem Repository der Maintainer entwickelt, dessen Spiegel dieses ist. Nach der Annahme überträgt ein Maintainer Ihre Änderung dorthin, Autorschaft und Signatur bleiben erhalten; der nächste grüne Build veröffentlicht dieses Repository neu, und Ihr Pull Request wird mit einem Link auf den veröffentlichten Commit geschlossen. Er wird also geschlossen statt zusammengeführt — Ihr Beitrag ist dennoch enthalten.
 
 Betatester folgen dem Branch `beta`: siehe [BETA.de.md](BETA.de.md).
 
 ## Gate
-`python scripts/check.py` muss vor dem Einreichen grün sein: Tests, Strukturprüfungen, Code-Karte, Veröffentlichungsschutz. Die kontinuierliche Integration führt dasselbe Gate unter Linux und Windows bei jedem Pull Request aus. Die Oberflächenszenarien (`python scripts/check_ui.py`, Playwright) laufen nur lokal.
+`python scripts/check.py` muss vor dem Einreichen grün sein: Tests, Strukturprüfungen, Code-Karte, Veröffentlichungsschutz. Die lokale CI der Betreuer führt dasselbe Gate unter Linux und Windows vor jeder Übernahme aus. Die Oberflächenszenarien (`python scripts/check_ui.py`, Playwright) laufen nur lokal.
 
 ## Commits signieren (DCO)
 Beiträge werden unter dem [Developer Certificate of Origin](https://developercertificate.org/) angenommen: Mit der Signatur bestätigen Sie, dass Sie die Änderung geschrieben haben oder sie unter der Lizenz des Projekts einreichen dürfen. Signieren Sie jeden Commit mit `git commit -s`, das eine Zeile `Signed-off-by: Ihr Name <ihre@adresse>` anfügt. Eine Contributor License Agreement (CLA) gibt es nicht. Die kontinuierliche Integration lehnt einen Pull Request mit einem unsignierten Commit ab.

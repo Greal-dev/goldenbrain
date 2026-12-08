@@ -61,11 +61,11 @@ def suivis(distant):
 def test_aller_retour_sans_conflit(tmp_path, distant):
     a, ma = poste(tmp_path, "A", distant, skill="alpha")
     assert a.brancher()["etat"] == "a_jour"
-    assert not (ma / ".claude/skills").is_symlink() and (ma / ".claude/skills/alpha").is_symlink()
+    assert not (ma / ".claude/skills").is_symlink() and reg.est_lien(ma / ".claude/skills/alpha")  # jonction sous Windows
     assert os.path.realpath(ma / ".claude/skills/alpha") == str((a.dossier / "skills/alpha").resolve())
     assert br.ENTETE_IMPORT in (ma / ".claude/CLAUDE.md").read_text(encoding="utf-8")
     assert "# Global" in (a.dossier / "consignes/claude.md").read_text(encoding="utf-8")
-    assert (ma / ".codex/AGENTS.md").is_symlink() and "# Codex" in (ma / ".codex/AGENTS.md").read_text(encoding="utf-8")
+    assert (reg.est_lien(ma / ".codex/AGENTS.md") or os.name == "nt") and "# Codex" in (ma / ".codex/AGENTS.md").read_text(encoding="utf-8")
     assert {"skills/alpha/SKILL.md", "consignes/claude.md", "claude/rules/style.md",
             "claude/memoires/Documents-Vault/MEMORY.md"} <= suivis(distant)
     assert list(Path(a.etat()["sauvegarde"]).rglob("SKILL.md"))  # l'existant est gardé, horodaté
@@ -99,7 +99,7 @@ def test_conflit_detecte_rien_ecrase_puis_choix(tmp_path, distant):
     assert etat["etat"] == "conflit" and etat["conflits"][0]["chemin"] == "skills/commun/SKILL.md"
     assert (mb / ".claude/skills/commun/SKILL.md").read_text(encoding="utf-8") == "Version B\n"
     vu = b.voir("skills/commun/SKILL.md")
-    assert (vu["poste"], vu["autre"]) == ("Version B\n", "Version A\n")
+    assert (vu["poste"].replace("\r\n", "\n"), vu["autre"].replace("\r\n", "\n")) == ("Version B\n", "Version A\n")  # CRLF écrit par Windows
     assert b.resoudre("skills/commun/SKILL.md", "autre")["etat"] == "a_jour"
     assert (mb / ".claude/skills/commun/SKILL.md").read_text(encoding="utf-8") == "Version A\n"
 
@@ -135,7 +135,7 @@ def test_memoire_branchee_sous_le_slug_de_l_autre_poste(tmp_path, distant):
     b, mb = poste(tmp_path, "B", distant, skill="b")
     b.brancher()
     lien = mb / ".claude/projects" / f"{reg.slug(str(mb))}-Documents-Vault" / "memory"
-    assert lien.is_symlink()
+    assert reg.est_lien(lien)
     assert os.path.realpath(lien) == str((b.dossier / "claude/memoires/Documents-Vault").resolve())
 
 
@@ -223,7 +223,7 @@ def ranger(tmp_path, distant, fichiers):
 
 
 def liens_de(dossier):
-    return {x.name for x in dossier.iterdir() if x.is_symlink()}
+    return {x.name for x in dossier.iterdir() if reg.est_lien(x)}
 
 
 RANGE = {"skills/general/alpha/SKILL.md": "Alpha\n", "skills/metier/beta/SKILL.md": "Beta\n",
@@ -269,15 +269,15 @@ def test_skill_ajoute_retire_ou_deplace_dans_le_depot(tmp_path, distant):
     ecrire(ma, ".claude/skills/neuf/SKILL.md", "Neuf\n")
     ecrire(ma, ".claude/skills/brouillon/notes.md", "pas encore un skill\n")
     a.passe()
-    assert (skills / "neuf").is_symlink() and "skills/general/neuf/SKILL.md" in suivis(distant)
+    assert reg.est_lien(skills / "neuf") and "skills/general/neuf/SKILL.md" in suivis(distant)
     assert (ma / ".codex/skills/neuf/SKILL.md").is_file() and not (skills / "brouillon").is_symlink()
     # Un lien remplacé par un dossier réel : repris, et la sauvegarde ne s'écrase pas.
     for tour in ("un", "deux"):
-        (skills / "neuf").unlink()
+        br.retirer_lien(skills / "neuf")
         ecrire(ma, ".claude/skills/neuf/SKILL.md", f"{tour}\n")
         a.passe()
         a.resoudre("skills/general/neuf/SKILL.md", "poste")
-        assert (skills / "neuf").is_symlink() and (skills / "neuf/SKILL.md").read_text(encoding="utf-8") == f"{tour}\n"
+        assert reg.est_lien(skills / "neuf") and (skills / "neuf/SKILL.md").read_text(encoding="utf-8") == f"{tour}\n"
     assert len(list(Path(a.etat()["sauvegarde"]).glob(".claude/skills/neuf*"))) == 3  # première intégration et les deux reprises
 
 
@@ -285,7 +285,7 @@ def test_ancien_lien_du_dossier_entier_remplace(tmp_path, distant):
     a, ma = poste(tmp_path, "A", distant)
     a.brancher()
     skills = ma / ".claude/skills"
-    (skills / "commun").unlink()
+    br.retirer_lien(skills / "commun")
     skills.rmdir()
     os.symlink(a.dossier / "skills", skills, target_is_directory=True)
     ecrire(skills, "synced/x/SKILL.md", "claude.ai\n")  # écrit sous l'ancien lien, donc dans le clone
@@ -367,7 +367,7 @@ def test_agregat_modifie_sur_place_est_un_conflit(tmp_path, distant):
     assert etat["conflits"][0]["genre"] == "agrege" and f.read_text(encoding="utf-8") == "Réécrit par Codex\n"
     a.resoudre(etat["conflits"][0]["chemin"], "poste")
     assert (a.dossier / "consignes/codex.md").read_text(encoding="utf-8") == "Réécrit par Codex\n"
-    assert f.is_symlink() and "Réécrit par Codex" in f.read_text(encoding="utf-8")
+    assert (reg.est_lien(f) or os.name == "nt") and "Réécrit par Codex" in f.read_text(encoding="utf-8")
 
 
 def test_jonction_windows_simulee(tmp_path, monkeypatch):

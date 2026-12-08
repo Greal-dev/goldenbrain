@@ -2,6 +2,8 @@
 //        qu'il déclare (source, mode d'accès, état, poids) et un essai de joignabilité. Libellés partagés avec la fiche de tâche.
 // Frontières : GET /api/connecteurs et POST /api/connecteurs/tester (poste seulement) ; ne modifie aucun réglage d'assistant.
 //        Le choix par tâche est à connecteurs-tache.js.
+// INV-CONN-4 : l'écran dit quels connecteurs agissent sans la demande d'accord (ceux que l'assistant déclare lui-même) et que
+//        Codex et OpenCode ne reçoivent pas l'écriture.
 // INV-CONN-1 : rien d'autre n'est montré que ce que l'inventaire renvoie (nom, programme ou adresse, nombre de variables).
 //        Les connecteurs déclarés dans GoldenBrain (secrets au coffre) s'ajoutent et se retirent dans connecteurs-declarer.js (INV-CONN-2).
 // INV-WEB-1 : tout passe par h().
@@ -58,6 +60,16 @@ function parDefaut(a) {
   return t('connecteurs.defaut_tout');
 }
 
+// INV-CONN-4 : ce que la demande d'accord ne couvre pas, dit là où l'on lit ce que l'assistant reçoit.
+function limitesAccord(a, siens) {
+  const sans = siens.filter((c) => { const v = c.par_harnais[a.nom]; return v.sans_accord && v.etat === 'pret'; }).map((c) => c.nom);
+  const assistant = nomAssistant(a.nom);
+  return [
+    sans.length ? h('p', { class: 'note', 'data-id': 'cx-sans-accord' }, t('connecteurs.sans_accord', { assistant, noms: sans.join(', ') })) : null,
+    a.isolation === 'par_tache' && !a.accord ? h('p', { class: 'note', 'data-id': 'cx-ecriture-non-proposee' }, t('connecteurs.ecriture_non_proposee', { assistant })) : null,
+  ];
+}
+
 function bloc(a, connecteurs) {
   const siens = connecteurs.filter((c) => c.par_harnais[a.nom]?.present);
   // Un connecteur lourd accordé d'office pèse sur chaque séance : le dire là où l'on lit ce réglage par défaut.
@@ -66,6 +78,7 @@ function bloc(a, connecteurs) {
     h('h3', null, nomAssistant(a.nom), ' ',
       h('span', { class: `cx-poids ${a.disponible ? 'cx-present' : ''}`, 'data-id': 'cx-installe' }, t(a.disponible ? 'connecteurs.installe' : 'connecteurs.absent'))),
     h('p', { class: 'note', 'data-id': 'cx-defaut' }, parDefaut(a), pese ? [' ', pastillePoids()] : null),
+    limitesAccord(a, siens),
     h('p', { class: 'note' }, t('connecteurs.config', { chemin: a.config })),
     siens.length ? h('div', { class: 'cx-defile' }, h('table', { class: 'cx-table' }, h('thead', null, colonnes()),
       h('tbody', null, siens.map((c) => ligne(a.nom, c))))) : h('p', { class: 'note' }, t('connecteurs.aucun')));

@@ -54,7 +54,7 @@ def attendre_mort(pids, delai=5.0) -> list[int]:
 
 
 def empreintes(racine: Path) -> dict:
-    return {str(p.relative_to(racine)): hashlib.sha256(p.read_bytes()).hexdigest()
+    return {p.relative_to(racine).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
             for p in sorted(racine.rglob("*")) if p.is_file()}
 
 

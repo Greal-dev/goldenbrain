@@ -2,11 +2,11 @@
 
 Rôle : tirer de `connecteurs_sources.py` et du registre GoldenBrain la vue montrée à l'écran ;
 éprouver qu'un connecteur est joignable sans le lancer ni rien lui envoyer ; traduire la clé
-`connecteurs:` d'une tâche en section de conf du tour.
+`connecteurs:` d'une tâche en section de conf du tour ; dire ce que ce choix donnerait (`profils`, pour l'alerte).
 Frontières : aucune écriture dans une configuration d'assistant ni dans le vault ; le registre et ses
 secrets sont à `connecteurs_registre.py`, leur traduction à `connecteurs_traduction.py`, la ligne de
 commande aux adaptateurs ; les routes sont à `api_connecteurs.py`.
-Invariants portés : INV-CONN-1, INV-CONN-2, INV-MCP-1.
+Invariants portés : INV-CONN-1, INV-CONN-2, INV-CONN-5, INV-MCP-1.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from . import langues
 from .connecteurs_sources import ASSISTANTS, Declaration, maison
 from .harnais.processus import resoudre
 
-__all__ = ["ASSISTANTS", "maison", "inventaire", "tester", "demandes", "conf_tour", "non_fournis"]
+__all__ = ["ASSISTANTS", "maison", "inventaire", "tester", "demandes", "conf_tour", "non_fournis", "profils"]
 
 JOURNAL = logging.getLogger(__name__)
 PAR_TACHE = ("claude", "codex", "opencode")  # assistants dont le tour se règle sans toucher leur conf
@@ -141,6 +141,7 @@ def inventaire(base: Path, config) -> dict:
         lus[nom] = _declarations(nom, base, getattr(config, "donnees", None))
         assistants.append({"nom": nom, "disponible": disponible, "defaut": _defaut(nom, reglage),
                            "isolation": "par_tache" if nom in PAR_TACHE else "config_seule",
+                           "accord": nom == "claude",  # INV-CONN-4 : seul Claude Code a la demande d'accord (hook éprouvé)
                            "config": _court(base, sources.chemin_config(base, nom))})
     connecteurs = []
     for nom in sorted({d.nom for liste in lus.values() for d in liste}, key=str.lower):
@@ -154,8 +155,11 @@ def inventaire(base: Path, config) -> dict:
             if resume is None or (vue["transport"] and not resume["transport"]):
                 resume = vue
             etat = "pret" if d.actif else "secret_manquant" if d.source == "goldenbrain" else "desactive"
-            par[assistant] = {"present": True, "etat": etat,
-                              "choisissable": _choisissable(d), **vue}
+            # INV-CONN-4 : la demande d'accord ne couvre que les connecteurs GoldenBrain de Claude Code, et Codex ou
+            # OpenCode ne reçoivent d'eux que la lecture ; ce que l'assistant déclare lui-même agit sans accord,
+            # choisi par tâche ou hérité.
+            par[assistant] = {"present": True, "etat": etat, "choisissable": _choisissable(d),
+                              "sans_accord": d.source != "goldenbrain", **vue}
         connecteurs.append({"nom": nom, **resume, "par_harnais": par})
     return {"harnais": assistants, "connecteurs": connecteurs,
             "assistant_defaut": config.moteur.harnais_defaut if config else "claude"}
@@ -211,6 +215,31 @@ def non_fournis(assistant: str, noms: list[str], base: Path, donnees=None) -> li
     return [n for n in noms if n not in connus]
 
 
+def _profil(nom: str, definition: dict, ecriture: bool, garde: bool) -> dict:
+    """`texte` ne sert qu'à chercher une source externe (INV-CONN-5) : il n'est jamais rendu."""
+    c, a = definition.get("command"), definition.get("args")
+    mots = [nom, *(c if isinstance(c, list) else [c]), *(a if isinstance(a, list) else []),
+            *(definition.get(k) for k in ("url", "serverUrl", "httpUrl"))]
+    return {"nom": nom, "texte": " ".join(str(m) for m in mots if m), "ecriture": ecriture, "garde": garde}
+
+
+def profils(assistant: str, fm: dict, choix: list[str], base: Path, donnees=None, reglage: dict | None = None) -> list[dict]:
+    """Ce que le tour recevrait pour ce choix, vu par l'alerte de combinaison (INV-CONN-5).
+
+    Par connecteur : le texte où chercher une source externe, si une écriture est atteignable, si la garde
+    d'accord (INV-CONN-4) la couvre. Un connecteur de l'assistant n'a pas de garde et sa nature d'outils est
+    inconnue : il compte comme pouvant écrire. Sur l'héritage (tâche `mcp: heritage`, assistant sans choix par
+    tâche, ou choix vide dont le défaut est l'héritage) toute la configuration de l'assistant s'applique.
+    """
+    if fm.get("mcp") == "heritage" or assistant not in PAR_TACHE or (not choix and _defaut(assistant, reglage or {}) == "heritage"):
+        return [_profil(d.nom, d.definition, True, False) for d in sources.declarations(base, assistant) if d.actif]
+    propres = traduction.fournis(assistant, choix, base, donnees, reglage or {})  # Codex et OpenCode : lecture seule déjà exigée
+    sortie = [_profil(e.nom, _definition(e), not traduction.lecture_seule(e), assistant == "claude") for e in propres]
+    pris = {e.nom for e in propres}
+    return sortie + [_profil(d.nom, d.definition, True, False) for d in sources.declarations(base, assistant)
+                     if d.nom in choix and d.nom not in pris and _choisissable(d)]
+
+
 def _secrets(conf: dict, assistant: str, propres: list, donnees) -> dict:
     """Références (variable -> fichier du coffre) des connecteurs GoldenBrain du tour ; des chemins, jamais des valeurs."""
     refs = {k: v for e in propres for k, v in traduction.references(assistant, e, donnees).items()}
@@ -222,9 +251,11 @@ def _garde(propres: list) -> dict:
     a classés lecture. Un connecteur jamais sondé n'expose aucun outil ; un nom inconnu ou nouveau est refusé."""
     if not propres:
         return {}
-    autorises = [f"mcp__{e.nom}__{n}" for e in propres for n in sorted(e.vus)
-                 if classement.effectif(n, e.surcharges) == classement.LECTURE]
-    return {"mcp_garde": {"serveurs": [e.nom for e in propres], "autorises": autorises}}
+    autorises, soumis = [], []  # INV-CONN-4 : la lecture passe ; l'écriture (ou l'inconnu) attend l'accord de la personne
+    for e in propres:
+        for n in sorted(e.vus):
+            (autorises if classement.effectif(n, e.surcharges) == classement.LECTURE else soumis).append(f"mcp__{e.nom}__{n}")
+    return {"mcp_garde": {"serveurs": [e.nom for e in propres], "autorises": autorises, "soumis": soumis}}
 
 
 def _conf_claude(conf: dict, choix: list[str], base: Path, donnees, propres: list) -> dict:

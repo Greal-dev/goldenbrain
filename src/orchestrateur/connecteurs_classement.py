@@ -2,9 +2,10 @@
 
 Rôle : dire, à partir du seul NOM d'un outil déclaré par un serveur, s'il ne peut que lire ; et appliquer
 la surcharge que la personne a posée à l'écran. Un nom est découpé en jetons (sur `_ - . :` et aux
-changements de casse), et chaque jeton est comparé à un verbe : un verbe d'écriture l'emporte toujours
-(« get_and_delete », « list_then_send », « readonly_delete » sont écriture). Sans verbe de lecture reconnu,
-le nom est inconnu, donc écriture.
+changements de casse). Liste blanche : il n'est « lecture » que si CHAQUE jeton est connu (un verbe de lecture,
+un nom courant, un nombre) et qu'au moins un est un verbe de lecture. Un seul jeton inconnu suffit à le
+rendre écriture : « cancel_status », « notify_and_get », « fetch_and_deploy », « readonly_delete » sont
+écriture, sans qu'il faille nommer tous les verbes d'écriture possibles (une liste noire en oublie toujours).
 Frontières : aucune lecture de la réponse du serveur ici (sa description, ses annotations `readOnlyHint` ne
 sont pas consultées : elles ne pourraient qu'aggraver, et la sonde ne les rend pas) ; aucune écriture au
 registre (`connecteurs_registre.classer`). Un nom hors `[A-Za-z0-9_.:-]` est écriture (jamais lu comme lecture).
@@ -18,18 +19,28 @@ import re
 LECTURE = "lecture"
 ECRITURE = "ecriture"
 CLASSES = (LECTURE, ECRITURE)
-# Verbes de lecture reconnus et verbes d'écriture : un jeton d'écriture l'emporte toujours.
 VERBES_LECTURE = frozenset({"get", "list", "search", "read", "fetch", "describe", "query", "find", "show",
                             "view", "lookup", "retrieve", "count", "status", "info", "check", "inspect"})
-VERBES_ECRITURE = frozenset({"create", "update", "delete", "remove", "send", "post", "put", "patch", "write",
-                             "share", "move", "trash", "edit", "add", "set", "insert", "upsert", "drop",
-                             "reply", "forward", "publish", "submit", "approve", "pay", "transfer", "execute",
-                             "exec", "run", "call", "invoke", "modify", "rename", "revoke", "grant", "archive",
-                             "purge", "clear", "restore", "label", "unshare", "mark", "copy", "save", "import",
-                             "upload", "commit", "push", "merge", "close", "book", "order", "invite"})
+# Noms courants et mots de liaison qui n'agissent pas : ils accompagnent un verbe de lecture sans rien changer.
+# Aucun verbe d'écriture usuel (« label », « comment », « order », « share »… n'y figurent qu'au pluriel ou pas
+# du tout ; un test garde la liste) ; ni « and », « then », « or », « in » : ils signalent deux gestes ou un
+# enregistrement (« check_in »). Un nom absent d'ici n'est pas interdit : il reste écriture jusqu'à ce que la
+# personne le pose en lecture à l'écran.
+_NOMS = ("user account profile file folder directory item page table column row message thread draft event "
+         "calendar drive document doc content permission revision version issue repo repository project task "
+         "channel team member contact image text key value field property attribute entry category history "
+         "result summary detail tool resource schema setting config name id path url size type mail email "
+         "inbox database collection product customer invoice transaction balance board card sheet spreadsheet "
+         "slide form response attachment notification workspace organization org branch pr").split()
+_PLURIELS = {n[:-1] + "ies" if n.endswith("y") else n + "s" for n in _NOMS}
+MOTS_NEUTRES = frozenset(_NOMS) | _PLURIELS | frozenset(
+    {"labels", "comments", "tags", "logs", "records", "notes", "orders", "payments", "commits", "data",
+     "metadata", "by", "for", "of", "all", "my", "me", "current", "recent", "shared", "latest", "own",
+     "first", "last"})
 NOM_OUTIL = re.compile(r"[A-Za-z0-9_.:-]{1,64}")
 _SEPARATEURS = re.compile(r"[_\-.:]+")
 _CASSE = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
+_NOMBRE = re.compile(r"v?[0-9]{1,4}")
 
 
 def jetons(nom: str) -> list[str]:
@@ -43,11 +54,11 @@ def classer(nom: str) -> str:
     if not NOM_OUTIL.fullmatch(nom):
         return ECRITURE
     mots = jetons(nom)
-    if not mots or any(m in VERBES_ECRITURE for m in mots):
+    if not any(m in VERBES_LECTURE for m in mots):
         return ECRITURE
-    if any(m in VERBES_LECTURE for m in mots):
-        return LECTURE
-    return ECRITURE  # inconnu : traité comme écriture
+    # INV-CONN-3 : un seul jeton hors du vocabulaire connu suffit à ne pas présumer la lecture.
+    connu = all(m in VERBES_LECTURE or m in MOTS_NEUTRES or _NOMBRE.fullmatch(m) for m in mots)
+    return LECTURE if connu else ECRITURE
 
 
 def effectif(nom: str, surcharges: dict[str, str]) -> str:

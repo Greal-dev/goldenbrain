@@ -30,14 +30,14 @@ The preferred extension points let you add a capability without touching the cor
 1. **An issue first.** Open an issue with the form that fits (*Bug report* or *Feature request*); a question goes to Discussions. In the app, *Settings → Installation and version → Report a problem* opens the form with the version and system filled in. Labels: `bug`, `évolution`, `à trier` (to triage), and `bon premier ticket` (good first issue) or `aide bienvenue` (help wanted) for issues open to newcomers.
 2. **A branch.** Fork the repository and work on a branch named after the issue (`fix/123-short-title`).
 3. **A pull request** against `main` on this repository, linking the issue (`Fixes #123`).
-4. **Automatic checks** (GitHub Actions): the gate on Linux and Windows, and the DCO sign-off. Both must be green.
+4. **Local checks.** A maintainer runs the gate on Linux and Windows on the maintainers' local CI before landing, and checks the DCO sign-off by hand. Both must be green.
 5. **Automatic review.** An AI reviewer reads the diff (security, `INV-*` invariants, tests, scope) and comments with P1 (blocking), P2 (should fix), P3 (optional) findings. It never runs your code and never merges; it informs a maintainer, who decides.
 6. **Landing.** The project is developed in a maintainers' repository that this public one mirrors. Once accepted, a maintainer applies your change there with your authorship and sign-off preserved; the next green build republishes this repository, and your pull request is closed with a link to the published commit. It is therefore closed rather than merged — your contribution is in all the same.
 
 Beta testers follow the `beta` branch: see [BETA.md](BETA.md).
 
 ## Gate
-`python scripts/check.py` must be green before you submit: tests, structure checks, code map, publication guard. Continuous integration runs the same gate on Linux and Windows on every pull request. The interface scenarios (`python scripts/check_ui.py`, Playwright) run locally only.
+`python scripts/check.py` must be green before you submit: tests, structure checks, code map, publication guard. The maintainers' local CI runs the same gate on Linux and Windows before landing a change. The interface scenarios (`python scripts/check_ui.py`, Playwright) run locally only.
 
 ## Sign your commits (DCO)
 Contributions are accepted under the [Developer Certificate of Origin](https://developercertificate.org/): by signing off, you certify that you wrote the change or have the right to submit it under the project's license. Add the sign-off to every commit with `git commit -s`, which appends a line `Signed-off-by: Your Name <your@email>`. There is no contributor license agreement. Continuous integration rejects a pull request containing an unsigned commit.

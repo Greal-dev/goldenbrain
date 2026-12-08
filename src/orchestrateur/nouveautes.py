@@ -3,19 +3,24 @@
 Rôle : extraire d'un intervalle d'enregistrements les nouveautés lisibles par tous, les ranger en une section
 de version dans `CHANGELOG.md`, et dire ce qu'apporte une mise à jour en attente (avis « Quoi de neuf »).
 Frontières : `git` par liste d'arguments (`mise_a_jour._git`) ; n'écrit aucun fichier (le script
-`scripts/nouveautes.py` écrit, la CI publie) ; ne contacte aucun service.
+`scripts/nouveautes.py` écrit, la CI publie) ; seul `preparer_publication` ajoute des objets à la base
+git (un blob et des arbres, aucune référence) ; ne contacte aucun service.
 Invariants portés : INV-NOUV-1 (source des entrées : ligne `Nouveauté:` d'un message d'enregistrement, à
 défaut le titre d'un enregistrement qui change le guide ; jamais une fusion ; aucune entrée ne porte un
-motif de `.sensible`, INV-PUB-1).
+motif de `.sensible`, INV-PUB-1 ; le message du commit public dit ce qui change : sujet `vVERSION : thème`,
+corps des lignes `Nouveauté:`, à défaut des titres des enregistrements couverts).
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import os
 import re
+import subprocess
 from pathlib import Path
 
-from .mise_a_jour import _git
+from . import langues
+from .mise_a_jour import DELAI_GIT_S, _git
 from .vault import ErreurOrch
 
 FICHIER = "CHANGELOG.md"
@@ -28,6 +33,8 @@ ENTETE = ("# Nouveautés de GoldenBrain\n\n"
           "la plus récente en tête.\n")
 SEP_CHAMP, SEP_ENREG = "\x1f", "\x1e"
 PLAFOND = 40  # au-delà, l'avis renvoie au journal complet
+PLAFOND_TITRES = 15  # titres de repli dans le message public
+LONGUEUR_THEME = 60
 
 
 def motifs_sensibles(depot: Path) -> list[re.Pattern]:
@@ -61,6 +68,18 @@ def entrees(depot: Path, depuis: str | None, jusqua: str) -> list[str]:
             if c and c not in vues and not any(m.search(c) for m in sensibles):
                 vues.append(c)
     return vues
+
+
+def titres(depot: Path, depuis: str | None, jusqua: str) -> list[str]:
+    """Repli du message public : titres (hors fusions) des enregistrements couverts, nettoyés comme les entrées."""
+    plage = f"{depuis}..{jusqua}" if depuis else jusqua
+    sensibles = motifs_sensibles(depot)
+    vus: list[str] = []
+    for sujet in _git(depot, "log", "--no-merges", "--reverse", "--format=%s", plage).splitlines():
+        t = _propre(sujet)
+        if t and t not in vus and not any(m.search(t) for m in sensibles):
+            vus.append(t)
+    return vus[:PLAFOND_TITRES]
 
 
 def versions(texte: str) -> list[str]:
@@ -128,3 +147,76 @@ def quoi_de_neuf(depot: Path, ref: str) -> list[dict]:
     for s in res:
         s["entrees"], reste = s["entrees"][:max(reste, 0)], reste - len(s["entrees"])
     return [s for s in res if s["entrees"]]
+
+
+def theme(items: list[str]) -> str:
+    """Thème du sujet public : la nouveauté la plus récente (coupée au mot), « +N » si d'autres la suivent."""
+    if not items:
+        return "corrections et améliorations internes"
+    t = items[-1]
+    if len(t) > LONGUEUR_THEME:
+        t = t[:LONGUEUR_THEME].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+    return t + (f" (+{len(items) - 1})" if len(items) > 1 else "")
+
+
+def publication(depot: Path, depuis: str | None, jusqua: str, precedent: str, jour: dt.date) -> dict:
+    """Ce que la CI publie pour une version : numéro, message du commit public, `CHANGELOG.md`, note de version.
+    Le message et le journal partagent les mêmes entrées et le même numéro (INV-NOUV-1) ; tout est filtré par
+    `.sensible` (INV-PUB-1), message entier compris. N'écrit rien."""
+    items = entrees(depot, depuis, jusqua)
+    version = prochaine_version(precedent, jour)
+    sec = section(version, items)
+    if items:
+        corps = [f"Nouveauté: {e}" for e in items]
+    else:
+        corps = ["Changements :", *(f"- {t}" for t in titres(depot, depuis, jusqua))]
+    sensibles = motifs_sensibles(depot)
+    lignes = [f"v{version} : {theme(items)}", "", *corps, "", f"Journal complet : {FICHIER}"]
+    message = "\n".join(l for l in lignes if not any(m.search(l) for m in sensibles)) + "\n"
+    return {"version": version, "message": message, "changelog": ajouter(precedent, sec),
+            "notes": sec.split("\n", 2)[2] + "\nJournal complet : CHANGELOG.md\n"}
+
+
+def _git_octets(depot: Path, *args: str, entree: bytes = b"") -> bytes:
+    """`git` en octets (objets bruts, listes `-z`) : `_git` ne parle qu'en texte."""
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    r = subprocess.run(["git", "-C", str(depot), *args], input=entree, capture_output=True,
+                       timeout=DELAI_GIT_S, env=env)
+    if r.returncode:
+        raise ErreurOrch(langues.t("serveur.mise_a_jour.git_echec", commande=args[0]))
+    return r.stdout
+
+
+def _arbre_avec_journal(depot: Path, ref: str, journal: str | None) -> str:
+    """Arbre de `ref` dont la racine porte `journal` comme `CHANGELOG.md` (retiré si None)."""
+    nom = FICHIER.encode("utf-8")
+    racine = [e for e in _git_octets(depot, "ls-tree", "-z", ref).split(b"\0")
+              if e and e.split(b"\t", 1)[1] != nom]
+    if journal is not None:
+        blob = _git_octets(depot, "hash-object", "-w", "--stdin",
+                           entree=journal.encode("utf-8")).decode().strip()
+        racine.append(b"100644 blob " + blob.encode() + b"\t" + nom)
+    liste = b"".join(e + b"\0" for e in racine)
+    return _git_octets(depot, "mktree", "-z", entree=liste).decode().strip()
+
+
+def preparer_publication(depot: Path, ref: str, public: str | None, jour: dt.date) -> dict | None:
+    """Ce que la CI publie : version, message, journal, notes et arbre (`ref` + `CHANGELOG.md`).
+
+    `public` est la tête du dépôt public (None au premier envoi). Le dernier enregistrement
+    publié est celui de `ref` dont l'arbre égale l'arbre public sans journal (INV-NOUV-1) ;
+    None si rien n'a changé depuis. Aucune référence n'est déplacée : la CI fait le commit.
+    """
+    precedent = (_fichier_a(depot, public) if public else None) or ""
+    depuis = None
+    if public:
+        publie = _arbre_avec_journal(depot, public, None)
+        if publie == _arbre_avec_journal(depot, ref, None):
+            return None
+        for ligne in _git(depot, "log", "--format=%H %T", ref).splitlines():
+            sha, arbre = ligne.split()
+            if arbre == publie:
+                depuis = sha
+                break
+    p = publication(depot, depuis, ref, precedent, jour)
+    return {**p, "arbre": _arbre_avec_journal(depot, ref, p["changelog"])}

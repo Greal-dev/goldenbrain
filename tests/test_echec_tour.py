@@ -44,13 +44,25 @@ def test_quota_reconnu_avec_heure_de_reprise():
 
 def test_quota_limite_hebdomadaire_et_credits_epuises():
     import datetime as dt
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
     motif = "You've hit your weekly limit · resets 4pm (Europe/Paris) · out of usage credits"
     assert echecs.est_quota(motif) and echecs.est_quota("out of usage credits")
     m = echecs.message(motif)
     assert m.startswith("Quota épuisé") and "Reprise possible : 4pm (Europe/Paris)." in m
-    reprise = echecs.heure_reprise(motif, dt.datetime(2026, 12, 4, 21, 30))
-    assert reprise == dt.datetime(2026, 12, 5, 16, 0)
+    # Indépendant du fuseau du poste : « maintenant » = 21 h 30 à Paris, attente = 16 h à Paris, toutes deux
+    # converties à l'heure locale du poste comme le fait le code (runner UTC : 15 h ; sans tzdata : heure telle quelle).
+    try:
+        paris = ZoneInfo("Europe/Paris")
+    except ZoneInfoNotFoundError:
+        paris = None
+    local = lambda t: t.astimezone().replace(tzinfo=None)  # noqa: E731
+    if paris:
+        maintenant = local(dt.datetime(2026, 12, 4, 21, 30, tzinfo=paris))
+        attendu = local(dt.datetime(2026, 12, 5, 16, 0, tzinfo=paris))
+    else:
+        maintenant, attendu = dt.datetime(2026, 12, 4, 21, 30), dt.datetime(2026, 12, 5, 16, 0)
+    assert echecs.heure_reprise(motif, maintenant) == attendu
     # Format Antigravity (durées composées Go : « Resets in 156h2m44s. », « Resets in 4h58m12s. »).
     agy_motif = ("Third-party quota reached. Please switch to Gemini models or upgrade your subscription "
                  "to increase your limits. Resets in 4h58m12s.")

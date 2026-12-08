@@ -1,7 +1,8 @@
-"""INV-CONN-1, INV-CONN-2, INV-CONN-3 : écran « Connecteurs » et choix par tâche — inventaire sans secret, essai, repère de poids, case cochée
+"""INV-CONN-1, INV-CONN-2, INV-CONN-3, INV-CONN-5 : écran « Connecteurs » et choix par tâche — inventaire sans secret, essai, repère de poids, case cochée
 écrite dans la fiche puis retirée, avertissement quand l'assistant ne fournit pas un connecteur choisi ; connecteur déclaré dans
 GoldenBrain (aperçu relu, secret au coffre jamais réaffiché, choix par tâche, retrait) ; « Lister les outils » d'un serveur
-stdio (noms seuls, en texte, jamais en HTML).
+stdio (noms seuls, en texte, jamais en HTML) ; alerte de combinaison (contenu externe, prudence libre, envoi possible) lue et
+confirmée avant d'activer, refus sans rien écrire.
 Vault temporaire, poste factice (`ORCH_ACCUEIL_HOME`) ; les « assistants » désignent l'interpréteur Python : rien
 d'autre n'est jamais lancé."""
 
@@ -33,6 +34,7 @@ def srv(tmp_path_factory):
         (s.home / ".codex" / "config.toml").write_text('[mcp_servers.alpha]\ncommand = "true"\n', encoding="utf-8")
         univers.ecrire(s.vault, "Projets/C1-Connect/contexte.md", "---\ntype: contexte\ncasquette: C1-Pro\nnom: Connect\n---\n")
         univers.ecrire(s.vault, f"{FICHE}/cx-choisir.md", univers.tache("Choisir des connecteurs", extra="harnais: claude\n"))
+        univers.ecrire(s.vault, f"{FICHE}/cx-alerte.md", univers.tache("Combinaison à confirmer", extra="harnais: claude\n"))
         univers.ecrire(s.vault, f"{FICHE}/cx-manque.md",
                        univers.tache("Connecteur non fourni", extra="harnais: codex\nconnecteurs: [navigateur]\n"))
         yield s
@@ -78,6 +80,10 @@ def test_ecran_inventaire_et_essai(poste):
     codex = page.locator('[data-id="cx-assistant"][data-nom="codex"]')
     expect(codex.locator('[data-id="cx-ligne"][data-nom="alpha"]')).to_be_visible()
     expect(codex.locator('[data-id="cx-defaut"]')).to_contain_text("tous les connecteurs ci-dessous")
+    # INV-CONN-4 : Codex n'a pas de demande d'accord ; ce qu'il déclare lui-même part sans feu vert
+    expect(codex.locator('[data-id="cx-sans-accord"]')).to_contain_text("alpha")
+    expect(codex.locator('[data-id="cx-ecriture-non-proposee"]')).to_be_visible()
+    expect(claude.locator('[data-id="cx-ecriture-non-proposee"]')).to_have_count(0)
     sans_secret(page)
     page.reload()  # l'adresse #connecteurs ramène à l'écran
     expect(page.locator('[data-id="cx-assistant"][data-nom="claude"]')).to_be_visible()
@@ -92,6 +98,7 @@ def test_choix_par_tache_ecrit_dans_la_fiche_puis_retire(poste, srv):
     expect(page.locator('[data-id="cx-nombre"]')).to_have_text("0 connecteur")
     page.click('[data-id="cx-resume"]')
     expect(page.locator('[data-id="cx-explication"]')).to_contain_text("Aucun connecteur accordé")
+    page.once("dialog", lambda d: d.accept())  # « navigateur » lit le web et n'est pas gardé : l'alerte est confirmée (INV-CONN-5)
     page.check('[data-id="cx-case"][data-nom="navigateur"]')
     expect(page.locator('[data-id="cx-nombre"]')).to_have_text("1 connecteur")
     expect(page.locator('[data-id="cx-resume"] [data-id="cx-lourd"]')).to_be_visible()
@@ -103,6 +110,38 @@ def test_choix_par_tache_ecrit_dans_la_fiche_puis_retire(poste, srv):
     assert "connecteurs:" not in fiche.read_text(encoding="utf-8")
     page.click('[data-id="cx-voir"]')
     expect(page.locator('[data-id="connecteurs"]')).to_be_visible()
+    assert not page.erreurs, page.erreurs
+
+
+def test_combinaison_a_risque_confirmee_avant_d_activer(poste, srv):
+    page = poste
+    fiche = srv.vault / FICHE / "cx-alerte.md"
+    charger(page)
+    ligne(page, "Combinaison à confirmer").click()
+    page.click('[data-id="cx-resume"]')
+    page.wait_for_load_state("networkidle")  # l'ouverture relit les réglages et repeint : ne pas cliquer pendant
+    case = page.locator('[data-id="cx-case"][data-nom="navigateur"]')
+    messages = []
+    page.once("dialog", lambda d: (messages.append(d.message), d.dismiss()))
+    with page.expect_event("dialog"):
+        case.click()  # refusée : rien n'est écrit, la case revient
+    expect(case).not_to_be_checked()
+    assert len(messages) == 1
+    assert "Combinaison à risque" in messages[0] and "navigateur" in messages[0] and "Activer quand même ?" in messages[0]
+    assert "pas couverte par la demande d'accord" in messages[0]  # un connecteur de l'assistant n'a pas de garde
+    assert not [x for x in SECRETS if x in messages[0]]
+    assert "connecteurs:" not in fiche.read_text(encoding="utf-8")
+    expect(page.locator('[data-id="cx-combinaison"]')).to_have_count(0)
+    page.once("dialog", lambda d: d.accept())
+    case.click()  # confirmée : écrite, et la fiche le redit tant que le choix tient
+    expect(page.locator('[data-id="cx-combinaison"]')).to_contain_text("Combinaison à risque")  # signal posté après l'écriture
+    expect(case).to_be_checked()
+    assert "navigateur" in fiche.read_text(encoding="utf-8")
+    case.click()  # retirer ne demande rien
+    expect(page.locator('[data-id="cx-combinaison"]')).to_have_count(0)  # repeint après l'écriture
+    expect(case).not_to_be_checked()
+    assert "connecteurs:" not in fiche.read_text(encoding="utf-8")
+    sans_secret(page)
     assert not page.erreurs, page.erreurs
 
 

@@ -76,6 +76,25 @@ Das vollständige Handbuch — erste Schritte, jeder Bildschirm, Fehlerbehebung,
 - **Routinen**: eine Anweisung, die ein Agent nach Zeitplan ausführt (« jeden Tag 08:00 », cron), mit Verlauf, Pause und Nachholen.
 - **Automatische Aktualisierung**: Aktualisierung mit einem Klick, die `main` von [github.com/Greal-dev/goldenbrain](https://github.com/Greal-dev/goldenbrain) folgt (nur Fast-Forward, nie ein Merge), wahlweise automatisch, mit Rücksetzung bei Fehlschlag.
 
+## Was erprobt ist, was noch nicht
+
+**Stabil**: täglich unter Windows oder Linux (Debian) im Einsatz und durch automatische Tests abgedeckt. **Experimentell**: ausgeliefert und getestet, aber noch nicht im echten Einsatz erprobt oder von einem Drittdienst abhängig; es kann sich ändern oder ausfallen.
+
+| Funktion | In einem Satz | Status | Hinweis |
+|---|---|---|---|
+| Aufgaben an einen KI-Assistenten übergeben | Sie beschreiben eine Arbeit, ein KI-Assistent führt sie aus und berichtet Ihnen. | Stabil | Claude Code, Codex, OpenCode, Antigravity; Windows und Linux |
+| Copilot CLI | Dieselbe Arbeit, an GitHub Copilot übergeben. | Experimentell | Nie mit einem echten Abonnement ausprobiert |
+| Zweites Gehirn, Notizen und Graph | Ihre Notizen durchsuchen, verknüpfen und als Graph darstellen. | Stabil | Ein bestehender Obsidian-Vault wird an Ort und Stelle übernommen |
+| Entscheidungen | Ein einziger Bildschirm für alles, was auf Ihre Zustimmung wartet. | Stabil | |
+| Routinen | Eine Anweisung, die ein Assistent nach Zeitplan ausführt. | Stabil | |
+| Telegram | Ein Foto, Text oder eine Sprachnotiz an Ihren Bot wird zur Aufgabe. | Stabil | Sie müssen Ihren eigenen Telegram-Bot anlegen |
+| E-Mail (Gmail, Microsoft 365) | Ihre Post aus der Anwendung lesen und sortieren. | Experimentell | Hängt von einem Drittkonto ab; im Einsatz wenig erprobt |
+| Telefon und Hilfsrechner | Die Oberfläche vom Telefon aus erreichen oder einen anderen PC arbeiten lassen. | Experimentell | Nur über ein privates Tailscale-Netz |
+| Update mit einem Klick | Aktualisieren, ohne den Code anzufassen, mit Rückkehr zum Vorzustand bei Fehlern. | Stabil | Das automatische Update ist standardmäßig aus |
+| Installation mit einem Klick | Ein Installationsprogramm, das Python und seine Komponenten mitbringt. | Stabil | Windows (.exe) und Debian/Ubuntu (.deb) |
+| Installation unter macOS | Dasselbe Installationsprogramm für macOS. | Experimentell | Gebaut, aber nie ausprobiert; unsignierte Zip-Datei |
+| Oberfläche in vier Sprachen | Französisch, Englisch, Deutsch, Spanisch. | Stabil | Einstellungen und Entwurfsdokumente bleiben auf Französisch |
+
 ## GoldenBrain von einem Agenten aus steuern
 
 Jeder KI-Assistent für die Kommandozeile (Claude Code, Codex, OpenCode…) kann GoldenBrain über `python orch.py` oder die lokale REST-API steuern. Lesen Sie [`AGENTS.md`](AGENTS.md) und den Abschnitt « Pour un agent IA » des Handbuchs: Befehle, Routen, Regeln und durchgängige Beispiele.
@@ -87,7 +106,7 @@ Jeder KI-Assistent für die Kommandozeile (Claude Code, Codex, OpenCode…) kann
 - Oberfläche auf Französisch, Englisch, Deutsch und Spanisch; Konfigurationsschlüssel und Entwurfsdokumente bleiben auf Französisch.
 - Windows und Linux (Debian) werden täglich genutzt; macOS sollte funktionieren, wurde aber nicht erprobt.
 - Ein KI-Assistent muss von Ihnen mit eigenem Abonnement oder Schlüssel angemeldet sein: GoldenBrain kann die Installation anbieten, meldet sich aber nie an und zahlt nie für Sie. Für die `npm`-Assistenten wird Node.js benötigt. Der Copilot-CLI-Adapter wurde noch nicht mit einem echten Abonnement erprobt.
-- Die Oberflächentests (Playwright) laufen nicht in der kontinuierlichen Integration; dort läuft nur `python scripts/check.py`.
+- Die Oberflächentests (Playwright) gehören nicht zu `python scripts/check.py`; sie laufen lokal mit `python scripts/check_ui.py`.
 - GoldenBrain behält Ihre Daten auf dem Rechner. Es kontaktiert nur GitHub (Updates prüfen und einmal einen Stern anbieten) sowie Telegram oder Microsoft 365, wenn Sie sie aktivieren; die von Ihnen gestarteten Assistenten sprechen mit ihren eigenen Anbietern.
 
 ## Für Entwickler

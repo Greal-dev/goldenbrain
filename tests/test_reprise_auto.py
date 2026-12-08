@@ -80,7 +80,7 @@ def test_etape_retrouve_l_arbre_modifie_et_sa_branche(tmp_path, monkeypatch):
     monkeypatch.setattr(depot, "dossier_de_travail", lambda v, i: (str(principal), "test"))
     (arbre / "f.txt").write_text("x", encoding="utf-8")
     info = etape.retrouver(moteur_etape(tmp_path, outil("Write", file_path=str(arbre / "f.txt"))), "t")
-    assert info["branche"] == "gb/x" and info["sale"] is True and info["arbre"] == str(arbre)
+    assert info["branche"] == "gb/x" and info["sale"] is True and Path(info["arbre"]) == arbre  # git rend des « / » (Windows)
 
 
 def test_etape_ne_designe_pas_l_arbre_plus_recent_d_une_autre_tache(tmp_path, monkeypatch):
@@ -135,7 +135,7 @@ def test_etape_sans_arbre_actif_ne_note_rien(tmp_path, monkeypatch):
 
 def test_un_commentaire_ne_fait_pas_designer_l_arbre_seulement_lu(tmp_path):
     commande = "cd /lu && git log # lu\ncd /mien\ngit \\\n  add -A"
-    assert [c.as_posix() for c in etape._cibles_shell(commande, tmp_path)] == [Path("/mien").as_posix()]
+    assert [c.as_posix() for c in etape._cibles_shell(commande, tmp_path)] == [(tmp_path / "/mien").as_posix()]  # « /mien » prend le lecteur de tmp_path sous Windows
 
 
 def test_etape_lit_la_commande_d_antigravity(tmp_path):

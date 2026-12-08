@@ -4,6 +4,7 @@ import json
 import shlex
 import sys
 import tomllib
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,6 +16,7 @@ H = {"X-Orchestrateur": "1"}
 BASE = "http://127.0.0.1:8399"
 FAUX = (
     "import json, sys, time\n"
+    "sys.stdout.reconfigure(encoding='utf-8')\n"  # Windows : sans cela, « à » sort en cp1252 et le parent lit du UTF-8
     "journal, fichier, langue, mode = sys.argv[1:5]\n"
     "entete = open(fichier, 'rb').read(4)\n"
     "json.dump({'fichier': fichier, 'langue': langue, 'entete': entete.decode('latin-1')}, open(journal, 'w'))\n"
@@ -98,7 +100,7 @@ def test_reglage_dit_l_etat_puis_enregistre_la_commande_dans_config_toml(client,
     config.chemin = tmp_path / "config.toml"
     config.chemin.write_text("# mes réglages\n[dictee]\ncommande = \"\"\n\n[autre]\ncle = 1\n", encoding="utf-8")
     assert client.get("/api/dictee/reglage").json() == {"commande": "", "locale": False, "programme": False}
-    commande = f"'{sys.executable}' -c 'print(1)' {{fichier}}"
+    commande = f"'{Path(sys.executable).as_posix()}' -c 'print(1)' {{fichier}}"  # l’antislash est refusé dans config.toml (INV-DICTEE-1)
     r = client.put("/api/dictee/reglage", json={"commande": f"  {commande} "}, headers=H)
     assert r.status_code == 200 and r.json() == {"commande": commande, "locale": True, "programme": True}
     texte = config.chemin.read_text(encoding="utf-8")

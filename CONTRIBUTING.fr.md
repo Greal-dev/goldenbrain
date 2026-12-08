@@ -30,14 +30,14 @@ Les points d'extension privilégiés ajoutent une capacité sans toucher au cœu
 1. **D'abord un ticket.** Ouvrez un ticket avec le formulaire qui convient (*Bug report* ou *Feature request*) ; une question va dans les Discussions. Dans l'application, *Réglages → Installation et version → Signaler un problème* ouvre le formulaire avec la version et le système déjà remplis. Étiquettes : `bug`, `évolution`, `à trier`, et `bon premier ticket` ou `aide bienvenue` pour les tickets ouverts aux nouveaux venus.
 2. **Une branche.** Dupliquez le dépôt (*fork*) et travaillez sur une branche nommée d'après le ticket (`correctif/123-titre-court`).
 3. **Une demande de fusion** vers `main` de ce dépôt, liée au ticket (`Fixes #123`).
-4. **Vérifications automatiques** (GitHub Actions) : la porte sous Linux et sous Windows, et la signature DCO. Les deux doivent être vertes.
+4. **Vérifications locales** : un mainteneur joue la porte sous Linux et sous Windows sur sa CI locale avant intégration, et contrôle la signature DCO à la main. Les deux doivent être vertes.
 5. **Revue automatique.** Un relecteur IA lit le diff (sécurité, invariants `INV-*`, tests, périmètre) et commente en P1 (bloquant), P2 (à reprendre), P3 (facultatif). Il n'exécute jamais votre code et ne fusionne jamais : il éclaire un mainteneur, qui décide.
 6. **Intégration.** Le projet se développe dans un dépôt des mainteneurs dont celui-ci est le miroir. Une fois acceptée, votre modification y est appliquée par un mainteneur, auteur et signature conservés ; la version verte suivante republie ce dépôt, et votre demande est close avec un lien vers l'enregistrement publié. Elle est donc close plutôt que fusionnée — votre contribution y figure bel et bien.
 
 Les testeurs suivent la branche `beta` : voir [BETA.fr.md](BETA.fr.md).
 
 ## Porte
-`python scripts/check.py` doit être vert avant l'envoi : tests, contrôles de structure, carte du code, garde de publication. L'intégration continue joue la même porte sous Linux et sous Windows sur chaque demande de fusion. Les scénarios d'interface (`python scripts/check_ui.py`, Playwright) se jouent en local seulement.
+`python scripts/check.py` doit être vert avant l'envoi : tests, contrôles de structure, carte du code, garde de publication. La CI locale des mainteneurs joue la même porte sous Linux et sous Windows avant chaque intégration. Les scénarios d'interface (`python scripts/check_ui.py`, Playwright) se jouent en local seulement.
 
 ## Signer ses commits (DCO)
 Les contributions sont acceptées sous le [Developer Certificate of Origin](https://developercertificate.org/) : en signant, vous certifiez avoir écrit la modification ou avoir le droit de la soumettre sous la licence du projet. Ajoutez la signature à chaque commit avec `git commit -s`, qui ajoute une ligne `Signed-off-by: Votre Nom <votre@adresse>`. Aucun accord de licence de contributeur (CLA) n'est demandé. L'intégration continue refuse une demande de fusion qui contient un commit non signé.

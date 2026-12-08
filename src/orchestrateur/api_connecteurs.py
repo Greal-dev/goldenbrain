@@ -2,12 +2,12 @@
 
 Rôle : traduire HTTP en gestes de `connecteurs` et `connecteurs_registre` (déclarer, modifier, retirer
 un connecteur, avec aperçu intégral et confirmation ; lister les outils d'un connecteur stdio déclaré) ;
-écrire la clé `connecteurs:` d'une fiche ; effacer à la création les fichiers de tour laissés par un arrêt brutal et achever une écriture du registre interrompue.
+écrire la clé `connecteurs:` d'une fiche, après confirmation de l'alerte de combinaison ; effacer à la création les fichiers de tour laissés par un arrêt brutal et achever une écriture du registre interrompue.
 Frontières : aucune lecture de configuration d'assistant ici ; routes réservées au poste
 (`api_appareils.POSTE_SEUL`) et refusées à tout agent, lecture comprise : l'inventaire dit les accès
 dont dispose la personne. Une valeur de secret entre par le corps d'une requête et va au coffre ;
 aucune réponse ne la rend, aucun message ne la cite.
-Invariants portés : INV-CONN-1, INV-CONN-2, INV-CONN-3, INV-VERROU-1, INV-VAULT-1.
+Invariants portés : INV-CONN-1, INV-CONN-2, INV-CONN-3, INV-CONN-5, INV-VERROU-1, INV-VAULT-1.
 """
 
 from __future__ import annotations
@@ -19,7 +19,8 @@ import yaml
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
-from . import api_executeurs, connecteurs, connecteurs_classement as classement, fiches, langues
+from . import api_executeurs, connecteurs, connecteurs_classement as classement, fiches, langues, prudence
+from . import connecteurs_combinaison as combinaison
 from . import connecteurs_registre as registre
 from . import connecteurs_sonde as sonde
 from . import connecteurs_sources as sources
@@ -77,6 +78,11 @@ class CorpsClasse(BaseModel):
 class CorpsChoix(BaseModel):
     connecteurs: list[str] = Field(max_length=50)
     forcer: bool = False
+    confirmer_combinaison: bool = False  # INV-CONN-5 : la personne a lu l'alerte de ce choix
+
+
+class CorpsAlerte(BaseModel):
+    connecteurs: list[str] = Field(max_length=50)
 
 
 def routes(config, moteur, tache) -> APIRouter:
@@ -167,6 +173,18 @@ def routes(config, moteur, tache) -> APIRouter:
         except sonde.Echec as f:
             return {"ok": False, "erreur": f.code, "message": langues.t(f"serveur.connecteurs.sonde_{f.code}")}
 
+    def alerter(fiche, noms: list[str]) -> dict:
+        """INV-CONN-5 : l'alerte de combinaison du choix `noms` sur cette tâche (une liste vide : l'état de la fiche)."""
+        assistant = str(fiche.fm.get("harnais") or config.moteur.harnais_defaut)
+        lot = connecteurs.profils(assistant, fiche.fm, noms, connecteurs.maison(), config.donnees,
+                                  config.harnais.get(assistant, {}))
+        return combinaison.evaluer(lot, prudence.niveau_de(config) == "libre")
+
+    @r.post("/api/taches/{ident}/connecteurs/alerte")
+    async def alerte(ident: str, c: CorpsAlerte):
+        noms = connecteurs.demandes({"connecteurs": c.connecteurs})
+        return await asyncio.to_thread(alerter, moteur.vault.tache(ident), noms)
+
     @r.put("/api/taches/{ident}/connecteurs")
     async def choisir(ident: str, c: CorpsChoix):
         fiche = moteur.vault.tache(ident)
@@ -176,6 +194,11 @@ def routes(config, moteur, tache) -> APIRouter:
         noms = connecteurs.demandes({"connecteurs": c.connecteurs})
         if not _reecrivable(fiches.lire(fiche.chemin), noms):
             raise Invalide(langues.t("serveur.connecteurs.fiche_a_corriger"))
+        ajoutes = set(noms) - set(connecteurs.demandes(fiche.fm))  # retirer une case ne demande jamais de confirmation
+        if ajoutes and not c.confirmer_combinaison:
+            verdict = await asyncio.to_thread(alerter, fiche, noms)
+            if verdict["alerte"] and ajoutes & {*verdict["externe"], *verdict["sortant"]}:
+                raise Invalide(langues.t("serveur.connecteurs.combinaison_a_confirmer"))
         moteur.vault.modifier(ident, {"connecteurs": noms or None})  # INV-VAULT-1
         moteur.publier("arbre")
         return tache(ident)

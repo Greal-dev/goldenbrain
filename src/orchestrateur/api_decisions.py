@@ -11,10 +11,11 @@ from __future__ import annotations
 
 import asyncio
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from . import decisions, evitable, scan
+from . import accords, api_executeurs, decisions, evitable, langues, scan
+from .api_appareils import Reserve
 
 
 class CorpsValidations(BaseModel):
@@ -42,6 +43,11 @@ class ChoixAgent(BaseModel):
 
 class CorpsAgents(BaseModel):
     choix: list[ChoixAgent]
+
+
+class CorpsAccord(BaseModel):
+    id: str
+    accord: bool
 
 
 def routes(moteur) -> APIRouter:
@@ -83,5 +89,16 @@ def routes(moteur) -> APIRouter:
     async def agents(c: CorpsAgents):
         # INV-AGENTSCC-1 : rattacher, créer ou ignorer, sur le geste de l'utilisateur, un par un.
         return await asyncio.to_thread(moteur.agents_cc.appliquer, [x.model_dump() for x in c.choix])
+
+    @r.post("/accords")
+    async def accord(c: CorpsAccord, request: Request):
+        # INV-CONN-4 : seule la personne, sur le poste, accorde ; un agent (ou un exécuteur, ou un appareil distant) n'y répond jamais.
+        if (api_executeurs.distante(moteur.config, request) or request.headers.get("x-orch-tache")
+                or request.headers.get(api_executeurs.ENTETE)):
+            raise Reserve(langues.t("serveur.decisions.accord_poste_seul"))
+        if not await asyncio.to_thread(accords.repondre, moteur.config.donnees, c.id, c.accord):
+            raise HTTPException(404, langues.t("serveur.decisions.accord_introuvable"))
+        moteur.publier("arbre")
+        return {"ok": True}
 
     return r

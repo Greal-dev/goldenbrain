@@ -1,8 +1,10 @@
 // Rôle : choix des connecteurs d'une tâche, sur la ligne des réglages de sa fiche — repli portant le nombre accordé, cases à
-//        cocher, avertissement quand l'assistant de la tâche n'en fournit pas un, repère du poids en mémoire.
-// Frontières : GET /api/connecteurs (lu à part, après la fiche) et PUT /api/taches/<id>/connecteurs ; poste seulement :
+//        cocher, avertissement quand l'assistant de la tâche n'en fournit pas un, repère du poids en mémoire, alerte quand le choix
+//        réunit contenu venu de l'extérieur, accès libre aux données et envoi possible (confirmation avant d'activer).
+// Frontières : GET /api/connecteurs (lu à part, après la fiche), POST …/connecteurs/alerte (ne rend que des noms) et
+//        PUT /api/taches/<id>/connecteurs ; poste seulement :
 //        depuis un appareil distant, rien ne s'affiche. Une tâche confiée à la personne (« Moi ») n'a pas de réglage.
-// INV-CONN-1, INV-WEB-1.
+// INV-CONN-1, INV-CONN-5, INV-WEB-1.
 import { h, remplacer } from './dom.js';
 import { api } from './api.js';
 import { erreur, ouvrirVue } from './store.js';
@@ -61,6 +63,11 @@ function limites(s, d, tk) {
   ].filter(Boolean);
 }
 
+// INV-CONN-5 : l'alerte dit les noms en cause et si chaque envoi sera demandé ; elle informe, la garde reste l'accord INV-CONN-4.
+const texteAlerte = (a) => [t('connecteurs.combinaison_note', { externe: a.externe.join(', '), sortant: a.sortant.join(', ') }),
+  t(a.gardee ? 'connecteurs.combinaison_gardee' : 'connecteurs.combinaison_non_gardee')].join(' ');
+const alerter = (tk, connecteurs) => api(`/taches/${encodeURIComponent(tk.id)}/connecteurs/alerte`, { methode: 'POST', corps: { connecteurs } });
+
 function detailler(corps, s, notes, regler) {
   const cases = s.liste.map((nom) => {
     const v = s.vue(nom);
@@ -72,6 +79,7 @@ function detailler(corps, s, notes, regler) {
   });
   remplacer(corps,
     h('p', { class: 'note', 'data-id': 'cx-explication' }, explication(s)),
+    h('div', { 'data-id': 'cx-combinaison-zone' }),
     s.manquants.length ? h('p', { class: 'avertissement', role: 'alert', 'data-id': 'cx-avertissement' }, t('connecteurs.manquants', { assistant: s.nom, noms: s.manquants.join(', ') })) : null,
     cases.length ? h('ul', { class: 'cx-cases' }, cases) : h('p', { class: 'note', 'data-id': 'cx-rien' }, t('connecteurs.tache_rien', { assistant: s.nom })),
     notes.map((texte) => h('p', { class: 'note', 'data-id': 'cx-limite' }, `⚠ ${texte}`)),
@@ -89,13 +97,26 @@ export function choixConnecteurs(tk, surTache) {
     const s = situation(tk, d);
     const regler = async (nom, coche) => {
       const voulu = coche ? [...s.choisis, nom] : s.choisis.filter((n) => n !== nom);
+      let confirmee = false;
       // Une case à la fois : un second clic partirait de la liste d'avant et pourrait réaccorder ce qu'on vient d'ôter.
       corps.querySelectorAll('input').forEach((i) => { i.disabled = true; });
-      try { await surTache(await api(`/taches/${encodeURIComponent(tk.id)}/connecteurs`, { methode: 'PUT', corps: { connecteurs: voulu } })); }
-      catch (e) { peindre(d); erreur(e.message); } // la case revient à ce que la fiche porte
+      try {
+        // Retirer une case ne demande rien. Si l'alerte ne se lit pas, le serveur décide : il refuse sans confirmation.
+        const a = coche ? await alerter(tk, voulu).catch(() => null) : null;
+        if (a?.alerte && [...a.externe, ...a.sortant].includes(nom)) {
+          if (!confirm(`${texteAlerte(a)}\n\n${t('connecteurs.combinaison_question')}`)) { peindre(d); return; }
+          confirmee = true;
+        }
+        await surTache(await api(`/taches/${encodeURIComponent(tk.id)}/connecteurs`, { methode: 'PUT', corps: { connecteurs: voulu, confirmer_combinaison: confirmee } }));
+      } catch (e) { peindre(d); erreur(e.message); } // la case revient à ce que la fiche porte
     };
     resumer(resume, s);
     detailler(corps, s, limites(s, d, tk), regler);
+    // Ce que la tâche réunit déjà (choix d'avant, ou héritage de l'assistant) : dit sans qu'on ait rien à cocher.
+    const zone = corps.querySelector('[data-id="cx-combinaison-zone"]');
+    if (s.choisis.length || s.tout) alerter(tk, s.choisis).then((a) => {
+      if (a.alerte && zone.isConnected) remplacer(zone, h('p', { class: 'avertissement', role: 'alert', 'data-id': 'cx-combinaison' }, `⚠ ${texteAlerte(a)}`));
+    }, () => {});
   };
   const lire = (frais) => charger(frais).then(peindre, (e) => remplacer(corps, h('p', { class: 'avertissement' }, e.message)));
   resume.addEventListener('click', () => { if (!boite.open) lire(true); }); // à l'ouverture, relire les réglages du poste

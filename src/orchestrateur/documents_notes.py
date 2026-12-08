@@ -33,7 +33,10 @@ def ecarte(config, chemin: str, racine, ecrit: bool = False) -> bool:
     nom = p.name.casefold()
     if nom in NOMS_PILOTAGE or {s.casefold() for s in p.parts[:-1]} & DOSSIERS_PILOTAGE:
         return True
-    rel = os.path.relpath(chemin, racine).replace(os.sep, "/")
+    try:
+        rel = os.path.relpath(chemin, racine).replace(os.sep, "/")
+    except ValueError:
+        return False  # autre lecteur (Windows) : hors vault, comme un chemin en `../`
     if rel.startswith("../") or rel == "..":
         return False  # hors vault : seuls les noms et dossiers de pilotage ci-dessus
     if {s.casefold() for s in rel.split("/")[:-1]} & DOSSIERS_VAULT or (nom == config.vault.contexte.casefold() and not ecrit):

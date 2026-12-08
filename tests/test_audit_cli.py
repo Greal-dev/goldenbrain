@@ -6,6 +6,7 @@ Un test par symptôme de l'audit (B1-B15, C7, C8, C10) : rouge sur l'état d'ava
 import os
 import stat
 import subprocess
+import sys
 import threading
 from pathlib import Path
 
@@ -169,6 +170,10 @@ def test_proposer_ticket_ou_tache_sans_motif_nomme_le_motif(appels, capsys, type
 
 
 # --- B9 / B10 ------------------------------------------------------------------------------------
+# lancer.sh est le lanceur POSIX (lancer.cmd sous Windows) ; les droits chmod n'existent pas sous Windows.
+SANS_POSIX = pytest.mark.skipif(sys.platform == "win32", reason="lanceur POSIX (bash) et droits POSIX : absents sous Windows")
+
+
 def lancer_dans(tmp_path, python_local):
     for nom in ("lancer.sh", "config.depart.toml"):
         (tmp_path / nom).write_bytes((RACINE / nom).read_bytes())
@@ -176,11 +181,13 @@ def lancer_dans(tmp_path, python_local):
     return subprocess.run(["bash", "lancer.sh"], cwd=tmp_path, capture_output=True, text=True, encoding="utf-8", timeout=30)
 
 
+@SANS_POSIX
 def test_lancer_python_local_inexistant_donne_une_piste_en_francais(tmp_path):
     r = lancer_dans(tmp_path, b"/inexistant/python\n")
     assert r.returncode != 0 and "python.local" in r.stderr and "GUIDE" in r.stderr
 
 
+@SANS_POSIX
 def test_lancer_python_local_en_crlf_et_entre_guillemets_est_lu(tmp_path):
     faux_py = tmp_path / "py.sh"
     faux_py.write_text("#!/bin/sh\necho OK-$#\nexit 0\n", encoding="utf-8")
@@ -189,6 +196,7 @@ def test_lancer_python_local_en_crlf_et_entre_guillemets_est_lu(tmp_path):
     assert "OK-" in r.stdout
 
 
+@SANS_POSIX
 def test_lancer_sans_dependances_dit_quoi_installer(tmp_path):
     faux_py = tmp_path / "py.sh"
     faux_py.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
@@ -321,6 +329,7 @@ def test_api_accepter_une_operation_deja_en_cours_repond_409(client):
 
 
 # --- C10 -----------------------------------------------------------------------------------------
+@SANS_POSIX
 def test_fiche_reecrite_conserve_ses_droits_d_origine(tmp_path):
     f = tmp_path / "t.md"
     f.write_text("a", encoding="utf-8")

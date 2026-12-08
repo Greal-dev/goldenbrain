@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from orchestrateur import accueil, accueil_ecriture
+from orchestrateur import accueil, accueil_ecriture, fiches
 from orchestrateur.config import ConfigVault
 from orchestrateur.vault import Invalide, Vault
 
@@ -124,7 +124,7 @@ def test_validation_cree_la_structure_reprenable_et_les_liens(monde):
     t = next(x for x in vault.index()[0].values() if x.fm.get("session") in ("sess-alpha-1", "sess-alpha-2"))
     assert t.fm["harnais"] == "claude" and t.fm["source"] == "accueil" and t.fm["casquette"].startswith("C")
     ctx = (vault.racine / t.conteneur / "contexte.md").read_text(encoding="utf-8")
-    assert "depot:" in ctx and str(travaux / "alpha") in ctx
+    assert "depot:" in ctx and fiches.valeur_yaml(str(travaux / "alpha")) in ctx  # échappé en YAML (antislashs sous Windows)
     profil = next(vault.racine.rglob("profil-c*-pro.md")).read_text(encoding="utf-8")
     assert "/notes/alpha|alpha]]" in profil and "/notes/beta|beta]]" in profil  # liens par chemin depuis la racine
     note = next(vault.racine.rglob("notes/alpha.md")).read_text(encoding="utf-8")

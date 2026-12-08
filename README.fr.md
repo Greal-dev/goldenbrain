@@ -76,6 +76,25 @@ Le guide complet — premiers pas, chaque écran, dépannage, démarrage à l'ou
 - **Routines** : une consigne exécutée par un agent selon un horaire (« chaque jour 08:00 », cron), avec historique, pause et rattrapage.
 - **Mise à jour automatique** : mise à jour en un clic qui suit `main` de [github.com/Greal-dev/goldenbrain](https://github.com/Greal-dev/goldenbrain) (avance rapide seulement, jamais de fusion), automatique au choix, avec retour arrière en cas d'échec.
 
+## Ce qui est éprouvé, ce qui l'est moins
+
+**Stable** : servi au quotidien sur Windows ou Linux (Debian) et couvert par des tests automatiques. **Expérimental** : livré et testé, mais pas encore éprouvé en usage réel, ou dépendant d'un service tiers ; il peut changer ou échouer.
+
+| Fonction | En une phrase | État | Note |
+|---|---|---|---|
+| Tâches confiées à un assistant IA | Vous décrivez un travail, un assistant IA le mène et vous en rend compte. | Stable | Claude Code, Codex, OpenCode, Antigravity ; Windows et Linux |
+| Copilot CLI | Le même travail confié à GitHub Copilot. | Expérimental | Jamais essayé avec un abonnement réel |
+| Second cerveau, notes et graphe | Parcourir, chercher et relier vos notes, avec un graphe des liens. | Stable | Un vault Obsidian existant est repris en place |
+| Décisions | Un écran unique pour ce qui attend votre accord. | Stable | |
+| Routines | Une consigne exécutée par un assistant selon un horaire. | Stable | |
+| Telegram | Une photo, un texte ou une note vocale envoyé à votre bot devient une tâche. | Stable | Il faut créer votre propre bot Telegram |
+| Messagerie (Gmail, Microsoft 365) | Lire et ranger votre courrier depuis l'application. | Expérimental | Dépend d'un compte tiers ; peu éprouvé |
+| Téléphone et ordinateurs d'appoint | Atteindre l'interface depuis un téléphone, ou faire travailler un autre PC. | Expérimental | Réseau privé Tailscale seulement |
+| Mise à jour en un clic | Mettre à jour sans toucher au code, avec retour arrière en cas d'échec. | Stable | La mise à jour automatique est désactivée par défaut |
+| Installation en un clic | Un installateur qui embarque Python et ses composants. | Stable | Windows (.exe) et Debian/Ubuntu (.deb) |
+| Installation sur macOS | Le même installateur, pour macOS. | Expérimental | Construit mais jamais essayé ; zip non signé |
+| Interface en quatre langues | Français, anglais, allemand, espagnol. | Stable | Réglages et documents de conception en français |
+
 ## Piloter GoldenBrain depuis un agent
 
 Tout assistant IA en ligne de commande (Claude Code, Codex, OpenCode…) peut piloter GoldenBrain par `python orch.py` ou par l'API REST locale. Lisez [`AGENTS.md`](AGENTS.md) et la section « Pour un agent IA » du guide : commandes, routes, règles et exemples de bout en bout.
@@ -87,7 +106,7 @@ Tout assistant IA en ligne de commande (Claude Code, Codex, OpenCode…) peut pi
 - Interface en français, anglais, allemand et espagnol ; les réglages de configuration et les documents de conception restent en français.
 - Windows et Linux (Debian) servent au quotidien ; macOS devrait fonctionner mais n'a pas été essayé.
 - Un assistant IA doit être connecté par vous, avec votre abonnement ou votre clé : GoldenBrain peut proposer de l'installer, jamais se connecter ni payer à votre place. Node.js est requis pour ceux qui passent par `npm`. L'adaptateur Copilot CLI n'a pas encore été essayé sur un abonnement réel.
-- Les tests d'interface (Playwright) ne tournent pas en intégration continue ; seul `python scripts/check.py` y tourne.
+- Les tests d'interface (Playwright) ne font pas partie de `python scripts/check.py` ; ils se lancent en local avec `python scripts/check_ui.py`.
 - GoldenBrain garde vos données sur la machine. Il ne contacte que GitHub (vérifier les mises à jour et, une fois, proposer une étoile), et Telegram ou Microsoft 365 si vous les activez ; les assistants que vous lancez parlent à leurs propres fournisseurs.
 
 ## Pour les développeurs

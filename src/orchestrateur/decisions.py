@@ -16,10 +16,10 @@ import datetime as dt
 import re
 from collections import defaultdict
 
-from . import evitable, fiches, langues, ordonnancement, scan, sessions, temps
+from . import accords, evitable, fiches, langues, ordonnancement, scan, sessions, temps
 from .vault import ErreurOrch, Tache
 
-GENRES = ("reponse", "validation", "proposition", "revue", "echeance", "scan", "agent", "routine")
+GENRES = ("reponse", "validation", "proposition", "revue", "echeance", "scan", "agent", "routine", "accord")
 LONGUEUR_QUESTION = 600
 
 
@@ -31,7 +31,8 @@ def libelle(genre: str) -> str:
             "echeance": langues.t("serveur.decisions.libelle_echeance"),
             "scan": langues.t("serveur.decisions.libelle_scan"),
             "agent": langues.t("serveur.decisions.libelle_agent"),
-            "routine": langues.t("serveur.decisions.libelle_routine")}[genre]
+            "routine": langues.t("serveur.decisions.libelle_routine"),
+            "accord": langues.t("serveur.decisions.libelle_accord")}[genre]
 
 
 def _court(texte: str, n: int = LONGUEUR_QUESTION) -> str:
@@ -186,6 +187,13 @@ def lignes(moteur) -> list[dict]:
                        "retard": False, "question": "", "source": "", "resultat": "", "essai": "", "sujet": "",
                        "fait": "", "muette": False, "proposition": None, "fermetures": [], "rapide": False,
                        "agent": a, "_age": a["maj"]})
+    for a in accords.en_attente(moteur.config.donnees):  # INV-CONN-4 : un tour attend l'accord de la personne
+        cible = taches.get(a["tache"])
+        sortie.append({"id": f"accord:{a['id']}", "genre": "accord", "libelle": libelle("accord"), "tache": "",
+                       "titre": a["outil"], "projet": cible.titre if cible else langues.t("serveur.decisions.sans_projet"),
+                       "statut": "", "priorite": "", "echeance": "", "retard": False, "question": "", "source": "",
+                       "resultat": "", "essai": "", "sujet": "", "fait": "", "muette": False, "proposition": None,
+                       "fermetures": [], "rapide": False, "accord": a, "_age": ""})
     return sortie
 
 
@@ -201,7 +209,8 @@ def rassembler(moteur) -> dict:
     reglage_ev = evitable.lire(moteur.config.donnees)
     agents = [lg for lg in toutes if lg["genre"] == "agent"]
     preco = [lg for lg in toutes if lg["genre"] == "scan"]
-    toutes = [lg for lg in toutes if lg["genre"] not in ("agent", "scan")]
+    accords_attendus = sorted((lg for lg in toutes if lg["genre"] == "accord"), key=lambda lg: lg["accord"]["demande_le"])
+    toutes = [lg for lg in toutes if lg["genre"] not in ("agent", "scan", "accord")]
     for lg in toutes:
         t = taches.get(lg["tache"])
         if lg["genre"] != "revue":
@@ -235,7 +244,12 @@ def rassembler(moteur) -> dict:
     for n, lg in enumerate(sorted(agents, key=lambda lg: lg["_age"], reverse=True), len(toutes) + 1):
         lg["rang"], lg["motif"] = n, lg["agent"]["motif"]
         toutes.append(lg)
-    for lg in toutes:
+    # INV-CONN-4 : un accord se juge avant tout, un tour est suspendu (il retombe en refus passé le délai).
+    for lg in accords_attendus:
+        lg["motif"] = langues.t("serveur.decisions.motif_accord")
+    toutes = accords_attendus + toutes
+    for n, lg in enumerate(toutes, 1):
+        lg["rang"] = n
         lg.pop("_age")
     return {"decisions": toutes, "total": len(toutes), "reprises": reprises(moteur), "clos_auto": moteur.validation_auto.clos_recents(),
             "office": office_recents(moteur)}

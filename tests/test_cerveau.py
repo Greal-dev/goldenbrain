@@ -195,6 +195,7 @@ def test_routes_du_selecteur(client, tmp_path):
     assert client.post(BASE + "/dossiers", json={"chemin": str(tmp_path / "nul")}, headers=H).status_code == 400
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="chmod ne ferme pas un dossier sous Windows (le drapeau lecture seule y est ignoré)")
 def test_dossier_refuse_a_l_ecriture_meme_si_le_systeme_dit_oui(config, tmp_path, monkeypatch):
     # Sous Windows `os.access` ignore les droits réels : seul un essai d'écriture le dit (poste Windows, 24/11).
     if hasattr(os, "geteuid") and os.geteuid() == 0:

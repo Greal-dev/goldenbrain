@@ -11,6 +11,7 @@ installation.js | Dans un terminal | début d’une instruction renvoyée par le
 codespace.js | Shutdown | valeur d’état renvoyée par GitHub, comparée telle quelle, jamais montrée
 propositions.js | btn primaire petit | classes CSS (bouton), jamais montrées
 decisions-agents.js | btn primaire petit | classes CSS (bouton), jamais montrées
+decisions-accords.js | btn primaire petit | classes CSS (bouton), jamais montrées
 decisions.js | btn primaire petit | classes CSS (boutons), jamais montrées
 transfo.js | Le découpage précédent est insuffisant. Découpe le travail de ce projet en tickets autonomes et vérifiables, au moins deux, autant que nécessaire, sans reprendre les tickets déjà présents, et termine par : | consigne envoyée à l’agent (protocole de découpage lu par le serveur), jamais un libellé d’interface
 transfo.js | Archives/ | nom de dossier technique du vault (suffixe de date), pas un libellé

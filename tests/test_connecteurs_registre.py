@@ -188,11 +188,10 @@ def test_deux_connecteurs_ne_partagent_jamais_la_meme_variable_gb_mcp(tmp_path):
 def test_secret_orphelin_d_un_connecteur_disparu_n_est_pas_herite_par_le_meme_nom(tmp_path):
     registre.enregistrer(tmp_path, entree(nom="mon-outil-bis"), {"API_TOKEN": "voisin-FACTICE"}, creation=True)
     orphelin = registre.fichier_secret(tmp_path, "mon-outil", "API_TOKEN")
-    voisin = registre.fichier_secret(tmp_path, "mon-outil-bis", "API_TOKEN")
     orphelin.write_text("ancien-FACTICE", encoding="utf-8")
     registre.enregistrer(tmp_path, entree(), {}, creation=True)
     assert not orphelin.exists() and registre.etat_secret(tmp_path, "mon-outil", "API_TOKEN")["secret_present"] is False
-    assert voisin.read_text(encoding="utf-8") == "voisin-FACTICE"  # un nom voisin déclaré n'est jamais touché
+    assert registre.valeur_secret(tmp_path, "mon-outil-bis", "API_TOKEN") == "voisin-FACTICE"  # un nom voisin déclaré n'est jamais touché
 
 
 @pytest.mark.parametrize("valeur", ["a\nb", "a\x00b", "a\tb", "x" * 8193, 5])
@@ -328,6 +327,8 @@ def test_inventaire_dit_present_ou_manquant_jamais_la_valeur(client, config, mai
         assert manque[assistant]["etat"] == "secret_manquant" and not manque[assistant]["choisissable"]
     for assistant in ("copilot", "agy"):
         assert not pret[assistant]["present"]  # ce que GoldenBrain ne sait pas traduire n'est pas proposé
+    # INV-CONN-4 : un connecteur déclaré dans GoldenBrain n'est jamais dit « sans accord »
+    assert not any(pret[assistant]["sans_accord"] for assistant in ("claude", "codex", "opencode"))
     assert SECRET not in json.dumps(inv)
 
 
@@ -346,7 +347,7 @@ def test_api_choix_par_tache_d_un_connecteur_goldenbrain_puis_retrait_du_registr
 @pytest.fixture
 def declare(config):
     registre.enregistrer(config.donnees, entree(), {"API_TOKEN": SECRET}, creation=True)
-    registre.memoriser_vus(config.donnees, "mon-outil", ["get_x"])  # sondé : un outil de lecture seul (lot 3)
+    registre.memoriser_vus(config.donnees, "mon-outil", ["get_item"])  # sondé : un outil de lecture seul (lot 3)
     registre.enregistrer(config.donnees, registre.valider(
         {"nom": "agenda-web", "transport": "http", "url": "https://agenda.invalid/mcp", "secrets": ["JETON"]}),
         {"JETON": "jeton-FACTICE-http-666"}, creation=True)
@@ -414,8 +415,8 @@ def test_codex_references_par_nom_de_variable_et_aucune_valeur_dans_les_argument
 def test_codex_deux_connecteurs_de_meme_variable_ne_se_melangent_pas(config, maison, caplog):
     registre.enregistrer(config.donnees, entree(), {"API_TOKEN": "premier-FACTICE"}, creation=True)
     registre.enregistrer(config.donnees, entree(nom="second"), {"API_TOKEN": "second-FACTICE"}, creation=True)
-    registre.memoriser_vus(config.donnees, "mon-outil", ["get_x"])
-    registre.memoriser_vus(config.donnees, "second", ["get_x"])
+    registre.memoriser_vus(config.donnees, "mon-outil", ["get_item"])
+    registre.memoriser_vus(config.donnees, "second", ["get_item"])
     with caplog.at_level(logging.WARNING):
         conf = connecteurs.conf_tour("codex", {}, {"connecteurs": ["mon-outil", "second"]}, maison, config.donnees)
     assert "mcp_servers.mon-outil.enabled=true" in conf["mcp_overrides"]

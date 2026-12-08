@@ -20,7 +20,7 @@ from contextlib import aclosing
 from pathlib import Path
 from typing import AsyncIterator
 
-from . import Evenement, Message, distant as _distant, mcp_tour, suivi as _suivi
+from . import Evenement, Message, distant as _distant, garde_mcp, mcp_tour, suivi as _suivi
 from .processus import SESSION_PROPRE, arreter_arbre, environnement
 
 
@@ -198,15 +198,19 @@ class HarnaisClaude:
             self.garde_fichiers, self.garde_reglages = [], None
 
     def _garde_ecrire(self) -> list[Path]:
-        """INV-CONN-3 : la liste blanche et le réglage de hook du tour, à 0600 ; effacés en fin de tour.
+        """INV-CONN-3/4 : la liste (autorisés, soumis à l'accord) et le réglage de hook du tour, à 0600 ; effacés en fin de tour.
 
-        Le hook refuse tout outil d'un serveur déclaré qui n'est pas sur la liste (inconnu, nouveau, écriture).
+        Le hook laisse passer la lecture, fait attendre l'accord de la personne pour l'écriture vue, refuse le reste.
         Si le hook ne peut pas tourner (interpréteur absent), la commande sort en 2 : Claude bloque l'appel.
         """
-        liste = mcp_tour.ecrire_json(self.mcp_dossier, "garde", {"autorises": list(self.mcp_garde.get("autorises", []))})
+        liste = mcp_tour.ecrire_json(self.mcp_dossier, "garde", {
+            "autorises": list(self.mcp_garde.get("autorises", [])), "soumis": list(self.mcp_garde.get("soumis", [])),
+            "accords": str(Path(self.mcp_dossier) / "accords")})
         script = Path(__file__).with_name("garde_mcp.py")
         commande = f'"{sys.executable}" "{script}" "{liste}" || exit 2'
-        matcheurs = [{"matcher": f"mcp__{s}__.*", "hooks": [{"type": "command", "command": commande}]}
+        # INV-CONN-4 : le hook attend la personne jusqu'à DELAI_ACCORD ; sans marge, Claude couperait l'attente avant le refus.
+        matcheurs = [{"matcher": f"mcp__{s}__.*",
+                      "hooks": [{"type": "command", "command": commande, "timeout": garde_mcp.DELAI_ACCORD + 60}]}
                      for s in self.mcp_garde.get("serveurs", [])]
         self.garde_reglages = mcp_tour.ecrire_json(self.mcp_dossier, "reglages", {"hooks": {"PreToolUse": matcheurs}})
         return [liste, self.garde_reglages]

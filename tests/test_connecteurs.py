@@ -105,6 +105,9 @@ def test_inventaire_cinq_harnais_et_zero_fuite_secret(client, maison, config, ca
     assert par_nom["ligne"]["cible"] == "outil"
     assert par_nom["gem"]["par_harnais"]["agy"]["transport"] == "http"
     assert par_nom["alpha"]["par_harnais"]["opencode"]["present"] is True
+    # INV-CONN-4 : seul Claude Code a la demande d'accord ; ce que l'assistant déclare lui-même agit sans elle
+    assert [assistants[a]["accord"] for a in ("claude", "codex", "opencode")] == [True, False, False]
+    assert par_nom["alpha"]["par_harnais"]["opencode"]["sans_accord"] is True
     assert par_nom["alpha"]["par_harnais"]["copilot"]["choisissable"] is False
     assert par_nom["alpha"]["par_harnais"]["claude"] == {"present": False, "etat": "absent"}
     assert par_nom["avec.point"]["par_harnais"]["codex"]["choisissable"] is False

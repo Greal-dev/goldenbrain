@@ -29,9 +29,17 @@ def pose(donnees, **plus):
 
 
 def contenu(donnees) -> dict:
-    """Le coffre en clair, pour les assertions : {fichier: valeur}."""
+    """Le coffre, pour les assertions : {fichier: contenu}.
+
+    Sous Windows le coffre est chiffré par DPAPI (octets non UTF-8) : on lit les octets et on décode de façon
+    tolérante. Une assertion « le secret n'est pas dans le fichier » reste juste : le chiffré ne le contient pas.
+    """
     dossier = donnees / "etat" / "connecteurs-secrets"
-    return {f.name: f.read_text(encoding="utf-8") for f in sorted(dossier.glob("*"))} if dossier.is_dir() else {}
+    if not dossier.is_dir():
+        return {}
+    # Sous Windows les secrets sont des blobs DPAPI : on les déchiffre ; un fichier posé à la main (texte
+    # brut) échappe au déchiffrement et se lit tel quel.
+    return {f.name: coffre.lire("", f)[0] or f.read_text(encoding="utf-8") for f in sorted(dossier.glob("*"))}
 
 
 # --- la cible change : le jeton se ressaisit -----------------------------------------------------

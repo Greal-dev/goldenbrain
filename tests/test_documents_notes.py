@@ -2,6 +2,7 @@
 chemins cités par la fiche (« cité ») ; rattrapage unique depuis la conversation archivée."""
 
 import json
+import os
 
 from orchestrateur import documents, fiches
 from orchestrateur.harnais import Evenement
@@ -62,8 +63,9 @@ def test_chemins_cites_dans_le_resultat_absolu_relatif_et_wikilink(moteur, racin
     ecrire(racine, f"{ALPHA}/sous/plan.md", "x")
     ecrire(racine, f"{ALPHA}/seul-nom.md", "x")
     (externe / "devis.pdf").write_bytes(b"x")
-    cite(racine, f"Voir `{ALPHA}/etude.md`, [[{ALPHA}/sous/plan]] et [[seul-nom]], puis {externe}/devis.pdf ; "
-                 f"[[inconnue]], {externe}/absent.pdf et [[enfant]] n'existent pas ou sont des fiches.")
+    dehors = externe.as_posix()  # la fiche cite des chemins en `/` ; sous Windows `C:\...` n'en est pas un
+    cite(racine, f"Voir `{ALPHA}/etude.md`, [[{ALPHA}/sous/plan]] et [[seul-nom]], puis {dehors}/devis.pdf ; "
+                 f"[[inconnue]], {dehors}/absent.pdf et [[enfant]] n'existent pas ou sont des fiches.")
     assert natures(moteur) == {"etude.md": "cite", "plan.md": "cite", "seul-nom.md": "cite", "devis.pdf": "cite"}
 
 
@@ -142,4 +144,4 @@ def test_la_consigne_du_tour_mentionne_les_documents_seulement_s_il_y_en_a(moteu
     documents.noter(moteur, "enfant", [(str(racine / ALPHA / f"d{i:02}.md"), "cree") for i in range(17)])
     c = moteur._consigne("enfant")
     assert "Documents liés à cette tâche (17)" in c and "`orch documents enfant`" in c
-    assert c.count(f"{racine / ALPHA}/d") == 15  # 15 chemins au plus
+    assert c.count(f"{racine / ALPHA}{os.sep}d") == 15  # 15 chemins au plus (séparateur du système : la consigne cite le chemin normalisé)

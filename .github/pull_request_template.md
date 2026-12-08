@@ -11,4 +11,4 @@ Ticket : Fixes #
 - [ ] Chaque commit est signé (`git commit -s`, DCO)
 
 ## Après l'envoi
-Les vérifications GitHub (porte sous Linux et Windows, DCO) se lancent seules ; une revue automatique (IA) commente ensuite en P1 (bloquant), P2 (à reprendre), P3 (facultatif). La décision de fusion reste celle d'un mainteneur (voir CONTRIBUTING).
+Un mainteneur rejoue la porte sur sa CI locale (Linux et Windows) et contrôle la signature DCO à la main ; une revue automatique (IA) commente ensuite en P1 (bloquant), P2 (à reprendre), P3 (facultatif). La décision de fusion reste celle d'un mainteneur (voir CONTRIBUTING).

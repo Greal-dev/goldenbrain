@@ -38,8 +38,8 @@ def test_fiche_but_visible_et_editable_bureau(page, serveur):
     page.locator("[data-id=but-champ]").fill("")
     page.locator("[data-id=but-champ]").press("Enter")
     expect(page.locator(".d-but-ligne [data-id=but]")).to_have_count(0)
+    expect(page.locator("#details [data-id=but]")).to_be_attached()  # la fiche redessinée : l'écriture est faite
     assert "but:" not in _fichier(serveur, "C1-ButBureau", "but-bureau").read_text(encoding="utf-8")
-    expect(page.locator("#details [data-id=but]")).to_be_attached()
     assert not page.erreurs, page.erreurs
 
 

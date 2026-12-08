@@ -117,7 +117,8 @@ def test_quota_persistant_s_arrete_apres_huit_relances(config, vault, faux, rapi
         m = Moteur(config, vault, {"faux": faux})
         m.soumettre("mere", "travaille")
         await finir(m)
-        await attendre(lambda: len(faux.lances) == 1 + reveil.ESSAIS_MAX and "mere" not in m.reveils)
+        # 8 relances à 0,4 s + écritures du vault : 4,4 s sous Linux, plus sous Windows ; 5 s ne suffisait pas.
+        await attendre(lambda: len(faux.lances) == 1 + reveil.ESSAIS_MAX and "mere" not in m.reveils, delai=30.0)
         await finir(m)
         return m
 

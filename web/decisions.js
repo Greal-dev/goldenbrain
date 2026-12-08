@@ -8,6 +8,7 @@ import { formulaire } from './dialogue.js';
 import { description, groupePropositions } from './propositions.js';
 import { libelleEcheance } from './temps.js';
 import { ligneAgent, lotAgents } from './decisions-agents.js';
+import { ligneAccord } from './decisions-accords.js';
 import { boutonAide } from './guide.js';
 import { t, tn } from './langues.js';
 import { repondre as envoyerReponse, blocEchanges, enCours } from './decisions-echange.js';
@@ -140,6 +141,7 @@ function office(liste) {
 function ligne(d) {
   if (d.genre === 'lot') return ligneLot(d);
   if (d.genre === 'agent') return ligneAgent(d, { geste, lot, redessiner: dessiner });
+  if (d.genre === 'accord') return ligneAccord(d, { geste, post });
   const lotable = d.genre === 'validation' && d.rapide;
   return h('li', { class: `dc dc-${d.genre}`, 'data-genre': d.genre, 'data-tache': d.tache },
     h('div', { class: 'dc-tete' },
