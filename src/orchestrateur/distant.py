@@ -1,13 +1,13 @@
 """Pilotage distant : la conversation Claude d'une tâche confiée à l'app Claude (`/remote-control`).
 
 Rôle : sur le message humain `/remote-control`, lancer en arrière-plan, sans fenêtre, sous un pseudo-
-terminal, `claude --resume <session> --remote-control "<titre>"` (même consigne, modèle et
+terminal, `claude --resume <session> --remote-control=<titre>` (même consigne, modèle et
 environnement que l'interface native) ; `/remote-control stop`, le bouton Arrêter ou la fin du
 processus rendent la main à GoldenBrain par `Natifs.clore` (fiche relue, file reprise).
 Frontières : ne lance aucun tour ; partage le registre `Natifs.ouverts` (donc ses gardes : ni tour, ni
 envoi immédiat tant que la tâche est pilotée à distance) ; aucune E/S vault hors `Vault` ; l'état vit
-en mémoire (ponytail: un redémarrage du serveur oublie l'entrée — le processus, de session propre,
-survit sans relais ; persister `ouverts` si le cas se présente).
+en mémoire (ponytail: un redémarrage du serveur oublie l'entrée — le processus meurt avec lui, le
+pseudo-terminal se fermant (SIGHUP) : aucun orphelin ; persister `ouverts` si le cas se présente).
 Invariants portés : INV-REMOTE-1.
 """
 
@@ -43,11 +43,15 @@ def commande(texte: str) -> str | None:
 
 
 def _argv(argv: list[str], titre: str) -> list[str]:
-    """`--remote-control <titre>` après la session : le premier message, s'il existe, reste en dernier."""
+    """`--remote-control=<titre>` après la session : le premier message, s'il existe, reste en dernier.
+
+    Forme `=` : le titre est une valeur, jamais une option (un titre « --version » ou « --settings=… »
+    serait sinon lu par `claude` comme une option : l'argument suivant `--remote-control` est facultatif)."""
+    drapeau = f"--remote-control={titre}"
     for i, a in enumerate(argv):
         if a in ("--resume", "--session-id"):
-            return [*argv[:i + 2], "--remote-control", titre, *argv[i + 2:]]
-    return [*argv, "--remote-control", titre]
+            return [*argv[:i + 2], drapeau, *argv[i + 2:]]
+    return [*argv, drapeau]
 
 
 class Distants:
@@ -77,6 +81,11 @@ class Distants:
         env = {**processus.environnement(spec["env"]), "TERM": "xterm-256color"}
         sortie = bytearray()
         proc, fermer = await self._lancer(argv, spec["dossier"], env, sortie)
+        if ident in self.natif.ouverts:  # course perdue pendant le lancement : aucun orphelin, l'entrée en place reste
+            await processus.arreter_arbre(proc)
+            await proc.wait()
+            fermer()
+            raise Conflit(langues.t("serveur.natif.deja_ouverte"))
         o = {"distant": True, "nom": t.titre, "proc": proc, "neuve": neuve, "depuis": maintenant(),
              "moteur": "/".join(x for x in (nom, modele) if x), "avant": avant, "sortie": sortie}
         self.natif.ouverts[ident] = o

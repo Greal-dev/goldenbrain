@@ -60,7 +60,15 @@ def test_commande_reconnue_et_argv_avec_remote_control():
     assert distant.commande("/remote-control et autre chose") is None
     assert distant.commande("bonjour") is None
     assert distant._argv(["claude", "--resume", "s-1", "msg"], "Titre") == \
-        ["claude", "--resume", "s-1", "--remote-control", "Titre", "msg"]
+        ["claude", "--resume", "s-1", "--remote-control=Titre", "msg"]
+
+
+@pytest.mark.parametrize("titre", ["--version", "-p", "--settings=/x/y.json", "--dangerously-skip-permissions", "--"])
+def test_titre_en_forme_d_option_reste_une_valeur(titre):
+    """Contrôle 2026-12-08 : le titre vient de la fiche ; collé à `--remote-control=`, il ne peut être une option."""
+    argv = distant._argv(["claude", "--resume", "s-1", "msg"], titre)
+    assert argv == ["claude", "--resume", "s-1", f"--remote-control={titre}", "msg"]
+    assert "--remote-control" not in argv and titre not in argv  # jamais seul : aucun élément ne vaut le titre nu
 
 
 def test_ouverture_retient_les_messages_et_stop_rend_la_main(config, vault, claude, simule):
@@ -81,7 +89,7 @@ def test_ouverture_retient_les_messages_et_stop_rend_la_main(config, vault, clau
 
     m, r, occ, lances, proc = asyncio.run(scenario())
     assert r["distant"]["nom"] == "Mère" and r["distant"]["session"] == "s-1"
-    assert simule["argv"][:5] == ["claude", "--resume", "s-1", "--remote-control", "Mère"]
+    assert simule["argv"][:4] == ["claude", "--resume", "s-1", "--remote-control=Mère"]
     assert occ["terminal"] is True and occ["distant"] is True and occ["nom"] == "Mère"
     assert lances == []  # aucun tour tant que la tâche est pilotée à distance
     assert proc.returncode is not None  # arbre arrêté
@@ -130,6 +138,35 @@ def test_echec_de_rattachement_sans_orphelin_et_trace(config, vault, claude, sim
     m = asyncio.run(scenario())
     assert m.natif.ouvert("mere") is None and procs[0].returncode is not None
     assert "n'a pas pu démarrer" in vault.tache("mere").chemin.read_text(encoding="utf-8")
+
+
+def test_deux_ouvertures_simultanees_un_seul_processus(config, vault, claude, simule):
+    """Contrôle 2026-12-08 : `preparer` et la pose de l'entrée sont séparés par un `await` ; la perdante
+    arrête son processus (aucun orphelin) et laisse en place l'entrée de la gagnante."""
+    vault.modifier("mere", {"session": "s-1"})
+    procs = []
+
+    async def scenario():
+        m = Moteur(config, vault, {"claude": claude})
+        d = m.natif.distants
+        origine = d._lancer
+
+        async def lancer(*a):
+            proc, fermer = await origine(*a)
+            procs.append(proc)
+            return proc, fermer
+        d._lancer = lancer
+        res = await asyncio.gather(d.ouvrir("mere"), d.ouvrir("mere"), return_exceptions=True)
+        gagnante = m.natif.ouvert("mere")
+        vivants = [p for p in procs if p.returncode is None]
+        await d.arreter("mere")
+        await _finir(m)
+        return res, gagnante, vivants, m
+
+    res, gagnante, vivants, m = asyncio.run(scenario())
+    assert sum(isinstance(r, Conflit) for r in res) == 1 and sum(isinstance(r, dict) for r in res) == 1
+    assert len(procs) == 2 and vivants == [gagnante["proc"]]  # la perdante est arrêtée, la gagnante intacte
+    assert all(p.returncode is not None for p in procs) and m.natif.ouvert("mere") is None
 
 
 def test_autre_harnais_non_disponible_sans_rien_preparer(config, vault, faux):
