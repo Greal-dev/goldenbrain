@@ -39,6 +39,7 @@ import { creerDocuments, onglets as ongletsNotes } from './documents.js';
 import { t } from './langues.js';
 import { brouillon } from './brouillon.js';
 import { commandes } from './commandes.js';
+import { noteDistant } from './distant.js';
 import { boutonDictee } from './dictee.js';
 import { voirResultat } from './resultat.js';
 import { pastilleMain, phraseMain, boutonIA, envoyerIA } from './main.js';
@@ -246,7 +247,7 @@ function dessinerTete() {
       b(t('detail.console'), consoleGB, { titre: t('detail.console_titre') }),
       boutonUrgence(tk, b, 'urgente-details'), // INV-URGENT-1
       b(t('detail.supprimer'), () => import('./suppression.js').then((m) => m.supprimer({ tache: tk.id })), { cls: 'danger', titre: t('detail.supprimer_titre') })));  // INV-SUPPR-1 : geste rare, dans « Détails » seulement
-  r.note.textContent = (S.etat.occupees || {})[id]?.terminal // INV-NATIF-1
+  if (!noteDistant(r.note, id)) r.note.textContent = (S.etat.occupees || {})[id]?.terminal // INV-NATIF-1, INV-REMOTE-1
     ? t('detail.terminal')
     : actif(tk) ? t('detail.tour_en_cours_msg') : '';
   r.maintenant.hidden = tk.etat_execution !== 'en_cours'; // INV-ENVOI-1

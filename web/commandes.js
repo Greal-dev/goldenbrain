@@ -53,7 +53,7 @@ export function commandes(ta, source, apres) {
     const m = CMD.exec(texte);
     if (!m) return false;
     const c = (await charger()).find((x) => x.nom === m[1]);
-    if (c && c.groupe !== 'goldenbrain') { fermer(); return false; } // INV-COMMANDES-2 : part tel quel, comme un message
+    if ((c && c.groupe !== 'goldenbrain') || m[1] === 'remote-control') { fermer(); return false; } // INV-COMMANDES-2 : part tel quel, comme un message ; /remote-control : intercepté par le serveur (INV-REMOTE-1)
     conf.hidden = true;
     try {
       const rep = await post(`/commandes/${encodeURIComponent(m[1])}`, { source: source(), texte: m[2] ?? '' });

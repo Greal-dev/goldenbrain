@@ -5,7 +5,7 @@ tour en cours, ou sans l'option, c'est l'envoi ordinaire (`Moteur.soumettre`).
 Frontières : arrête par `Moteur.arreter` (jamais un second chemin d'arrêt), soumet par
 `Moteur.soumettre` ; aucune écriture vault directe ; pas de HTTP hors de `recevoir`.
 Invariants portés : INV-ENVOI-1 (interruption sur geste humain seulement, message jamais perdu,
-file conservée derrière, même conversation), INV-EXEC-5, INV-NATIF-1, INV-SESSION-1, INV-LECON-1
+file conservée derrière, même conversation), INV-EXEC-5, INV-NATIF-1, INV-SESSION-1, INV-REMOTE-1, INV-LECON-1
 (message humain signalé à la leçon à chaud après sa mise en file).
 """
 
@@ -14,7 +14,7 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from . import api_executeurs, executant, identite_agent, langues
+from . import api_executeurs, distant, executant, identite_agent, langues
 from .vault import ErreurOrch, Invalide
 from .verrou import Occupee
 
@@ -30,6 +30,10 @@ async def recevoir(moteur, ident: str, c, request) -> dict:
     """Route des messages : envoi ordinaire, ou immédiat si `c.maintenant`."""
     c = identite_agent.signer(request, c)  # INV-IDENTITE-1
     agent = bool(c.de or request.headers.get("x-orch-tache") or request.headers.get(api_executeurs.ENTETE))
+    if action := distant.commande(c.texte):  # INV-REMOTE-1 : commande du poste, jamais un message à l'agent
+        if agent:
+            raise Interdit(langues.t("serveur.distant.humain_seul"))
+        return await moteur.natif.distants.traiter(ident, action)
     statut, interrompt = moteur.vault.tache(ident).statut, bool(c.maintenant) and ident in moteur.tours
     if not c.maintenant:
         etat = moteur.soumettre(ident, c.texte, c.de, c.sauts,  # INV-EXEC-11 : humain sans `de`

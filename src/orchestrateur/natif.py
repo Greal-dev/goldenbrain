@@ -99,11 +99,14 @@ class Natifs:
     def __init__(self, moteur):
         self.m = moteur
         self.ouverts: dict[str, dict] = {}  # id -> {depuis, moteur, avant, veille}
+        from .distant import Distants  # import tardif : distant s'appuie sur ce module
+        self.distants = Distants(moteur)  # INV-REMOTE-1 : même registre `ouverts`, mêmes gardes
 
     def ouvert(self, ident: str) -> dict | None:
         return self.ouverts.get(ident)
 
-    def ouvrir(self, ident: str) -> dict:
+    def preparer(self, ident: str) -> tuple:
+        """Gardes et lancement préparé (session, consigne, environnement) : partagé avec `distant`."""
         m = self.m
         if ident in self.ouverts:
             raise Conflit(langues.t("serveur.natif.deja_ouverte"))
@@ -141,7 +144,11 @@ class Natifs:
             spec["commande"] = h.commande_terminal(session)
         else:
             raise Conflit(langues.t("serveur.natif.non_preparee", nom=nom))
-        avant = len(self._transcript(h, session))
+        return t, nom, h, spec, session, neuve, modele, len(self._transcript(h, session))
+
+    def ouvrir(self, ident: str) -> dict:
+        m = self.m
+        t, nom, _h, spec, session, neuve, modele, avant = self.preparer(ident)
         dossier = m.config.donnees / "etat" / "natif"
         dossier.mkdir(parents=True, exist_ok=True)
         fichier = dossier / f"{ident}.json"

@@ -6,7 +6,7 @@ humain sur une tâche occupée sauf confirmation (`demi_verrou`, 409 `Occupee`),
 touche un dossier déplacé ou un fichier réécrit (409 nommé) et tenir ces tâches à l'arrêt pendant
 l'application ; mélangé au `Moteur` (états, files, tours, revues, sémaphore, config).
 Frontières : ne déplace rien ; le plan (dossiers, fichiers) vient d'`Aligneur.perimetre`.
-Invariants portés : INV-VERROU-1, INV-VERROU-2, INV-ALIGN-2.
+Invariants portés : INV-VERROU-1, INV-VERROU-2, INV-ALIGN-2, INV-REMOTE-1.
 """
 
 from __future__ import annotations
@@ -94,7 +94,8 @@ class MixinVerrou:
             except NonTrouve:
                 titre = ident
             return {"tache": ident, "titre": titre, "depuis": natif["depuis"],
-                    "moteur": natif["moteur"], "terminal": True}
+                    "moteur": natif["moteur"], "terminal": True,
+                    **({"distant": True, "nom": natif["nom"]} if natif.get("distant") else {})}  # INV-REMOTE-1
         tour = next((t for t in list(self.tours.values()) if t.tache == ident), None)
         revue = next((a for a in self.revues.avis.get(ident, []) if a.get("verdict") == "en_cours"),
                      None)
