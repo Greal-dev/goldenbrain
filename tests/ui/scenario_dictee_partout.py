@@ -64,10 +64,7 @@ def test_dialogue_micro_dans_le_champ_absent_sur_date_et_liste_dictee_au_curseur
 def test_note_en_edition_porte_le_micro(page, serveur):
     univers.ecrire(serveur.vault, "Projets/C1-DicteeNote/dictee-note.md", "---\ntype: ressource\n---\n\n# Note dictée\n")
     _accueil(page, hauteur=690)
-    page.click("#onglet-notes")
-    for dossier in ("Projets", "C1-DicteeNote"):
-        page.click(f".ligne.t-dossier >> text={dossier}")
-    page.click(".ligne.t-note >> text=dictee-note")
+    univers.ouvrir_note(page, "Projets/C1-DicteeNote/dictee-note.md")
     page.click("button:has-text('Modifier')")
     page.focus(".n-editeur")
     expect(page.locator(MICRO)).to_be_visible()

@@ -4,7 +4,7 @@ import { h, remplacer, dossierDe } from './dom.js';
 import { ouvrirNote } from './store.js';
 import { ouvert } from './interface.js';
 import { api } from './api.js';
-import { voirDossier } from './notes.js';
+import { voirDossier } from './arbre-notes.js';
 import { t, tn } from './langues.js';
 
 const LIMITE = 50;

@@ -5,7 +5,7 @@ import { h, remplacer, heure, dossierDe, nomDe } from './dom.js';
 import { S, on, ouvrir, ouvrirNote, ouvrirGraphe, erreur, chemin as cheminArbre } from './store.js';
 import { api, post } from './api.js';
 import { vueMd } from './md-vue.js';
-import { voirDossier } from './notes.js';
+import { voirDossier } from './arbre-notes.js';
 import { editer, enEdition, signalerChangement, enregistrementRecent } from './note-edition.js';
 import { nouvelleNote, deplacerNote, deplacerDisponible, neuves } from './note-gestes.js';
 import { reduire } from './transfo.js';

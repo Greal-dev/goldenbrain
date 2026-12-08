@@ -126,10 +126,7 @@ def test_reduction_projet_en_tache(page, serveur):
     univers.ecrire(serveur.vault, f"{base}/annexe.md", "---\ntype: ressource\n---\n\n# Annexe\n")
     _attendre_index(page, "Projets/C1-Reduit", 4)
     _ouvrir_arbre(page)
-    page.click("#onglet-notes")
-    for dossier in ("Projets", "C1-Reduit"):
-        page.click(f".ligne.t-dossier >> text={dossier}")
-    page.click(".ligne.t-note >> text=contexte")
+    univers.ouvrir_note(page, f"{base}/contexte.md")
     page.click("button:has-text('Réduire en tâche')")
     dlg = page.locator("dialog[aria-label^='Réduire']")
     dlg.wait_for(timeout=10000)
@@ -152,10 +149,7 @@ def test_reduction_refusee_sans_depot_git(page, serveur):
                    "---\ntype: contexte\ncasquette: C1-Pro\nnom: Reduit refus\n---\n")
     univers.ecrire(serveur.vault, f"{base}/taches/rr1.md", univers.tache("Refus un"))
     _ouvrir_arbre(page)
-    page.click("#onglet-notes")
-    for dossier in ("Projets", "C1-Reduit-refus"):
-        page.click(f".ligne.t-dossier >> text={dossier}")
-    page.click(".ligne.t-note >> text=contexte")
+    univers.ouvrir_note(page, f"{base}/contexte.md")
     page.click("button:has-text('Réduire en tâche')")
     dlg = page.locator("dialog[aria-label^='Réduire']")
     dlg.wait_for(timeout=10000)

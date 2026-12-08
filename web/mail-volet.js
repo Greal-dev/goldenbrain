@@ -1,6 +1,6 @@
 // Rôle : onglet « Mails » du volet gauche — les mails de la boîte de réception (expéditeur, objet, date, non lu en gras), gestes de ligne
 //        (masquer, créer / associer une tâche) ; un clic ouvre le mail dans la page « Email » (#mail).
-// Frontières : lit /api/mail seulement ; chargée à l'ouverture de l'onglet (notes.js, INV-MAIL-6) ; la page Email reste propriétaire de la lecture.
+// Frontières : lit /api/mail seulement ; chargée à l'ouverture de l'onglet (arbre.js, INV-MAIL-6) ; la page Email reste propriétaire de la lecture.
 import { t } from './langues.js';
 import { h, remplacer, heure } from './dom.js';
 import { api } from './api.js';

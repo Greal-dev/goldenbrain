@@ -1,6 +1,6 @@
 // Rôle : onglet « Skills » du volet gauche — l'arborescence des skills (rendu partagé : skills-vue.js) ; choisir un fichier l'ouvre, à droite, dans
 //        l'écran « Consignes et skills » (contenu mis en forme, mêmes gardes et mêmes confirmations d'écriture).
-// Frontières : GET /api/consignes seulement, à l'ouverture de l'onglet (notes.js) ; poste seulement (INV-CONSIGNES-1) : l'appareil distant
+// Frontières : GET /api/consignes seulement, à l'ouverture de l'onglet (arbre.js) ; poste seulement (INV-CONSIGNES-1) : l'appareil distant
 //        reçoit le refus du serveur, affiché comme sur l'écran Consignes. N'écrit rien.
 // INV-WEB-1 : tout passe par h().
 import { h, remplacer } from './dom.js';

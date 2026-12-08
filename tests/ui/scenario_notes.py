@@ -26,11 +26,7 @@ def _attendre_index(page, chemin, entrants=0):
 def _ouvrir_note(page, nom):
     page.goto(page.url_serveur + "/")
     page.wait_for_selector(".ligne")
-    page.click("#onglet-notes")
-    for dossier in ("Projets", "C1-NotesUI"):
-        page.click(f".ligne.t-dossier >> text={dossier}")
-    page.click(f".ligne.t-note >> text={nom}")
-    page.wait_for_selector(".vue-note .d-titre")
+    univers.ouvrir_note(page, f"{DOSSIER}/{nom}.md")
 
 
 def _editer(page, nom, texte):

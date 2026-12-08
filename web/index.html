@@ -114,7 +114,6 @@
       <button id="onglet-manager" class="mgr-onglet" type="button" data-manager-bouton aria-pressed="false" aria-controls="volet-manager" title="Converser avec le manager : il oriente, met à jour et relance toutes les tâches" data-t-title="index.manager_titre"><span data-t="index.manager">Manager</span></button>
       <div id="onglets" class="onglets" role="tablist" aria-label="Navigation" data-t-aria-label="index.navigation">
         <button id="onglet-taches" class="onglet" type="button" role="tab" aria-selected="true" aria-controls="pan-taches"><span data-t="index.taches">Tâches</span></button>
-        <button id="onglet-notes" class="onglet" type="button" role="tab" aria-selected="false" aria-controls="pan-notes" tabindex="-1"><span data-t="index.notes">Notes</span></button>
         <button id="onglet-mails" class="onglet" type="button" role="tab" aria-selected="false" aria-controls="pan-mails" tabindex="-1"><span data-t="index.mails">Mails</span></button>
         <button id="onglet-skills" class="onglet" type="button" role="tab" aria-selected="false" aria-controls="pan-skills" tabindex="-1"><span data-t="index.skills">Skills</span></button>
       </div>
@@ -127,18 +126,18 @@
           <button id="vue-toutes" data-vue="toutes" type="button" aria-pressed="false"><span data-t="index.toutes">Toutes</span></button>
         </div>
       </div>
+      <div class="g-outils">
+        <div class="bascule" id="voir-contenu" role="group" aria-label="Contenu de l’arbre" data-t-aria-label="arbre.contenu_aria">
+          <button id="voir-taches" type="button" aria-pressed="true"><span data-t="index.taches">Tâches</span></button>
+          <button id="voir-notes" type="button" aria-pressed="true"><span data-t="index.notes">Notes</span></button>
+        </div>
+        <button id="btn-note-actu" class="btn petit" type="button" title="Relire les dossiers (modifications faites ailleurs)" data-t-title="index.relire_les_dossiers_modifications_faites" aria-label="Actualiser les dossiers" data-t-aria-label="index.actualiser_les_dossiers">&#8635;</button>
+        <button id="btn-graphe" class="btn petit" type="button" title="Graphe du second cerveau" data-t-title="index.graphe_du_second_cerveau"><span data-t="index.graphe">Graphe</span></button>
+        <a id="notes-guide" class="btn petit aide" href="#guide=organiser-votre-second-cerveau" title="Organiser votre second cerveau (guide)" data-t-title="index.organiser_second_cerveau_guide" aria-label="Aide : organiser votre second cerveau" data-t-aria-label="index.aide_organiser_second_cerveau" data-id="notes-guide">?</a>
+        <button id="btn-note-neuve" class="btn petit primaire" type="button" title="Nouvelle note dans le dossier courant" data-t-title="index.nouvelle_note_dans_le_dossier"><span data-t="index.nouvelle_note">Nouvelle note</span></button>
+      </div>
       <div id="filtres" class="filtres" aria-label="Filtres de l’arbre" data-t-aria-label="index.filtres_de_l_arbre"></div>
       <div id="arbre" role="tree" aria-label="Casquettes, opérations, conteneurs et tâches" data-t-aria-label="index.casquettes_operations_conteneurs_et_taches"></div>
-      </div>
-      <div id="pan-notes" class="pan" role="tabpanel" aria-labelledby="onglet-notes" hidden>
-        <div class="g-tete">
-          <span class="g-titre"><span data-t="index.dossier">Dossier :</span> <span id="notes-dossier"><span data-t="index.racine_du_vault">racine du vault</span></span></span>
-          <button id="btn-note-actu" class="btn petit" type="button" title="Relire les dossiers (modifications faites ailleurs)" data-t-title="index.relire_les_dossiers_modifications_faites" aria-label="Actualiser les dossiers" data-t-aria-label="index.actualiser_les_dossiers">&#8635;</button>
-          <button id="btn-graphe" class="btn petit" type="button" title="Graphe du second cerveau" data-t-title="index.graphe_du_second_cerveau"><span data-t="index.graphe">Graphe</span></button>
-          <a class="btn petit aide" href="#guide=organiser-votre-second-cerveau" title="Organiser votre second cerveau (guide)" data-t-title="index.organiser_second_cerveau_guide" aria-label="Aide : organiser votre second cerveau" data-t-aria-label="index.aide_organiser_second_cerveau" data-id="notes-guide">?</a>
-          <button id="btn-note-neuve" class="btn petit primaire" type="button" title="Nouvelle note dans le dossier courant" data-t-title="index.nouvelle_note_dans_le_dossier"><span data-t="index.nouvelle_note">Nouvelle note</span></button>
-        </div>
-        <div id="notes-arbre" role="tree" aria-label="Dossiers et notes du vault" data-t-aria-label="index.dossiers_et_notes_du_vault"></div>
       </div>
       <div id="pan-mails" class="pan" role="tabpanel" aria-labelledby="onglet-mails" hidden></div>
       <div id="pan-skills" class="pan" role="tabpanel" aria-labelledby="onglet-skills" hidden></div>

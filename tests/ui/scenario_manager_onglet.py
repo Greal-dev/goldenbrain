@@ -7,7 +7,7 @@ from playwright.sync_api import expect
 LUM = """(c) => { const m = c.match(/[\\d.]+/g).map(Number); const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
   return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); }"""
 COULEURS = """() => { const g = (s) => getComputedStyle(document.querySelector(s));
-  const o = g('#onglet-manager'), n = g('#onglet-notes');
+  const o = g('#onglet-manager'), n = g('#onglet-mails');
   return { fond: o.backgroundColor, texte: o.color, fondNotes: n.backgroundColor }; }"""
 
 
@@ -18,10 +18,10 @@ def _ouvrir(page, serveur):
     page.wait_for_selector("#arbre .ligne", state="attached")
 
 
-def test_onglet_manager_au_dessus_de_notes_et_seule_entree(page, serveur):
+def test_onglet_manager_au_dessus_de_mails_et_seule_entree(page, serveur):
     _ouvrir(page, serveur)
     manager = page.locator("#onglet-manager").bounding_box()
-    notes = page.locator("#onglet-notes").bounding_box()
+    notes = page.locator("#onglet-mails").bounding_box()
     assert manager["y"] + manager["height"] <= notes["y"] + 1, (manager, notes)
     expect(page.locator("#btn-manager")).to_have_count(0)
     expect(page.locator("#btn-manager-secours")).to_be_hidden()  # secours : palier Kanban et fiche au téléphone seulement

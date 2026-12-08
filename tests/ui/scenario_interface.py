@@ -21,7 +21,7 @@ def test_bascule_simple_masque_les_notions_et_rebranche_une_famille(page, serveu
         page.goto(page.url_serveur + "/")
         page.wait_for_selector(".ligne")
         # Avancé : tout est là.
-        for sel in ("#btn-equipe", "#btn-revue", "#onglet-notes"):
+        for sel in ("#btn-equipe", "#btn-revue", "#voir-notes"):
             assert page.locator(sel).is_visible(), sel
         deplier_tout(page)
         assert page.locator(".ligne.t-operation").count() >= 1
@@ -29,7 +29,7 @@ def test_bascule_simple_masque_les_notions_et_rebranche_une_famille(page, serveu
         page.click("#btn-reglages")
         page.click("[data-id=mode-simple]")
         page.wait_for_selector("body.mode-simple")
-        for sel in ("#btn-equipe", "#btn-revue", "#onglet-notes", "#btn-props", "#btn-align"):
+        for sel in ("#btn-equipe", "#btn-revue", "#voir-notes", "#btn-props", "#btn-align"):
             assert not page.locator(sel).is_visible(), sel
         assert page.locator("#btn-reglages").is_visible()
         deplier_tout(page)
@@ -56,7 +56,7 @@ def test_bascule_simple_masque_les_notions_et_rebranche_une_famille(page, serveu
         # Le mode mémorisé survit au rechargement.
         page.reload()
         page.wait_for_selector("body.mode-simple")
-        assert not page.locator("#onglet-notes").is_visible()
+        assert not page.locator("#voir-notes").is_visible()
         assert not page.erreurs, page.erreurs
     finally:
         page.request.put(page.url_serveur + "/api/interface", headers=H, data={"mode": "avance"})

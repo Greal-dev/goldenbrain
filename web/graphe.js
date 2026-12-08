@@ -1,11 +1,11 @@
 // Rôle : volet droit — vue graphe du second cerveau : graphe local (voisinage d'une note ou d'une tâche) et graphe global filtrable.
-// Frontières : API GET /vault/graphe, /vault/graphe/facettes ; ouvre par store.js (tâche, note) ou notes.js (dossier). N'écrit rien.
+// Frontières : API GET /vault/graphe, /vault/graphe/facettes ; ouvre par store.js (tâche, note) ou arbre-notes.js (dossier). N'écrit rien.
 // Sobriété (INV-GRAPHE-2) : canvas 2D natif, forces calculées seulement jusqu'à stabilisation ; au repos, aucune boucle :
 // on ne redessine que sur geste (zoom, déplacement, survol, recherche).
 import { h, remplacer } from './dom.js';
 import { ouvrir, ouvrirGraphe, ouvrirNote } from './store.js';
 import { api } from './api.js';
-import { voirDossier } from './notes.js';
+import { voirDossier } from './arbre-notes.js';
 import { t, tn } from './langues.js';
 
 const enc = encodeURIComponent;

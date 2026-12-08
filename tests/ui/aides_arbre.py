@@ -39,15 +39,34 @@ def charger(page, deplier: bool = True) -> None:
     page.goto(page.url_serveur + "/")
     page.wait_for_selector("#arbre .ligne")
     if deplier:
-        deplier_tout(page)
+        for _ in range(5):  # les dossiers du vault arrivent après les tâches : on déplie, on attend le calme, on revérifie
+            deplier_tout(page)
+            arbre_calme(page)
+            if not page.locator("#arbre .ligne .chev:not(.ouvert):not(.vide)").count():
+                break
+    else:
+        arbre_calme(page)
+
+
+def arbre_calme(page, ms: int = 300) -> None:
+    """Attend que l'arbre ne se redessine plus (deux relevés identiques à `ms` d'écart) : un glisser ou un clic
+    sur une ligne détachée en plein redessin échoue au hasard (INV-REACTIVITE-1)."""
+    avant = None
+    for _ in range(100):
+        actuel = page.evaluate("document.querySelector('#arbre').innerHTML")
+        if actuel == avant:
+            return
+        avant = actuel
+        page.wait_for_timeout(ms)
 
 
 def deplier_tout(page, racine: str = "#arbre .ligne") -> None:
-    fermes = page.locator(f"{racine} .chev:not(.ouvert):not(.vide)")
-    for _ in range(40):  # l'arbre se redessine à chaque dépliage : on relit le premier chevron fermé
-        if not fermes.count():
+    # Un seul aller-retour par chevron : compter puis cliquer en deux temps laisse l'arbre se redessiner entre les deux.
+    js = "(r) => { const c = document.querySelector(r + ' .chev:not(.ouvert):not(.vide)'); if (c) c.dispatchEvent(new MouseEvent('click', {bubbles: true})); return !!c; }"
+    for _ in range(200):  # l'arbre se redessine à chaque dépliage ; 200 : les dossiers du vault s'ajoutent aux tâches
+        if not page.evaluate(js, racine):
             return
-        fermes.first.click()
+        page.wait_for_timeout(30)
 
 
 def ligne(page, titre: str):

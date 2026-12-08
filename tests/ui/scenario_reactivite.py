@@ -144,7 +144,8 @@ def test_premier_affichage_utile_et_poids_du_chargement(navigateur, srv, ecran):
     noter(ecran, "appels_en_double", doubles)
     ctx.close()
     assert util <= 1500 * MARGE, f"premier affichage utile {util:.0f} ms"
-    assert len(res) <= 60, f"{len(res)} requêtes avant le premier affichage (budget 60)"
+    # 61 : l'arbre unique tâches + notes lit la racine du vault (`/api/vault/dossier`) avant sa première ligne (INV-ARBRE-5) ; le module `notes.js` n'a fait que changer de nom.
+    assert len(res) <= 61, f"{len(res)} requêtes avant le premier affichage (budget 61)"
     assert len(api_avant) <= 10, f"{len(api_avant)} appels /api avant le premier affichage : {api_avant}"
     assert not doubles, f"appels en double au chargement : {doubles}"
     assert not p.erreurs, p.erreurs
@@ -346,8 +347,8 @@ def test_intercalaires_a_identifiant_stable_visibles_au_clavier_et_au_clic(navig
         noter("bureau", f"clic_{ident[1:]}_ms", r["ms"])
         assert 0 < r["ms"] <= 150 * MARGE, f"{ident} : {r['ms']:.0f} ms"
     # L'arbre épinglé montre ses onglets Tâches / Notes du vault : visibles, au clavier, identifiants inchangés.
-    for ident in ("#onglet-taches", "#onglet-notes"):
+    for ident in ("#onglet-taches", "#onglet-mails"):
         assert p.locator(ident).count() == 1 and p.locator(ident).is_visible(), f"{ident} invisible arbre ouvert"
-    p.locator("#onglet-notes").click()
-    assert p.evaluate("document.querySelector('#pan-notes').hidden === false")
+    p.locator("#onglet-mails").click()
+    assert p.evaluate("document.querySelector('#pan-mails').hidden === false")
     ctx.close()

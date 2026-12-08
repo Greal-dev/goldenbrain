@@ -6,20 +6,21 @@
 .onglet:hover { background: var(--survol); }
 .onglet[aria-selected="true"] { color: var(--texte); border-bottom-color: var(--accent); }
 .pan { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-#notes-arbre { flex: 1; overflow: auto; padding: 4px 0 24px; }
 /* Onglet « Skills » : liste du volet gauche (rendu des familles partagé avec l'écran Consignes) */
 #pan-skills { overflow: auto; padding: 4px 8px 24px; }
 .sk-ligne { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; border: 0; background: none; padding: 3px 6px; cursor: pointer; color: var(--texte); }
 .sk-ligne:hover { background: var(--survol); }
 .sk-ligne[hidden] { display: none; }
 .sk-ligne .note { font-size: 11.5px; overflow-wrap: anywhere; }
-#pan-notes .g-titre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-#pan-notes .btn { white-space: nowrap; }
-#notes-dossier { text-transform: none; letter-spacing: 0; color: var(--texte); font-weight: 600; }
+/* Rangée d'outils de l'arbre unique (tâches + notes) : passe à la ligne sur volet étroit. */
+.g-outils { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--bord); }
+.g-outils .btn { white-space: nowrap; }
 .t-dossier .titre { font-weight: 600; }
 .t-dossier.courant .titre { color: var(--accent); }
-.ligne.attente { color: var(--texte-2); }
+.arbre-attente { color: var(--texte-2); font-size: 12px; padding-top: 3px; padding-bottom: 3px; }
 .t-note .titre { color: var(--texte); }
+/* Une note se reconnaît à son icône, un dossier à son gras : sobre, sans couleur propre. */
+.ico-note { color: var(--texte-2); font-size: 12px; margin-right: 4px; flex: none; }
 
 /* Recherche : liste déroulante */
 .rech-zone { flex: 1 1 120px; min-width: 120px; max-width: 420px; margin-left: auto; }

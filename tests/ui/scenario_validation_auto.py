@@ -33,11 +33,7 @@ def test_reglage_du_projet_puis_rouvrir_une_cloture_automatique(page, serveur):
     page.on("dialog", lambda d: d.accept())
     page.goto(page.url_serveur + "/")
     page.wait_for_selector(".ligne")
-    page.click("#onglet-notes")
-    for dossier in ("Projets", "C1-ValidUI"):
-        page.click(f".ligne.t-dossier >> text={dossier}")
-    page.click(".ligne.t-note >> text=contexte")
-    page.wait_for_selector(".vue-note .d-titre")
+    univers.ouvrir_note(page, f"{PROJET}/contexte.md")
     page.select_option("[data-validation]", "automatique")
     expect(page.locator("label.n-validation")).to_have_attribute("title", re.compile("posé depuis l.interface"))
     texte = (serveur.vault / PROJET / "contexte.md").read_text("utf-8")

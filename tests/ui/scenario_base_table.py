@@ -30,7 +30,7 @@ def test_base_tri_filtre_groupe_somme_et_ouverture(page, serveur):
     _monde(serveur)
     page.goto(page.url_serveur + "/")
     page.wait_for_selector(".ligne")
-    page.click("#onglet-notes")
+    page.click(".ligne.t-dossier >> text=racine du vault")  # les dossiers de la racine se déplient sous ce nœud de l'arbre unique
     page.click(".ligne.t-dossier >> text=BasesUI")
     rangee = page.locator(".ligne.t-dossier", has=page.locator(".titre", has_text=re.compile("^Loyers$")))
     rangee.hover()

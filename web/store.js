@@ -12,7 +12,9 @@ export const S = {
   toutes: false, selection: null, recherche: '', filtreAMoi: false,
   vue: 'cascade', portee: null, centre: null, filtres: new Set(), marque: null, // marque : clé du dernier élément déplacé (mise en évidence brève)
   // volet droit sans tâche : 'reglages' | 'cascade' (portée = "type:id" ou null) | 'aujourdhui' | 'compagnon' | 'decisions' | 'equipe' | 'note' (S.note = chemin) | 'recherche' (S.requete)
-  onglet: ['notes', 'mails', 'skills'].includes(localStorage.getItem('orch.onglet')) ? localStorage.getItem('orch.onglet') : 'taches', note: null, requete: '',
+  onglet: ['mails', 'skills'].includes(localStorage.getItem('orch.onglet')) ? localStorage.getItem('orch.onglet') : 'taches', note: null, requete: '',
+  // Arbre unique tâches + notes : quelles sortes de lignes il montre (au moins une des deux, mémorisé).
+  voir: (() => { try { const v = JSON.parse(localStorage.getItem('orch.voir')); return { taches: v?.taches !== false, notes: v?.notes !== false }; } catch { return { taches: true, notes: true }; } })(),
   interface: null, // {mode, familles, propositions} : valeurs effectives du serveur (interface.js)
   garde: null, // () => bool : l'éditeur de note y refuse (ou fait confirmer) toute navigation qui perdrait des modifications
 };
@@ -45,6 +47,12 @@ export function ouvrirRecherche(q) {
   S.selection = null; S.vue = 'recherche'; S.requete = q; S.portee = null; emit('selection', null); return true;
 }
 export function fixerOnglet(o) { S.onglet = o; localStorage.setItem('orch.onglet', o); emit('onglet', o); }
+// Bascules « Tâches » / « Notes » : jamais les deux éteintes (l'arbre serait vide sans explication).
+export function fixerVoir(patch) {
+  const v = { ...S.voir, ...patch };
+  if (!v.taches && !v.notes) return;
+  S.voir = v; localStorage.setItem('orch.voir', JSON.stringify(v)); emit('voir');
+}
 export function fixerToutes(v) { S.toutes = v; localStorage.setItem('orch.toutes', v ? '1' : '0'); emit('toutes'); emit('recharger-arbre'); }
 export const cleNoeud = (n) => `${n.type}:${n.id}`;
 

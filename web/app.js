@@ -5,13 +5,13 @@ import { $, h } from './dom.js';
 
 traduireDom();  // INV-LANGUE-1 : textes du HTML statique (data-t*) avant tout rendu
 import { api, ouvrirFlux, MSG_PERIME, MSG_ANNULE } from './api.js';
-import { S, on, emit, erreur, ouvrir, ouvrirVue, ouvrirNote, ouvrirRecherche, ouvrirGraphe, fixerOnglet } from './store.js';
+import { S, on, emit, erreur, ouvrir, ouvrirVue, ouvrirNote, ouvrirRecherche, ouvrirGraphe } from './store.js';
 import { initArbre, dessiner as dessinerArbre } from './arbre.js';
 import { initBandeau, chargerRevue } from './bandeau.js';
 import { initIncidents } from './incidents.js';
 import { dessinerCascade, etatCascade, initCascade } from './cascade.js';
 import { chargerInterface, ouvert, simple, palier, initBarre } from './interface.js';
-import { initNotes, evtNote as evtNoteArbre, actualiser as actualiserNotes } from './notes.js';
+import { evtNote as evtNoteArbre, actualiser as actualiserNotes } from './arbre-notes.js';
 import { initAlignement, rafraichirEcarts } from './alignement.js';
 import { evtTransfo } from './transfo.js';
 import { initTelephone } from './telephone.js';
@@ -196,7 +196,6 @@ const cascadeVisible = () => palier() === 'complet' && !S.selection && S.vue ===
 function surInterface() {
   if (S.vue === 'equipe' && !ouvert('equipe')) S.vue = 'cascade';
   if (['note', 'recherche', 'graphe', 'base'].includes(S.vue) && !ouvert('notes')) { S.vue = 'cascade'; S.note = null; S.requete = ''; }
-  if (S.onglet === 'notes' && !ouvert('notes')) fixerOnglet('taches');
   if (simple() && S.portee?.startsWith('operation:')) S.portee = null; // une opération n'existe plus à l'écran
   rafraichirEcarts();
   chargerRevue();
@@ -288,7 +287,6 @@ async function demarrer() {
   else if (/^#base=/.test(location.hash) && !sansNotes) { S.vue = 'base'; S.portee = dec(location.hash.slice(6)); }
   else if (/^#guide(=|$)/.test(location.hash)) { S.vue = 'guide'; const ancre = dec(location.hash.slice(7)); charger('guide').then((m) => m.fixerAncre(ancre)); }
   initArbre();
-  initNotes();
   initBandeau();
   initApercus();
   initIncidents();

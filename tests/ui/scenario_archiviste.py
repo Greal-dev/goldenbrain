@@ -11,10 +11,7 @@ def test_nouvelle_note_rangee_par_l_archiviste(page, serveur):
     univers.ecrire(serveur.vault, f"{DOSSIER}/source-arch.md", "# Source\n\nVoir [[Inbox-Archiviste/brouillon-arch]].\n")
     page.goto(page.url_serveur + "/")
     page.wait_for_selector(".ligne")
-    page.click("#onglet-notes")
-    page.click(f".ligne.t-dossier >> text={DOSSIER}")
-    page.click(".ligne.t-note >> text=source-arch")
-    page.wait_for_selector(".vue-note .d-titre")
+    univers.ouvrir_note(page, f"{DOSSIER}/source-arch.md")
 
     page.click(".n-barre button:has-text('Nouvelle note')")
     page.fill("dialog[open] input[name=nom]", "brouillon-arch")

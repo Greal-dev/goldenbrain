@@ -94,21 +94,28 @@ def routes(config: Config, vault: Vault, publier, verrou) -> APIRouter:
         parents = [{"nom": index.racine.name, "chemin": ""}] if rel else []
         parents += [{"nom": s, "chemin": "/".join(segs[:i + 1])} for i, s in enumerate(segs[:-1])]
         dossiers, refs, fichiers = [], [], []
-        for e in os.scandir(d):
-            c = f"{rel}/{e.name}" if rel else e.name
-            # INV-NOTE-1 : liens symboliques, jonctions et exclus invisibles.
-            if e.is_symlink() or e.is_junction() or notes.exclu(c, motifs):
+        try:
+            entrees = list(os.scandir(d))
+        except OSError:  # dossier supprimé entre le test et la lecture (nettoyage concurrent) : introuvable, pas une panne
+            raise NonTrouve(langues.t("serveur.api_notes.dossier_introuvable", chemin=chemin))
+        for e in entrees:
+            try:
+                c = f"{rel}/{e.name}" if rel else e.name
+                # INV-NOTE-1 : liens symboliques, jonctions et exclus invisibles.
+                if e.is_symlink() or e.is_junction() or notes.exclu(c, motifs):
+                    continue
+                if e.is_dir():
+                    dossiers.append({"nom": e.name, "chemin": c, "notes": compte.get(c, 0)})
+                elif e.name.lower().endswith(".md"):
+                    if (ref := index.ref(c)) is None:
+                        index.maj(c)
+                        ref = index.ref(c)
+                    if ref:
+                        refs.append(ref)
+                elif e.is_file():
+                    fichiers.append({"nom": e.name, "chemin": c, "taille": e.stat().st_size})
+            except OSError:  # fichier disparu pendant la lecture : on l'ignore (nettoyage ou écriture concurrents)
                 continue
-            if e.is_dir():
-                dossiers.append({"nom": e.name, "chemin": c, "notes": compte.get(c, 0)})
-            elif e.name.lower().endswith(".md"):
-                if (ref := index.ref(c)) is None:
-                    index.maj(c)
-                    ref = index.ref(c)
-                if ref:
-                    refs.append(ref)
-            elif e.is_file():
-                fichiers.append({"nom": e.name, "chemin": c, "taille": e.stat().st_size})
         return {"chemin": rel, "parents": parents,
                 "dossiers": sorted(dossiers, key=lambda x: x["nom"].casefold()),
                 "notes": sorted(refs, key=lambda x: x["nom"].casefold()),

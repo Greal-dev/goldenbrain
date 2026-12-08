@@ -114,3 +114,10 @@ intervalle_s = 1
 gabarit = "Tâche {{titre}} ({{chemin}})"
 """ + (f'\n[telegram]\napi = "{telegram_api}"\n' if telegram_api else ""), encoding="utf-8")
     return config
+
+
+def ouvrir_note(page, chemin: str) -> None:
+    """Ouvre une note dans le volet droit par son adresse (#n=), comme un lien ou un signet : l'arbre unique
+    ne se parcourt plus par un onglet Notes dédié, et le dépliage des dossiers est couvert par scenario_arbre_unique."""
+    page.evaluate("c => { location.hash = '#n=' + encodeURIComponent(c); }", chemin)
+    page.wait_for_selector(".vue-note .d-titre")

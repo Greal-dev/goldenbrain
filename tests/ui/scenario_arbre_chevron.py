@@ -30,6 +30,14 @@ def _centre(page, titre):
     return b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
 
 
+def _calme(page, lus, ms=500):
+    """L'arbre unique relit des dossiers du vault après un dépliage et se redessine à chaque réponse : on tape quand plus rien ne part."""
+    n = -1
+    while n != len(lus):
+        n = len(lus)
+        page.wait_for_timeout(ms)
+
+
 def _haut(page, titre):
     """Position de la ligne dans le contenu de l'arbre : indépendante du défilement que `hover` provoque."""
     return ligne(page, titre).evaluate("(e) => { const c = document.querySelector('#arbre'); return e.getBoundingClientRect().top - c.getBoundingClientRect().top + c.scrollTop; }")
@@ -161,12 +169,16 @@ def test_chevron_tap_tactile_bascule_a_chaque_fois(navigateur, serveur):
     tab = ctx.new_page()
     erreurs = []
     tab.on("pageerror", lambda e: erreurs.append(str(e)))
+    lus = []
+    tab.on("request", lambda r: lus.append(r.url) if "/api/vault/dossier" in r.url else None)
     tab.goto(serveur.url + "/")
     tab.wait_for_selector("#arbre .ligne")
+    _calme(tab, lus)
     for titre in ("C7", "Écrits CH", "Mère CH", "Sous CH"):
         if _etat(tab, titre) == "false":
             tab.touchscreen.tap(*_centre(tab, titre))
             expect(ligne(tab, titre)).to_have_attribute("aria-expanded", "true")
+            _calme(tab, lus)
     for titre in ("Mère CH", "Sous CH", "Écrits CH"):
         for i in range(3):
             avant = _etat(tab, titre)
@@ -174,6 +186,7 @@ def test_chevron_tap_tactile_bascule_a_chaque_fois(navigateur, serveur):
             expect(ligne(tab, titre)).not_to_have_attribute("aria-expanded", avant)
             tab.wait_for_timeout(300)
             assert _etat(tab, titre) != avant, f"{titre} : double bascule au tap ({i})"
+            _calme(tab, lus)
     assert not erreurs, erreurs
     ctx.close()
 

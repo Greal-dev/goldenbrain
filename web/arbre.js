@@ -1,11 +1,12 @@
-// Rôle : volet gauche — arbre repliable, filtres, clavier, glisser-déposer.
+// Rôle : volet gauche — onglets Tâches / Mails / Skills, arbre repliable, filtres, clavier, glisser-déposer.
 // Pied de liste : « ＋ Nouveau projet » (casquette, projet) et « ＋ Nouvelle tâche » (projet, tâche-groupe), INV-ARBRE-3.
 // Frontières : lit S.arbre ; les déplacements et créations passent par l'API, appelée au clic
 // seulement (aucune requête au premier affichage) ; la tâche passe par le dialogue « Nouvelle tâche » (bandeau.js, évènement `nouvelle`).
+// Notes et dossiers du vault : mêmes lignes, composées par arbre-notes.js ; les boutons Tâches / Notes choisissent ce qu'on voit.
 // Invariants portés : INV-ARBRE-2, INV-ARBRE-3.
 import { t, tn } from './langues.js';
 import { h, $, remplacer, ajouter, nomLisible } from './dom.js';
-import { S, on, emit, ouvrir, ouvrirVue, fixerToutes, chemin, cleNoeud, erreur, parcourir } from './store.js';
+import { S, on, emit, ouvrir, ouvrirVue, ouvrirNote, ouvrirGraphe, fixerToutes, fixerVoir, fixerOnglet, chemin, cleNoeud, erreur, parcourir } from './store.js';
 import { brancher, actionsLigne } from './glisser.js';
 import { repereIA, compteIA, surOccupees } from './verrou.js';
 import { rendreChangeable } from './statut.js';
@@ -16,6 +17,10 @@ import { fixerTerme } from './recherche.js';
 import { appliquer, razFiltres, actif as filtreActif, badgeStatut, libelleCourt, compteur, initFiltres } from './filtres.js';
 import { api, post } from './api.js';
 import { formulaire } from './dialogue.js';
+import { ouvert as fonction } from './interface.js';
+import { nouvelleNote } from './note-gestes.js';
+import { charger as chargerEcran } from './paresseux.js';
+import { composer, sansTaches, ligneNote, demander, chemineVers, noterCourant, dossierCourant, notesActives, actualiser, initNotesArbre } from './arbre-notes.js';
 
 // Les deux premières étiquettes en puces, le reste en « +n » : arbre et listes.
 function puces(mots, max = 2) {
@@ -27,6 +32,12 @@ function puces(mots, max = 2) {
 
 const CLE = 'orch.arbre.ouverts';
 let ouverts = (() => { try { return JSON.parse(localStorage.getItem(CLE) || '{}'); } catch { return {}; } })();
+// Ancien onglet « Notes » : ses dossiers dépliés (chemin → vrai) deviennent des clés `dossier:<chemin>` de l'arbre unique.
+try {
+  const anciens = JSON.parse(localStorage.getItem('orch.notes.ouverts') || 'null');
+  if (anciens) { for (const [c, v] of Object.entries(anciens)) if (v) ouverts[`dossier:${c}`] = true; localStorage.setItem(CLE, JSON.stringify(ouverts)); }
+  localStorage.removeItem('orch.notes.ouverts');
+} catch { /* ancien réglage illisible : on l'oublie */ }
 let visibles = [];
 const peres = new Map(); // clé d'un nœud → clé de la liste qui le porte (null : casquette)
 let liste = null; // INV-ARBRE-3 : liste survolée ou focalisée, dont le pied se montre
@@ -37,7 +48,11 @@ let cont;
 
 const cle = cleNoeud;
 const norm = (s) => (s || '').normalize('NFD').replace(/\p{M}/g, '').toLowerCase();
-const forcer = () => filtreActif() || !!S.recherche.trim();
+const filtreTaches = () => S.voir.taches && filtreActif(); // les filtres ne portent que sur les tâches
+const forcer = () => filtreTaches() || !!S.recherche.trim();
+// Sous un filtre de tâches, tout est déplié d'office : composer les notes lancerait une requête par dossier ; elles reviennent filtre levé.
+// Tant que /arbre n'est pas arrivé, rien n'est greffé : la seule « racine du vault » apparaîtrait seule, puis les tâches la rejoindraient.
+const avecNotes = () => S.arbreCharge && notesActives() && !filtreTaches();
 // INV-ARBRE-3 : sous un filtre ou une recherche tout est déplié d'office, mais le chevron replie quand même ; ces replis
 // vivent en mémoire seulement (incident 30/11 : un filtre mémorisé rendait les chevrons inertes sans le moindre signe).
 const replisFiltre = new Set();
@@ -53,8 +68,9 @@ function filtrer(ns, match, complet) {
   return r;
 }
 function arbreFiltre() {
-  let a = appliquer(S.arbre);
   const q = norm(S.recherche.trim());
+  let a = S.voir.taches ? appliquer(S.arbre) : sansTaches(S.arbre);
+  if (avecNotes()) a = composer(a, !!q);
   if (q) a = filtrer(a, (n) => norm(`${n.titre} ${(n.etiquettes || []).map((m) => `#${m}`).join(' ')}`).includes(q), true);
   return a;
 }
@@ -107,6 +123,7 @@ function ligne({ n, niveau }) {
   const enfants = (n.enfants || []).length > 0;
   const ouvert = enfants && estOuvert(n);
   const k = cle(n);
+  if (n.type === 'note' || n.type === 'dossier' || n.type === 'attente') return ligneNote(n, { niveau, ouvert, enfants, focus: k === cleFocus });
   const sel = n.type === 'tache' ? n.id === S.selection : (!S.selection && S.vue === 'cascade' && S.portee === k);
   const nl = n.type === 'tache' ? n.liens || 0 : 0;
   const lib = tn('arbre.liens', nl);
@@ -134,7 +151,7 @@ function ligne({ n, niveau }) {
   n.type === 'tache' ? pastilleNature(n) : null, // INV-NATURE-1
   n.type === 'tache' ? compteLignes(n) : null, // INV-LIGNES-1
   compteIA(n),
-  (enfants || n.type !== 'tache') && n.ouvertes > 0 ? h('span', { class: 'compte', title: t('arbre.ouvertes_titre', { n: n.ouvertes }) }, n.ouvertes) : null,
+  S.voir.taches && (enfants || n.type !== 'tache') && n.ouvertes > 0 ? h('span', { class: 'compte', title: t('arbre.ouvertes_titre', { n: n.ouvertes }) }, n.ouvertes) : null,
   n.type === 'groupe' ? null : actionsLigne(n));
 }
 
@@ -205,7 +222,8 @@ export function dessiner() {
   compteur(compterTaches(vu));
   peres.clear();
   const rangs = aplatir(vu, 0, []);
-  visibles = rangs.filter((r) => !r.pied);
+  visibles = rangs.filter((r) => !r.pied && r.n.type !== 'attente');
+  for (const r of rangs) if (r.n.type === 'attente') demander(r.n.pour); // dossier ouvert pas encore lu : lecture, puis redessin
   if (!visibles.some((v) => cle(v.n) === cleFocus)) {
     cleFocus = (visibles.find((v) => v.n.type === 'tache' && v.n.id === S.selection) || visibles[0])?.n;
     cleFocus = cleFocus ? cle(cleFocus) : null;
@@ -214,7 +232,8 @@ export function dessiner() {
   if (!visibles.length) ajouter(cont, h('p', { class: 'vide' }, S.recherche || filtreActif() ? t('arbre.aucun_resultat') : t('arbre.aucune_tache')));
   cont.scrollTop = top;
   if (actif) cont.querySelector(`[data-cle="${CSS.escape(actif)}"]`)?.focus({ preventScroll: true });
-  $('#arbre-titre').textContent = S.filtreAMoi ? t('arbre.titre_a_moi') : S.toutes ? t('arbre.titre_toutes') : t('arbre.titre_ouvertes');
+  $('#arbre-titre').textContent = !S.voir.taches ? t('arbre.titre_notes') : S.filtreAMoi ? t('arbre.titre_a_moi') : S.toutes ? t('arbre.titre_toutes') : t('arbre.titre_ouvertes');
+  majVoir();
   $('#chip-filtre').hidden = !S.filtreAMoi;
 }
 
@@ -235,6 +254,17 @@ function basculer(n) {
   ouverts[cle(n)] = !estOuvert(n);
   sauver();
   dessiner();
+}
+// Ouvre, dans l'arbre unique, le chemin qui mène à une note (ou à un dossier) : lectures niveau par niveau, puis surbrillance.
+async function revelerNote({ chemin: cible, dossier = false }) {
+  const r = await chemineVers(dossier ? cible : cible.split('/').slice(0, -1).join('/'));
+  if (!r) return;
+  r.cles.forEach((c) => { ouverts[c] = true; });
+  if (r.ancre) chemin(S.arbre, (n) => cle(n) === r.ancre)?.forEach((n) => { ouverts[cle(n)] = true; });
+  sauver();
+  cleFocus = dossier ? `dossier:${cible}` : `note:${cible}`;
+  dessiner();
+  cont.querySelector(`[data-cle="${CSS.escape(cleFocus)}"]`)?.scrollIntoView({ block: 'nearest' });
 }
 function noeudDe(el) { const v = visibles.find((x) => cle(x.n) === el?.dataset.cle); return v?.n; }
 
@@ -271,13 +301,48 @@ function surTouche(e) {
       if (n.enfants?.length && estOuvert(n)) basculer(n);
       else for (let j = i - 1; j >= 0; j--) if (+rows[j].dataset.niveau < niv) { rows[j].focus(); break; }
       return;
+    case 't': if (n.type === 'dossier' && !n.racine) { e.preventDefault(); ouvrirVue('base', n.id); } return; // « Voir en tableau » au clavier (INV-BASES-1)
     case 'Enter': case ' ':
       e.preventDefault();
-      if (n.type === 'tache') ouvrir(n.id); else if (e.key === 'Enter' && n.mot) ouvrirVue('etiquette', n.mot); else if (e.key === 'Enter' && n.type !== 'groupe') ouvrirVue('cascade', cle(n)); else basculer(n);
+      if (n.type === 'note') { noterCourant(n); ouvrirNote(n.id); } else if (n.type === 'dossier') { noterCourant(n); basculer(n); } else if (n.type === 'tache') ouvrir(n.id); else if (e.key === 'Enter' && n.mot) ouvrirVue('etiquette', n.mot); else if (e.key === 'Enter' && n.type !== 'groupe') ouvrirVue('cascade', cle(n)); else basculer(n);
   }
 }
 
+// Onglets du volet gauche : « Tâches » (cet arbre, notes comprises, INV-ARBRE-5), « Mails », « Skills ».
+const ONGLETS = ['taches', 'mails', 'skills'];
+// INV-MAIL-6 : la messagerie n'est lue qu'à l'ouverture de l'onglet « Mails » (module et requêtes à la demande).
+function voletMails() { if (S.onglet === 'mails') chargerEcran('mail-volet').then((m) => m.dessinerVoletMail($('#pan-mails')), (e) => erreur(e.message)); }
+
+// Poste seulement (INV-CONSIGNES-1) : l'onglet « Skills » ne lit /api/consignes qu'à son ouverture, jamais avant.
+function voletSkills() { if (S.onglet === 'skills') chargerEcran('skills-onglet').then((m) => m.dessinerOngletSkills($('#pan-skills')), (e) => erreur(e.message)); }
+
+function majOnglets() {
+  for (const id of ONGLETS) {
+    const actif = S.onglet === id, b = $(`#onglet-${id}`);
+    b.setAttribute('aria-selected', String(actif));
+    b.tabIndex = actif ? 0 : -1;
+    $(`#pan-${id}`).hidden = !actif;
+  }
+  $('#volet-gauche').setAttribute('aria-label', t(`notes.volet_${S.onglet}`));
+}
+
+function initOnglets() {
+  for (const id of ONGLETS) $(`#onglet-${id}`).addEventListener('click', () => fixerOnglet(id));
+  $('#onglets').addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      const o = ONGLETS[(ONGLETS.indexOf(S.onglet) + (e.key === 'ArrowRight' ? 1 : ONGLETS.length - 1)) % ONGLETS.length];
+      fixerOnglet(o); $(`#onglet-${o}`).focus();
+    }
+  });
+  on('onglet', () => { majOnglets(); voletMails(); voletSkills(); });
+  majOnglets();
+  voletMails();
+  voletSkills();
+}
+
 export function initArbre() {
+  initOnglets();
   cont = $('#arbre');
   cont.addEventListener('keydown', surTouche);
   cont.addEventListener('focusin', (e) => {
@@ -320,23 +385,46 @@ export function initArbre() {
     cleFocus = cle(n);
     const puce = e.target.closest('.etiq[data-etiquette]'); // INV-ETIQUETTE-4 : clic sur une puce = vue de l'étiquette
     if (puce) { ouvrirVue('etiquette', puce.dataset.etiquette); return; }
-    if (e.target.classList.contains('chev')) basculer(n); else if (n.type === 'tache') ouvrir(n.id); else if (n.mot) ouvrirVue('etiquette', n.mot); else if (n.type === 'groupe') basculer(n); else ouvrirVue('cascade', cle(n));
+    if (n.type === 'dossier' && e.target.closest('.t-base')) { ouvrirVue('base', n.id); row.focus?.(); return; } // INV-BASES-1 : vue en lecture seule
+    if (n.type === 'conteneur') noterCourant(n);
+    if (e.target.classList.contains('chev') || n.type === 'dossier') { if (n.type === 'dossier') noterCourant(n); basculer(n); } else if (n.type === 'note') { noterCourant(n); ouvrirNote(n.id); } else if (n.type === 'tache') ouvrir(n.id); else if (n.mot) ouvrirVue('etiquette', n.mot); else if (n.type === 'groupe') basculer(n); else ouvrirVue('cascade', cle(n));
     row.focus?.();
   });
   brancher(cont, cont);
 
   for (const [id, val] of [['#vue-ouvertes', false], ['#vue-toutes', true]]) $(id).addEventListener('click', () => fixerToutes(val));
+  for (const [id, cle2] of [['#voir-taches', 'taches'], ['#voir-notes', 'notes']]) $(id).addEventListener('click', () => fixerVoir({ [cle2]: !S.voir[cle2] }));
+  $('#btn-note-neuve').addEventListener('click', () => nouvelleNote(dossierCourant()));
+  $('#btn-note-actu').addEventListener('click', actualiser);
+  $('#btn-graphe').addEventListener('click', () => ouvrirGraphe(null));
+  on('voir', dessiner);
+  on('notes-arbre', dessiner);
+  on('notes-reveler', revelerNote);
+  initNotesArbre();
   on('toutes', majBascule);
   $('#chip-filtre').addEventListener('click', () => { S.filtreAMoi = false; emit('filtre'); });
   on('arbre', dessiner);
   surOccupees(dessiner);
   on('filtre', () => { dessiner(); });
-  on('selection', (id) => { if (id) reveler(`tache:${id}`); else if (S.portee) reveler(S.portee); else dessiner(); });
+  on('selection', (id) => {
+    if (id) reveler(`tache:${id}`);
+    else if (S.vue === 'note' && S.note) { if (avecNotes()) revelerNote({ chemin: S.note }); else dessiner(); }
+    else if (S.portee) reveler(S.portee);
+    else dessiner();
+  });
   on('remonter', remonter);
   on('deplier', (k) => { ouverts[k] = true; sauver(); dessiner(); });
   on('deplace', ({ cle: k, depuis }) => reveler(k, depuis === cont));
   initFiltres();
   majBascule();
+}
+// Boutons Tâches / Notes ; les gestes propres aux notes disparaissent si la fonction « notes » est fermée.
+function majVoir() {
+  for (const [id, v] of [['#voir-taches', S.voir.taches], ['#voir-notes', S.voir.notes]]) $(id).setAttribute('aria-pressed', String(v));
+  const notes = fonction('notes');
+  for (const id of ['#voir-notes', '#btn-note-neuve', '#btn-note-actu', '#btn-graphe', '#notes-guide']) { const b = $(id); if (b) b.hidden = !notes; }
+  $('#filtres').hidden = !S.voir.taches;
+  $('#vue-ouvertes').closest('.bascule').hidden = !S.voir.taches;
 }
 export function majBascule() {
   // Bascule partagée : le volet gauche et l'en-tête de la cascade portent les mêmes boutons [data-vue].

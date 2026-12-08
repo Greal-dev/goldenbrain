@@ -198,8 +198,8 @@ def _parcours(page, url: str, code: str) -> list[str]:
                                   (f"#n={NOTE[0]}", ".vue-note .d-titre", "note")):
         _ecran(page, url, hachure, attendu)
         fuites += _fuites(page, motifs, nom)
-    page.locator("#onglet-notes").click()
-    page.wait_for_selector("#notes-arbre [role=treeitem], #notes-arbre .ligne")
+    page.locator("#voir-notes").click()
+    page.wait_for_selector("#arbre .ligne")
     fuites += _fuites(page, motifs, "Notes")
     page.locator("#onglet-manager").click()  # volet « manager » (INV-MANAGER-1) : fil vide, aide et saisie
     page.wait_for_selector("#volet-manager .mgr-aide")
