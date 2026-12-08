@@ -229,6 +229,7 @@ def test_convertir_une_tache_existante_puis_la_retirer(config, vault, faux):
         r.convertir(ident, "chaque jour 09:00")
     r.retirer(ident)
     assert "nature" not in vault.tache(ident).fm and ident not in r._routines()
+    assert ident not in r.etat  # aucun résidu de planification
 
 
 def test_convertir_programme_illisible_n_ecrit_rien(config, vault, faux):

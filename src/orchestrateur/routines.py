@@ -117,7 +117,10 @@ class Routines:
         if self.moteur.etat_de(ident) in OCCUPEE:
             raise Conflit(langues.t("serveur.routines.retirer_en_cours"))
         self.vault.modifier(ident, {k: None for k in ("nature", "programme", "routine", "contexte", "rattrapage")})
-        self.etat.get(ident, {}).pop("prochaine", None)
+        for cle in ("programme", "prochaine", "erreur"):  # le planificateur ne garde rien d'une tâche redevenue ordinaire
+            self.etat.get(ident, {}).pop(cle, None)
+        if not self.etat.get(ident, True):
+            self.etat.pop(ident, None)
         self._sauver()
         self.moteur.publier("arbre")
 
