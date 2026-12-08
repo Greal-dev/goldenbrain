@@ -3,16 +3,16 @@
 Rôle : corps de `POST /taches` (qui porte aussi le temps, hors d'`api.py`, plafonné à 500 lignes) ;
 traduire HTTP en appels à `temps.py` et `Vault.poser_temps` ; poser le but d'une tâche (`buts.poser`).
 Frontières : aucune logique de date ici ; la garde INV-API-1 reste celle d'`api.py`.
-Invariants portés : INV-TEMPS-1 (écriture stricte via `temps.valider`), INV-VAULT-1 (par `Vault`), INV-BUT-1.
+Invariants portés : INV-TEMPS-1 (écriture stricte via `temps.valider`), INV-VAULT-1 (par `Vault`), INV-BUT-1, INV-BUT-3.
 """
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
-from . import buts, temps
-from .vault import Vault
+from . import buts, langues, temps
+from .vault import Conflit, Vault
 
 
 class CorpsGroupe(BaseModel):
@@ -69,6 +69,14 @@ def routes(vault: Vault, publier, tache, humain=None) -> APIRouter:  # humain : 
     @r.post("/taches/{ident}/but")
     async def poser_but(ident: str, c: CorpsBut):
         buts.poser(vault, ident, c.but)  # INV-BUT-1 : édité depuis la fiche
+        return tache(ident)
+
+    @r.post("/taches/{ident}/but/verifie")
+    async def confirmer_but(ident: str, req: Request):
+        if req.headers.get("X-Orch-Tache", "").strip():  # INV-BUT-3 : seul l'utilisateur confirme un but, jamais un agent
+            raise Conflit(langues.t("serveur.but.agent"))
+        buts.confirmer(vault, ident)
+        publier("arbre")
         return tache(ident)
 
     return r

@@ -7,7 +7,7 @@ Frontières : code pur, déterministe, horloge passée en argument ; aucun LLM, 
 les décisions viennent de la page Décisions (`decisions.lignes`), le plafond par parent de `rangement.excedents`,
 la livraison à intégrer de `etat_main.livraison_a_integrer`.
 Invariants portés : INV-SUPERVISION-1 (constat `{genre, projet, taches, depuis, chiffres, preuve}`, faits seuls,
-période calme = aucun constat), INV-SUPERVISION-4 (comparaison au relevé précédent), INV-BUT-1 (`buts` : par tâche
+période calme = aucun constat), INV-SUPERVISION-4 (comparaison au relevé précédent), INV-BUT-1, INV-BUT-3 (`buts` : par tâche
 active, son but et s'il est atteint).
 """
 
@@ -81,8 +81,9 @@ def relever(moteur, maintenant: dt.datetime, cfg, exclure: tuple[str, ...] = ())
         if not suivie(k, t):
             continue
         pr, age = projet(t), _age(t)
-        if (b := buts.lire(t.fm)) and t.statut not in ("cloture", "abandonne"):  # INV-BUT-1 : atteint = déclaré terminé
-            suivis.append({"tache": k, "projet": pr, "but": b, "atteint": t.statut == "fait"})
+        if (b := buts.lire(t.fm)) and t.statut not in ("cloture", "abandonne"):  # INV-BUT-1/3 : atteint = terminé et validé
+            verif = buts.a_verifier(vault, t)  # INV-BUT-3 : terminée par l'agent, but non confirmé = pas encore atteint
+            suivis.append({"tache": k, "projet": pr, "but": b, "atteint": t.statut == "fait" and not verif, "a_verifier": verif})
         if age and age > activite.get(pr, dt.date.min):
             activite[pr] = age
         if t.statut in FERMEES and not vault.a_valider(t):

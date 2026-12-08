@@ -15,7 +15,7 @@ export async function dessinerPourFinir(zone) {
 }
 
 function ligne(l) {
-  const pas = h('span', { class: 'mgr-finir-pas' }, t(`pour_finir.pas_${l.classe}`), l.jours ? ` · ${t('pour_finir.jours', { n: l.jours })}` : '');
+  const pas = h('span', { class: 'mgr-finir-pas' }, t(`pour_finir.pas_${l.classe}`, { but: l.but || '' }), l.jours ? ` · ${t('pour_finir.jours', { n: l.jours })}` : '');
   const bouton = h('button', { type: 'button', class: 'btn petit', onclick: () => pasMaintenant(l.tache, bouton) }, t('pour_finir.pas_maintenant'));
   return h('div', { class: 'mgr-finir-ligne', 'data-classe': l.classe },
     h('a', { class: 'lien-tache', href: `#t=${encodeURIComponent(l.tache)}` }, l.titre), pas, bouton);

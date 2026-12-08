@@ -1,5 +1,5 @@
 // Rôle : le but d'une tâche sur sa fiche — une ligne discrète, éditable en place (Entrée valide, Échap annule, vide = retirer).
-// Frontières : lit `frontmatter.but` servi par GET /taches/{id} ; n'écrit que par POST /taches/{id}/but (INV-BUT-1).
+// Frontières : lit `frontmatter.but` servi par GET /taches/{id} ; n'écrit que par POST /taches/{id}/but (INV-BUT-1) et /but/verifie (INV-BUT-3).
 // INV-WEB-1 : tout texte passe par h() (jamais d'innerHTML).
 import { h } from './dom.js';
 import { post } from './api.js';
@@ -34,4 +34,12 @@ export function ligneBut(tk, appliquer) {
     champ.focus();
   });
   return vue;
+}
+
+// INV-BUT-3 : tâche terminée par son agent (`fait` + session) au but non confirmé : « But tenu » est un geste de l'utilisateur,
+// il ne change aucun statut.
+export function boutonTenu(tk, appliquer) {
+  if (!butDe(tk) || tk.frontmatter?.but_verifie || tk.statut !== 'fait' || !tk.session) return null;
+  return h('button', { type: 'button', class: 'btn petit d-but-tenu', 'data-id': 'but-tenu', title: t('but.tenu_titre'),
+    onclick: async () => { try { appliquer(await post(`/taches/${encodeURIComponent(tk.id)}/but/verifie`)); } catch (e) { erreur(e.message); } } }, t('but.tenu'));
 }

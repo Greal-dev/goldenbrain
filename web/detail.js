@@ -24,7 +24,7 @@ import { deplacerVers } from './glisser.js';
 import { promouvoir as promouvoirTache } from './transfo.js';
 import { editeurTemps } from './temps.js';
 import { titreEditable } from './renommer.js';
-import { butDe, ligneBut } from './but.js';
+import { boutonTenu, butDe, ligneBut } from './but.js';
 import { repereIA, surOccupees } from './verrou.js';
 import { blocCodespace } from './codespace.js';
 import { ligneVie } from './vigie.js';
@@ -213,7 +213,7 @@ function dessinerTete() {
     tk.etat_execution === 'interrompu' ? b(t('detail.relancer'), relancer, { cls: 'primaire', titre: t('detail.relancer_titre') }) : null,
     boutonUrgence(tk, b, 'urgente-entete'), // INV-URGENT-1
     r.bascule);
-  remplacer(r.but, butDe(tk) ? ligneBut(tk, appliquer) : null);
+  remplacer(r.but, butDe(tk) ? ligneBut(tk, appliquer) : null, boutonTenu(tk, appliquer));
   remplacer(r.detMeta,
     h('nav', { class: 'fil', 'aria-label': t('detail.fil') }, segmentsFil(tk)),
     h('div', { class: 'd-resultat-det' }, b(t('resultat.bouton'), () => voirResultat(tk.id), { cls: 'primaire', titre: t('resultat.aide') })),

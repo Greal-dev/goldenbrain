@@ -1,11 +1,12 @@
 """But d'une séance confiée : champ `but:` de la fiche, premier envoi `/goal`, règles de proactivité.
 
 Rôle : lire et poser le but d'une tâche (une ligne : le but et son critère d'achèvement vérifiable, clé gérée
-`but`) ; au premier tour d'une conversation neuve, faire précéder la mission de `/goal <but>` (harnais qui
+`but`) ou d'un projet (`but:` de son `contexte.md`, écrit par l'utilisateur) ; confronter la fiche au but : une tâche
+terminée par son agent dont le but n'est pas confirmé par l'utilisateur (`but_verifie`) reste à vérifier ; au premier tour d'une conversation neuve, faire précéder la mission de `/goal <but>` (harnais qui
 connaît `/goal`) ou placer le but en tête de la mission (les autres) ; porter la règle de proactivité des
 agents et celle des lanceurs (Manager, chat de projet).
 Frontières : aucune écriture hors `Vault.modifier` ; aucun HTTP ; la file est celle du moteur, ordre conservé.
-Invariants portés : INV-BUT-1, INV-BUT-2.
+Invariants portés : INV-BUT-1, INV-BUT-2, INV-BUT-3.
 """
 
 from __future__ import annotations
@@ -13,9 +14,10 @@ from __future__ import annotations
 from dataclasses import replace
 
 from . import commandes, fiches, langues
-from .vault import Invalide
+from .vault import Invalide, aujourdhui
 
 CLE = "but"
+VERIFIE = "but_verifie"  # INV-BUT-3 : jour où l'utilisateur a confirmé que le but est tenu
 MAX = 300  # une ligne lisible sur la fiche ; au-delà, c'est une mission, pas un but
 
 # INV-BUT-2 : consigne des lanceurs (Manager, managers intermédiaires du chat de projet), en français comme
@@ -46,8 +48,35 @@ def champ(texte) -> dict:
 
 
 def poser(vault, ident: str, texte) -> None:
-    """INV-VAULT-1 : la seule clé `but` change (vide = retirée), ligne à ligne."""
-    vault.modifier(ident, {CLE: ligne(texte) or None})
+    """INV-VAULT-1 : la clé `but` change (vide = retirée), ligne à ligne ; un autre but efface la confirmation
+    (INV-BUT-3 : elle portait sur l'ancien)."""
+    nouveau = ligne(texte)
+    maj = {CLE: nouveau or None}
+    if nouveau != lire(vault.tache(ident).fm):
+        maj[VERIFIE] = None
+    vault.modifier(ident, maj)
+
+
+def a_verifier(vault, t) -> bool:
+    """INV-BUT-3 : tâche terminée par son agent, au but non confirmé par l'utilisateur. Une tâche mise à `fait`
+    à la main (sans session) est déjà validée : l'utilisateur est son propre validateur."""
+    return bool(lire(t.fm)) and vault.a_valider(t) and not str(t.fm.get(VERIFIE) or "").strip()
+
+
+def confirmer(vault, ident: str) -> None:
+    """INV-BUT-3 : geste humain « le but est tenu » ; ne change aucun statut."""
+    t = vault.tache(ident)
+    if not lire(t.fm):
+        raise Invalide(langues.t("serveur.but.aucun"))
+    vault.modifier(ident, {VERIFIE: aujourdhui().isoformat()})
+
+
+def du_projet(vault, t) -> str:
+    """INV-BUT-3 : `but:` du `contexte.md` du projet d'une tâche de pilotage (chat de projet) ; vide sinon."""
+    if not t.pilotage or t.conteneur not in vault.index()[1]:
+        return ""
+    chemin = vault.racine / t.conteneur / vault.cfg.contexte
+    return lire(fiches.frontmatter(fiches.lire(chemin))) if chemin.is_file() else ""
 
 
 def consigne() -> str:
@@ -59,7 +88,7 @@ def preceder(moteur, ident: str, envoi, t, nom: str, session, choix):
     """INV-BUT-1 : premier tour d'une conversation neuve d'une tâche qui porte un but. Harnais qui connaît
     `/goal` : ce tour envoie `/goal <but>` seul (INV-COMMANDES-2) et la mission repart en tête de file, juste
     après ; sinon le but est placé en tête de la mission. Rend l'envoi du tour."""
-    b = lire(t.fm)
+    b = lire(t.fm) or du_projet(moteur.vault, t)
     if (not b or session or choix or envoi.mandat or envoi.pour or getattr(envoi, "but_pose", False)
             or commandes.native(nom, envoi.texte)):
         return envoi

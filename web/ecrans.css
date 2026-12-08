@@ -63,6 +63,7 @@
 .d-but:hover, .d-but:focus-visible { color: var(--texte); text-decoration: underline; }
 .d-meta .d-but { display: inline; }
 .d-but-l { font-weight: 600; }
+.d-but-tenu { margin-top: 4px; }
 .d-but-champ { width: 100%; box-sizing: border-box; font-size: 12px; }
 .d-alerte { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 6px; max-width: 26ch; padding: 2px 8px; border: 1px solid var(--c-bloque); border-radius: 12px; background: none; color: var(--c-bloque); font-size: 12px; font-weight: 600; cursor: pointer; }
 .d-alerte-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
