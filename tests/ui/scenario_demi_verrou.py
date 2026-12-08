@@ -56,7 +56,7 @@ def test_statut_d_une_tache_occupee_demande_confirmation(page, serveur):
         with page.expect_response(lambda r: r.url.endswith("/ia-statut/statut") and r.status == 200):
             page.locator("dialog.dlg button", has_text="Continuer quand même").click()
         expect(page.locator(".d-une select[aria-label='Statut']")).to_have_value("bloque")
-        assert page.request.get(serveur.url + "/api/taches/ia-statut").json()["statut"] == "bloque"
+        assert page.request.get(serveur.url + "/api/taches/ia-statut").json()["statut"] == "retour-humain"  # INV-STATUT-1 : « Bloqué » s'écrit en clé de retour
     finally:
         page.request.post(serveur.url + "/api/taches/ia-statut/arret", headers=H)
     # Le navigateur consigne les deux 409 attendus (le demi-verrou) : seules erreurs admises.

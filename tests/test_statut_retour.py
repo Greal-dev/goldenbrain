@@ -19,7 +19,7 @@ def test_defaut_neutre_et_toujours_ouvert(tmp_path):
     c = ConfigVault(racine=tmp_path, taches=[])
     assert c.statut_retour == "retour-humain" and "retour-humain" in c.statuts_ouverts
     autre = ConfigVault(racine=tmp_path, taches=[], statuts_ouverts=["a-faire"], statut_retour="retour-alice")
-    assert autre.statuts_ouverts == ["a-faire", "retour-alice"]
+    assert autre.statuts_ouverts == ["a-faire", "pause", "retour-alice"]  # « pause » : ouvert d'office
 
 
 @pytest.mark.parametrize("nom", ["", "fait", "bloque", "Retour Alice", "retour_alice", "-retour"])

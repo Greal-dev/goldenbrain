@@ -1,7 +1,7 @@
 // Rôle : choix du statut d'une tâche — une seule liste de choix (détail : <select> ; arbre et cascade : menu sur la pastille),
 // une seule écriture (POST /taches/<id>/statut, la route du détail) et l'annulation du dernier changement.
 // Frontières : n'écrit rien d'autre ; la ligne se met à jour par l'événement 'recharger' (relecture de l'arbre).
-import { h, ORDRE_STATUTS, RETOUR, libelleStatut, groupeStatut } from './dom.js';
+import { h, ORDRE_STATUTS, libelleStatut, cleHuit } from './dom.js';
 import { post } from './api.js';
 import { emit, erreur } from './store.js';
 import { t } from './langues.js';
@@ -10,18 +10,17 @@ const enc = encodeURIComponent;
 export const INFO_VERROU = t('statut.verrou_info');
 
 // Transitions proposées en premier à l'humain, selon le statut courant ; les autres restent atteignables (« Autres statuts »).
-// `retour` désigne le statut de retour réglé (RETOUR, INV-STATUT-1).
 const SUITES = {
-  'a-faire': ['en-cours', 'abandonne'], 'en-cours': ['retour', 'bloque', 'fait', 'abandonne'],
-  retour: ['en-cours', 'fait', 'bloque', 'abandonne'], bloque: ['en-cours', 'retour', 'abandonne'],
-  fait: ['cloture', 'en-cours', 'retour'], cloture: ['en-cours'], abandonne: ['a-faire', 'en-cours'],
+  'a-faire': ['en-cours', 'annule'], 'en-cours': ['en-attente', 'pause', 'bloque', 'termine', 'annule'], pause: ['en-cours', 'annule'],
+  'en-attente': ['en-cours', 'termine', 'bloque', 'annule'], bloque: ['en-cours', 'en-attente', 'annule'],
+  termine: ['valide', 'en-cours', 'en-attente'], valide: ['en-cours'], annule: ['a-faire', 'en-cours'],
 };
-const suites = (g) => (SUITES[g === RETOUR ? 'retour' : g] || []).map((s) => (s === 'retour' ? RETOUR : s));
+const suites = (g) => SUITES[g] || [];
 
 // Choix offerts pour un statut courant : le statut lui-même, les transitions courantes, puis les autres (même ordre partout).
-export function groupesStatut(statut) {
-  const g = groupeStatut(statut), sug = suites(g);
-  return [{ titre: null, statuts: [statut] }, { titre: t('statut.transitions'), statuts: sug },
+export function groupesStatut(g) { // g : clé huit (cleHuit)
+  const sug = suites(g);
+  return [{ titre: null, statuts: [g] }, { titre: t('statut.transitions'), statuts: sug },
     { titre: t('statut.autres'), statuts: ORDRE_STATUTS.filter((s) => s !== g && !sug.includes(s)) }].filter((x) => x.statuts.length);
 }
 
@@ -65,8 +64,8 @@ function refuser(declencheur, message) {
 
 async function choisir(n, declencheur, statut) {
   fermerMenu();
-  if (statut === n.statut) return;
-  const avant = n.statut;
+  const avant = cleHuit(n);
+  if (statut === avant) return;
   try {
     await ecrireStatut(n.id, statut);
     emit('recharger');
@@ -81,12 +80,12 @@ function ouvrirMenu(n, declencheur) {
   fermerMenu(false);
   const items = [];
   const menu = h('div', { class: 'menu-statut', role: 'menu', 'aria-label': t('statut.menu_label', { titre: n.titre }) },
-    groupesStatut(n.statut).map((g) => h('div', { role: 'group', 'aria-label': g.titre || t('statut.actuel') },
+    groupesStatut(cleHuit(n)).map((g) => h('div', { role: 'group', 'aria-label': g.titre || t('statut.actuel') },
       g.titre ? h('div', { class: 'ms-titre', 'aria-hidden': 'true' }, g.titre) : null,
       g.statuts.map((s) => {
-        const b = h('button', { type: 'button', role: 'menuitemradio', class: `ms-item st-${s}`, 'aria-checked': String(s === n.statut), tabindex: '-1',
+        const b = h('button', { type: 'button', role: 'menuitemradio', class: `ms-item st-${s}`, 'aria-checked': String(s === cleHuit(n)), tabindex: '-1',
           onclick: (e) => { e.stopPropagation(); choisir(n, declencheur, s); } },
-        h('span', { class: `pastille st-${s}`, 'aria-hidden': 'true' }), s === n.statut && n.a_valider ? t('statut.a_valider') : libelleStatut(s));
+        h('span', { class: `pastille st-${s}`, 'aria-hidden': 'true' }), libelleStatut(s));
         items.push(b);
         return b;
       }))));
@@ -116,8 +115,8 @@ export function rendreChangeable(el, n) {
   el.setAttribute('role', 'button');
   el.tabIndex = 0;
   el.setAttribute('aria-haspopup', 'menu');
-  el.setAttribute('aria-label', t('statut.aria', { statut: libelleStatut(n.statut), titre: n.titre }));
-  if (verrou) { el.setAttribute('aria-disabled', 'true'); el.title = INFO_VERROU; } else el.title = t('statut.changer');
+  el.setAttribute('aria-label', t('statut.aria', { statut: libelleStatut(cleHuit(n)), titre: n.titre }));
+  if (verrou) { el.setAttribute('aria-disabled', 'true'); el.title = INFO_VERROU; } else el.title = el.title ? `${t('statut.changer')}\n${el.title}` : t('statut.changer'); // garde « à qui la main » (INV-MAIN-1) que badgeStatut a posé en infobulle
   const agir = () => { if (!verrou) (ouvert?.declencheur === el ? fermerMenu() : ouvrirMenu(n, el)); };
   el.addEventListener('click', (e) => { e.stopPropagation(); agir(); });
   el.addEventListener('keydown', (e) => {

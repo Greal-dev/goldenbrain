@@ -103,12 +103,12 @@ def _resoumettre(moteur, ident: str, motif: str, auto: bool) -> str:
         # Même session du harnais : l'agent a déjà le contexte, un message de reprise suffit.
         # Le mandat éventuel reste en attente et sera traité par ce tour s'il réussit.
         etat = moteur.soumettre(ident, MESSAGE_REPRISE.format(motif=motif) + etape.rappel(moteur, ident),
-                                sauts=int(rec.get("sauts") or 0), direct=True,
+                                sauts=int(rec.get("sauts") or 0), direct=True, humain=not auto,  # INV-STATUT-2
                                 source=str(rec.get("de") or rec.get("source") or ""))
     elif rec.get("texte"):
         # Pas de session (premier tour) ou tour éphémère d'un rôle : le même message repart.
         etat = moteur.soumettre(ident, str(rec["texte"]), sauts=int(rec.get("sauts") or 0),
-                                mandat=bool(rec.get("mandat")), role=role, direct=True,
+                                mandat=bool(rec.get("mandat")), role=role, direct=True, humain=not auto,
                                 source=str(rec.get("de") or rec.get("source") or ""))
     else:
         raise Invalide(langues.t("serveur.reprise.rien_a_relancer"))

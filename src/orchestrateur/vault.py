@@ -20,7 +20,7 @@ import unicodedata
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from . import arbre, fiches, langues, rangement
+from . import arbre, fiches, langues, rangement, statuts
 from .config import STATUTS_FIXES, ConfigVault
 
 log = logging.getLogger(__name__)
@@ -75,7 +75,8 @@ class Tache:
 
     @property
     def statut(self) -> str:
-        return str(self.fm.get("statut") or "")
+        """Clé interne : un des huit noms (`termine`, `en-attente`…) se lit comme son ancienne clé (INV-STATUT-1)."""
+        return statuts.lu(str(self.fm.get("statut") or ""))
 
     @property
     def pilotage(self) -> bool:
@@ -321,7 +322,7 @@ class Vault:
         texte = fiches.lire(t.chemin)
         return {"id": t.id, "chemin": str(t.chemin), "titre": t.titre, "conteneur": t.conteneur,
                 "fil_ariane": self.fil_ariane(ident), "fil": arbre.fil(self, ident),
-                "frontmatter": t.fm, "statut": t.statut,
+                "frontmatter": t.fm, "statut": t.statut, "statut8": statuts.affiche(t.statut, t.fm, self.retour),
                 "genre": rangement.nature_de(t), "genre_pose": bool(rangement.valide(t.fm.get("genre"))),  # INV-NATURE-1
                 "statut_verrouille": t.verrouille, "harnais": str(t.fm.get("harnais") or ""),
                 "session": str(t.fm.get("session") or ""), "fiche": fiches.lire_fiche(texte),
@@ -359,6 +360,10 @@ class Vault:
     def statut_declare(self, declaration: str) -> str:
         """`statut:` d'une fiche (`en_cours`, `en_attente`, `terminee`) -> statut vault."""
         return {"en_cours": "en-cours", "en_attente": self.retour, "terminee": "fait"}[declaration]
+
+    def cle_statut(self, statut: str) -> str:
+        """INV-STATUT-1 : un des huit noms choisis dans l'interface devient la clé que le vault écrit (à n'appliquer qu'une fois)."""
+        return statuts.saisi(statut, self.retour)
 
     def poser_statut(self, ident: str, statut: str, humain: bool = False) -> None:
         if statut not in self.statuts:

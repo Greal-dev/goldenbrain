@@ -11,7 +11,7 @@ TACHES = {"lo-a": ("Une Lot", ""), "lo-b": ("Deux Lot", ""), "lo-c": ("Trois Lot
 
 def _poser(serveur):
     projet(serveur, "C1-LotStatuts", TACHES)
-    univers.ecrire(serveur.vault, "Projets/C1-LotStatuts/taches/lo-e.md", univers.tache("Cinq Lot", statut="bloque"))
+    univers.ecrire(serveur.vault, "Projets/C1-LotStatuts/taches/lo-e.md", univers.tache("Cinq Lot", statut="retour-humain"))
 
 
 def _vue(page):
@@ -24,7 +24,7 @@ def test_filtre_statut_partage_et_adresse(page, serveur):
     charger(page)
     _vue(page)
     page.click("#btn-statuts")  # INV-DEROULANT-1
-    page.locator(".chip-st", has_text="bloquée").click()
+    page.locator(".chip-st", has_text="bloqué").click()
     expect(page.locator(".casc-nsurn")).to_contain_text("1 sur")
     page.click("#btn-filtres")  # le volet reflète le même choix
     expect(page.locator('.f-st[data-statut="bloque"]')).to_have_attribute("aria-pressed", "true")

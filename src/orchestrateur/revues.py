@@ -135,7 +135,7 @@ class Revues:
         statut = self.m.vault.tache(tache).statut  # B6 : renvoyer une tâche arrêtée la rouvrirait en silence
         if statut in ("cloture", "abandonne"):
             raise Conflit(langues.t("serveur.revues.renvoyer_close", statut=statut))
-        self.m.soumettre(tache, texte)
+        self.m.soumettre(tache, texte, humain=True)  # INV-STATUT-2 : geste humain
         if statut == "fait" and (lecons := getattr(self.m, "lecons", None)):  # INV-LECON-1 : l'agent la disait finie
             with suppress(Exception):
                 lecons.signaler(tache, "renvoi", texte)

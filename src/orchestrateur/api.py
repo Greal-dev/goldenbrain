@@ -283,8 +283,8 @@ def creer_app(config: Config, moteur: Moteur | None = None) -> FastAPI:
 
     @app.post("/api/taches/{ident}/statut")
     async def statut(ident: str, c: CorpsStatut, request: Request):
-        identite_agent.exiger_humain_pour(request, c.statut, vault.cfg.statuts_ouverts); moteur.demi_verrou(ident, c.forcer, seule=True)  # INV-IDENTITE-2, INV-VERROU-1
-        vault.poser_statut(ident, c.statut, humain=True)
+        identite_agent.exiger_humain_pour(request, vault.cle_statut(c.statut), vault.cfg.statuts_ouverts); moteur.demi_verrou(ident, c.forcer, seule=True)  # INV-IDENTITE-2, INV-VERROU-1
+        vault.poser_statut(ident, vault.cle_statut(c.statut), humain=True)
         moteur.liberer(ident); moteur.publier("arbre")  # INV-EXEC-11 : geste humain, la file retenue repart (ou tombe si close) ; INV-URGENT-1 : les autres écrans relisent le bandeau
         return tache(ident)
 

@@ -9,7 +9,8 @@ Frontières : aucun planificateur propre (`examiner_si_du`, appelé par la veill
 Invariants portés : INV-SUPERVISION-2 (un tour du manager, consigne + relevé, rien d'autre), INV-SUPERVISION-3
 (échéance, un seul rapport après une absence, désactivé = rien), INV-SUPERVISION-4 (relevé conservé et comparé),
 INV-SUPERVISION-5 (échéance servie au seul succès ; échec dit par un incident, une nouvelle tentative puis abandon),
-INV-SUJETS-4 (au palier 2, le rapport porte la passe de factorisation du tableau).
+INV-SUJETS-4 (au palier 2, le rapport porte la passe de factorisation du tableau),
+INV-FINIR-1 (le relevé porte « Pour finir », au plus 3 tâches ; il propose, ne change aucun statut).
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ import json
 import logging
 from collections.abc import Callable
 
-from . import fiches, langues, sujets, supervision
+from . import fiches, langues, pour_finir, sujets, supervision
 from . import telegram_assistant as assistant
 from .config_supervision import JOURS
 
@@ -133,7 +134,10 @@ class Superviseur:
     # --- relevé et tour -------------------------------------------------------------------
     def relever(self) -> dict:
         ident = str(self.conn.etat.get("tache_tri") or "")
-        return supervision.relever(self.m, self.horloge(), self.cfg, exclure=(ident,) if ident else ())
+        exclure = (ident,) if ident else ()
+        releve = supervision.relever(self.m, self.horloge(), self.cfg, exclure=exclure)
+        releve["pour_finir"] = pour_finir.calculer(self.m, self.horloge(), exclure=exclure)  # INV-FINIR-1
+        return releve
 
     def precedent(self) -> dict | None:
         for f in sorted(self.dossier.glob("*.json"), reverse=True):

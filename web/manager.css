@@ -9,6 +9,11 @@ body.palier-chat .mgr-poignee { display: none; }
 #volet-manager[hidden] { display: none; }
 .mgr-tete { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--bord); flex: none; }
 .mgr-moteur { padding: 6px 10px; border-bottom: 1px solid var(--bord); flex: none; }
+.mgr-finir { padding: 6px 10px; border-bottom: 1px solid var(--bord); flex: none; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.mgr-finir[hidden] { display: none; }
+.mgr-finir-ligne { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.mgr-finir-ligne a { flex: 1 1 100%; font-weight: 600; overflow-wrap: anywhere; }
+.mgr-finir-pas { flex: 1; color: var(--texte-2); }
 .mgr-moteur-barre { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .mgr-auto-actif { font-size: 11.5px; color: var(--texte-2); padding: 1px 6px; border-radius: 4px; background: var(--panneau-2); }
 .mgr-moteur .moteur { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1 1 180px; }

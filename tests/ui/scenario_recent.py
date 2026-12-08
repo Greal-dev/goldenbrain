@@ -27,7 +27,7 @@ def test_vue_en_liste_ordonnee_avec_statuts_sans_routine(page, serveur):
     assert [i for i in ids if i.startswith("rl-")] == ["rl-attente", "rl-vieille"]  # récent en haut ; routine et close (sans message humain récent) absentes
     ligne = page.locator('[data-id="etiq-ligne"][data-tache="rl-attente"]')
     expect(ligne).to_contain_text("Attend votre réponse")
-    expect(page.locator('[data-id="etiq-ligne"][data-tache="rl-vieille"]')).to_contain_text("Non commencée")
+    expect(page.locator('[data-id="etiq-ligne"][data-tache="rl-vieille"]')).to_contain_text("À faire")
     assert page.locator('[data-id="etiq-routine"]').count() == 0
     ligne.locator('[data-id="etiq-titre"]').click()
     page.wait_for_url("**/#t=rl-attente*")
@@ -78,7 +78,7 @@ def test_recent_masque_les_closes_et_la_bascule_les_montre(page, serveur):
     assert page.locator('[data-id="etiq-ligne"][data-tache="bs-close"]').count() == 0
     page.check('[data-id="recent-terminees"]')
     page.wait_for_selector('[data-id="etiq-ligne"][data-tache="bs-close"]')
-    expect(page.locator('[data-id="etiq-ligne"][data-tache="bs-close"]')).to_contain_text("Terminée")
+    expect(page.locator('[data-id="etiq-ligne"][data-tache="bs-close"]')).to_contain_text("Terminé")
     page.reload()
     page.wait_for_selector('[data-id="etiq-ligne"][data-tache="bs-close"]')  # mémorisé par poste
     page.uncheck('[data-id="recent-terminees"]')

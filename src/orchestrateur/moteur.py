@@ -23,7 +23,7 @@ from collections import defaultdict, deque
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from . import (buts, identite_agent, rex, commandes, apprendre, documents, etiquettes, assistant_absent, attente_muette, etat_main, instrumentation, agents_cc, langues, catalogue, codespace, decisions, depot, echecs, economie, executant, executeurs, fiches, incidents, liens, natif, ordonnancement, pilotage,
+from . import (buts, identite_agent, rex, statut_attente, commandes, apprendre, documents, etiquettes, assistant_absent, attente_muette, etat_main, instrumentation, agents_cc, langues, catalogue, codespace, decisions, depot, echecs, economie, executant, executeurs, fiches, incidents, liens, natif, ordonnancement, pilotage,
                quota, registre, regroupement, reprise, reprise_auto, reseau, retour, session_perdue, sessions, simultanes, tache_unique, temps, transformations, workflow)
 from .propagation import MixinPropagation
 from .config import RACINE_DEPOT, Config
@@ -149,7 +149,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
                   harnais: str | None = None, modele: str | None = None,
                   mandat: bool = False, source: str = "", role: str = "", humain: bool = False,
                   direct: bool = False) -> str:  # direct : jamais acheminé vers la mère (reprise d'office)
-        executant.exiger_ia(self.vault.tache(ident))  # INV-EXECUTANT-1 : rien ne part sur une tâche « Moi »
+        statut_attente.exiger_prenable(self, ident, humain)  # INV-EXECUTANT-1 : rien ne part sur une tâche « Moi » ; INV-STATUT-2 : ni sur « En attente »
         if humain: self.retenus.discard(ident); self.attente_muette.remettre(ident)  # INV-MAIN-2 ; INV-EXEC-11 : un message humain débloque la file retenue
         harnais = harnais if self.config.interface.actif("moteurs") else None  # INV-INTERFACE-1
         if not texte or not texte.strip():

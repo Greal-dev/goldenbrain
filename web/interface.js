@@ -3,7 +3,7 @@
 // ces fonctions évitent les appels voués à l'échec et masquent ce qui n'a plus lieu d'être. Aucun HTML (INV-WEB-1).
 import { S, emit, ouvrir } from './store.js';
 import { api } from './api.js';
-import { $, reglerRetour } from './dom.js';
+import { $, reglerStatuts } from './dom.js';
 import { t, etatInterfaceInitial } from './langues.js';
 
 export const FAMILLES = ['equipe', 'liens', 'alignement', 'jardinage', 'moteurs', 'notes', 'transformations', 'conseil'];
@@ -52,7 +52,7 @@ function poser() {
 
 function adopter(etat) {
   if (!etat || JSON.stringify(etat) === JSON.stringify(S.interface)) return false;
-  reglerRetour(etat.statut_retour);  // INV-STATUT-1
+  reglerStatuts(etat.statuts);  // INV-STATUT-1 : table d'alias du serveur
   if (!lirePalierOnglet() && PALIERS.includes(etat.palier)) fixerPalierOnglet(etat.palier); // onglet neuf : il garde ce palier jusqu'à son propre choix
   S.interface = etat;
   S.invaliderArbre();

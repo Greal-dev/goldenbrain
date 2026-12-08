@@ -23,12 +23,12 @@ def test_changer_le_statut_depuis_l_arbre_annuler_et_clavier(page, serveur):
     poser(serveur)
     charger(page)
     pastille = ligne(page, "Alpha Statut").locator(".st-chg")
-    expect(pastille).to_have_attribute("aria-label", "Statut : Non commencée. Changer le statut de « Alpha Statut »")
+    expect(pastille).to_have_attribute("aria-label", "Statut : À faire. Changer le statut de « Alpha Statut »")
     # Clic : menu ; choix « En cours » ; la tâche n'est pas ouverte ; la ligne suit sans rechargement.
     pastille.click()
     menu = page.locator(".menu-statut")
     expect(menu).to_be_visible()
-    assert menu.locator(".ms-item").all_inner_texts()[0:3] == ["Non commencée", "En cours", "Abandonnée"]  # même ordre que le détail
+    assert menu.locator(".ms-item").all_inner_texts()[0:3] == ["À faire", "En cours", "Annulé"]  # même ordre que le détail
     menu.get_by_role("menuitemradio", name="En cours").click()
     expect(ligne(page, "Alpha Statut").locator(".badge-st")).to_have_attribute("data-statut", "en-cours")  # INV-MAIN-1 : le libellé est l'état « à qui la main », le statut reste en attribut
     expect(page.locator("#arbre .ligne.sel")).to_have_count(0)
@@ -76,6 +76,6 @@ def test_changer_le_statut_depuis_la_cascade(page, serveur):
     page.locator("#arbre .ligne.t-conteneur .titre", has_text="StatutLigne").click(position={"x": 4, "y": 4})
     cible = rang(page, "Beta Statut")
     cible.locator(".st-chg").click()
-    page.locator(".menu-statut").get_by_role("menuitemradio", name="Bloquée").click()
-    expect(rang(page, "Beta Statut").locator(".c-st")).to_contain_text("Bloquée")
+    page.locator(".menu-statut").get_by_role("menuitemradio", name="Bloqué").click()
+    expect(rang(page, "Beta Statut").locator(".c-st")).to_contain_text("Bloqué")
     expect(page.locator(".d-titre")).to_have_count(0)  # la tâche n'a pas été ouverte

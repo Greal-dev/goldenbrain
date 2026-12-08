@@ -150,7 +150,7 @@ class Routines:
         texte = (f"[Routine « {t.titre} » — exécution {origine} du {quand:%d/%m/%Y %H:%M}]\n"
                  f"{consigne_de(t)}\n\n(INV-ROUTINE-4) Si l'exécution produit un livrable ou une action "
                  "pour l'utilisateur, dis-le dans ta fiche et, si besoin, crée une tâche (orch creer).")
-        etat = self.moteur.soumettre(ident, texte)
+        etat = self.moteur.soumettre(ident, texte, humain=origine == "manuelle")  # INV-STATUT-2 : le bouton est un geste humain
         self._noter(ident, {"a": quand.isoformat(timespec="seconds"), "origine": origine, "issue": "en_cours"})
         return etat
 

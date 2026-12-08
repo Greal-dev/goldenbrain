@@ -31,7 +31,7 @@ def test_badge_fiche_filtre_et_deblocage(page, serveur):
     expect(attend).to_be_visible()
     expect(attend).to_contain_text("Attend :")
     expect(attend.locator("button.lien-titre")).to_have_text("Fondation Attend")
-    expect(attend.locator(".pastille")).to_have_attribute("aria-label", "Non commencée")
+    expect(attend.locator(".pastille")).to_have_attribute("aria-label", "À faire")
 
     page.click("#btn-filtres")
     page.check("#f-attend")

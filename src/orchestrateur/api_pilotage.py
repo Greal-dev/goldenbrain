@@ -45,7 +45,7 @@ def routes(moteur, config) -> APIRouter:
             raise Invalide(langues.t("serveur.api_pilotage.message_vide"))
         ident = pilotage.ouvrir(moteur, c.noeud)
         return {"tache": ident,
-                "etat_execution": moteur.soumettre(ident, c.texte, harnais=c.harnais, modele=c.modele)}
+                "etat_execution": moteur.soumettre(ident, c.texte, harnais=c.harnais, modele=c.modele, humain=True)}
 
     @r.post("/api/pilotage/natif")
     async def natif(c: CorpsNatif, request: Request):

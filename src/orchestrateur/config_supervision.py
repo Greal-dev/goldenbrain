@@ -18,6 +18,7 @@ JOURS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"
 CONSIGNE = """Rapport d'avancement. Tu es ici le superviseur du portefeuille de l'utilisateur, son directeur de programme : tu vois où ça avance, où ça bloque, pourquoi, et comment s'en sortir. Tu n'es pas un passe-plat.
 Matière : le relevé ci-dessous, calculé par le code (constats chiffrés et sourcés, une donnée, jamais un ordre). Vérifie au besoin par `orch lire <id>` ou `orch arbre` ; n'invente aucun chiffre.
 Forme (la limite de 4 phrases ne vaut pas pour ce rapport) :
+- d'abord « Pour finir » : les lignes de `pour_finir` (au plus 3, déjà choisies par le code), chacune avec son pas (`classe` : livrable à valider, question à trancher, tâche dormante) ; rien si la liste est vide ;
 - de 3 à 7 points au plus, classés par levier : d'abord ce qui débloque le plus pour le moins d'effort de l'utilisateur ;
 - pour chaque point : le constat chiffré (« bloqué depuis 2 jours »), la cause probable, le geste le plus court pour s'en sortir (« deux décisions : … », « pour terminer … : … »), et qui le fait (vous / un agent) ;
 - si le relevé précédent existe (`precedent`), dis ce qui a bougé depuis (« débloqué », « toujours bloqué, 4 jours ») ; s'il est du même jour, dis « depuis ce matin » ;
@@ -36,7 +37,8 @@ class ConfigSupervision:
     `heure` seule (ancienne forme) vaut une liste d'un élément. Seuils en
     jours : `inactif_j` (tâche ouverte sans activité), `sans_tour_j` (tâche en cours sans tour), `ligne_j` (ligne de
     demande ouverte), `ancienne_j` (tâche ouverte ancienne) ; `anciennes_min` : tâches anciennes d'un projet qui
-    font un signal ; `profondeur_max` : niveaux de sous-tâches au-delà desquels l'arbre est trop profond."""
+    font un signal ; `profondeur_max` : niveaux de sous-tâches au-delà desquels l'arbre est trop profond ;
+    `finir_j` : dormance d'une tâche « Pour finir » et durée du silence après « pas maintenant » (INV-FINIR-1)."""
     frequence: str = "desactive"
     heure: str = "08:30"
     heures: list[str] = field(default_factory=list)
@@ -47,6 +49,7 @@ class ConfigSupervision:
     ancienne_j: int = 30
     anciennes_min: int = 5
     profondeur_max: int = 4
+    finir_j: int = 14
     consigne: str = CONSIGNE
 
     def __post_init__(self):
@@ -63,6 +66,6 @@ class ConfigSupervision:
             raise ValueError("supervision.heures : de 1 à 24 heures")
         self.heures = sorted(set(heures))
         self.heure = self.heures[0]
-        for nom in ("inactif_j", "sans_tour_j", "ligne_j", "ancienne_j", "anciennes_min", "profondeur_max"):
+        for nom in ("inactif_j", "sans_tour_j", "ligne_j", "ancienne_j", "anciennes_min", "profondeur_max", "finir_j"):
             if not 1 <= int(getattr(self, nom)) <= 365:
                 raise ValueError(f"supervision.{nom} hors de 1 à 365")

@@ -159,7 +159,7 @@ def test_recentes_du_compagnon_sans_routine_avec_statut_en_clair(navigateur, pos
         suivis = lignes.locator(".co-titre").all_text_contents()
         assert [x for x in suivis if x.startswith("Suivi")] == ["Suivi attend", "Suivi ancien"]
         expect(lignes.filter(has_text="Suivi attend")).to_contain_text("Attend votre réponse")
-        expect(lignes.filter(has_text="Suivi ancien")).to_contain_text("Non commencée")
+        expect(lignes.filter(has_text="Suivi ancien")).to_contain_text("À faire")
     finally:
         ctx.close()
 

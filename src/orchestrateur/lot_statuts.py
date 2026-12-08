@@ -48,6 +48,7 @@ def _plan(moteur, ids, statut, echeance, parent, etiquettes=None) -> tuple[list,
     vault = moteur.vault
     if statut is None and echeance is None and parent is None and not etiquettes:
         raise Invalide(langues.t("serveur.lot.rien"))
+    statut = vault.cle_statut(statut) if statut is not None else None  # INV-STATUT-1 : les huit noms comme les clés
     if statut is not None and statut not in vault.statuts:
         raise Invalide(langues.t("serveur.vault.statut_inconnu", statut=statut))
     maj = temps.valider(echeance, None) if echeance is not None else None
@@ -78,6 +79,7 @@ def apercu(moteur, ids, statut=None, echeance=None, parent=None, etiquettes=None
 def appliquer(moteur, ids, statut=None, echeance=None, parent=None, etiquettes=None, renommage=None) -> dict:
     plan, exclues = _plan(moteur, ids, statut, echeance, parent, etiquettes)
     vault = moteur.vault
+    statut = vault.cle_statut(statut) if statut is not None else None  # INV-STATUT-1 : _plan a validé, on écrit la clé, pas le nom choisi
     avant = {t.id: _etat(t) for t, _ in plan}
     faits: list[str] = []
     try:

@@ -215,7 +215,7 @@ async def modifier(moteur, ident: str, tour: str, texte: str, code: bool,
         if p["mecanisme"] == "transcription":
             texte = (f"{MARQUE} La conversation précédente a été tronquée ; voici sa transcription "
                      f"jusqu'au message modifié (exclu) :\n<<<\n{p['_transcription']}\n>>>]\n\n{texte}")
-    etat = moteur.soumettre(ident, texte)
+    etat = moteur.soumettre(ident, texte, humain=True)
     moteur.publier("conversation", tache=ident)
     return {"etat_execution": etat, "version": n, "mecanisme": p["mecanisme"],
             "restauration": restauration}

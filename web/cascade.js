@@ -4,7 +4,7 @@
 // Performance : le squelette est construit une fois (défilement conservé) ; les lignes sont refaites d'un bloc (~120)
 // et seule l'activité en direct est patchée sur place (un clic en cours ne se perd pas pendant un flux SSE).
 import { t, tn } from './langues.js';
-import { h, remplacer, libelleStatut, nomLisible, majCourt, depuis, groupeStatut, ORDRE_STATUTS } from './dom.js';
+import { h, remplacer, libelleStatut, nomLisible, majCourt, depuis, cleHuit, ORDRE_STATUTS } from './dom.js';
 import { STATUTS_COURTS, statutsActifs, passeStatut, basculerStatut, effacerStatuts, comptesStatut } from './filtres.js';
 import { barreLot, caseLigne, caseTout, majLot, basculerSel } from './lot.js';
 import { deroulant } from './deroulant.js';
@@ -35,7 +35,7 @@ const derniere = (x) => (x.dernier || '').split('\n').filter((l) => l.trim()).at
 
 function compter(ns) {
   const c = {};
-  for (const n of parcourir(ns)) if (n.type === 'tache') { const g = groupeStatut(n.statut); c[g] = (c[g] || 0) + 1; }
+  for (const n of parcourir(ns)) if (n.type === 'tache') { const g = cleHuit(n); c[g] = (c[g] || 0) + 1; }
   return c;
 }
 // Une tâche qui ne correspond pas mais porte une descendante qui correspond reste, en grisé (contexte).
@@ -106,7 +106,7 @@ function ligne({ n, niveau }) {
     cell.title = texteActivite(n);
     const nl = n.liens || 0;
     cells.push(
-      h('div', { class: 'c-st', role: 'gridcell' }, rendreChangeable(h('span', { class: 'st-lien' }, point(n.statut), h('span', null, libelleStatut(n.statut))), n),
+      h('div', { class: 'c-st', role: 'gridcell' }, rendreChangeable(h('span', { class: 'st-lien' }, point(cleHuit(n)), h('span', null, libelleStatut(cleHuit(n)))), n),
         n.a_valider ? h('span', { class: 'tag', title: t('cascade.valider_titre') }, t('cascade.a_valider')) : null),
       cell,
       h('div', { class: 'c-sit', role: 'gridcell', title: n.situation || null }, n.situation || ''),
@@ -175,7 +175,7 @@ function puces(corps) {
   const cs = comptesStatut(ref.racines || S.arbre), actifs = statutsActifs();
   const chip = ([k, l]) => h('button', { class: 'chip-st', type: 'button', 'data-statut': k, 'aria-pressed': String(actifs.includes(k)), title: t('cascade.filtrer_titre', { statut: l }),
     onclick: () => basculerStatut(k) },
-  point(k === 'a-moi' || k === 'a-valider' ? 'retour' : k), l, ' ', h('span', { class: 'n' }, cs[k] || 0));
+  point(k), l, ' ', h('span', { class: 'n' }, cs[k] || 0));
   const liste = STATUTS_COURTS.filter(([k]) => cs[k] || actifs.includes(k));
   remplacer(corps, h('div', { class: 'casc-chips', role: 'group', 'aria-label': t('cascade.filtre_statut_groupe') }, liste.length ? liste.map(chip) : h('p', { class: 'vide' }, t('cascade.aucune')),
     filtreActif() ? h('button', { class: 'btn-discret', type: 'button', onclick: effacerStatuts }, t('cascade.effacer_filtre')) : null));

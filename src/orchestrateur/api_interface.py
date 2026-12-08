@@ -17,7 +17,7 @@ from pathlib import Path
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from . import langues
+from . import langues, statuts
 from .config import FAMILLES, Config, ConfigInterface
 from .fiches import ecrire_atomique
 from .vault import Invalide
@@ -128,7 +128,7 @@ def routes(config: Config, publier) -> APIRouter:
 
     # INV-STATUT-1 : l'interface reçoit le nom du statut de retour, jamais codé en dur.
     def etat(public: dict) -> dict:
-        return {**public, "statut_retour": config.vault.statut_retour}
+        return {**public, "statut_retour": config.vault.statut_retour, "statuts": statuts.table(config.vault.statut_retour)}
 
     @r.get("")
     async def lire():

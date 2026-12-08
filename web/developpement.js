@@ -3,7 +3,7 @@
 // Frontières : GET /developpement, POST /developpement/reglage, GET|POST /developpement/mutualisation, POST …/defaire ;
 // le classement et les écritures vivent au serveur (tache_unique.py, mutualisation.py).
 // Invariants : INV-UNIQUE-1, INV-UNIQUE-2, INV-EXEC-5 (chaque geste est confirmé par l'utilisateur).
-import { h, remplacer, libelleStatut } from './dom.js';
+import { h, remplacer, libelleBrut } from './dom.js';
 import { api, post } from './api.js';
 import { erreur, emit, ouvrir, ouvrirNote } from './store.js';
 import { formulaire } from './dialogue.js';
@@ -27,13 +27,13 @@ function selecteur(r, poser) {
 
 const liste = (cle, items, motif = false) => (items.length ? h('details', { 'data-genre': cle },
   h('summary', null, t(`developpement.${cle}`, { n: items.length })),
-  h('ul', null, items.map((x) => h('li', null, x.titre, ' · ', libelleStatut(x.statut), motif ? ` · ${t(`developpement.motif_${x.motif}`)}` : '')))) : null);
+  h('ul', null, items.map((x) => h('li', null, x.titre, ' · ', libelleBrut(x.statut), motif ? ` · ${t(`developpement.motif_${x.motif}`)}` : '')))) : null);
 
 async function mutualiser(r, poser) {
   let p;
   try { p = await api(`/developpement/mutualisation?conteneur=${encodeURIComponent(r.conteneur)}`); } catch (e) { erreur(e.message); return; }
   const n = p.archiver.length + p.convertir.length + p.questions.length;
-  const comptes = Object.entries(p.comptes).map(([s, k]) => `${libelleStatut(s)} ${k}`).join(', ');
+  const comptes = Object.entries(p.comptes).map(([s, k]) => `${libelleBrut(s)} ${k}`).join(', ');
   const corps = h('div', { class: 'mutualisation', 'data-id': 'mutualisation-apercu' },
     h('p', null, t('developpement.comptes', { liste: comptes || '—' })),
     n ? null : h('p', null, t('developpement.rien')),

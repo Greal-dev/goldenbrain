@@ -265,7 +265,7 @@ class Connecteur:
         if cible and cible != self.etat.get("tache_tri"):
             self.fil.ajouter("vous", texte or "\n".join(etiquettes), "telegram", ref=ref)  # INV-MANAGER-2
             recent.geste_humain(self.moteur, cible, hors=self.etat.get("tache_tri"))  # INV-RECENT-2
-            self.moteur.soumettre(cible, "\n".join(["[Réponse Telegram]", *etiquettes]))
+            self.moteur.soumettre(cible, "\n".join(["[Réponse Telegram]", *etiquettes]), humain=True)
             return
         if texte and not pieces and not assistant.transfere(m):  # instruction libre : à l'assistant, sans note
             ident = self.tache_tri()
@@ -471,7 +471,7 @@ class Connecteur:
                 texte = texte if message is None else toast
                 if message:
                     recent.geste_humain(self.moteur, tache, hors=self.etat.get("tache_tri"))  # INV-RECENT-2
-                    self.moteur.soumettre(tache, message)
+                    self.moteur.soumettre(tache, message, humain=True)
             except (Invalide, Conflit, NonTrouve) as e:
                 texte = str(e)
         await dans_un_fil(client.appel, "answerCallbackQuery",

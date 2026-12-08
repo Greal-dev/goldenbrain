@@ -3,7 +3,7 @@
 //        /taches/{id}/valider|renvoyer, en ligne seulement et après confirmation ; le reste passe par les écrans existants.
 //        INV-PWA-2 : le seul stockage local est l'instantané léger, en IndexedDB, si le serveur le permet (`hors_ligne`) ET que
 //        l'utilisateur l'a coché sur cet appareil ; durée bornée par `ttl_s`, effacé sur 401 (appareil révoqué) ou sur demande.
-import { h, remplacer, pastille, libelleEtat, pastilleEtat } from './dom.js';
+import { h, remplacer, pastilleCle, cleHuit, libelleEtat, pastilleEtat } from './dom.js';
 import { post } from './api.js';
 import { formulaire } from './dialogue.js';
 import { estEpingle, basculerEpingle, epingles } from './epingles.js';
@@ -108,7 +108,7 @@ function ligneNoeud(n) {
   const dossier = n.type !== 'tache';
   const ligne = h('button', { class: 'co-ligne', type: 'button', disabled: !dossier && !etat.enligne,
     onclick: () => { if (dossier) { parent = `${n.type}:${n.id}`; dessiner(); } else ouvrirTache(n.id); } },
-    dossier ? h('span', { class: 'co-dossier', 'aria-hidden': 'true' }, '▸') : pastille(n.statut),
+    dossier ? h('span', { class: 'co-dossier', 'aria-hidden': 'true' }, '▸') : pastilleCle(cleHuit(n)),
     h('span', { class: 'co-titre' }, n.titre),
     n.a_valider ? h('span', { class: 'tag' }, t('compagnon.a_valider')) : null,
     dossier && n.ouvertes ? h('span', { class: 'n' }, n.ouvertes) : h('span', { class: `co-meta${n.retard ? ' retard' : ''}` }, libelleEcheance(n.echeance, n.retard)));

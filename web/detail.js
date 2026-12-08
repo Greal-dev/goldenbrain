@@ -1,6 +1,6 @@
 // Rôle : volet droit — tâche sélectionnée (en-tête, actions, fiche, corps, conversation, saisie).
 // Frontières : API HTTP + événements SSE relayés par app.js ; ne modifie jamais l'arbre lui-même.
-import { h, libelleStatut, nomLisible, pastille, remplacer, ajouter as ajouterDom } from './dom.js';
+import { h, libelleStatut, cleHuit, nomLisible, pastilleCle, remplacer, ajouter as ajouterDom } from './dom.js';
 import { mentions } from './md.js';
 import { S, on, emit, erreur, ouvrir, ouvrirVue, ouvrirNote, ouvrirGraphe, noeudTache } from './store.js';
 import { filVisible, simple } from './interface.js';
@@ -131,13 +131,13 @@ const modeleDe = (tk) => tk.modele ?? tk.frontmatter?.modele ?? '';
 const aValider = (tk) => tk.a_valider ?? (tk.statut === 'fait' && !!tk.session);
 
 function selecteurStatut(tk) {
-  const opt = (s) => h('option', { value: s, selected: s === tk.statut ? true : null }, s === tk.statut && aValider(tk) ? t('statut.a_valider') : libelleStatut(s));
+  const opt = (s) => h('option', { value: s, selected: s === cleHuit(tk) ? true : null }, libelleStatut(s));
   return h('select', { 'aria-label': t('detail.statut'), disabled: tk.statut_verrouille ? true : null, title: tk.statut_verrouille ? INFO_VERROU : null,
     onchange: async (e) => {
       const nt = await agir(() => ecrireStatut(id, e.target.value));
-      if (nt) appliquer(nt); else e.target.value = tache.statut;
+      if (nt) appliquer(nt); else e.target.value = cleHuit(tache);
     } },
-  groupesStatut(tk.statut).map((g) => (g.titre ? h('optgroup', { label: g.titre }, g.statuts.map(opt)) : g.statuts.map(opt))));
+  groupesStatut(cleHuit(tk)).map((g) => (g.titre ? h('optgroup', { label: g.titre }, g.statuts.map(opt)) : g.statuts.map(opt))));
 }
 
 // Fil d'Ariane cliquable : tâche = l'ouvrir ; casquette, opération, conteneur = cascade limitée à ce sous-arbre.
@@ -196,7 +196,7 @@ function dessinerTete() {
   remplacer(r.une,
     parent ? h('button', { class: 'btn petit d-remonter', type: 'button', 'data-id': 'remonter', title: remonte, 'aria-label': remonte, onclick: () => emit('remonter', parent) }, h('span', { 'aria-hidden': 'true' }, '↑')) : null, // INV-REMONTER-1 : icône, le titre garde la place
     titreEditable(tk, appliquer, repereIA(tk.id)), // INV-RENOMMER-1
-    ...(routine ? [] : [pastille(tk.statut), selecteurStatut(tk)]), // INV-ROUTINE-5 : état au lieu du statut
+    ...(routine ? [] : [pastilleCle(cleHuit(tk)), selecteurStatut(tk)]), // INV-ROUTINE-5 : état au lieu du statut
     tk.main ? pastilleMain(tk.main, `etat ${tk.etat_execution}`, () => envoyerIA(tk.id, tk.main, () => rafraichir())) : etat && !tk.pause_ram ? h('span', { class: `etat ${tk.etat_execution}`, title: etat }, tk.etat_execution === 'en_cours' ? h('span', { class: 'tourne' }) : null, etat) : null, // INV-MAIN-1 : une seule pastille d'état
     phraseMain(tk.main), boutonIA(tk.id, tk.main, () => rafraichir(), '', true), // INV-MAIN-5 ; INV-MAIN-7 : disponible sur la fiche, jamais suggéré en liste
     alertes.length ? h('button', { class: 'd-alerte', type: 'button', 'data-id': 'alerte', title: alertes.join('\n'), onclick: montrerDetails },

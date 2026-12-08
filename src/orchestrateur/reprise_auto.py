@@ -7,7 +7,8 @@ plafond est atteint ; différer la reprise après une erreur d'API ; noter l'ét
 Frontières : aucun harnais lancé ici (tout passe par `reprise._resoumettre` donc `Moteur.soumettre`) ;
 le statut de la tâche n'est touché qu'au plafond atteint ; aucune entrée dans Décisions.
 Invariants portés : INV-REPRISE-1 (au plus MAX_REPRISES reprises d'office par tour, puis incident et
-retour à l'humain ; un arrêt demandé par l'humain ne reprend jamais), INV-REPRISE-2 (étape notée).
+retour à l'humain ; un arrêt demandé par l'humain ne reprend jamais), INV-REPRISE-2 (étape notée),
+INV-STATUT-2 (une tâche mise « En attente » n'est jamais reprise d'office).
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from . import echecs, etape, langues, reprise
+from . import echecs, etape, langues, reprise, statut_attente
 
 log = logging.getLogger(__name__)
 MAX_REPRISES = 3
@@ -57,6 +58,9 @@ class RepriseAuto:
     def reprendre(self, ident: str, motif: str) -> bool:
         """Resoumet d'office le tour interrompu ; faux (et signalement) au plafond atteint."""
         self.pendantes.pop(ident, None)
+        if statut_attente.en_attente(self.m.vault, ident):  # INV-STATUT-2 : mise « En attente » = arrêt voulu, plus de reprise d'office
+            self.annuler(ident)
+            return False
         if not self.permis(ident):
             self.signaler(ident, motif)
             return False

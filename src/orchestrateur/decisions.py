@@ -70,7 +70,7 @@ def sujet_de(t: Tache) -> str:
 
 def documenter(moteur, tache: str) -> str:
     """Envoie à l'agent de la tâche la consigne d'écrire « de quoi il s'agit » et « ce qui a été fait »."""
-    return moteur.soumettre(tache, CONSIGNE_DOCUMENTER)
+    return moteur.soumettre(tache, CONSIGNE_DOCUMENTER, humain=True)
 
 
 def _depuis_journaux(moteur, ident: str) -> str:

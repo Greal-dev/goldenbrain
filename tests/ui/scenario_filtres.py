@@ -13,8 +13,8 @@ from playwright.sync_api import expect
 TACHES = {  # fichier: (titre, statut, extra)
     "fi-a": ("Alpha Filtre", "en-cours", "priorite: haute\n"),
     "fi-b": ("Beta Filtre", "a-faire", "priorite: basse\necheance: 2020-01-01\n"),
-    "fi-c": ("Gamma Filtre", "bloque", ""),
-    "fi-d": ("Delta Filtre", "retour-humain", "priorite: haute\n"),
+    "fi-c": ("Gamma Filtre", "retour-humain", ""),
+    "fi-d": ("Delta Filtre", "bloque", "priorite: haute\n"),
 }
 
 
@@ -42,14 +42,16 @@ def test_statut_visible_filtres_combines_groupement_et_memoire(page, serveur):
     assert ligne(page, "Alpha Filtre").locator(".badge-st").get_attribute("data-statut") == "en-cours"
     assert ligne(page, "Beta Filtre").locator(".badge-st").get_attribute("data-statut") == "a-faire"
     assert ligne(page, "Gamma Filtre").locator(".badge-st").get_attribute("data-statut") == "bloque"
-    assert ligne(page, "Delta Filtre").locator(".badge-st").get_attribute("data-statut") == "a-moi"
+    assert ligne(page, "Delta Filtre").locator(".badge-st").get_attribute("data-statut") == "en-attente"
 
     page.click("#btn-filtres")
     # Statut multiple + compteur.
     page.locator('.f-st[data-statut="en-cours"]').click()
     page.locator('.f-st[data-statut="bloque"]').click()
     assert sorted(mes(page)) == ["Alpha Filtre", "Gamma Filtre"]
-    expect(page.locator("#f-compte")).to_have_text(re.compile(r"^2 sur \d+$"))
+    # Le vault de la session garde des fiches d'autres scénarios (retour-humain = Bloqué) : le compteur en compte au moins deux.
+    expect(page.locator("#f-compte")).to_have_text(re.compile(r"^\d+ sur \d+$"))
+    assert int(page.locator("#f-compte").inner_text().split()[0]) >= 2
     # Combiné avec la priorité : l'intersection seule demeure.
     page.select_option("#f-priorite", "haute")
     assert mes(page) == ["Alpha Filtre"]
@@ -71,8 +73,8 @@ def test_statut_visible_filtres_combines_groupement_et_memoire(page, serveur):
     # Regroupement par statut : un en-tête par statut, tâches dessous.
     page.select_option("#f-groupe", "statut")
     entetes = page.locator("#arbre .ligne.t-groupe .titre").all_inner_texts()
-    assert {"en cours", "à faire", "bloquée", "à moi"} <= set(entetes), entetes
-    assert entetes.index("en cours") < entetes.index("bloquée")
+    assert {"En cours", "À faire", "Bloqué", "En attente"} <= set(entetes), entetes  # les huit statuts, « à moi » = En attente
+    assert entetes.index("À faire") < entetes.index("En cours") < entetes.index("En attente") < entetes.index("Bloqué"), entetes
     # Tri priorité puis échéance, groupement par priorité : « Haute » avant « Basse ».
     page.select_option("#f-groupe", "priorite")
     page.select_option("#f-tri", "priorite")

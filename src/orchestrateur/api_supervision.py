@@ -4,7 +4,8 @@ Rôle : lire le réglage (fréquence, heure, jour, prochaine échéance, dernier
 courant ; changer le réglage (`[supervision]` de `config.toml`) ; « Rapport maintenant ».
 Frontières : aucune logique ici (`superviseur`, `supervision`) ; écritures refusées à un agent (en-tête X-Orch-Tache).
 Invariants portés : INV-SUPERVISION-3 (réglage et rapport maintenant : gestes humains), INV-API-1 (écritures sous
-l'en-tête X-Orchestrateur, contrôlé par le garde commun).
+l'en-tête X-Orchestrateur, contrôlé par le garde commun), INV-FINIR-1 (« Pour finir » : lecture, et « pas maintenant »,
+geste humain qui n'écrit que l'état de silence).
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ from dataclasses import replace
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
-from . import langues
+from . import langues, pour_finir
 from .api_simultanes import ecrire_cles
 from .vault import Conflit, Invalide
 
@@ -54,6 +55,15 @@ def routes(sup) -> APIRouter:
                                                        "heures": nouveau.heures, "jour": nouveau.jour})
         config.supervision = nouveau  # lu à la veille suivante, sans redémarrage
         return sup.public()
+
+    @r.get("/pour-finir")
+    def finir():  # sync : le calcul lit tout le vault, il ne doit pas bloquer la boucle d'événements
+        return {"lignes": pour_finir.calculer(sup.m, sup.horloge())}
+
+    @r.post("/pour-finir/{ident}/pas-maintenant")
+    async def pas_maintenant(ident: str, req: Request):
+        humain(req)
+        return {"retour": pour_finir.pas_maintenant(sup.m, ident, sup.horloge().date())}
 
     @r.post("/maintenant", status_code=202)
     async def maintenant(req: Request):

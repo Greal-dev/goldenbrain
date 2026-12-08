@@ -234,7 +234,7 @@ def routes(moteur, index=None, tache=None) -> APIRouter:
         c = identite_agent.signer(request, c)  # INV-IDENTITE-1
         # Chemin existant des messages d'une tâche : relance le tour si elle est confiée à un agent.
         etat = moteur.soumettre(ident, f"[Complément demandé à la place d'une nouvelle tâche]\n{c.texte}",
-                                c.de, c.sauts)
+                                c.de, c.sauts, humain=not c.de)  # INV-STATUT-2 : geste humain sans `de`
         rapprochement.Mesure(moteur.config.donnees).complement(ident, c.titre)  # INV-RAPPROCHEMENT-2
         return {"etat_execution": etat}
 

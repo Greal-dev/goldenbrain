@@ -32,6 +32,15 @@ def test_lot_change_le_statut_de_toutes_les_taches(moteur):
     assert _st(moteur, "a") == _st(moteur, "b") == "fait" and _st(moteur, "c") == "a-faire"
 
 
+def test_lot_ecrit_la_cle_des_huit_noms_choisis(moteur):
+    """INV-STATUT-1 : « Bloqué » s'écrit en clé de retour, « En attente » en `bloque`, « Pause » en `pause`."""
+    retour = moteur.vault.retour
+    lot_statuts.appliquer(moteur, ["a"], statut="bloque")
+    lot_statuts.appliquer(moteur, ["b"], statut="en-attente")
+    lot_statuts.appliquer(moteur, ["c"], statut="termine")
+    assert (_st(moteur, "a"), _st(moteur, "b"), _st(moteur, "c")) == (retour, "bloque", "fait")
+
+
 def test_lot_refuse_en_bloc_si_une_tache_est_inconnue_ou_le_statut_invalide(moteur):
     with pytest.raises(NonTrouve):
         lot_statuts.appliquer(moteur, ["a", "fantome"], statut="fait")

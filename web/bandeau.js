@@ -1,7 +1,7 @@
 // Rôle : bandeau haut — tours en cours, compteurs (dont « Aujourd'hui »), panneau de propositions, recherche, nouvelle tâche.
 // Frontières : lit S ; les créations passent par l'API puis ouvrent la tâche.
 import { t, tn } from './langues.js';
-import { h, $, depuis, heure, remplacer, filLisible, libelleStatut } from './dom.js';
+import { h, $, depuis, heure, remplacer, filLisible, libelleBrut } from './dom.js';
 import { S, on, emit, ouvrir, ouvrirVue, erreur, parcourir } from './store.js';
 import { ouvert, simple } from './interface.js';
 import { post, api } from './api.js';
@@ -113,7 +113,7 @@ function carteProche(c, completer, choix) {
   return h('li', { class: 'proche', 'data-id': c.id },
     choix && c.ouverte ? sug.caseLien(choix, `t:${c.id}`, c.titre, c.id, false) : null, // INV-LIEN-3 : lier, à la création
     h('span', { class: 'proche-titre' }, c.titre), ' ',
-    h('span', { class: 'proche-meta' }, `${c.ouverte ? libelleStatut(c.statut) : t('bandeau.close_recemment')} · ${filLisible(c.fil_ariane).join(' › ')}${c.forte ? t('bandeau.tres_proche') : ''}`),
+    h('span', { class: 'proche-meta' }, `${c.ouverte ? libelleBrut(c.statut) : t('bandeau.close_recemment')} · ${filLisible(c.fil_ariane).join(' › ')}${c.forte ? t('bandeau.tres_proche') : ''}`),
     h('button', { type: 'button', class: 'btn', 'data-completer': c.id, onclick: (e) => completer(c, e.currentTarget) }, t('bandeau.completer')));
 }
 // Pertinence : titre, description et emplacement lus dans le formulaire à chaque frappe (INV-LIEN-3).

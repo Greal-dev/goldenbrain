@@ -22,7 +22,7 @@ RECENTES_MAX = recent.MAX_LIGNES   # la liste « Récentes » ; l'écran n'en mo
 QUESTION_MAX = 160
 RESUME_MAX = 140   # résumé du résultat d'une tâche à valider : seulement si [distant] resume (INV-COMPAGNON-1)
 GENRES = ("reponse", "validation", "echeance")   # les décisions d'une tâche ; ni agents ni préconisations
-CHAMPS_NOEUD = ("id", "type", "titre", "statut", "etat_execution", "a_valider", "echeance", "priorite", "retard", "ouvertes")
+CHAMPS_NOEUD = ("id", "type", "titre", "statut", "statut8", "etat_execution", "a_valider", "echeance", "priorite", "retard", "ouvertes")
 TTL_S = 7 * 86400           # durée de vie du stockage local, comptée depuis `genere`
 
 

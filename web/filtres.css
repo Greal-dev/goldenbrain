@@ -1,8 +1,11 @@
 /* Statut lisible dans l'arbre, barre de filtres et regroupements. Mêmes variables de thème que style.css. */
 .badge-st, .f-st { --bs: var(--c-nc); border: 1px solid var(--bs); border-radius: 9px; font-size: 11px; line-height: 15px; padding: 0 6px; white-space: nowrap; color: var(--texte); background: transparent; flex: none; }
-.bs-en-cours { --bs: var(--c-encours); } .bs-a-moi, .bs-a-valider { --bs: var(--c-attente); } .bs-bloque { --bs: var(--c-bloque); }
-.bs-fait { --bs: var(--c-terminee); } .bs-cloture { --bs: var(--c-validee); } .bs-abandonne { --bs: var(--c-abandon); text-decoration: line-through; }
-.badge-st.bs-a-moi, .badge-st.bs-a-valider { background: var(--c-attente); color: var(--sur-vif); font-weight: 600; }
+/* INV-STATUT-1 : huit états ; bordure (pleine, double, pointillée, barrée) et poids du texte les distinguent sans la couleur. */
+.bs-en-cours { --bs: var(--c-encours); } .bs-en-attente { --bs: var(--c-attente); } .bs-bloque { --bs: var(--c-bloque); }
+.bs-pause { --bs: var(--c-nc); border-style: dashed; } .bs-termine { --bs: var(--c-terminee); } .bs-valide { --bs: var(--c-validee); border-style: double; border-width: 3px; }
+.bs-annule { --bs: var(--c-abandon); text-decoration: line-through; }
+.badge-st.bs-en-attente { background: var(--c-attente); color: var(--sur-vif); font-weight: 600; }
+.badge-st.bs-bloque { font-weight: 700; } .badge-st.bs-termine { background: color-mix(in srgb, var(--c-terminee) 18%, transparent); }
 .badge-st.bs-en-cours { border-width: 1.5px; }
 .t-groupe { font-weight: 600; }
 .filtres { position: relative; border-bottom: 1px solid var(--bord); font-size: 12px; }
@@ -68,9 +71,6 @@
 .main-ia { color: var(--c-encours); } .main-file { color: var(--c-agent); } .main-termine { color: var(--c-terminee); }
 .main-humain { color: var(--sur-vif); background: var(--c-attente); border-radius: 10px; padding: 1px 8px; }
 .d-une .main-phrase { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--texte-2); }
-.badge-st.bm-ia { --bs: var(--c-encours); } .badge-st.bm-file { --bs: var(--c-agent); } .badge-st.bm-termine { --bs: var(--c-terminee); }
-.badge-st[class*="bm-"] { padding: 0 3px; font-size: 10px; } /* assez étroite pour ne pas couvrir le centre de la ligne (clic = ouvrir la tâche) */
-.badge-st.bm-humain { background: var(--c-attente); color: var(--sur-vif); font-weight: 600; --bs: var(--c-attente); }
 .au-main { display: flex; align-items: center; gap: 8px; padding: 0 12px 4px 34px; font-size: 12px; color: var(--texte-2); }
 .au-main .main-phrase { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lot-barre .lot-ia-consigne { min-width: 140px; }

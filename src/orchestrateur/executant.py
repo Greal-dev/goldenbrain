@@ -236,4 +236,4 @@ def confier(moteur, ident: str, consigne: str) -> str:
     """Geste « Confier la suite » : la tâche passe à l'IA ; l'amorce porte notes et état."""
     poser(moteur, ident, IA)
     moteur.__dict__.get("_notes_injectees", {}).pop(ident, None)  # la reprise revoit toujours les notes
-    return moteur.soumettre(ident, consigne.strip() or "Reprends la suite à partir de mes notes.")
+    return moteur.soumettre(ident, consigne.strip() or "Reprends la suite à partir de mes notes.", humain=True)

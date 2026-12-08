@@ -124,9 +124,15 @@ code, pre { font-family: var(--mono); font-size: 12px; }
 /* Pastilles et indicateurs */
 .pastille { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--c-nc); }
 /* Une couleur et une forme par statut (la forme double la couleur : anneau = pas commencée, carré = abandonnée). */
-.st-a-faire, .st-confier-agent, .st-inconnu { background: transparent; box-shadow: inset 0 0 0 2px var(--c-nc); }
-.st-en-cours { background: var(--c-encours); } .st-retour { background: var(--c-attente); } .st-bloque { background: var(--c-bloque); }
-.st-fait { background: var(--c-terminee); } .st-cloture { background: var(--c-validee); } .st-abandonne { background: var(--c-abandon); border-radius: 2px; }
+/* INV-STATUT-1 : huit statuts ; la forme les distingue aussi en niveaux de gris (anneau, disque, demi-disque, disque cerclé, losange, disque, disque cerclé double, carré). */
+.st-a-faire, .st-inconnu { background: transparent; box-shadow: inset 0 0 0 2px var(--c-nc); }
+.st-en-cours { background: var(--c-encours); }
+.st-pause { background: linear-gradient(90deg, var(--c-nc) 50%, transparent 50%); box-shadow: inset 0 0 0 1.5px var(--c-nc); }
+.st-en-attente { background: var(--c-attente); box-shadow: inset 0 0 0 2px var(--panneau); outline: 1.5px solid var(--c-attente); }
+.st-bloque { background: var(--c-bloque); border-radius: 1px; transform: rotate(45deg) scale(.85); }
+.st-termine { background: var(--c-terminee); }
+.st-valide { background: var(--c-validee); box-shadow: 0 0 0 1.5px var(--panneau), 0 0 0 3px var(--c-validee); margin: 0 3px; }
+.st-annule { background: var(--c-abandon); border-radius: 2px; }
 .tourne { width: 10px; height: 10px; flex: none; border-radius: 50%; border: 2px solid var(--c-encours); border-top-color: transparent; animation: tourne 1s linear infinite; }
 .file { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--c-agent); flex: none; }
 .interrompu, .echec { color: var(--c-bloque); font-weight: 700; font-size: 12px; }

@@ -4,7 +4,7 @@
 // l'arbre : ici, priorité puis échéance, comme son premier critère, sans le dupliquer.
 import { libelleMain, infoMain } from './main.js';
 import { t, tn, LOCALE } from './langues.js';
-import { h, $, remplacer, pourMoi, groupeStatut, RETOUR } from './dom.js';
+import { h, $, remplacer, pourMoi, cleHuit, ORDRE_STATUTS, libelleStatut } from './dom.js';
 import { S, on, emit, cleNoeud, parcourir } from './store.js';
 import { rangPriorite, libellePriorite, ecartJours } from './temps.js';
 import { NATURES, libelleNature } from './lignes.js';
@@ -18,6 +18,9 @@ F.statuts = Array.isArray(F.statuts) ? F.statuts : [];
 // Lien partageable : ?st=a-faire,bloque l'emporte sur la mémoire du poste (volet et vue principale partagent cet état).
 const deLien = new URLSearchParams(location.search).get('st');
 if (deLien !== null) F.statuts = deLien.split(',').filter(Boolean);
+// INV-STATUT-1 : un filtre mémorisé ou un lien d'avant les huit statuts garde son sens (l'ancien nom devient le nouveau, sans doublon).
+const ANCIENS = { fait: 'termine', cloture: 'valide', abandonne: 'annule', 'a-moi': 'en-attente', 'a-valider': 'termine', 'confier-agent': 'a-faire' };
+F.statuts = [...new Set(F.statuts.map((k) => ANCIENS[k] || k))];
 S.filtreAMoi = !!F.amoi;
 function sauver() {
   F.amoi = S.filtreAMoi;
@@ -28,13 +31,12 @@ function sauver() {
 }
 
 // Statut lisible d'une tâche : clé, libellé court (pastille de la ligne), libellé du filtre.
-export const STATUTS_COURTS = [
-  ['a-faire', t('filtres.st_a_faire')], ['en-cours', t('filtres.st_en_cours')], ['bloque', t('filtres.st_bloque')], ['a-moi', t('filtres.st_a_moi')],
-  ['a-valider', t('filtres.st_a_valider')], ['fait', t('filtres.st_fait')], ['cloture', t('filtres.st_cloture')], ['abandonne', t('filtres.st_abandonne')],
-];
-export const cleStatut = (n) => (n.statut === RETOUR ? 'a-moi' : n.a_valider ? 'a-valider' : groupeStatut(n.statut));
+export const STATUTS_COURTS = ORDRE_STATUTS.map((k) => [k, libelleStatut(k)]);
+// INV-STATUT-1 : « à moi » et « à valider » (anciens filtres mémorisés ou liens) se lisent En attente et Terminé.
+export const cleStatut = (n) => cleHuit(n);
 export const libelleCourt = (n) => n.routine ? libelleRoutine(n) : STATUTS_COURTS.find(([k]) => k === cleStatut(n))?.[1] || n.statut || '—';
-export const badgeStatut = (n) => n.routine ? badgeRoutine(n) : n.main ? h('span', { class: `badge-st bs-${cleStatut(n)} bm-${n.main.cle}`, 'data-statut': cleStatut(n), 'data-main': n.main.cle, title: `${libelleMain(n.main)} — ${infoMain(n.main)}` }, t(`main.court.${['veille', 'groupe'].includes(n.main.motif) ? n.main.motif : n.main.cle}`)) : h('span', { class: `badge-st bs-${cleStatut(n)}`, 'data-statut': cleStatut(n) }, libelleCourt(n)); // INV-MAIN-1
+// Pastille de l'arbre : l'état réel de la tâche en clair ; « à qui la main » (INV-MAIN-1) ne reste qu'en infobulle, l'exécutant (IA / Moi) se lit dans la fiche (INV-EXECUTANT-1).
+export const badgeStatut = (n) => n.routine ? badgeRoutine(n) : h('span', { class: `badge-st bs-${cleStatut(n)}`, 'data-statut': cleStatut(n), ...(n.main ? { title: `${libelleMain(n.main)} — ${infoMain(n.main)}` } : {}) }, libelleCourt(n));
 
 const ECHEANCES = [['', t('filtres.toutes')], ['retard', t('filtres.en_retard')], ['semaine', t('filtres.cette_semaine')]];
 const GROUPES = [['', t('filtres.g_arbre')], ['statut', t('filtres.g_statut')], ['priorite', t('filtres.g_priorite')], ['projet', t('filtres.g_projet')], ['echeance', t('filtres.g_echeance')], ['etiquette', t('filtres.g_etiquette')]];

@@ -10,9 +10,10 @@ import { erreur } from './store.js';
 import { rendreMd } from './md.js';
 import { simple, palier } from './interface.js';
 import { chargerHarnais, listeHarnais, selecteurMoteur } from './moteur.js';
+import { dessinerPourFinir } from './pour_finir.js';
 
 const CLE = 'orch.manager', CLE_L = 'orch.manager.largeur', PAS = 40; // INV-MANAGER-3
-let bornes = [0, 0], el = null, fil = null, charge = false, envoi = false, enCharge = false, perime = false;
+let bornes = [0, 0], el = null, fil = null, charge = false, envoi = false, enCharge = false, perime = false, epoque = 0;
 
 // INV-MANAGER-4 : l'onglet du volet gauche et le bouton de secours de l'en-tête ne sont qu'un seul geste, au même état.
 const boutons = () => document.querySelectorAll('[data-manager-bouton]');
@@ -54,6 +55,7 @@ function dessinerCadre() {
       h('span', { class: 'mgr-tg', id: 'mgr-tg', hidden: '' }, t('manager.telegram')),
       h('button', { type: 'button', class: 'mgr-fermer', title: t('manager.fermer'), 'aria-label': t('manager.fermer'), onclick: () => basculer(false) }, '×')),
     h('div', { class: 'mgr-moteur', id: 'mgr-moteur' }),
+    h('section', { class: 'mgr-finir', id: 'mgr-finir', hidden: '', 'aria-label': t('pour_finir.titre'), onclick: lienTache }),
     h('div', { class: 'mgr-fil', id: 'mgr-fil', role: 'log', 'aria-live': 'polite', onclick: lienTache }),
     h('form', { class: 'mgr-saisie', onsubmit: (e) => { e.preventDefault(); envoyer(zone); } },
       zone, h('button', { type: 'submit', class: 'btn primaire' }, t('manager.envoyer'))));
@@ -115,9 +117,12 @@ function lienTache(e) {
 async function charger() {
   if (enCharge) { perime = true; return; }
   enCharge = true; perime = false;
+  const depart = epoque;
   try {
     const [lu] = await Promise.all([api('/manager'), listeHarnais().length ? null : chargerHarnais().catch(() => [])]);
-    fil = lu; charge = true; dessinerMoteur(); dessinerFil();
+    // Un moteur changé pendant la lecture la rend périmée : ne pas écraser le fil plus récent, relire.
+    if (depart !== epoque && charge) perime = true;
+    else { fil = lu; charge = true; dessinerMoteur(); dessinerFil(); dessinerPourFinir($('#mgr-finir')); }
   } catch (e) { erreur(e.message); }
   enCharge = false;
   if (perime) charger();
@@ -157,6 +162,7 @@ function dessinerMoteur() {
 async function changerMoteur(harnais, modele, auto = false) {
   try {
     fil = await post('/manager/moteur', auto ? { auto: true } : { harnais, modele });
+    epoque++;
     dessinerMoteur();
     dessinerFil();
   } catch (e) {

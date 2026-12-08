@@ -4,7 +4,7 @@
 // Frontières : lit GET /etiquettes/<mot>/vue (une requête, INV-ETIQUETTE-4) ; n'écrit que par POST /routines/<id>/executer (existante) ;
 //            chargée à la demande (app.js, INV-REACTIVITE-1) ; styles existants de « Aujourd'hui » et « En cours », aucune feuille nouvelle.
 import { t, tn } from './langues.js';
-import { h, remplacer, heure, libelleStatut, filLisible, libelleEtat, pastilleEtat } from './dom.js';
+import { h, remplacer, heure, libelleBrut, filLisible, libelleEtat, pastilleEtat } from './dom.js';
 import { api, post } from './api.js';
 import { ouvrir, ouvrirVue, erreur } from './store.js';
 import { charger, pret } from './paresseux.js';
@@ -51,7 +51,7 @@ function ligne(x) {
   return h('li', { class: 'vue-etiq-ligne', 'data-id': 'etiq-ligne', 'data-tache': x.id },
     h('button', { class: 'au-ligne tr-ligne lien-titre', type: 'button', 'data-id': 'etiq-titre', onclick: () => ouvrir(x.id) },
       h('span', { class: 'au-titre', title: x.titre }, x.titre),
-      h('span', { class: 'au-place' }, filLisible(x.fil).join(' › ')), h('span', { class: 'etiq-st' }, libelleStatut(x.statut))),
+      h('span', { class: 'au-place' }, filLisible(x.fil).join(' › ')), h('span', { class: 'etiq-st' }, libelleBrut(x.statut))),
     r ? h('div', null, infosRoutine(r), ' ',
       h('button', { class: 'btn petit', type: 'button', 'data-id': 'etiq-executer', disabled: r.en_cours ? '' : null, onclick: () => executer(x) },
         r.en_cours ? t('vue_etiquette.en_cours') : t('vue_etiquette.executer'))) : null,

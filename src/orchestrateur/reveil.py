@@ -18,7 +18,7 @@ import logging
 
 from dataclasses import replace
 
-from . import echecs, fiches, langues
+from . import echecs, fiches, langues, statut_attente
 from .propositions import maintenant
 from .vault import ErreurOrch
 
@@ -184,7 +184,7 @@ class MixinReveil:
                 ouverte = self.vault.ouverte(self.vault.tache(ident))
             except ErreurOrch:
                 ouverte = False
-            if ouverte:
+            if ouverte and not statut_attente.en_attente(self.vault, ident):  # INV-STATUT-2 : « En attente » : la reprise tombe
                 self.reprendre_maintenant(ident)
             else:
                 self.annuler_reveil(ident)
@@ -194,7 +194,7 @@ class MixinReveil:
                 ouverte = self.vault.ouverte(self.vault.tache(ident))
             except ErreurOrch:
                 ouverte = False
-            if not ouverte:
+            if not ouverte or statut_attente.en_attente(self.vault, ident):  # INV-STATUT-2
                 self.files[ident].clear()
                 self._sauver_actifs()
             elif self.files[ident]:

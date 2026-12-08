@@ -238,3 +238,18 @@ def test_convertir_programme_illisible_n_ecrit_rien(config, vault, faux):
     with pytest.raises(Invalide):
         r.convertir(ident, "quand ça me chante")
     assert "nature" not in vault.tache(ident).fm
+
+
+def test_routine_en_attente_se_lance_au_bouton_pas_a_l_echeance(config, vault, faux):
+    """INV-STATUT-2 : le bouton « exécuter maintenant » est un geste humain ; l'échéance ne l'est pas."""
+    async def scenario():
+        m, h, r, ident = monde(config, vault, faux)
+        vault.modifier(ident, {"statut": "bloque"})  # En attente : seul l'utilisateur la remet en mouvement
+        h.t = D(2026, 11, 16, 8, 0, 30)
+        with pytest.raises(Conflit):
+            r.executer(ident, "programmée")
+        assert faux.lances == []
+        r.executer(ident)  # origine « manuelle »
+        await finir(m)
+        assert len(faux.lances) == 1
+    executer(scenario())

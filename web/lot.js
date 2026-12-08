@@ -3,7 +3,7 @@
 // Frontières : l'état de sélection est local à l'affichage ; tout changement passe par POST /api/lots (tout ou rien,
 // tâches occupées exclues par le serveur, INV-LOT-1) ; aucune sélection ne survit à ce qui n'est plus affiché.
 import { t, tn } from './langues.js';
-import { h, remplacer, libelleStatut, ORDRE_STATUTS } from './dom.js';
+import { h, remplacer, libelleStatut, libelleBrut, ORDRE_STATUTS } from './dom.js';
 import { api } from './api.js';
 import { erreur, emit } from './store.js';
 import { deroulant } from './deroulant.js';
@@ -103,7 +103,7 @@ function contenu() {
   }
   if (recap) {
     const vers = [brouillon.statut ? libelleStatut(brouillon.statut) : null, brouillon.echeance ? t('lot.vers_echeance', { date: brouillon.echeance }) : null, brouillon.plus ? `+#${brouillon.plus}` : null, brouillon.moins ? `−#${brouillon.moins}` : null].filter(Boolean).join(', ');
-    const de = Object.entries(recap.de).map(([s, k]) => `${k} ${libelleStatut(s)}`).join(', ');
+    const de = Object.entries(recap.de).map(([s, k]) => `${k} ${libelleBrut(s)}`).join(', ');
     return [compte, h('span', { class: 'lot-recap', id: 'lot-recap' }, `${tn('lot.n_taches', recap.retenues.length)} : ${de} → ${vers}`),
       recap.exclues.length ? h('span', { class: 'lot-note' }, t('lot.exclues', { liste: noms(recap.exclues) })) : null,
       recap.retenues.length ? h('button', { type: 'button', class: 'btn primaire', id: 'lot-confirmer', onclick: appliquer }, t('lot.confirmer')) : null,

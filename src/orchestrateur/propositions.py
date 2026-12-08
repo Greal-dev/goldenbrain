@@ -309,7 +309,7 @@ class MixinPropositions:
             liens.lier(self.vault, ident, "voir_aussi", tache)
             self._apres_creation(ident, genre)
         else:  # perimetre
-            self.soumettre(tache, f"[Périmètre révisé, validé par l'utilisateur] {valeur}")
+            self.soumettre(tache, f"[Périmètre révisé, validé par l'utilisateur] {valeur}", humain=True)
 
 
 def _lien_propose(valeur: str) -> tuple[str, str]:

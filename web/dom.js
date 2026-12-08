@@ -22,33 +22,32 @@ export const $ = (s, r = document) => r.querySelector(s);
 export const dossierDe = (c) => (c.includes('/') ? c.slice(0, c.lastIndexOf('/')) : '');
 export const nomDe = (c) => c.slice(c.lastIndexOf('/') + 1);
 
-// Libellés du contrat (lot 3) ; `confier-agent` est affiché comme `a-faire` (même statut pour l'humain).
-// INV-STATUT-1 : le statut de retour (« En attente ») est réglé par le serveur (`[vault] statut_retour`).
-export let RETOUR = 'retour-humain';
-export const STATUTS = {
-  'a-faire': t('statut.a_faire'), 'confier-agent': t('statut.a_faire'), 'en-cours': t('statut.en_cours'), [RETOUR]: t('statut.retour'),
-  bloque: t('statut.bloque'), fait: t('statut.fait'), cloture: t('statut.cloture'), abandonne: t('statut.abandonne'),
+// INV-STATUT-1 : huit statuts (À faire … Annulé). La table d'alias (clé lue sur la fiche → statut) vient du serveur
+// (`statuts.table`, une seule source) ; une clé inconnue reste affichée telle quelle. Deux vocabulaires à ne pas mêler :
+// la clé HUIT (« bloque » = Bloqué) et la clé DISQUE de la fiche (« bloque » = En attente par défaut). `libelleStatut`
+// et `pastilleCle` prennent une clé huit ; `libelleBrut`, `pastille` et `groupeStatut` une clé disque ; un nœud ou un
+// détail porte sa clé huit calculée (`statut8`, `cleHuit`).
+export const ORDRE_STATUTS = ['a-faire', 'en-cours', 'pause', 'en-attente', 'bloque', 'termine', 'valide', 'annule'];
+const LIBELLES = {
+  'a-faire': t('statut.a_faire'), 'en-cours': t('statut.en_cours'), pause: t('statut.pause'), 'en-attente': t('statut.retour'),
+  bloque: t('statut.bloque'), termine: t('statut.fait'), valide: t('statut.cloture'), annule: t('statut.abandonne'),
 };
-export const ORDRE_STATUTS = ['a-faire', 'en-cours', RETOUR, 'bloque', 'fait', 'cloture', 'abandonne'];
-export function reglerRetour(nom) {
-  if (!nom || nom === RETOUR) return;
-  delete STATUTS[RETOUR];
-  STATUTS[nom] = t('statut.retour');
-  ORDRE_STATUTS[ORDRE_STATUTS.indexOf(RETOUR)] = nom;
-  RETOUR = nom;
-}
-export const groupeStatut = (s) => (s === 'confier-agent' ? 'a-faire' : s);
-export const libelleStatut = (s) => STATUTS[s] || s || '—';
+let ALIAS = {};
+export const reglerStatuts = (table) => { ALIAS = table?.alias || {}; };
+export const groupeStatut = (s) => ALIAS[s] || s;
+export const libelleStatut = (k) => LIBELLES[k] || k || '—';
+export const libelleBrut = (s) => libelleStatut(groupeStatut(s));
+export const cleHuit = (n) => n.statut8 || groupeStatut(n.statut);
 // Audit L4 (A5) : « ? » (casquette inconnue) et « _meta » (dossier technique) ne s'affichent jamais tels quels.
 export const nomLisible = (s) => (s === 'Assistant Telegram' ? t('interface.assistant_telegram') : s === '?' ? t('interface.sans_casquette') : s === '_meta' ? t('arbre.interne') : /^_./.test(s || '') ? s.slice(1) : s);
 export const filLisible = (fil) => (fil || []).filter((s) => s !== '?').map(nomLisible);
 // Audit L4 (A6) : une tâche terminée qui attend la validation porte le même mot partout.
 // « À moi » = en attente + terminée à valider.
-export const pourMoi = (n) => (n.main ? n.main.cle === 'humain' && n.main.categorie !== 'confier' : n.statut === RETOUR || !!n.a_valider); // INV-MAIN-4 : « À moi » = Action humaine nécessaire, hors « à confier »
-// Classe CSS générique `st-retour`, quel que soit le nom réglé.
-export const pastille = (s) => h('span', { class: `pastille st-${s === RETOUR ? 'retour' : s || 'inconnu'}`, title: libelleStatut(s), role: 'img', 'aria-label': libelleStatut(s) });
+export const pourMoi = (n) => (n.main ? n.main.cle === 'humain' && n.main.categorie !== 'confier' : cleHuit(n) === 'en-attente' || !!n.a_valider); // INV-MAIN-4 : « À moi » = Action humaine nécessaire, hors « à confier »
+export const pastilleCle = (k) => h('span', { class: `pastille st-${k || 'inconnu'}`, title: libelleStatut(k), role: 'img', 'aria-label': libelleStatut(k) });
+export const pastille = (s) => pastilleCle(groupeStatut(s));
 // INV-RECENT-2 : état lisible d'une tâche de la vue « Récent » (calculé par le serveur), pastille et libellé en langage courant.
-const ETATS = { terminee: ['fait', 'statut.fait'], attend: ['retour', 'recent.etat_attend'], en_cours: ['en-cours', 'statut.en_cours'], bloquee: ['bloque', 'statut.bloque'], a_faire: ['a-faire', 'statut.a_faire'] };
+const ETATS = { terminee: ['termine', 'statut.fait'], attend: ['bloque', 'recent.etat_attend'], en_cours: ['en-cours', 'statut.en_cours'], bloquee: ['en-attente', 'statut.retour'], a_faire: ['a-faire', 'statut.a_faire'] };
 export const libelleEtat = (e) => t((ETATS[e] || ETATS.a_faire)[1]);
 export const pastilleEtat = (e) => h('span', { class: `pastille st-${(ETATS[e] || ETATS.a_faire)[0]}`, title: libelleEtat(e), role: 'img', 'aria-label': libelleEtat(e) });
 

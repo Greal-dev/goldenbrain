@@ -25,7 +25,7 @@ from .etoile import ConfigEtoile
 from .prudence import ConfigPrudence
 
 RACINE_DEPOT = Path(__file__).resolve().parents[2]
-STATUTS_FIXES = ("a-faire", "en-cours", "confier-agent", "bloque", "fait", "cloture", "abandonne")  # INV-STATUT-1
+STATUTS_FIXES = ("a-faire", "en-cours", "confier-agent", "pause", "bloque", "fait", "cloture", "abandonne")  # INV-STATUT-1
 
 
 @dataclass
@@ -36,7 +36,7 @@ class ConfigVault:
     arrivee: str = "_meta"
     projets: str = "Projets"
     contexte: str = "contexte.md"
-    statuts_ouverts: list[str] = field(default_factory=lambda: ["a-faire", "en-cours", "confier-agent", "bloque"])
+    statuts_ouverts: list[str] = field(default_factory=lambda: ["a-faire", "en-cours", "confier-agent", "pause", "bloque"])
     statut_retour: str = "retour-humain"  # INV-STATUT-1 : la main revient à l'humain ; toujours ouvert
     gabarit_tache: dict = field(default_factory=dict)
     libelles: dict = field(default_factory=dict)  # libellés d'affichage des casquettes (code -> nom)
@@ -47,7 +47,7 @@ class ConfigVault:
     def __post_init__(self):  # INV-STATUT-1 : nom propre, distinct des statuts fixes, jamais deviné
         if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", self.statut_retour) or self.statut_retour in STATUTS_FIXES:
             raise ValueError(f"vault.statut_retour invalide : {self.statut_retour!r}")
-        self.statuts_ouverts = list(dict.fromkeys([*self.statuts_ouverts, self.statut_retour]))
+        self.statuts_ouverts = list(dict.fromkeys([*self.statuts_ouverts, "pause", self.statut_retour]))  # « pause » : nouveau, ouvert d'office même dans un config.toml ancien
 
 
 @dataclass

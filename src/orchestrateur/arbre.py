@@ -19,7 +19,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import executant, fiches, langues, rangement, temps
+from . import executant, fiches, langues, rangement, statuts, temps
 from . import vault as V
 
 log = logging.getLogger(__name__)
@@ -200,6 +200,7 @@ def rendre(vault, toutes: bool, etat) -> list[dict]:
         if not toutes and not n_ouv:
             return None
         return {"id": k, "type": "tache", "titre": t.titre, "statut": t.statut,
+                "statut8": statuts.affiche(t.statut, t.fm, vault.retour),  # INV-STATUT-1 : le statut montré (huit)
                 "statut_verrouille": t.verrouille, "etat_execution": etat(k),
                 "echec": str(t.fm.get("echec_tour") or ""), "ouvertes": n_ouv, "enfants": kids,
                 "situation": t.fiche.get("situation") or "",

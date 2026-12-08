@@ -1,6 +1,6 @@
 // Rôle : palette de commandes Ctrl+K / Cmd+K — retrouver une tâche en tapant quelques lettres, lancer un geste courant.
 // Frontières : lit S.arbre, GET /api/recherche (existante) et les bases récentes (localStorage) ; n'écrit que par les gestes existants (statut, renvoi à l'IA). Chargée à la demande (app.js, INV-REACTIVITE-1).
-import { h, $, filLisible, libelleStatut, remplacer } from './dom.js';
+import { h, $, filLisible, libelleStatut, cleHuit, remplacer } from './dom.js';
 import { t } from './langues.js';
 import { api } from './api.js';
 import { S, parcourir, chemin, ouvrir, ouvrirVue, erreur, emit, noeudTache } from './store.js';
@@ -44,7 +44,7 @@ function commandes() {
   const id = S.selection, n = id && noeudTache(id);
   if (n) {
     cmds.push({ libelle: t('palette.renvoyer'), agir: () => envoyerIA(id, null) });
-    for (const g of groupesStatut(n.statut).slice(1)) for (const s of g.statuts) cmds.push({ libelle: t('palette.statut', { statut: libelleStatut(s) }), agir: () => changerStatut(id, s) });
+    for (const g of groupesStatut(cleHuit(n)).slice(1)) for (const s of g.statuts) cmds.push({ libelle: t('palette.statut', { statut: libelleStatut(s) }), agir: () => changerStatut(id, s) });
   }
   return cmds;
 }

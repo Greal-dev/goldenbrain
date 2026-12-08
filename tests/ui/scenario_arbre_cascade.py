@@ -97,13 +97,13 @@ def test_cascade_projet_portee_et_replis(page, serveur):
 def test_cascade_filtre_par_statut_et_ouverture(page, serveur):
     _projet_arbre(serveur)
     univers.ecrire(serveur.vault, "Projets/C1-ArbreCasc/taches/ac-bloquee.md",
-                   univers.tache("Bloquée AC", statut="bloque"))
+                   univers.tache("Bloquée AC", statut="retour-humain"))
     charger(page)
     ligne(page, "ArbreCasc").click()
     expect(page.locator(".casc-titre")).to_have_text("ArbreCasc")
     page.click("#btn-statuts")  # INV-DEROULANT-1 : les puces de statut se déroulent
-    page.locator(".chip-st", has_text="Bloquée").click()  # filtre cumulable : seules les tâches de ce statut
-    expect(page.locator(".chip-st", has_text="Bloquée")).to_have_attribute("aria-pressed", "true")
+    page.locator(".chip-st", has_text="Bloqué").click()  # filtre cumulable : seules les tâches de ce statut
+    expect(page.locator(".chip-st", has_text="Bloqué")).to_have_attribute("aria-pressed", "true")
     expect(page.locator(".casc-corps .cl:not(.ctx) .c-t")).to_have_text(["Bloquée AC"])
     page.get_by_role("button", name="effacer le filtre").click()
     expect(page.locator(".casc-corps .cl .c-t", has_text="Autre AC")).to_have_count(1)
