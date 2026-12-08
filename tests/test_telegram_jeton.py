@@ -6,9 +6,9 @@ import sys
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, cli, coffre, config as cfg, telegram_jeton
-from orchestrateur.config import ConfigExecuteurs
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, cli, coffre, config as cfg, telegram_jeton
+from goldenbrain.config import ConfigExecuteurs
+from goldenbrain.moteur import Moteur
 from test_telegram import JETON, tg  # noqa: F401  (fixture)
 
 H = {"X-Orchestrateur": "1"}
@@ -120,7 +120,7 @@ def test_cli_telegram_jeton_delegue(monkeypatch, poste):
 
 
 def test_reglages_conservent_api_et_jeton_fichier(tmp_path):
-    from orchestrateur.api_interface import remplacer_section
+    from goldenbrain.api_interface import remplacer_section
     f = tmp_path / "c.toml"
     f.write_text('[telegram]\napi = "http://127.0.0.1:1"\nactif = false\n', encoding="utf-8")
     remplacer_section(f, "telegram", [("actif", "true")], garder=("api",))

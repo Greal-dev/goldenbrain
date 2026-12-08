@@ -10,11 +10,11 @@ Leer, en este orden:
 2. `docs/ARCHITECTURE.md` — módulos, contratos y los invariantes `INV-*` que nunca deben romperse.
 3. `docs/CODE_MAP.md` — cada archivo, su función, los invariantes que lleva y sus pruebas.
 
-El código, los identificadores, las etiquetas de la interfaz y los documentos de diseño están en francés; las incidencias y solicitudes de fusión pueden redactarse en inglés, francés, alemán o español.
+La superficie pública (claves de configuración, README, guía de usuario, guía de contribución) está en inglés. Los identificadores del código y los documentos de diseño siguen en francés mientras se migran al inglés; las etiquetas de la interfaz proceden de los cuatro diccionarios, siendo el francés la fuente. Las incidencias y solicitudes de fusión pueden redactarse en inglés, francés, alemán o español.
 
 ## Dónde contribuir
 Los puntos de extensión preferidos añaden una capacidad sin tocar el núcleo:
-- **Adaptador de arnés** — admitir un nuevo arnés de agente de línea de comandos: un módulo en `src/orchestrateur/harnais/` que implemente el contrato común de turno, más una entrada en el registro `HARNAIS`. Los adaptadores existentes y sus datos de prueba grabados (`tests/donnees/`) sirven de modelo.
+- **Adaptador de arnés** — admitir un nuevo arnés de agente de línea de comandos: un módulo en `src/goldenbrain/harnais/` que implemente el contrato común de turno, más una entrada en el registro `HARNAIS`. Los adaptadores existentes y sus datos de prueba grabados (`tests/donnees/`) sirven de modelo.
 - **Conectores** — traer tareas de otros lugares (mensajería, correo, escáner…) mediante la API HTTP local o el comando `orch`, nunca escribiendo en el vault a espaldas de GoldenBrain.
 - **Traducciones** — los documentos de bienvenida (README, CONTRIBUTING, SECURITY, ROADMAP) existen en cuatro idiomas y deben mantenerse alineados; traducir la interfaz es un punto de la hoja de ruta.
 - **Plantillas de tarea y de proyecto** — plantillas de frontmatter (`[vault.gabarit_tache]`) y ejemplos de `contexte.md` para tipos de proyectos habituales, con contenido ficticio.

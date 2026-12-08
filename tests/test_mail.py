@@ -12,9 +12,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from faux_mail import ADRESSE, MDP, FauxMail, message
-from orchestrateur import api, api_executeurs, coffre, fiches, mail_mdp, recent
-from orchestrateur.config_messagerie import ConfigMessagerie
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, api_executeurs, coffre, fiches, mail_mdp, recent
+from goldenbrain.config_messagerie import ConfigMessagerie
+from goldenbrain.moteur import Moteur
 
 BASE = "http://127.0.0.1:8399"
 H = {"X-Orchestrateur": "1"}
@@ -228,7 +228,7 @@ def test_saisie_terminal_enregistre_apres_essai(config, faux_mail):
 @pytest.fixture
 def tablette(config, vault, faux, faux_mail):
     from test_appareils import ECOUTE, appairer
-    from orchestrateur.config import ConfigDistant, ConfigExecuteurs
+    from goldenbrain.config import ConfigDistant, ConfigExecuteurs
     config.messagerie = ConfigMessagerie(adresse=ADRESSE, imap=faux_mail.imap, smtp=faux_mail.smtp, tls=False, delai_s=5, par_page=5)
     coffre.proteger(MDP, config.donnees / "etat" / "messagerie.mdp")
     config.executeurs = ConfigExecuteurs(ecoute=ECOUTE)

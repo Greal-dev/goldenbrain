@@ -8,9 +8,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import PORT
-from orchestrateur import api, appairage, executeur
-from orchestrateur.config import ConfigExecuteurs
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, appairage, executeur
+from goldenbrain.config import ConfigExecuteurs
+from goldenbrain.moteur import Moteur
 
 H = {"X-Orchestrateur": "1"}
 ECOUTE = "100.64.0.5"

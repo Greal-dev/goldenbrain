@@ -5,11 +5,11 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, cli
-from orchestrateur import config as cfg_mod
-from orchestrateur.equipe import Equipe, normaliser_persona, s_applique
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Invalide
+from goldenbrain import api, cli
+from goldenbrain import config as cfg_mod
+from goldenbrain.equipe import Equipe, normaliser_persona, s_applique
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Invalide
 from conftest import ecrire, tache_md
 from test_api import BASE, H, attendre_inactif
 from test_revues import OK, evs, multi, rendu

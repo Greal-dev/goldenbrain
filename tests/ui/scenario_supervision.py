@@ -5,6 +5,8 @@
 from aides_arbre import nettoyer_vault  # noqa: F401  (fixture autouse)
 from playwright.sync_api import expect
 
+from goldenbrain import config_cles
+
 
 def test_reglage_du_rapport_et_rapport_maintenant(page, serveur):
     page.goto(page.url_serveur + "/#reglages/supervision")
@@ -15,7 +17,7 @@ def test_reglage_du_rapport_et_rapport_maintenant(page, serveur):
         with page.expect_response(lambda r: r.url.endswith("/api/manager/supervision") and r.request.method == "PUT") as rep:
             page.click("[data-id=supervision-hebdo]")
         assert rep.value.json()["frequence"] == "hebdo" and rep.value.json()["prochaine"]
-        assert 'frequence = "hebdo"' in (serveur.vault.parent / "config.toml").read_text("utf-8")
+        assert config_cles.lire(serveur.vault.parent / "config.toml")["supervision"]["frequence"] == "hebdo"
         expect(page.locator("[data-id=supervision-hebdo]")).to_have_attribute("aria-pressed", "true")
         expect(page.locator("[data-id=supervision-jour]")).to_be_visible()
         expect(page.locator("[data-id=supervision-etat]")).to_contain_text("Prochain rapport")

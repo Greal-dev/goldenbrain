@@ -7,9 +7,9 @@ import datetime as dt
 
 import pytest
 
-from orchestrateur import echecs, reprise, roles
-from orchestrateur.harnais import Evenement, codex
-from orchestrateur.moteur import Moteur
+from goldenbrain import echecs, reprise, roles
+from goldenbrain.harnais import Evenement, codex
+from goldenbrain.moteur import Moteur
 from conftest import FauxHarnais, fuseau, scenario_ok
 from test_moteur import executer, finir
 

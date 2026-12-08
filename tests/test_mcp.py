@@ -2,9 +2,9 @@
 
 from types import SimpleNamespace
 
-import orchestrateur.compactage as c
-from orchestrateur.compactage import MixinCompactage
-from orchestrateur.harnais.claude import HarnaisClaude
+import goldenbrain.compactage as c
+from goldenbrain.compactage import MixinCompactage
+from goldenbrain.harnais.claude import HarnaisClaude
 
 DRAPEAU = "--strict-mcp-config"
 

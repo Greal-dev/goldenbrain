@@ -1,20 +1,20 @@
-# Vos réglages. Ce fichier ne contient que vos ÉCARTS : tout le reste vient de
-# config.exemple.toml, qui suit les versions. Recopiez ici la clé à changer, sous sa section.
-# Exemples :
+# Your settings. This file only holds your OVERRIDES: everything else comes from
+# config.exemple.toml, which follows the releases. Copy the key you want to change here, under its section.
+# Examples:
 #
-# [serveur]
+# [server]
 # port = 8300
 #
-# [harnais.claude]
-# modele_defaut = "sonnet"
+# [harness.claude]
+# default_model = "sonnet"
 #
 # [validation]
 # mode = "persona"
 #
-# [jardinage]
-# rythme = "hebdomadaire"
+# [gardening]
+# schedule = "hebdomadaire"
 
-# Mode simple : projets, tâches, conversation, statut, valider. Passez à "avance" (ou dans
-# l'interface : Réglages) pour tout voir.
+# Simple mode: projects, tasks, conversation, status, validate. Switch to "avance" (or in
+# the interface: Settings) to see everything.
 [interface]
 mode = "simple"

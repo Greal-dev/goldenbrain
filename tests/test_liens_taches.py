@@ -1,8 +1,8 @@
 """Liens `[titre](#t=<id>)` du manager (INV-MANAGER-3) : id inconnu dégradé en texte avant inscription au fil,
 titre seul sur Telegram, consigne et relevé qui portent la règle. Faux bot local, vault temporaire."""
 
-from orchestrateur import liens_taches
-from orchestrateur.config_supervision import CONSIGNE
+from goldenbrain import liens_taches
+from goldenbrain.config_supervision import CONSIGNE
 from test_supervision import _relever
 from test_telegram import tg, relever  # noqa: F401 (fixture)
 

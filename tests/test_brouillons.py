@@ -3,8 +3,8 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, brouillons
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, brouillons
+from goldenbrain.moteur import Moteur
 from conftest import ecrire, tache_md
 
 H = {"X-Orchestrateur": "1"}

@@ -10,10 +10,10 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, fenetres
-from orchestrateur.config_fenetres import ConfigFenetres
-from orchestrateur.harnais import processus
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, fenetres
+from goldenbrain.config_fenetres import ConfigFenetres
+from goldenbrain.harnais import processus
+from goldenbrain.moteur import Moteur
 
 AGENT, CHROME, HUMAIN, ENFANT_HUMAIN = 4100, 4200, 5100, 5200
 
@@ -125,7 +125,7 @@ def test_serveur_lui_meme_jamais_touche(tmp_path, monkeypatch):
 def test_garde_inactive_sans_erreur_ni_appel_x(tmp_path, caplog, reglage, attendu):
     fx = FauxX({0x100: (AGENT, 0, "Agent")})
     g = garde(tmp_path, fx, **reglage)
-    with caplog.at_level(logging.INFO, logger="orchestrateur.fenetres"):
+    with caplog.at_level(logging.INFO, logger="goldenbrain.fenetres"):
         g.demarrer()
         g.fermer()
     assert g.raison() == attendu and g._fil is None

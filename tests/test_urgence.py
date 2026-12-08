@@ -6,8 +6,8 @@ import pytest
 from conftest import ecrire, tache_md
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, fiches, urgence
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, fiches, urgence
+from goldenbrain.moteur import Moteur
 
 ALPHA = "Projets/C1-Alpha/taches/"
 H = {"X-Orchestrateur": "1"}

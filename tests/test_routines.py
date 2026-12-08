@@ -7,11 +7,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import scenario_ok
-from orchestrateur import api, decisions, programme
-from orchestrateur.harnais import Evenement
-from orchestrateur.moteur import Moteur
-from orchestrateur.routines import Routines
-from orchestrateur.vault import Conflit, Invalide
+from goldenbrain import api, decisions, programme
+from goldenbrain.harnais import Evenement
+from goldenbrain.moteur import Moteur
+from goldenbrain.routines import Routines
+from goldenbrain.vault import Conflit, Invalide
 from test_api import BASE, H
 
 D = dt.datetime

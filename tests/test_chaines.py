@@ -9,11 +9,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import RENDU, ecrire, scenario_ok
-from orchestrateur import api, chaines, cli_chaines, langues
-from orchestrateur.cli_erreurs import ErreurCli
-from orchestrateur.chaines_execution import Chaines
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Conflit, Invalide, NonTrouve
+from goldenbrain import api, chaines, cli_chaines, langues
+from goldenbrain.cli_erreurs import ErreurCli
+from goldenbrain.chaines_execution import Chaines
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Conflit, Invalide, NonTrouve
 from test_api import BASE, H
 
 MODELE = """---

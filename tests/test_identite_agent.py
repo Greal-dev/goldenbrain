@@ -9,9 +9,9 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import __main__ as principal
-from orchestrateur import api, cli, identite_agent, repetitions
-from orchestrateur.moteur import Moteur
+from goldenbrain import __main__ as principal
+from goldenbrain import api, cli, identite_agent, repetitions
+from goldenbrain.moteur import Moteur
 
 BASE = "http://127.0.0.1:8399"
 H = {"X-Orchestrateur": "1"}

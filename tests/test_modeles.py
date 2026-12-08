@@ -4,7 +4,7 @@ tri par `ordre` ; les modèles livrés couvrent la galerie demandée et la démo
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orchestrateur import modeles
+from goldenbrain import modeles
 
 
 def _ecrire(dossier, nom, texte):

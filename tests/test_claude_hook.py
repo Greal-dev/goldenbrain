@@ -2,7 +2,7 @@
 
 import json
 
-from orchestrateur.harnais.claude import HarnaisClaude
+from goldenbrain.harnais.claude import HarnaisClaude
 
 
 def test_reponse_au_hook_de_fin_n_est_pas_la_reponse_finale(tmp_path):

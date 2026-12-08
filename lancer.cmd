@@ -7,7 +7,7 @@ if not exist "%~dp0config.toml" copy "%~dp0config.depart.toml" "%~dp0config.toml
 start "" http://127.0.0.1:8300
 :serveur
 rem Le Python embarqué ignore PYTHONPATH et le dossier courant : src est ajouté explicitement.
-"%PY%" -c "import sys, runpy; sys.path.insert(0, r'%~dp0src'); runpy.run_module('orchestrateur', run_name='__main__')"
+"%PY%" -c "import sys, runpy; sys.path.insert(0, r'%~dp0src'); runpy.run_module('goldenbrain', run_name='__main__')"
 rem Code de sortie 3 = redémarrage demandé depuis l'interface (INV-VERSION-1) : on relance, sans rouvrir le navigateur.
 if %errorlevel%==3 goto serveur
 rem INV-MAJ-3 : si le serveur relance apres une mise a jour automatique n'a pas demarre, .maj_retour (version precedente) est retabli, puis on relance.

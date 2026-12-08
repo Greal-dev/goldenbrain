@@ -6,10 +6,10 @@ import asyncio
 
 from fastapi.testclient import TestClient
 
-from orchestrateur import api
-from orchestrateur.harnais import suivi
-from orchestrateur.moteur import Moteur
-from orchestrateur.vigie import SOUS_AGENTS_MAX, Vigie
+from goldenbrain import api
+from goldenbrain.harnais import suivi
+from goldenbrain.moteur import Moteur
+from goldenbrain.vigie import SOUS_AGENTS_MAX, Vigie
 from test_simultanes import laisser, lent, moteur, poste  # noqa: F401 (fixtures)
 
 H = {"X-Orchestrateur": "1"}

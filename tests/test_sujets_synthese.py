@@ -6,10 +6,10 @@ Aucun statut réel n'est modifié."""
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, cli, sujets, superviseur, telegram_assistant
-from orchestrateur.config import ConfigInterface, ConfigTelegram
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Conflit, NonTrouve
+from goldenbrain import api, cli, sujets, superviseur, telegram_assistant
+from goldenbrain.config import ConfigInterface, ConfigTelegram
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Conflit, NonTrouve
 from conftest import ecrire, tache_md
 from test_telegram import relever
 

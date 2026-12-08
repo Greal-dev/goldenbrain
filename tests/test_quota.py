@@ -10,11 +10,11 @@ import sys
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, diagnostic, incidents, roles
-from orchestrateur.config import ConfigRole
-from orchestrateur.harnais import Evenement
-from orchestrateur.harnais import opencode
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, diagnostic, incidents, roles
+from goldenbrain.config import ConfigRole
+from goldenbrain.harnais import Evenement
+from goldenbrain.harnais import opencode
+from goldenbrain.moteur import Moteur
 from conftest import FauxHarnais, scenario_ok
 from test_moteur import executer, finir
 from test_revues import OK, evs, persona

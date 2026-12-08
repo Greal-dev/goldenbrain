@@ -8,12 +8,12 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api
-from orchestrateur.api_simultanes import ecrire_cles
-from orchestrateur.harnais import Evenement
-from orchestrateur.moteur import Moteur
-from orchestrateur.poste_ram import Mesure
-from orchestrateur.vault import Conflit
+from goldenbrain import api
+from goldenbrain.api_simultanes import ecrire_cles
+from goldenbrain.harnais import Evenement
+from goldenbrain.moteur import Moteur
+from goldenbrain.poste_ram import Mesure
+from goldenbrain.vault import Conflit
 from conftest import FauxHarnais
 
 GO = 1024 ** 3
@@ -260,7 +260,7 @@ def test_ecrire_cles_garde_le_reste_du_fichier(tmp_path):
     ecrire_cles(f, "moteur", {"simultanes_max": 3})
     ecrire_cles(f, "simultanes", {"mode": "plafond", "plafond": 12.5})
     assert f.read_bytes() == (b"# tete\r\n[moteur]\r\nsimultanes_max = 3\r\nsauts_max = 8\r\n\r\n[x]\r\na = 1\r\n"
-                              b"\r\n[simultanes]\r\nmode = \"plafond\"\r\nplafond = 12.5\r\n")
+                              b"\r\n[concurrency]\r\nmode = \"plafond\"\r\ncap = 12.5\r\n")  # section neuve : anglais (INV-CONFIG-1)
 
 
 def test_api_regle_persiste_et_refuse_l_invalide(config, vault, lent, tmp_path):
@@ -294,7 +294,7 @@ def test_en_tete_commente_n_est_pas_dedouble(tmp_path):
 @pytest.mark.parametrize("reglage", [{"plafond": float("nan")}, {"plafond": float("inf"), "unite": "go"},
                                      {"garde_max": 0}, {"marge_pct": 100}])
 def test_reglage_non_fini_ou_hors_bornes_refuse(reglage):
-    from orchestrateur.config import ConfigSimultanes
+    from goldenbrain.config import ConfigSimultanes
     with pytest.raises(ValueError):
         ConfigSimultanes(**reglage)
 

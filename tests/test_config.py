@@ -1,6 +1,6 @@
 """Chargement de la configuration : fusion des écarts sur l'exemple."""
 
-from orchestrateur.config import _fusionner
+from goldenbrain.config import _fusionner
 
 
 def test_config_fusionne_les_ecarts_sur_l_exemple():
@@ -13,6 +13,6 @@ def test_config_fusionne_les_ecarts_sur_l_exemple():
 def test_racine_du_vault_en_tilde_designe_le_dossier_personnel(tmp_path):
     from pathlib import Path
 
-    from orchestrateur.config import charger
+    from goldenbrain.config import charger
     (tmp_path / "config.toml").write_text('[vault]\nracine = "~/Vault"\ntaches = []\n', "utf-8")
     assert charger(tmp_path / "config.toml").vault.racine == Path.home() / "Vault"  # INV-PUB-1

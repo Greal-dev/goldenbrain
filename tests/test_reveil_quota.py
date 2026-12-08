@@ -6,9 +6,9 @@ import json
 
 import pytest
 
-from orchestrateur import echecs, reveil
-from orchestrateur.harnais import Evenement
-from orchestrateur.moteur import Moteur
+from goldenbrain import echecs, reveil
+from goldenbrain.harnais import Evenement
+from goldenbrain.moteur import Moteur
 from conftest import scenario_ok
 
 QUOTA = "You’ve hit your usage limit. Upgrade to Pro, or try again at 3:14 PM."
@@ -192,7 +192,7 @@ def test_reveil_survit_a_un_redemarrage_du_serveur(config, vault, faux):
 
 def test_tour_repris_d_office_apres_redemarrage_n_est_pas_aussi_reveille(config, vault, faux):
     from fastapi.testclient import TestClient
-    from orchestrateur import api
+    from goldenbrain import api
 
     faux.scenario = erreur(QUOTA)
 

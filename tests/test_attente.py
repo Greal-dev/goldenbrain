@@ -3,7 +3,7 @@ et idempotente, tâche non ouverte ignorée."""
 
 import time
 
-from orchestrateur import fiches, liens
+from goldenbrain import fiches, liens
 from conftest import ecrire, tache_md
 
 T = "Projets/C1-Alpha/taches/"

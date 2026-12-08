@@ -7,8 +7,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import ecrire, scenario_ok, tache_md
-from orchestrateur import api, attendu, etat_main
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, attendu, etat_main
+from goldenbrain.moteur import Moteur
 from test_api import BASE, H, attendre_inactif
 
 QUESTION = ("Voilà.\n<fiche>\nstatut: en_attente\nfait: page prête\n"

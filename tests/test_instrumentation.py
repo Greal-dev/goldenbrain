@@ -9,9 +9,9 @@ import os
 import pytest
 
 from conftest import ecrire, scenario_ok, tache_md
-from orchestrateur import instrumentation
-from orchestrateur.harnais import Evenement
-from orchestrateur.moteur import Moteur
+from goldenbrain import instrumentation
+from goldenbrain.harnais import Evenement
+from goldenbrain.moteur import Moteur
 from test_reseau import COUPE, Sonde, finir, moteur as moteur_reseau
 
 
@@ -167,7 +167,7 @@ def test_gel_simule_une_ligne_par_sonde_et_duree_de_gel_a_la_levee(config, vault
     m = moteur_reseau(config, vault, faux, sonde, dormir=dormir)
     m.reseau.dormir, m.reseau.horloge = dormir, lambda: horloge[0]
     faux.scenario = [Evenement("erreur", texte=COUPE)]
-    caplog.set_level(logging.INFO, logger="orchestrateur.reseau")
+    caplog.set_level(logging.INFO, logger="goldenbrain.reseau")
 
     async def essai():
         m.soumettre("mere", "go")
@@ -201,7 +201,7 @@ def test_arret_de_la_veille_sur_fermeture_du_serveur_est_trace(config, vault, fa
 
     m = moteur_reseau(config, vault, faux, sonde, dormir=dormir)
     faux.scenario = [Evenement("erreur", texte=COUPE)]
-    caplog.set_level(logging.INFO, logger="orchestrateur.reseau")
+    caplog.set_level(logging.INFO, logger="goldenbrain.reseau")
 
     async def essai():
         m.soumettre("mere", "go")

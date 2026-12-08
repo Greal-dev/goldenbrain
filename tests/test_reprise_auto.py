@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from orchestrateur import depot, echecs, etape, reprise_auto
+from goldenbrain import depot, echecs, etape, reprise_auto
 
 
 def faux_moteur(reprises=0, ouverte=True):

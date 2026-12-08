@@ -1,6 +1,6 @@
 """Recherche : sans casse ni accents, tous les mots, titre / fiche / fil d'Ariane, ouvertes d'abord."""
 
-from orchestrateur import fiches, recherche
+from goldenbrain import fiches, recherche
 from conftest import ecrire, tache_md
 
 

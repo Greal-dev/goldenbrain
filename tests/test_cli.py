@@ -2,7 +2,7 @@
 
 import pytest
 
-from orchestrateur import cli
+from goldenbrain import cli
 
 
 @pytest.fixture

@@ -4,9 +4,9 @@ import json
 
 import pytest
 
-from orchestrateur import fiches, liens
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Conflit, Invalide
+from goldenbrain import fiches, liens
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Conflit, Invalide
 from conftest import ecrire, tache_md
 from test_moteur import executer, finir, moteur
 

@@ -67,7 +67,7 @@ def test_documents_lies_projet_filtre_ouverture_et_tache(page, serveur):
 
 
 def test_note_du_vault_produite_par_la_tache_dans_son_onglet_et_dans_le_projet(page, serveur):
-    from orchestrateur.fiches import ecrire_fiche, fiche_vide
+    from goldenbrain.fiches import ecrire_fiche, fiche_vide
     projet(serveur, "C1-Etudes", {"dn-a": ("Tâche étude", "")})
     univers.ecrire(serveur.vault, "Projets/C1-Etudes/architecture-offre.md", "# Architecture\n")
     fiche = serveur.vault / "Projets/C1-Etudes/taches/dn-a.md"

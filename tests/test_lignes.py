@@ -3,9 +3,9 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, cli, cli_lignes, fiches, rangement, reflexes
-from orchestrateur.config_rangement import ConfigRangement
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, cli, cli_lignes, fiches, rangement, reflexes
+from goldenbrain.config_rangement import ConfigRangement
+from goldenbrain.moteur import Moteur
 from conftest import ecrire, tache_md
 
 BASE = "http://127.0.0.1:8399"
@@ -251,7 +251,7 @@ def test_config_rangement_valide():
 
 # --- jardinier, CLI, réflexes -------------------------------------------------------------------
 def test_le_jardinier_recoit_les_parents_en_exces(client, vault, config, faux):
-    from orchestrateur.jardinage import Jardinier
+    from goldenbrain.jardinage import Jardinier
     remplir(client, 11)
     moteur = Moteur(config, vault, {"faux": faux})
     assert "chantier" in Jardinier(moteur)._excedents() and "11 ouvertes" in Jardinier(moteur)._excedents()

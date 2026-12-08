@@ -15,9 +15,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import PORT, ecrire
-from orchestrateur import api, executeur, synchro_config
-from orchestrateur.config_synchro import ConfigSynchro
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, config_cles, executeur, synchro_config
+from goldenbrain.config_synchro import ConfigSynchro
+from goldenbrain.moteur import Moteur
 
 H = {"X-Orchestrateur": "1"}
 R = "/api/consignes/synchro"
@@ -152,8 +152,8 @@ def test_brancher_par_l_api_persiste_le_reglage(client, poste, config):
     depot = str(nu(poste))
     r = client.post(f"{R}/brancher", headers=H, json={"depot": depot})
     assert r.status_code == 200 and r.json()["etat"] == "a_jour" and r.json()["branche"]
-    texte = config.chemin.read_text(encoding="utf-8")
-    assert "[synchro_config]" in texte and "actif = true" in texte
+    ecrit = config_cles.lire(config.chemin)  # section neuve écrite en anglais (INV-CONFIG-1)
+    assert ecrit["synchro_config"]["actif"] is True and ecrit["synchro_config"]["depot"] == depot
     regle = poste / "maison" / ".claude" / "rules" / "style.md"
     v = client.get(f"{R}/versions", headers=H, params={"chemin": str(regle)}).json()
     assert v["chemin"] == "claude/rules/style.md" and len(v["versions"]) == 1
@@ -162,7 +162,7 @@ def test_brancher_par_l_api_persiste_le_reglage(client, poste, config):
     assert client.get(f"{R}/conflit", headers=H, params={"chemin": "x"}).status_code == 404
     r = client.post(f"{R}/debrancher", headers=H).json()
     assert r["etat"] == "a_brancher" or r["etat"] == "desactive"
-    assert "actif = false" in config.chemin.read_text(encoding="utf-8")
+    assert config_cles.lire(config.chemin)["synchro_config"]["actif"] is False
 
 
 def test_executeur_suit_la_synchro_du_chef(poste, monkeypatch):

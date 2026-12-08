@@ -3,8 +3,8 @@
 import pytest
 from conftest import ecrire, tache_md
 
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Conflit, Invalide
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Conflit, Invalide
 
 ALPHA = "Projets/C1-Alpha/taches/"
 

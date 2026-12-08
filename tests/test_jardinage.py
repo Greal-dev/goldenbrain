@@ -7,9 +7,9 @@ import json
 import pytest
 
 from conftest import ecrire, tache_md
-from orchestrateur import config as cfg_mod
-from orchestrateur.config import ConfigJardinage
-from orchestrateur.jardinage import Jardinier
+from goldenbrain import config as cfg_mod
+from goldenbrain.config import ConfigJardinage
+from goldenbrain.jardinage import Jardinier
 from test_moteur import executer, finir, moteur
 
 D = dt.datetime

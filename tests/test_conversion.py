@@ -6,8 +6,8 @@ import pathlib
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, conversion, fiches, pilotage
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, conversion, fiches, pilotage
+from goldenbrain.moteur import Moteur
 from conftest import ecrire
 from test_demi_verrou import occuper_moteur
 

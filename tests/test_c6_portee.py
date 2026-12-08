@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from orchestrateur import api_appareils, api_executeurs
-from orchestrateur import telegram_assistant as assistant
+from goldenbrain import api_appareils, api_executeurs
+from goldenbrain import telegram_assistant as assistant
 
 
 def requete(chemin, methode="GET"):

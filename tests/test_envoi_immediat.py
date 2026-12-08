@@ -6,10 +6,10 @@ import asyncio
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, envoi_immediat, fil
-from orchestrateur.harnais import Evenement
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Conflit
+from goldenbrain import api, envoi_immediat, fil
+from goldenbrain.harnais import Evenement
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Conflit
 from conftest import scenario_ok
 
 BASE = "http://127.0.0.1:8399"

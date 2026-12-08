@@ -16,7 +16,8 @@ from pathlib import Path
 def port(app: Path) -> int:
     try:
         with Path(os.environ.get("ORCH_CONFIG") or app / "config.toml").open("rb") as f:
-            return int(tomllib.load(f).get("serveur", {}).get("port", 8300))
+            brut = tomllib.load(f)  # INV-CONFIG-1 : clé anglaise `server`, ou française `serveur` (stdlib seule)
+            return int((brut.get("server") or brut.get("serveur") or {}).get("port", 8300))
     except (OSError, ValueError, tomllib.TOMLDecodeError):
         return 8300
 

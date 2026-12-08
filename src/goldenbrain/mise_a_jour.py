@@ -242,7 +242,7 @@ def revenir(depot, sha: str) -> None:
 
 def verifier_import(depot) -> None:
     """INV-MAJ-3 : le code avancé se charge-t-il ? (interpréteur neuf, avant tout redémarrage)."""
-    code = "import sys; sys.path.insert(0, sys.argv[1]); import orchestrateur.api"
+    code = "import sys; sys.path.insert(0, sys.argv[1]); import goldenbrain.api"
     try:
         r = subprocess.run([sys.executable, "-c", code, str(depot / "src")], capture_output=True, text=True,
                            encoding="utf-8", errors="replace", timeout=DELAI_GIT_S, cwd=str(depot))

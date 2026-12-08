@@ -1,5 +1,5 @@
 [project]
-name = "orchestrateur"
+name = "goldenbrain"
 version = "0.1.0"
 description = "Surface de pilotage de tâches confiées à des agents IA, adossée à un vault Markdown."
 requires-python = ">=3.12"

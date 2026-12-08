@@ -16,13 +16,13 @@ import json
 import os
 import sys
 import time
-import tomllib
 import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import config_cles
 from .config import RACINE_DEPOT, chemin_par_defaut
 
 SOURCES = ("sharePoint", "oneDriveBusiness", "externalItem")
@@ -246,5 +246,5 @@ def rendre_contexte(hits: list[dict]) -> list[str]:
 def charger(chemin: str | os.PathLike | None = None) -> ConfigM365:
     """Section `[m365]` seule : le connecteur n'a pas besoin du reste de la configuration."""
     chemin = Path(chemin) if chemin else chemin_par_defaut()
-    brut = tomllib.loads(chemin.read_text(encoding="utf-8")) if chemin.is_file() else {}
+    brut = config_cles.lire(chemin) if chemin.is_file() else {}  # INV-CONFIG-1
     return ConfigM365(**brut.get("m365", {}))

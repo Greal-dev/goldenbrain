@@ -8,12 +8,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import RENDU, ecrire, scenario_ok, tache_md
-from orchestrateur import api, cli_workflow, documents, etat_main, fiches, liens
-from orchestrateur.config_workflow import ConfigWorkflow
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Conflit
-from orchestrateur.vigie import Vigie
-from orchestrateur.workflow import Workflow
+from goldenbrain import api, cli_workflow, documents, etat_main, fiches, liens
+from goldenbrain.config_workflow import ConfigWorkflow
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Conflit
+from goldenbrain.vigie import Vigie
+from goldenbrain.workflow import Workflow
 from test_api import BASE, H
 
 FINI = RENDU.replace("<fiche>\n", "<fiche>\nstatut: terminee\nresultat: rapport livré\n")
@@ -119,7 +119,7 @@ def test_plusieurs_entrees_tous_un_seul_message(config, vault, faux):
     m, w, envois = monde(config, vault, faux)
     conclure(vault, w, "wa")
     assert envois == []
-    from orchestrateur import workflow_vue
+    from goldenbrain import workflow_vue
     v = workflow_vue.vue(w, "wb")
     assert (v["livrees"], v["attendues"], v["mode"]) == (1, 2, "tous")
     conclure(vault, w, "wa")  # même conclusion revue : rien de plus

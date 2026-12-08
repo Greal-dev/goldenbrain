@@ -5,7 +5,7 @@ Faux moteur et faux lanceur : aucun vrai verrou n'est jamais pris.
 
 import asyncio
 
-from orchestrateur import veille
+from goldenbrain import veille
 
 
 class FauxFils:

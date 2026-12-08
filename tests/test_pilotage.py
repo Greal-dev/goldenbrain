@@ -7,8 +7,8 @@ import urllib.parse
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, cli, fiches
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, cli, fiches
+from goldenbrain.moteur import Moteur
 
 BASE = "http://127.0.0.1:8399"
 H = {"X-Orchestrateur": "1"}
@@ -95,7 +95,7 @@ def test_amorcage_avec_la_descendance_et_la_fiche_de_contexte(client, faux, raci
 
 
 def test_amorcage_resume_au_dela_du_seuil(client, faux, racine, monkeypatch):
-    from orchestrateur import pilotage
+    from goldenbrain import pilotage
     monkeypatch.setattr(pilotage, "SEUIL", 2)
     ecrire_au_conteneur(client)
     msg = faux.lances[-1]["message"]

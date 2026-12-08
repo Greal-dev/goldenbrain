@@ -13,12 +13,12 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import alignement as A
-from orchestrateur import api, arbre, fiches, geste
-from orchestrateur.config import Config, ConfigAlignement, ConfigMoteur, ConfigVault
-from orchestrateur.moteur import Moteur
-from orchestrateur.references import nouveau_chemin
-from orchestrateur.vault import Conflit, NonTrouve, Vault
+from goldenbrain import alignement as A
+from goldenbrain import api, arbre, fiches, geste
+from goldenbrain.config import Config, ConfigAlignement, ConfigMoteur, ConfigVault
+from goldenbrain.moteur import Moteur
+from goldenbrain.references import nouveau_chemin
+from goldenbrain.vault import Conflit, NonTrouve, Vault
 from conftest import ecrire, tache_md
 
 H = {"X-Orchestrateur": "1"}

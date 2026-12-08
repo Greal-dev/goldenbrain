@@ -10,11 +10,11 @@ Read, in this order:
 2. `docs/ARCHITECTURE.md` — modules, contracts, and the invariants `INV-*` that must never break.
 3. `docs/CODE_MAP.md` — every file, its role, the invariants it carries and its tests.
 
-The code, identifiers, interface labels and design documents are in French; issues and pull requests may be written in English, French, German or Spanish.
+The public surface (configuration keys, README, user guide, contribution guide) is in English. Code identifiers and design documents are still in French while they migrate to English; interface labels come from the four dictionaries, French being the source. Issues and pull requests may be written in English, French, German or Spanish.
 
 ## Where to contribute
 The preferred extension points let you add a capability without touching the core:
-- **Harness adapter** — support a new command-line agent harness: one module in `src/orchestrateur/harnais/` implementing the common turn contract, plus one entry in the `HARNAIS` registry. Use the existing adapters and their recorded test data (`tests/donnees/`) as models.
+- **Harness adapter** — support a new command-line agent harness: one module in `src/goldenbrain/harnais/` implementing the common turn contract, plus one entry in the `HARNAIS` registry. Use the existing adapters and their recorded test data (`tests/donnees/`) as models.
 - **Connectors** — bring tasks in from elsewhere (messaging, mail, scanner…) through the local HTTP API or the `orch` command, never by writing to the vault behind GoldenBrain's back.
 - **Translations** — the welcome documents (README, CONTRIBUTING, SECURITY, ROADMAP) exist in four languages and must stay aligned; translating the interface is a roadmap item.
 - **Task and project templates** — frontmatter templates (`[vault.gabarit_tache]`) and `contexte.md` examples for common kinds of projects, with fictitious content.

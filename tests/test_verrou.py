@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 from conftest import ecrire, tache_md
-from orchestrateur.vault import Tache, Vault
+from goldenbrain.vault import Tache, Vault
 
 
 def test_verrou_paperclip_leve_par_configuration(config, racine):

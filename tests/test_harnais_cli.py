@@ -10,12 +10,12 @@ from pathlib import Path
 
 import pytest
 
-from orchestrateur import prudence
-from orchestrateur.harnais import HARNAIS, codex, opencode
-from orchestrateur.harnais.claude import HarnaisClaude
-from orchestrateur.harnais.codex import HarnaisCodex
-from orchestrateur.harnais.opencode import HarnaisOpencode
-from orchestrateur.harnais.processus import resoudre
+from goldenbrain import prudence
+from goldenbrain.harnais import HARNAIS, codex, opencode
+from goldenbrain.harnais.claude import HarnaisClaude
+from goldenbrain.harnais.codex import HarnaisCodex
+from goldenbrain.harnais.opencode import HarnaisOpencode
+from goldenbrain.harnais.processus import resoudre
 
 DONNEES = Path(__file__).parent / "donnees"
 

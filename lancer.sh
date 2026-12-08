@@ -24,7 +24,7 @@ fi
 PORT=$(sed -n 's/^port *= *\([0-9]*\).*/\1/p' config.toml | head -n 1)
 echo "GoldenBrain : http://127.0.0.1:${PORT:-8300}"
 while true; do
-    "$PY" -c "import sys, runpy; sys.path.insert(0, 'src'); runpy.run_module('orchestrateur', run_name='__main__')"
+    "$PY" -c "import sys, runpy; sys.path.insert(0, 'src'); runpy.run_module('goldenbrain', run_name='__main__')"
     code=$?
     # Code de sortie 3 = redémarrage demandé depuis l'interface (INV-VERSION-1) : on relance.
     [ "$code" -eq 3 ] && continue

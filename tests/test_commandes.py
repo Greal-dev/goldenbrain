@@ -5,8 +5,8 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, commandes
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, commandes
+from goldenbrain.moteur import Moteur
 
 H = {"X-Orchestrateur": "1"}
 BASE = "http://127.0.0.1:8399"
@@ -112,7 +112,7 @@ def test_une_commande_du_harnais_n_est_pas_interceptee_par_le_serveur(client, fa
 
 
 def test_goal_part_au_harnais_sans_rien_devant(client, faux, monkeypatch):
-    from orchestrateur import pilotage
+    from goldenbrain import pilotage
     monkeypatch.setattr(pilotage, "TACHES_MERES", True)  # « mere » a une enfant : ses messages ordinaires sont amorcés
     monkeypatch.setitem(commandes.HARNAIS, "faux", {"goal": ("commandes.claude_goal", "<condition> | clear")})
     for texte in ("/goal tous les tests passent", "ordinaire"):

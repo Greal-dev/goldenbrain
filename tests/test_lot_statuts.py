@@ -6,9 +6,9 @@ import pytest
 from conftest import ecrire, tache_md
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, lot_statuts
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Conflit, Invalide, NonTrouve
+from goldenbrain import api, lot_statuts
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Conflit, Invalide, NonTrouve
 
 ALPHA = "Projets/C1-Alpha/taches/"
 H = {"X-Orchestrateur": "1"}
@@ -119,5 +119,5 @@ def test_route_lot_humain_seulement_et_annulation(config, moteur):
 
 
 def test_lot_et_annulation_sont_des_gestes_a_risque_a_distance():
-    from orchestrateur import api_appareils
+    from goldenbrain import api_appareils
     assert api_appareils.risque("POST", "/api/lots") and api_appareils.risque("POST", "/api/lots/abc/annuler")

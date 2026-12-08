@@ -6,8 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import ecrire, tache_md
-from orchestrateur import api, decisions, scan
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, decisions, scan
+from goldenbrain.moteur import Moteur
 from test_api import BASE, H
 
 JOUR = dt.date(2026, 11, 17)

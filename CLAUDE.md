@@ -17,7 +17,7 @@ L'orchestrateur pilote ; il n'exécute rien : chaque tâche est une conversation
 - Commande des agents : `python orch.py …` (jamais par un `.cmd` : espaces du chemin et guillemets).
 
 ## Règles
-- Code et identifiants en français ; libellés et messages via les dictionnaires `web/langues/{fr,en,de,es}.json`, source `fr` (INV-LANGUE-1) : `t()` côté interface, `langues.t()` côté serveur ; une clé ajoutée l'est dans les quatre langues (`python scripts/dictionnaires.py ajouter <lot.json>`) ; vocabulaire grand public et stabilité des clés : `docs/VOCABULAIRE.md`.
+- Surface publique en anglais (clés de `config.toml`, README, guide de contribution ; anciens noms lus, INV-CONFIG-1 ; commandes et lanceurs au renommage du paquet). Identifiants du code et documents de conception en français jusqu'au palier 4b (renommage vers l'anglais) ; libellés et messages via les dictionnaires `web/langues/{fr,en,de,es}.json`, source `fr` (INV-LANGUE-1) : `t()` côté interface, `langues.t()` côté serveur ; une clé ajoutée l'est dans les quatre langues (`python scripts/dictionnaires.py ajouter <lot.json>`) ; vocabulaire grand public et stabilité des clés : `docs/VOCABULAIRE.md`.
 - Aucune dépendance nouvelle ; interface sans étape de build (HTML, CSS, JS natifs).
 - Le vault est la seule base de données. Les tests n'écrivent jamais dans le vrai vault : vault temporaire (`tmp_path`).
 - Les tests ne lancent jamais un vrai harnais : adaptateur factice.

@@ -47,7 +47,7 @@ if os.environ.get("APRES"):  # commande alignement.apres à éprouver
     cfg = cfg.replace('apres = ""', "apres = " + json.dumps(os.environ["APRES"]))
 (BASE / "config.toml").write_text(cfg, "utf-8")
 env = {**os.environ, "ORCH_CONFIG": str(BASE / "config.toml")}
-srv = subprocess.Popen([PY, "-c", f"import sys,runpy; sys.path.insert(0, r'{DEPOT}/src'); runpy.run_module('orchestrateur', run_name='__main__')"],
+srv = subprocess.Popen([PY, "-c", f"import sys,runpy; sys.path.insert(0, r'{DEPOT}/src'); runpy.run_module('goldenbrain', run_name='__main__')"],
                        env=env, stdout=open(BASE / "serveur.log", "w", encoding="utf-8"), stderr=subprocess.STDOUT)
 U = f"http://127.0.0.1:{port}/api"
 

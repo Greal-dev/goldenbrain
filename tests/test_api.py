@@ -11,8 +11,8 @@ import pytest
 import uvicorn
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, natif
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, natif
+from goldenbrain.moteur import Moteur
 
 BASE = "http://127.0.0.1:8399"
 H = {"X-Orchestrateur": "1"}
@@ -168,7 +168,7 @@ def test_entetes_anti_clickjacking_sur_toutes_les_reponses(client):
 
 
 def test_arret_du_serveur_tue_les_tours_et_garde_la_trace(config, vault, faux):
-    from orchestrateur.harnais import Evenement
+    from goldenbrain.harnais import Evenement
     faux.scenario = [Evenement("session", session="s"), "attendre"]
     m = Moteur(config, vault, {"faux": faux})
     with TestClient(api.creer_app(config, m), base_url=BASE) as c:

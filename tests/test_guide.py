@@ -4,8 +4,8 @@ import json
 
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, cli, guide
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, cli, guide
+from goldenbrain.moteur import Moteur
 
 
 def test_route_rend_le_guide_en_texte_brut(config, vault, faux):

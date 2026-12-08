@@ -9,8 +9,8 @@ from types import SimpleNamespace
 import pytest
 
 from conftest import FauxHarnais
-from orchestrateur import __main__ as principal
-from orchestrateur.harnais import Evenement
+from goldenbrain import __main__ as principal
+from goldenbrain.harnais import Evenement
 from test_simultanes import (GO, FauxPoste, actifs, laisser, lent, moteur, poste,  # noqa: F401
                              soumettre)
 
@@ -113,7 +113,7 @@ def test_reprise_au_demarrage_attend_que_le_poste_soit_sous_le_seuil(config, vau
         m = moteur(config, vault, lent, poste, plafond=10, unite="go")
         poste.libre = 4 * GO  # poste chargé au redémarrage
         m.interrompus["mere"] = {"tache": "mere", "texte": "travaille mere", "sauts": 0}
-        from orchestrateur import reprise
+        from goldenbrain import reprise
         reprise.reprendre_au_demarrage(m)
         await laisser()
         assert m.etat_de("mere") == "en_file" and not lent.lances
@@ -169,7 +169,7 @@ def test_arret_du_tour_tue_aussi_le_navigateur_detache_dans_son_propre_groupe(tm
     import sys
     import time
 
-    from orchestrateur.harnais.processus import SESSION_PROPRE, arreter_arbre, detaches_de
+    from goldenbrain.harnais.processus import SESSION_PROPRE, arreter_arbre, detaches_de
 
     pidfichier = tmp_path / "petit-fils.pid"
     petit_fils = ("import subprocess,sys; p=subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)'],"

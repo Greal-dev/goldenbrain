@@ -1,6 +1,6 @@
 """Texte de fin de tour de l'adaptateur Claude : le tour entier, pas le seul dernier message."""
 
-from orchestrateur.harnais.claude import _texte_du_tour
+from goldenbrain.harnais.claude import _texte_du_tour
 
 
 def test_decoupage_rendu_avant_la_reponse_au_hook_reste_lisible():

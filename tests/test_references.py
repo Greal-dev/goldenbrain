@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from orchestrateur.references import (Existants, compter, nouveau_chemin, planifier,
+from goldenbrain.references import (Existants, compter, nouveau_chemin, planifier,
                                       reecrire)
 
 R = "C:/Users/utilisateur/Documents/Vault"

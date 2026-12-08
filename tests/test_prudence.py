@@ -8,11 +8,11 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, depot, prudence
-from orchestrateur.config_distant import ConfigDistant, ConfigExecuteurs
-from orchestrateur.harnais.claude import HarnaisClaude
-from orchestrateur.harnais.codex import HarnaisCodex
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, config_cles, depot, prudence
+from goldenbrain.config_distant import ConfigDistant, ConfigExecuteurs
+from goldenbrain.harnais.claude import HarnaisClaude
+from goldenbrain.harnais.codex import HarnaisCodex
+from goldenbrain.moteur import Moteur
 from conftest import ecrire
 
 H = {"X-Orchestrateur": "1"}
@@ -80,7 +80,7 @@ def test_arguments_personnalises_prioritaires():
 
 def test_libre_correspond_a_config_exemple():
     """Les arguments que « limité » remplace sont exactement ceux livrés : sinon ils passeraient pour personnalisés."""
-    exemple = tomllib.loads((RACINE_DEPOT / "config.exemple.toml").read_text(encoding="utf-8"))["harnais"]
+    exemple = config_cles.lire(RACINE_DEPOT / "config.exemple.toml")["harnais"]  # nommage interne (INV-CONFIG-1)
     assert {n: exemple[n]["arguments"] for n in prudence.LIBRE} == prudence.LIBRE
 
 
@@ -153,7 +153,7 @@ def test_tour_lance_avec_le_niveau_courant_sans_redemarrage(config, vault, faux)
 def test_reglage_ecrit_dans_config_et_relu(client, config):
     r = client.put("/api/prudence", json={"niveau": "limite"}, headers=H)
     assert r.status_code == 200 and r.json()["niveau"] == "limite"
-    assert tomllib.loads(config.chemin.read_text(encoding="utf-8"))["prudence"]["niveau"] == "limite"
+    assert config_cles.lire(config.chemin)["prudence"]["niveau"] == "limite"
     assert config.prudence.niveau == "limite" and client.get("/api/prudence").json()["niveau"] == "limite"
     assert client.put("/api/prudence", json={"niveau": "tout"}, headers=H).status_code == 400
 

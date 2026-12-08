@@ -5,10 +5,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import ecrire, tache_md
-from orchestrateur import api
-from orchestrateur.config import ConfigConseil
-from orchestrateur.harnais import Evenement
-from orchestrateur.moteur import Moteur
+from goldenbrain import api
+from goldenbrain.config import ConfigConseil
+from goldenbrain.harnais import Evenement
+from goldenbrain.moteur import Moteur
 
 H = {"X-Orchestrateur": "1"}
 BETA = "Projets/C2-Beta/taches"

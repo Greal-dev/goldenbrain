@@ -16,9 +16,9 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, cli, hygiene
-from orchestrateur.harnais import processus
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, cli, hygiene
+from goldenbrain.harnais import processus
+from goldenbrain.moteur import Moteur
 
 H = {"X-Orchestrateur": "1"}
 HEURE = 3600.0
@@ -290,7 +290,7 @@ def test_commande_hygiene_lit_et_nettoie(monkeypatch, capsys):
 
 
 def test_config_hygiene_par_defaut_et_bornes():
-    from orchestrateur.config_hygiene import ConfigHygiene
+    from goldenbrain.config_hygiene import ConfigHygiene
     c = ConfigHygiene()
     assert (c.delai_h, c.inactif_h, c.tmp_max_pct, c.tmp_inactif_h, c.corbeille_j) == (24, 72, 50, 12, 7)
     with pytest.raises(ValueError):

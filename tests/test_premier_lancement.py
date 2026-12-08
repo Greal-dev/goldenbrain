@@ -6,10 +6,10 @@ import asyncio
 
 import pytest
 
-from orchestrateur import roles
-from orchestrateur.config import ConfigInterface
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Conflit
+from goldenbrain import roles
+from goldenbrain.config import ConfigInterface
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Conflit
 from conftest import FauxHarnais
 
 
@@ -67,19 +67,19 @@ def test_assistant_par_defaut_present_aucun_blocage(config, vault, faux):
     m = Moteur(config, vault, {"faux": faux})
     m.creer("T", lancer=False)  # « faux » sans commande : toujours prêt
     m._moteur  # noqa: B018 — aucun blocage : voir assistant_absent.exiger
-    from orchestrateur import assistant_absent
+    from goldenbrain import assistant_absent
     assistant_absent.exiger(m, None, None)  # ne lève pas
 
 
 def test_premier_lancement_decisions_ne_montrent_pas_les_agents_claude_code_du_poste():
     """Un config.toml copié de l'exemple ne branche pas le relevé des agents de Claude Code (audit L3, A16)."""
     import tomllib
-    from orchestrateur.config import RACINE_DEPOT
+    from goldenbrain.config import RACINE_DEPOT
     brut = tomllib.loads((RACINE_DEPOT / "config.exemple.toml").read_text("utf-8"))
     assert not brut.get("agents_cc", {}).get("dossier")
 
 
 def test_installer_un_assistant_npm_sous_linux_passe_par_sudo_et_non_par_un_npm_global_refuse():
-    from orchestrateur import installation
+    from goldenbrain import installation
     cmd = installation.PAR_ID["codex"].installer[installation.L]
     assert cmd.texte.startswith("sudo npm install -g") and cmd.elevation == "sudo"

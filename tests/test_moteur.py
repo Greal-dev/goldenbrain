@@ -5,10 +5,10 @@ import json
 
 import pytest
 
-from orchestrateur import fiches, identite_agent
-from orchestrateur.harnais import Evenement
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Conflit, Invalide, NonTrouve
+from goldenbrain import fiches, identite_agent
+from goldenbrain.harnais import Evenement
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Conflit, Invalide, NonTrouve
 from conftest import RENDU, scenario_ok
 
 
@@ -101,7 +101,7 @@ def test_fiche_absente_relancee_une_fois_puis_bloque_sans_retour_utilisateur(con
 
 def test_fiche_absente_puis_fiche_rendue_a_la_relance_ne_bloque_pas(config, vault, faux, monkeypatch):
     faux.scenario = scenario_ok(rendu="Texte libre sans bloc fiche.")
-    from orchestrateur import moteur as mod, relance_fiche
+    from goldenbrain import moteur as mod, relance_fiche
     vraie = relance_fiche.redemander
 
     def redemander(m, ident):

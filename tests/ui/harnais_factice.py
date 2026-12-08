@@ -23,7 +23,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from orchestrateur.harnais import Evenement, Message
+from goldenbrain.harnais import Evenement, Message
 
 RENDU = ("Travail fait.\n<fiche>\nstatut: terminee\nfait: lu le dossier\nsituation: en bonne voie\n"
          "reste: rien\nprochain_pas: relire\nsous_taches:\n- [x] lire\n</fiche>")

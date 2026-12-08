@@ -5,8 +5,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import PORT, ecrire
-from orchestrateur import api
-from orchestrateur.moteur import Moteur
+from goldenbrain import api
+from goldenbrain.moteur import Moteur
 
 H = {"X-Orchestrateur": "1"}
 CTX = "---\ntype: contexte\ncasquette: C1-Pro\nparent: \"[[Operation-X]]\"\nnom: Alpha\nintegration: {cible}\n---\n"

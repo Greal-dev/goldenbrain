@@ -4,7 +4,7 @@ import datetime as dt
 
 import pytest
 
-from orchestrateur import echecs
+from goldenbrain import echecs
 from conftest import fuseau
 
 VENDREDI = dt.datetime(2026, 12, 4, 10, 0)  # vendredi

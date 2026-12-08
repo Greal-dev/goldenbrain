@@ -5,8 +5,8 @@ from datetime import datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, cli, rapprochement
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, cli, rapprochement
+from goldenbrain.moteur import Moteur
 from conftest import ecrire, tache_md
 
 BASE = "http://127.0.0.1:8399"

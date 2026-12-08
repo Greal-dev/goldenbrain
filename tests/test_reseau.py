@@ -3,10 +3,10 @@ avec sonde factice, cadence 2 puis 5 minutes, une seule reprise, fournisseur seu
 
 import asyncio
 
-from orchestrateur import echecs, reseau
-from orchestrateur.config import ConfigReseau
-from orchestrateur.harnais import Evenement
-from orchestrateur.moteur import Moteur
+from goldenbrain import echecs, reseau
+from goldenbrain.config import ConfigReseau
+from goldenbrain.harnais import Evenement
+from goldenbrain.moteur import Moteur
 from conftest import scenario_ok
 
 COUPE = "API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)"

@@ -5,9 +5,9 @@ import asyncio
 
 import pytest
 
-from orchestrateur import liens, ordonnancement
-from orchestrateur.ordonnancement import Candidat
-from orchestrateur.vault import Conflit
+from goldenbrain import liens, ordonnancement
+from goldenbrain.ordonnancement import Candidat
+from goldenbrain.vault import Conflit
 from conftest import ecrire, tache_md
 from test_simultanes import GO, laisser, lent, moteur, poste  # noqa: F401 (fixtures)
 

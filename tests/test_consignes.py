@@ -7,8 +7,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import PORT, ecrire
-from orchestrateur import api, api_executeurs, consignes
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, api_executeurs, consignes
+from goldenbrain.moteur import Moteur
 
 H = {"X-Orchestrateur": "1"}
 ROUTE = "/api/consignes"
@@ -128,7 +128,7 @@ def test_agent_refuse_403_lecture_comprise(client, maison):
 
 
 def test_appareil_distant_refuse_403(config, vault, faux, maison):
-    from orchestrateur.config_distant import ConfigDistant, ConfigExecuteurs
+    from goldenbrain.config_distant import ConfigDistant, ConfigExecuteurs
     from test_appareils import ECOUTE, appairer
     config.executeurs = ConfigExecuteurs(ecoute=ECOUTE)
     config.distant = ConfigDistant(appareils=True)

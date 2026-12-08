@@ -10,11 +10,11 @@ In dieser Reihenfolge lesen:
 2. `docs/ARCHITECTURE.md` — Module, Verträge und die Invarianten `INV-*`, die nie verletzt werden dürfen.
 3. `docs/CODE_MAP.md` — jede Datei, ihre Rolle, die Invarianten, die sie trägt, und ihre Tests.
 
-Code, Bezeichner, Beschriftungen der Oberfläche und Entwurfsdokumente sind auf Französisch; Issues und Pull Requests können auf Englisch, Französisch, Deutsch oder Spanisch verfasst werden.
+Die öffentliche Oberfläche (Konfigurationsschlüssel, README, Benutzerhandbuch, Beitragsrichtlinie) ist auf Englisch. Code-Bezeichner und Entwurfsdokumente bleiben während ihrer Migration ins Englische auf Französisch; die Beschriftungen der Oberfläche stammen aus den vier Wörterbüchern, Französisch ist die Quelle. Issues und Pull Requests können auf Englisch, Französisch, Deutsch oder Spanisch verfasst werden.
 
 ## Wo mitwirken
 Die bevorzugten Erweiterungspunkte fügen eine Fähigkeit hinzu, ohne den Kern anzufassen:
-- **Harness-Adapter** — einen neuen Kommandozeilen-Agenten-Harness unterstützen: ein Modul in `src/orchestrateur/harnais/`, das den gemeinsamen Durchlaufvertrag umsetzt, plus ein Eintrag im Register `HARNAIS`. Die vorhandenen Adapter und ihre aufgezeichneten Testdaten (`tests/donnees/`) dienen als Vorlage.
+- **Harness-Adapter** — einen neuen Kommandozeilen-Agenten-Harness unterstützen: ein Modul in `src/goldenbrain/harnais/`, das den gemeinsamen Durchlaufvertrag umsetzt, plus ein Eintrag im Register `HARNAIS`. Die vorhandenen Adapter und ihre aufgezeichneten Testdaten (`tests/donnees/`) dienen als Vorlage.
 - **Konnektoren** — Aufgaben von anderswo hereinholen (Messaging, E-Mail, Scanner…) über die lokale HTTP-API oder den Befehl `orch`, nie durch Schreiben ins vault an GoldenBrain vorbei.
 - **Übersetzungen** — die Begrüßungsdokumente (README, CONTRIBUTING, SECURITY, ROADMAP) gibt es in vier Sprachen, sie müssen übereinstimmen; die Übersetzung der Oberfläche steht auf der Roadmap.
 - **Aufgaben- und Projektvorlagen** — Frontmatter-Vorlagen (`[vault.gabarit_tache]`) und Beispiele für `contexte.md` für gängige Projektarten, mit fiktivem Inhalt.

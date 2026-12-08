@@ -12,10 +12,10 @@ import time
 import pytest
 
 from conftest import ecrire, scenario_ok, tache_md
-from orchestrateur import etat_main, vigie
-from orchestrateur.moteur import Envoi, Moteur
-from orchestrateur.reprise_figees import RepriseFigees
-from orchestrateur.vault import Conflit
+from goldenbrain import etat_main, vigie
+from goldenbrain.moteur import Envoi, Moteur
+from goldenbrain.reprise_figees import RepriseFigees
+from goldenbrain.vault import Conflit
 
 CH = "Projets/C1-Alpha/taches/{}.md"
 FIN = "<fiche>\nstatut: terminee\nfait: repris\nresultat: livré\nprochain_pas:\n</fiche>"
@@ -82,7 +82,7 @@ def test_taches_figees_en_attente_jamais_relancees(config, vault, faux):
 def test_renvoi_apres_silence_et_demande_de_fiche_ne_prennent_pas_en_attente(config, vault, faux):
     m = preparer(config, vault, faux)
     m.attente_muette.renvoyer("attend")
-    from orchestrateur.relance_fiche import redemander
+    from goldenbrain.relance_fiche import redemander
     redemander(m, "attend")
     assert not m.files["attend"]
 

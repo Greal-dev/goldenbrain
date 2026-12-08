@@ -10,12 +10,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import PORT
-from orchestrateur import __main__ as principal
-from orchestrateur import api, api_appareils, appareils, qr
-from orchestrateur.appairage import TropDEssais
-from orchestrateur.config import ConfigDistant, ConfigExecuteurs
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Invalide
+from goldenbrain import __main__ as principal
+from goldenbrain import api, api_appareils, appareils, qr
+from goldenbrain.appairage import TropDEssais
+from goldenbrain.config import ConfigDistant, ConfigExecuteurs
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Invalide
 
 H = {"X-Orchestrateur": "1"}
 ECOUTE = "100.64.0.5"
@@ -248,7 +248,7 @@ def test_appairer_html_lit_le_fragment():
 
 def test_csp_autorise_les_codes_qr_en_data():
     # Régression (intégration du 2026-11-18) : sans img-src data:, le code QR de Réglages → Appareils était bloqué.
-    from orchestrateur import api
+    from goldenbrain import api
     for entetes in (api.ENTETES, api.ENTETES_FICHIER):
         assert "img-src 'self' data:" in entetes["Content-Security-Policy"]
 

@@ -8,9 +8,9 @@ import sys
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, distant
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Conflit
+from goldenbrain import api, distant
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Conflit
 from conftest import FauxHarnais, scenario_ok
 
 H = {"X-Orchestrateur": "1"}

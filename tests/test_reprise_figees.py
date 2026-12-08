@@ -9,9 +9,9 @@ import time
 
 import pytest
 
-from orchestrateur import etat_main, vigie
-from orchestrateur.moteur import Envoi, Moteur
-from orchestrateur.reprise_figees import JOUR_S, RepriseFigees
+from goldenbrain import etat_main, vigie
+from goldenbrain.moteur import Envoi, Moteur
+from goldenbrain.reprise_figees import JOUR_S, RepriseFigees
 from conftest import ecrire, scenario_ok, tache_md
 
 FIN = "<fiche>\nstatut: terminee\nfait: repris\nresultat: livré\nprochain_pas:\n</fiche>"

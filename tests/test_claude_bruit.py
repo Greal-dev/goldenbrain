@@ -2,7 +2,7 @@
 
 import json
 
-from orchestrateur.harnais.claude import HarnaisClaude
+from goldenbrain.harnais.claude import HarnaisClaude
 
 
 def test_notification_de_tache_de_fond_n_est_pas_un_message_de_l_utilisateur(tmp_path):

@@ -7,9 +7,9 @@ from fastapi.testclient import TestClient
 
 from conftest import PORT, ecrire, tache_md
 from test_appareils import ECOUTE, DISTANT, H, appairer, poste  # noqa: F401  (fixture)
-from orchestrateur import api, compagnon
-from orchestrateur.config import ConfigDistant, ConfigExecuteurs
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, compagnon
+from goldenbrain.config import ConfigDistant, ConfigExecuteurs
+from goldenbrain.moteur import Moteur
 
 URL = "/api/compagnon/instantane"
 VAULT_RETOUR = "retour-humain"

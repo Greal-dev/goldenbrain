@@ -12,9 +12,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, coffre, recent, telegram
-from orchestrateur.config import ConfigDistant, ConfigExecuteurs, ConfigTelegram
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, coffre, config_cles, recent, telegram
+from goldenbrain.config import ConfigDistant, ConfigExecuteurs, ConfigTelegram
+from goldenbrain.moteur import Moteur
 from test_moteur import executer, finir, moteur
 
 JETON = "123456:SECRET-de-test-xyz"
@@ -286,8 +286,9 @@ def test_reglages_par_l_api(config, vault, faux, tg, tmp_path):
         r = client.put("/api/telegram", headers=h, json={"discussions": ["12", " -100 "], "reception": "Inbox/tg"})
         assert r.status_code == 200 and r.json()["discussions"] == ["12", "-100"]
         texte = config.chemin.read_text("utf-8")
-        assert texte.startswith("[serveur]\nport = 8399\n") and 'discussions = ["12", "-100"]' in texte
-        assert "jeton" not in texte.split("[telegram]")[1]
+        ecrit = config_cles.lire(config.chemin)  # nommage interne ; le fichier s'écrit en anglais (INV-CONFIG-1)
+        assert texte.startswith("[serveur]\nport = 8399\n") and ecrit["telegram"]["discussions"] == ["12", "-100"]
+        assert not {"jeton", "token"} & set(ecrit["telegram"])
         assert client.put("/api/telegram", headers=h, json={"reception": "../dehors"}).status_code == 400
         assert config.telegram.reception == "Inbox/tg"  # un refus ne change rien
         assert client.put("/api/telegram", headers=h, json={"discussions": ["abc"]}).status_code == 400
@@ -362,7 +363,7 @@ def test_envoi_en_echec_durable_ne_bloque_pas_les_suivants(config, vault, faux, 
 
 
 def test_cli_creer_avec_envoi_previent_telegram(monkeypatch, capsys):
-    from orchestrateur import cli
+    from goldenbrain import cli
     journal = []
 
     def appeler(methode, chemin, corps=None):
@@ -449,7 +450,7 @@ def test_creer_lancer_envoie_la_mission_au_premier_tour(config, vault, faux, tg)
 
 
 def test_cli_creer_lancer_et_mission_transmis(monkeypatch):
-    from orchestrateur import cli
+    from goldenbrain import cli
     journal = []
 
     def appeler(methode, chemin, corps=None):
@@ -464,7 +465,7 @@ def test_cli_creer_lancer_et_mission_transmis(monkeypatch):
 
 
 def test_cli_telegram_validation_demande_les_boutons(monkeypatch, capsys):
-    from orchestrateur import cli
+    from goldenbrain import cli
     journal = []
     monkeypatch.setattr(cli, "appeler", lambda m, c, corps=None: journal.append((c, corps)))
     monkeypatch.setenv("ORCH_TACHE", "t9")

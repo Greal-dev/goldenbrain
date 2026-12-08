@@ -8,8 +8,8 @@ import zipfile
 
 import pytest
 
-from orchestrateur import opencode_gere
-from orchestrateur.harnais import processus
+from goldenbrain import opencode_gere
+from goldenbrain.harnais import processus
 
 
 @pytest.fixture(autouse=True)

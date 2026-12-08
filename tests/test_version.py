@@ -7,11 +7,11 @@ import tomllib
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api
-from orchestrateur.config import RACINE_DEPOT, ConfigConseil, ConfigTransformations
-from orchestrateur.harnais import Evenement
-from orchestrateur.moteur import Moteur
-from orchestrateur.version import Version, empreinte
+from goldenbrain import api, config_cles
+from goldenbrain.config import RACINE_DEPOT, ConfigConseil, ConfigTransformations
+from goldenbrain.harnais import Evenement
+from goldenbrain.moteur import Moteur
+from goldenbrain.version import Version, empreinte
 from conftest import ecrire
 
 H = {"X-Orchestrateur": "1"}
@@ -114,7 +114,7 @@ def test_redemarrer_accepte_une_fois_la_garde_ecoulee(client):
 
 
 def test_valeurs_par_defaut_egales_a_l_exemple():
-    ex = tomllib.loads((RACINE_DEPOT / "config.exemple.toml").read_text("utf-8"))
+    ex = config_cles.lire(RACINE_DEPOT / "config.exemple.toml")  # nommage interne (INV-CONFIG-1)
     assert ConfigConseil(**ex["conseil"]) == ConfigConseil()
     assert ConfigTransformations(**ex["transformations"]) == ConfigTransformations()
 

@@ -4,10 +4,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import ecrire, tache_md
-from orchestrateur import api, apprendre, fiches
-from orchestrateur.apprendre import ConfigApprendre
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Vault
+from goldenbrain import api, apprendre, config_cles, fiches
+from goldenbrain.apprendre import ConfigApprendre
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Vault
 from test_api import H
 
 T = "Projets/C1-Alpha/taches/"
@@ -62,7 +62,7 @@ def test_api_general_et_tache(moteur, config, tmp_path):
     with TestClient(api.creer_app(config, moteur), base_url="http://127.0.0.1:8399") as c:
         assert c.get("/api/apprendre").json() == {"actif": False}
         assert c.put("/api/apprendre", headers=H, json={"actif": True}).json() == {"actif": True}
-        assert "[apprendre]\nactif = true" in cfg.read_text(encoding="utf-8")
+        assert config_cles.lire(cfg)["apprendre"] == {"actif": True}  # écrit sous [learning] (INV-CONFIG-1)
         assert config.apprendre.actif
         t = c.post("/api/taches/libre/apprendre", headers=H, json={"valeur": False}).json()
         assert t["frontmatter"]["apprendre"] == "non" and "Apprendre" not in moteur._consigne("libre")
@@ -74,7 +74,7 @@ def test_api_general_et_tache(moteur, config, tmp_path):
 @pytest.mark.parametrize("code", ["en", "de", "es"])
 def test_consigne_servie_dans_la_langue_reglee(code):
     """INV-LANGUE-1 : la consigne suit la langue ; encadré `[!apprendre]` et champ `retenir:` restent tels quels."""
-    from orchestrateur import langues
+    from goldenbrain import langues
     fr = apprendre.texte_consigne()
     try:
         langues.regler(code)

@@ -11,7 +11,7 @@ import json
 
 import pytest
 
-from orchestrateur import connecteurs, connecteurs_combinaison as combinaison, connecteurs_registre as registre
+from goldenbrain import connecteurs, connecteurs_combinaison as combinaison, connecteurs_registre as registre
 from test_connecteurs import H, SECRETS, client, maison, moteur  # noqa: F401  (fixtures du lot 1)
 from test_connecteurs_registre import entree
 

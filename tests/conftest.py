@@ -10,9 +10,9 @@ from pathlib import Path
 import pytest
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from orchestrateur.config import Config, ConfigMoteur, ConfigVault
-from orchestrateur.harnais import Evenement, Message
-from orchestrateur.vault import Vault
+from goldenbrain.config import Config, ConfigMoteur, ConfigVault
+from goldenbrain.harnais import Evenement, Message
+from goldenbrain.vault import Vault
 
 PORT = 8399
 
@@ -149,7 +149,7 @@ def amorcage_des_meres(request, monkeypatch):
     """Les scénarios antérieurs au chat de projet prennent `mere` pour une tâche quelconque et
     comparent le message exact : l'amorçage des tâches mères (INV-PILOTAGE-2) n'y est actif que
     dans `test_pilotage.py`."""
-    from orchestrateur import pilotage
+    from goldenbrain import pilotage
     if request.module.__name__.rsplit(".", 1)[-1] != "test_pilotage":
         monkeypatch.setattr(pilotage, "TACHES_MERES", False)
 
@@ -158,7 +158,7 @@ def amorcage_des_meres(request, monkeypatch):
 def hygiene_isolee(monkeypatch, tmp_path):
     """INV-HYGIENE-3, INV-HYGIENE-4 : aucun test ne lit le vrai /tmp ni le vrai /proc, ni n'arrête un vrai
     processus (la veille de la vigie porte l'hygiène) ; aucun dossier temporaire de tâche hors du test."""
-    from orchestrateur import hygiene
+    from goldenbrain import hygiene
 
     def interdit(pids):
         raise AssertionError(f"arrêt réel demandé en test : {pids}")
@@ -172,7 +172,7 @@ def hygiene_isolee(monkeypatch, tmp_path):
 def fenetres_isolees(monkeypatch):
     """INV-FENETRES-1 : aucun test ne lit ni ne déplace une fenêtre du vrai affichage ; sans `DISPLAY`, la garde
     démarrée par la vigie d'un serveur de test reste inactive."""
-    from orchestrateur import fenetres
+    from goldenbrain import fenetres
 
     def interdit(argv):
         raise AssertionError(f"appel X réel en test : {argv}")

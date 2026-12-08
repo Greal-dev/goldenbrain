@@ -5,10 +5,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import ecrire
-from orchestrateur import api, fiches
-from orchestrateur.bases_ecriture import poser, valider_nom
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Invalide
+from goldenbrain import api, fiches
+from goldenbrain.bases_ecriture import poser, valider_nom
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Invalide
 
 H = {"X-Orchestrateur": "1"}
 NOTE = ("---\n# commentaire de tête\ntitre: 'Loyer : janvier'\nmontant: 800  # en euros\n"

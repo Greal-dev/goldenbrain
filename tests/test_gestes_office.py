@@ -2,9 +2,9 @@
 
 import pytest
 
-from orchestrateur import decisions, fiches, liens
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Conflit
+from goldenbrain import decisions, fiches, liens
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Conflit
 
 MOTIF = "Une description de quatre mots."
 

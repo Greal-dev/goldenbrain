@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from orchestrateur import accueil, accueil_ecriture, fiches
-from orchestrateur.config import ConfigVault
-from orchestrateur.vault import Invalide, Vault
+from goldenbrain import accueil, accueil_ecriture, fiches
+from goldenbrain.config import ConfigVault
+from goldenbrain.vault import Invalide, Vault
 
 MOTIFS = ["Casquettes/*/*/taches/*.md", "Casquettes/*/*/*/taches/*.md", "Projets/*/taches/*.md", "_meta/taches/*.md"]
 

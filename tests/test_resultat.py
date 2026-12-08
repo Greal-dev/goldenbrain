@@ -5,10 +5,10 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, resultat
-from orchestrateur.api_appareils import POSTE_SEUL_RE
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Conflit, NonTrouve
+from goldenbrain import api, resultat
+from goldenbrain.api_appareils import POSTE_SEUL_RE
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Conflit, NonTrouve
 from conftest import ecrire, tache_md
 
 H = {"X-Orchestrateur": "1"}

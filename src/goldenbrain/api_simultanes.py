@@ -16,7 +16,7 @@ from pathlib import Path
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from . import langues
+from . import config_cles, langues
 from .config import ConfigSimultanes
 from .fiches import ecrire_atomique
 from .simultanes import GO
@@ -44,9 +44,11 @@ def ecrire_cles(chemin: Path, section: str, cles: dict) -> None:
     """Remplace ou ajoute les clés données dans `[section]` ; le reste du fichier est restitué
     tel quel (commentaires, autres clés, fins de ligne)."""
     texte = chemin.read_bytes().decode("utf-8") if chemin.is_file() else ""
+    section, carte = config_cles.pour_fichier(texte, section)  # INV-CONFIG-1 : le nommage que le fichier emploie déjà
+    cles = {carte.get(k, k): v for k, v in cles.items()}
     eol = "\r\n" if "\r\n" in texte else "\n"
     lignes = texte.splitlines(keepends=True)
-    entete = re.compile(rf"^\ufeff?\s*\[{section}\]\s*(#.*)?$")  # BOM ou commentaire admis
+    entete = re.compile(rf"^\ufeff?\s*\[{re.escape(section)}\]\s*(#.*)?$")  # BOM ou commentaire admis
     debut = next((i for i, ligne in enumerate(lignes) if entete.match(ligne.rstrip("\r\n"))), None)
     if debut is None:
         if lignes and not lignes[-1].endswith(("\n", "\r")):

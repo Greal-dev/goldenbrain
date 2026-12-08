@@ -29,7 +29,9 @@ def test_reglages_telegram(page, serveur):
             page.wait_for_timeout(100)
     else:
         config = chemin.read_text("utf-8")
-    assert '[telegram]' in config and 'discussions = ["111", "-222"]' in config and "jeton" not in config.split("[telegram]")[1]
+    from goldenbrain import config_cles
+    t = config_cles.lire(chemin)["telegram"]
+    assert t["discussions"] == ["111", "-222"] and not any("jeton" in cle for cle in t)
     page.evaluate("location.hash = '#aujourdhui'")
     page.wait_for_selector("[data-id=tg-tester]", state="detached")
     page.evaluate("location.hash = '#reglages/telegram'")  # page reconstruite : les avancés restent dépliés
@@ -43,7 +45,7 @@ def test_reglages_telegram(page, serveur):
 def test_assistant_de_bout_en_bout(page, serveur):
     """Accueil → assistant : bot, jeton saisi hors navigateur (terminal simulé, commande `saisir` réelle), nom lu,
     ancien webhook levé, discussion reconnue, test reçu, terminé. API Telegram factice : aucun réseau (INV-TELEGRAM-1)."""
-    from orchestrateur import config as cfg, telegram_jeton
+    from goldenbrain import config as cfg, telegram_jeton
     from faux_telegram import CHAT, JETON
     page.request.put(page.url_serveur + "/api/telegram", data={"discussions": [], "actif": False},
                      headers={"X-Orchestrateur": "1"})  # état neuf, quel que soit le scénario précédent

@@ -12,8 +12,8 @@ import threading
 
 import pytest
 
-from orchestrateur import coffre
-from orchestrateur import connecteurs_registre as registre
+from goldenbrain import coffre
+from goldenbrain import connecteurs_registre as registre
 
 SECRET_V1 = "jeton-FACTICE-lot3-v1"
 SECRET_V2 = "jeton-FACTICE-lot3-v2"

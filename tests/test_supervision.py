@@ -8,13 +8,13 @@ import json
 from fastapi.testclient import TestClient
 
 from conftest import ecrire, tache_md
-from orchestrateur import api, supervision
-from orchestrateur.config import ConfigTelegram
-from orchestrateur.config_supervision import ConfigSupervision
-from orchestrateur.moteur import Moteur
-from orchestrateur.superviseur import Superviseur
-from orchestrateur.telegram import Connecteur
-from orchestrateur.vigie import Vigie
+from goldenbrain import api, config_cles, supervision
+from goldenbrain.config import ConfigTelegram
+from goldenbrain.config_supervision import ConfigSupervision
+from goldenbrain.moteur import Moteur
+from goldenbrain.superviseur import Superviseur
+from goldenbrain.telegram import Connecteur
+from goldenbrain.vigie import Vigie
 from test_moteur import executer, finir, moteur
 
 D = dt.datetime
@@ -288,8 +288,8 @@ def test_rapport_maintenant_refuse_a_un_agent_et_reglage_ecrit(config, vault, fa
         assert r.status_code == 409
         r = client.put("/api/manager/supervision", headers=entetes, json={"frequence": "hebdo", "heures": ["20:00", "07:15"], "jour": "mardi"})
         assert r.status_code == 200 and r.json()["frequence"] == "hebdo" and r.json()["prochaine"]
-        assert 'frequence = "hebdo"' in config.chemin.read_text("utf-8")
-        assert 'heures = ["07:15", "20:00"]' in config.chemin.read_text("utf-8")
+        ecrit = config_cles.lire(config.chemin)["supervision"]  # nommage interne : la section neuve s'écrit en anglais (INV-CONFIG-1)
+        assert ecrit["frequence"] == "hebdo" and ecrit["heures"] == ["07:15", "20:00"]
         assert client.put("/api/manager/supervision", headers=entetes, json={"frequence": "hebdo", "heures": ["25:00"]}).status_code == 400
         assert client.put("/api/manager/supervision", headers=entetes, json={"frequence": "souvent"}).status_code == 400
         r = client.post("/api/manager/supervision/maintenant", headers=entetes)
@@ -298,10 +298,9 @@ def test_rapport_maintenant_refuse_a_un_agent_et_reglage_ecrit(config, vault, fa
 
 
 def test_consigne_de_l_exemple_identique_au_defaut():
-    import tomllib
     from pathlib import Path
-    from orchestrateur.config_supervision import CONSIGNE
-    exemple = tomllib.loads((Path(__file__).parents[1] / "config.exemple.toml").read_text("utf-8"))["supervision"]
+    from goldenbrain.config_supervision import CONSIGNE
+    exemple = config_cles.lire(Path(__file__).parents[1] / "config.exemple.toml")["supervision"]
     assert ConfigSupervision(**exemple).consigne == CONSIGNE and exemple["frequence"] == "desactive"
 
 

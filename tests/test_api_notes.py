@@ -9,9 +9,9 @@ from fastapi.testclient import TestClient
 
 from conftest import ecrire
 from test_demi_verrou import occuper_moteur
-from orchestrateur import api, fiches
-from orchestrateur.config import ConfigNotes
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, fiches
+from goldenbrain.config import ConfigNotes
+from goldenbrain.moteur import Moteur
 
 BASE = "http://127.0.0.1:8399"
 H = {"X-Orchestrateur": "1"}

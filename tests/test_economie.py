@@ -9,9 +9,9 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, conso, economie
-from orchestrateur.conso import Conso, Fenetre
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, conso, economie
+from goldenbrain.conso import Conso, Fenetre
+from goldenbrain.moteur import Moteur
 from conftest import ecrire, tache_md
 
 FAMILLES = {"rapide": "petit", "sonnet": "moyen", "opus": "grand"}
@@ -224,7 +224,7 @@ def test_routes_lire_regler_et_moteur_prevu(m, config, tmp_path):
 
 # --- toute conversation neuve (précision du 15/11) ----------------------------------------
 def test_role_ephemere_suit_le_curseur_et_l_equilibrage(m, monkeypatch):
-    from orchestrateur.config import ConfigRole
+    from goldenbrain.config import ConfigRole
     m.config.harnais["autre"]["familles"] = {"rapide": "autre-petit", "sonnet": "autre-moyen"}
     m.config.moteurs_par_role = {"conseil": ConfigRole(famille="sonnet")}
     assert (m.roles.choisir("conseil").harnais, m.roles.choisir("conseil").modele) == ("faux", "moyen")
@@ -253,16 +253,16 @@ def test_profil_integration_porte_le_motif_de_delegation():
 
 
 def test_consigne_de_tour_demande_de_trancher_seul():
-    import tomllib
     from pathlib import Path
-    g = tomllib.loads((Path(__file__).parent.parent / "config.exemple.toml").read_text("utf-8"))["consigne"]["gabarit"]
+    from goldenbrain import config_cles
+    g = config_cles.lire(Path(__file__).parent.parent / "config.exemple.toml")["consigne"]["gabarit"]
     assert "Trancher seul" in g and "vérifie d'abord" not in g.lower().split("trancher seul")[0]
     assert "envoi, une dépense, une décision de fond ou un secret" in g and "(mvp)" in g and "`en_cours`" in g
 
 
 # --- INV-ECO-3 : sonnet pour l'exécution, opus pour la conception, effort élevé -------------
 def test_defaut_de_config_sonnet_et_effort_high_xhigh():
-    from orchestrateur.config import ConfigEconomie
+    from goldenbrain.config import ConfigEconomie
     c = ConfigEconomie()
     assert (c.famille_defaut, c.effort_defaut, c.effort_conception) == ("sonnet", "high", "xhigh")
 

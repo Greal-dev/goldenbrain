@@ -9,9 +9,9 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, recent
-from orchestrateur.harnais import Evenement
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, recent
+from goldenbrain.harnais import Evenement
+from goldenbrain.moteur import Moteur
 from conftest import RENDU, ecrire, tache_md
 
 BASE = "http://127.0.0.1:8399"
@@ -294,7 +294,7 @@ def test_reglage_a_7_jours_garde_une_tache_de_4_jours(client, vault, racine, con
 
 
 def test_duree_hors_bornes_refusee():
-    from orchestrateur.config_recents import ConfigRecents
+    from goldenbrain.config_recents import ConfigRecents
     assert ConfigRecents().jours == 3
     with pytest.raises(ValueError):
         ConfigRecents(jours=0)

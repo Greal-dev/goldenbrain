@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from orchestrateur.harnais import HARNAIS, agy
-from orchestrateur.harnais.agy import HarnaisAgy
+from goldenbrain.harnais import HARNAIS, agy
+from goldenbrain.harnais.agy import HarnaisAgy
 
 DONNEES = Path(__file__).parent / "donnees"
 

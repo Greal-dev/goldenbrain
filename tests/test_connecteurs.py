@@ -14,13 +14,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import PORT, Evenement, ecrire
-from orchestrateur import api, api_executeurs, connecteurs
-from orchestrateur.config_distant import ConfigDistant, ConfigExecuteurs
-from orchestrateur.harnais import mcp_tour, opencode
-from orchestrateur.harnais.claude import HarnaisClaude
-from orchestrateur.harnais.codex import HarnaisCodex
-from orchestrateur.harnais.opencode import HarnaisOpencode
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, api_executeurs, connecteurs
+from goldenbrain.config_distant import ConfigDistant, ConfigExecuteurs
+from goldenbrain.harnais import mcp_tour, opencode
+from goldenbrain.harnais.claude import HarnaisClaude
+from goldenbrain.harnais.codex import HarnaisCodex
+from goldenbrain.harnais.opencode import HarnaisOpencode
+from goldenbrain.moteur import Moteur
 
 H = {"X-Orchestrateur": "1"}
 BASE = f"http://127.0.0.1:{PORT}"

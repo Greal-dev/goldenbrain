@@ -4,9 +4,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import ecrire, tache_md
-from orchestrateur import api, decisions, evitable
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Invalide
+from goldenbrain import api, decisions, evitable
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Invalide
 from test_api import BASE, H
 
 

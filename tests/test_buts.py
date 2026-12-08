@@ -4,9 +4,9 @@ préambule des agents, consignes du Manager et du chat de projet, relevé de sup
 Vault temporaire, harnais factice, jamais Telegram réel."""
 
 from conftest import RENDU, ecrire
-from orchestrateur import buts, cli, commandes, fiches, langues, supervision
-from orchestrateur.config_supervision import ConfigSupervision
-from orchestrateur.harnais import Evenement
+from goldenbrain import buts, cli, commandes, fiches, langues, supervision
+from goldenbrain.config_supervision import ConfigSupervision
+from goldenbrain.harnais import Evenement
 from test_moteur import executer, finir, moteur
 from test_pilotage import H, attendre_inactif, client, ecrire_au_conteneur  # noqa: F401 (fixture)
 from test_supervision import MAINTENANT

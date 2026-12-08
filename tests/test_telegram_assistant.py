@@ -5,8 +5,8 @@ ordre de paiement non exécutable, `/nouveau`."""
 
 import pytest
 
-from orchestrateur import fiches, telegram_assistant
-from orchestrateur.vault import Invalide
+from goldenbrain import fiches, telegram_assistant
+from goldenbrain.vault import Invalide
 from test_telegram import CHAT, TRANSFERE, _bouton, relever, tg, une_releve  # noqa: F401 (fixture)
 
 
@@ -182,7 +182,7 @@ def test_nouveau_ouvre_un_fil_neuf_et_reprend_le_resume(config, vault, faux, tg)
 
 
 def test_cli_telegram_tache_choix_geste_transmis(monkeypatch, capsys):
-    from orchestrateur import cli
+    from goldenbrain import cli
     journal = []
     monkeypatch.setattr(cli, "appeler", lambda m, c, corps=None: journal.append((c, corps)))
     monkeypatch.setenv("ORCH_TACHE", "assistant")

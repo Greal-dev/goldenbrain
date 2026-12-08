@@ -9,10 +9,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import FauxHarnais, ecrire, scenario_ok, tache_md
-from orchestrateur import validation_auto
-from orchestrateur.api import creer_app
-from orchestrateur.harnais import Evenement
-from orchestrateur.moteur import Moteur
+from goldenbrain import validation_auto
+from goldenbrain.api import creer_app
+from goldenbrain.harnais import Evenement
+from goldenbrain.moteur import Moteur
 
 VERIF = "import pathlib, sys\nsys.exit(0 if pathlib.Path('ok.txt').read_text().strip() == 'ok' else 3)\n"
 GO = "Relu.\n<avis>\nverdict: ok\npoints:\n- [P2] nom flou\n</avis>"

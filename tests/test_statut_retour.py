@@ -6,10 +6,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import ecrire, tache_md
-from orchestrateur import api, decisions
-from orchestrateur.config import ConfigVault
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Invalide, Vault
+from goldenbrain import api, decisions
+from goldenbrain.config import ConfigVault
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Invalide, Vault
 from test_api import H
 
 T = "Projets/C1-Alpha/taches/"
@@ -45,7 +45,7 @@ def test_nom_declare_reconnu_partout(ancien):
     assert v.ouverte(v.tache("declare"))
     genres = {d["tache"]: d["genre"] for d in decisions.rassembler(ancien)["decisions"]}
     assert genres.get("declare") == "reponse"
-    from orchestrateur import etat_main
+    from goldenbrain import etat_main
     assert "declare" in etat_main.humain_par_id(ancien)  # INV-MAIN-4 : À moi = états « action humaine »
     v.poser_statut("mere", "retour-alice")
     assert v.tache("mere").statut == "retour-alice"

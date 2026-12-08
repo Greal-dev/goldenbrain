@@ -4,11 +4,11 @@ un geste sensible attend Confirmer ; le fil est commun avec Telegram ; le volet 
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api
-from orchestrateur.config import ConfigTelegram
-from orchestrateur.harnais import Evenement
-from orchestrateur.vault import Conflit
-from orchestrateur.moteur import Moteur
+from goldenbrain import api
+from goldenbrain.config import ConfigTelegram
+from goldenbrain.harnais import Evenement
+from goldenbrain.vault import Conflit
+from goldenbrain.moteur import Moteur
 from conftest import FauxHarnais, scenario_ok
 from test_telegram import _bouton, relever, tg  # noqa: F401 (fixture)
 
@@ -183,7 +183,7 @@ def _app(config, vault, faux):
 def test_bouton_presse_par_un_agent_est_refuse_et_le_geste_non_applique(config, vault, faux, monkeypatch):
     _sans_telegram(config)
     appels = []
-    monkeypatch.setattr("orchestrateur.manager.Fil.bouton", lambda self, n, choix: appels.append((n, choix)))
+    monkeypatch.setattr("goldenbrain.manager.Fil.bouton", lambda self, n, choix: appels.append((n, choix)))
     with _app(config, vault, faux) as client:
         r = client.post("/api/manager/bouton", json={"n": 1, "choix": "confirmer"},
                         headers={"X-Orchestrateur": "1", "X-Orch-Tache": "mere"})

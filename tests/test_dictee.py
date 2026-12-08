@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, api_executeurs, dictee
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, api_executeurs, dictee
+from goldenbrain.moteur import Moteur
 
 H = {"X-Orchestrateur": "1"}
 BASE = "http://127.0.0.1:8399"

@@ -10,11 +10,11 @@ Lire, dans cet ordre :
 2. `docs/ARCHITECTURE.md` — modules, contrats, et les invariants `INV-*` à ne jamais casser.
 3. `docs/CODE_MAP.md` — chaque fichier, son rôle, les invariants qu'il porte et ses tests.
 
-Le code, les identifiants, les libellés de l'interface et les documents de conception sont en français ; tickets et demandes de fusion peuvent être rédigés en anglais, français, allemand ou espagnol.
+La surface publique (clés de configuration, README, guide, guide de contribution) est en anglais. Les identifiants du code et les documents de conception restent en français le temps de leur migration vers l'anglais ; les libellés de l'interface viennent des quatre dictionnaires, le français étant la source. Tickets et demandes de fusion peuvent être rédigés en anglais, français, allemand ou espagnol.
 
 ## Où contribuer
 Les points d'extension privilégiés ajoutent une capacité sans toucher au cœur :
-- **Adaptateur de harnais** — prendre en charge un nouveau harnais d'agent en ligne de commande : un module dans `src/orchestrateur/harnais/` qui implémente le contrat commun de tour, plus une entrée dans le registre `HARNAIS`. Les adaptateurs existants et leurs données de test enregistrées (`tests/donnees/`) servent de modèles.
+- **Adaptateur de harnais** — prendre en charge un nouveau harnais d'agent en ligne de commande : un module dans `src/goldenbrain/harnais/` qui implémente le contrat commun de tour, plus une entrée dans le registre `HARNAIS`. Les adaptateurs existants et leurs données de test enregistrées (`tests/donnees/`) servent de modèles.
 - **Connecteurs** — faire entrer des tâches venues d'ailleurs (messagerie, courrier, scanner…) par l'API HTTP locale ou la commande `orch`, jamais en écrivant dans le vault dans le dos de GoldenBrain.
 - **Traductions** — les documents d'accueil (README, CONTRIBUTING, SECURITY, ROADMAP) existent en quatre langues et doivent rester alignés ; traduire l'interface est un point de la feuille de route.
 - **Gabarits de tâche et de projet** — gabarits de frontmatter (`[vault.gabarit_tache]`) et exemples de `contexte.md` pour des types de projets courants, au contenu fictif.

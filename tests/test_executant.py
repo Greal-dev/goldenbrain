@@ -10,9 +10,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import ecrire, tache_md
-from orchestrateur import api, executant, fiches, validation_auto
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Conflit
+from goldenbrain import api, executant, fiches, validation_auto
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Conflit
 
 BASE = "http://127.0.0.1:8399"
 H = {"X-Orchestrateur": "1"}

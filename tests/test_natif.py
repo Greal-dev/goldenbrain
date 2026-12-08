@@ -10,10 +10,10 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, cli, fiches, natif
-from orchestrateur.harnais import Message
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Conflit
+from goldenbrain import api, cli, fiches, natif
+from goldenbrain.harnais import Message
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Conflit
 from conftest import RENDU, FauxHarnais, scenario_ok
 
 H = {"X-Orchestrateur": "1"}

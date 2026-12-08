@@ -4,7 +4,7 @@ branche gb/* n'est pas fusionnée depuis plus de 2 h, levée par la fusion ; seu
 from aides_arbre import nettoyer_vault  # noqa: F401  (fixture autouse)
 from aides_arbre import charger, projet
 from playwright.sync_api import expect
-from orchestrateur.fiches import ecrire_fiche, fiche_vide
+from goldenbrain.fiches import ecrire_fiche, fiche_vide
 from univers import git
 
 H = {"X-Orchestrateur": "1"}

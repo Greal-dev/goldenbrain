@@ -7,8 +7,8 @@ import asyncio
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, api_appareils, api_executeurs, cli, fiches, liens, mutualisation, tache_unique
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, api_appareils, api_executeurs, cli, fiches, liens, mutualisation, tache_unique
+from goldenbrain.moteur import Moteur
 from conftest import ecrire, scenario_ok, tache_md
 
 BASE = "http://127.0.0.1:8399"

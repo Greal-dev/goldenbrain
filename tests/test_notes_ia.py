@@ -5,10 +5,10 @@ un agent ne peut l'appeler ; l'application et l'annulation passent par les route
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, roles
-from orchestrateur.config import ConfigRole
-from orchestrateur.harnais import Evenement
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, roles
+from goldenbrain.config import ConfigRole
+from goldenbrain.harnais import Evenement
+from goldenbrain.moteur import Moteur
 
 BASE = "http://127.0.0.1:8399"
 H = {"X-Orchestrateur": "1"}

@@ -7,10 +7,10 @@ import asyncio
 import sys
 
 from conftest import FauxHarnais, scenario_ok
-from orchestrateur.config import ConfigCompactage
-from orchestrateur.harnais import Evenement
-from orchestrateur.harnais.claude import HarnaisClaude
-from orchestrateur.moteur import Moteur
+from goldenbrain.config import ConfigCompactage
+from goldenbrain.harnais import Evenement
+from goldenbrain.harnais.claude import HarnaisClaude
+from goldenbrain.moteur import Moteur
 from test_compactage import finir
 
 FAUX_CLAUDE_BOUCLE = r'''

@@ -21,7 +21,7 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import langues
+from . import config_cles, langues
 from .config import RACINE_DEPOT
 
 STATUTS = ("fait", "cloture")
@@ -51,7 +51,7 @@ class ConfigIntegration:
 def charger(chemin: Path | None) -> ConfigIntegration:
     """`[integration]` de `config.toml` ; absente ou illisible = défauts."""
     try:
-        brut = tomllib.loads(Path(chemin).read_text(encoding="utf-8")).get("integration", {})
+        brut = config_cles.lire(chemin).get("integration", {})  # INV-CONFIG-1
         return ConfigIntegration(**brut)
     except (OSError, TypeError, ValueError, tomllib.TOMLDecodeError):
         return ConfigIntegration()

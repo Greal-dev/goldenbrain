@@ -11,7 +11,7 @@ Rôle : appelé par la CI au moment de publier une version verte vers le dépôt
              code 3 si rien n'a changé ; aucune référence déplacée (la CI fait le commit) ;
   release  : imprime la commande `gh release create` de cette version ; ne l'exécute qu'avec `--envoyer`.
 Frontières : n'envoie rien sans `--envoyer` (publication externe = accord écrit de l'utilisateur) ; ne pousse rien ;
-les entrées viennent de `orchestrateur.nouveautes` (INV-NOUV-1).
+les entrées viennent de `goldenbrain.nouveautes` (INV-NOUV-1).
 """
 
 import argparse
@@ -23,7 +23,7 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RACINE / "src"))
 
-from orchestrateur import nouveautes  # noqa: E402
+from goldenbrain import nouveautes  # noqa: E402
 
 
 def _publication(a):

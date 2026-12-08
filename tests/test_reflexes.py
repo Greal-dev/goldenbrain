@@ -5,8 +5,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import PORT
-from orchestrateur import api, cli, reflexes
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, cli, reflexes
+from goldenbrain.moteur import Moteur
 
 H = {"X-Orchestrateur": "1"}
 AUTRUI = "# Mes consignes\n\nNe jamais toucher à ceci.\n"

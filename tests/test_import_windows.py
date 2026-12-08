@@ -11,8 +11,8 @@ import os
 from pathlib import Path
 if hasattr(os, "statvfs"):
     del os.statvfs
-from orchestrateur import hygiene
-from orchestrateur.harnais import processus
+from goldenbrain import hygiene
+from goldenbrain.harnais import processus
 print(hygiene.sysh.occupation(Path(".")))
 """
 

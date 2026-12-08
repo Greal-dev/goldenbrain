@@ -17,13 +17,12 @@ import re
 import sys
 from pathlib import Path
 
-from . import fiches, langues
+from . import config_cles, fiches, langues
 from .vault import Invalide
 from .verrou_config import sous_verrou_config
 
 NOTES_MAX = 2000  # on s'arrête de compter : l'écran dit « au moins N », pas un total exact
 DOSSIERS_MAX = 400
-CLE_RACINE = re.compile(r"^\s*racine\s*=")
 
 
 def fichier(config) -> Path:
@@ -148,19 +147,22 @@ def lister(chemin: str) -> dict:
 
 @sous_verrou_config
 def poser_racine(config_toml: Path, racine: str) -> None:
-    """INV-CERVEAU-2 : remplace (ou ajoute) la seule clé `racine` de `[vault]` ; le reste du fichier est restitué tel quel."""
+    """INV-CERVEAU-2 : remplace (ou ajoute) la seule clé de la racine dans `[vault]` ; le reste du fichier est restitué tel quel.
+    INV-CONFIG-1 : le fichier garde son nommage (`root` ou `racine`) ; une installation neuve écrit `root`."""
     texte = config_toml.read_bytes().decode("utf-8") if config_toml.is_file() else ""
+    section, carte = config_cles.pour_fichier(texte, "vault")
+    cle = carte.get("racine", "root")
     eol = "\r\n" if "\r\n" in texte else "\n"
-    ligne = f"racine = {json.dumps(racine, ensure_ascii=False)}{eol}"  # chaîne TOML de base : barres obliques inverses échappées
+    ligne = f"{cle} = {json.dumps(racine, ensure_ascii=False)}{eol}"  # chaîne TOML de base : barres obliques inverses échappées
     lignes = texte.splitlines(keepends=True)
-    debut = next((i for i, x in enumerate(lignes) if x.strip() == "[vault]"), None)
+    debut = next((i for i, x in enumerate(lignes) if x.strip() == f"[{section}]"), None)
     if debut is None:
         if lignes and not lignes[-1].endswith(("\n", "\r")):
             lignes[-1] += eol
-        lignes += ([eol] if lignes else []) + [f"[vault]{eol}", ligne]
+        lignes += ([eol] if lignes else []) + [f"[{section}]{eol}", ligne]
     else:
         fin = next((j for j in range(debut + 1, len(lignes)) if lignes[j].lstrip().startswith("[")), len(lignes))
-        place = next((j for j in range(debut + 1, fin) if CLE_RACINE.match(lignes[j])), None)
+        place = next((j for j in range(debut + 1, fin) if re.match(rf"^\s*{cle}\s*=", lignes[j])), None)
         if place is None:
             lignes.insert(debut + 1, ligne)
         else:

@@ -3,9 +3,9 @@
 import pytest
 
 from conftest import ecrire, tache_md
-from orchestrateur import etat_main, statuts
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Invalide, Vault
+from goldenbrain import etat_main, statuts
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Invalide, Vault
 
 T = "Projets/C1-Alpha/taches/"
 RETOUR = "retour-humain"

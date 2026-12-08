@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orchestrateur import api_styles
+from goldenbrain import api_styles
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 

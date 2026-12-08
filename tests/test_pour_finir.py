@@ -9,12 +9,12 @@ import json
 from fastapi.testclient import TestClient
 
 from conftest import ecrire, tache_md
-from orchestrateur import api, fiches, pour_finir
-from orchestrateur.config import ConfigTelegram
-from orchestrateur.config_supervision import ConfigSupervision
-from orchestrateur.moteur import Moteur
-from orchestrateur.superviseur import Superviseur
-from orchestrateur.telegram import Connecteur
+from goldenbrain import api, fiches, pour_finir
+from goldenbrain.config import ConfigTelegram
+from goldenbrain.config_supervision import ConfigSupervision
+from goldenbrain.moteur import Moteur
+from goldenbrain.superviseur import Superviseur
+from goldenbrain.telegram import Connecteur
 from test_moteur import executer, moteur
 
 D = dt.datetime

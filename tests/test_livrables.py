@@ -3,9 +3,9 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, api_appareils, cli, fiches, livrables
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Invalide
+from goldenbrain import api, api_appareils, cli, fiches, livrables
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Invalide
 from conftest import ecrire, tache_md
 
 BASE = "http://127.0.0.1:8399"

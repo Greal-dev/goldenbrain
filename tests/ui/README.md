@@ -5,7 +5,7 @@ Commande unique, hors de la porte rapide (`scripts/check.py` ne l'appelle pas) :
     python scripts/check_ui.py              # tous les scénarios
     python scripts/check_ui.py -k fumee     # arguments transmis à pytest
 
-Elle lance le VRAI serveur (`tests/ui/serveur.py` → `orchestrateur.__main__`) sur un port libre, avec un
+Elle lance le VRAI serveur (`tests/ui/serveur.py` → `goldenbrain.__main__`) sur un port libre, avec un
 vault temporaire (`univers.py`) et le harnais factice « faux » (`harnais_factice.py`), puis supprime tout.
 Le journal du serveur (sorties standard et d'erreur) va dans `serveur.log` du dossier temporaire de la session,
 jamais dans un tuyau : non lu, un tuyau se remplit à 4 Ko et fige le serveur (`scenario_porte.py`).

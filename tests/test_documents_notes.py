@@ -4,8 +4,8 @@ chemins cités par la fiche (« cité ») ; rattrapage unique depuis la conversa
 import json
 import os
 
-from orchestrateur import documents, fiches
-from orchestrateur.harnais import Evenement
+from goldenbrain import documents, fiches
+from goldenbrain.harnais import Evenement
 from conftest import ecrire
 from test_documents import ALPHA, claude, externe, jouer, moteur, par_nom  # noqa: F401  (fixtures)
 
@@ -123,7 +123,7 @@ def test_lecture_directe_d_un_pdf_est_consultee_mais_pas_le_pilotage(moteur, fau
 
 def test_orch_documents_liste_nature_chemin_et_date(moteur, racine):
     from types import SimpleNamespace
-    from orchestrateur import cli_documents
+    from goldenbrain import cli_documents
     ecrire(racine, f"{ALPHA}/etude.md", "x")
     documents.noter(moteur, "enfant", [(str(racine / ALPHA / "etude.md"), "cree")])
     appels = []

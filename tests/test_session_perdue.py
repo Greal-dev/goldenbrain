@@ -4,10 +4,10 @@ import asyncio
 
 import pytest
 
-from orchestrateur import session_perdue
-from orchestrateur.harnais import Evenement
-from orchestrateur.harnais.claude import HarnaisClaude
-from orchestrateur.moteur import Moteur
+from goldenbrain import session_perdue
+from goldenbrain.harnais import Evenement
+from goldenbrain.harnais.claude import HarnaisClaude
+from goldenbrain.moteur import Moteur
 from conftest import FauxHarnais, RENDU
 
 ABSENTE = "No conversation found with session ID: 00000000-0000-4000-8000-000000000000"
@@ -66,7 +66,7 @@ def test_no_conversation_found_repli_en_session_neuve_une_seule_fois(config, vau
 def test_no_conversation_found_ne_declenche_pas_l_escalade(config, vault, monkeypatch):
     # Même quand le repli est impossible (dérivation), l'erreur n'est pas comptée comme échec.
     vu = []
-    monkeypatch.setattr("orchestrateur.economie.Economie.issue",
+    monkeypatch.setattr("goldenbrain.economie.Economie.issue",
                         lambda self, ident, statut, final: vu.append(statut))
 
     class Toujours(Reprise):

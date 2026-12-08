@@ -10,10 +10,10 @@ from __future__ import annotations
 import math
 import os
 import re
-import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import config_cles
 from .config_compactage import ConfigCompactage  # noqa: F401  (réexport)
 from .config_distant import ConfigDistant, ConfigExecuteurs  # noqa: F401  (réexport)
 from .apprendre import ConfigApprendre
@@ -451,11 +451,11 @@ def _fusionner(base: dict, ecarts: dict) -> dict:
 
 def charger(chemin: Path | str | None = None) -> Config:
     chemin = Path(chemin) if chemin else chemin_par_defaut()
-    brut = tomllib.loads(chemin.read_text(encoding="utf-8"))
+    brut = config_cles.lire(chemin)  # INV-CONFIG-1 : clés anglaises ou françaises, la forme interne ressort
     exemple = RACINE_DEPOT / "config.exemple.toml"
     if chemin.resolve().parent == RACINE_DEPOT and exemple.is_file():
         # `config.toml` ne porte que les écarts : le reste vient de l'exemple, qui suit le code.
-        brut = _fusionner(tomllib.loads(exemple.read_text(encoding="utf-8")), brut)
+        brut = _fusionner(config_cles.lire(exemple), brut)
     v = dict(brut["vault"])
     v["racine"] = Path(v["racine"]).expanduser()  # INV-PUB-1 : « ~ » plutôt qu'un chemin personnel
     return Config(

@@ -12,10 +12,10 @@ from pathlib import Path
 import pytest
 
 from conftest import ecrire
-from orchestrateur import synchro_branchement as br
-from orchestrateur import synchro_config as sc
-from orchestrateur import synchro_registre as reg
-from orchestrateur.config_synchro import ConfigSynchro
+from goldenbrain import synchro_branchement as br
+from goldenbrain import synchro_config as sc
+from goldenbrain import synchro_registre as reg
+from goldenbrain.config_synchro import ConfigSynchro
 
 JETON = "ghp_" + "A1b2C3d4" * 5  # construit : jamais un motif de jeton en clair dans le dépôt (INV-PUB-1)
 

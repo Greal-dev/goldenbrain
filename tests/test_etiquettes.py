@@ -4,9 +4,9 @@ annulable, pose en bloc, refus d'un agent, bornage des liens, recherche (INV-ETI
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, cli, etiquettes, recherche
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Invalide
+from goldenbrain import api, cli, etiquettes, recherche
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Invalide
 from conftest import ecrire, tache_md
 
 BASE = "http://127.0.0.1:8399"

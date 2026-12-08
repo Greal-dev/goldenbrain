@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from orchestrateur import coffre, connecteurs_registre as registre, connecteurs_traduction as traduction
-from orchestrateur.vault import Invalide
+from goldenbrain import coffre, connecteurs_registre as registre, connecteurs_traduction as traduction
+from goldenbrain.vault import Invalide
 from test_connecteurs import H, client, maison, moteur  # noqa: F401  (fixtures du lot 1)
 from test_connecteurs_registre import SECRET, corps_stdio, declarer, entree, partout
 
@@ -270,8 +270,8 @@ def test_une_valeur_en_attente_du_jeton_courant_ne_vaut_pas_avant_la_reprise(tmp
 
 
 def test_demarrage_du_serveur_achieve_ou_defait_une_ecriture_interrompue(config, vault, faux, maison):
-    from orchestrateur import api
-    from orchestrateur.moteur import Moteur
+    from goldenbrain import api
+    from goldenbrain.moteur import Moteur
     pose(config.donnees)
     dossier = config.donnees / "etat" / "connecteurs-secrets"
     (dossier / "disparu.API_TOKEN").write_text("orphelin-FACTICE", encoding="utf-8")

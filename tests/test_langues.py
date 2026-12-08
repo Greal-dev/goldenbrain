@@ -5,9 +5,9 @@ import sys
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, guide, langues
-from orchestrateur.config import ConfigInterface, RACINE_DEPOT
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, guide, langues
+from goldenbrain.config import ConfigInterface, RACINE_DEPOT
+from goldenbrain.moteur import Moteur
 from test_interface import H, charger_interface, client  # noqa: F401 (fixture)
 
 sys.path.insert(0, str(RACINE_DEPOT / "scripts"))

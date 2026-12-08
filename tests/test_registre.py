@@ -7,8 +7,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import RENDU, scenario_ok
-from orchestrateur import api, executant, fiches, fil, registre
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, executant, fiches, fil, registre
+from goldenbrain.moteur import Moteur
 
 BASE = "http://127.0.0.1:8399"
 H = {"X-Orchestrateur": "1"}

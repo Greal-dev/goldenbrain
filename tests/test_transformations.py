@@ -6,10 +6,10 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, fiches
-from orchestrateur import transformations as T
-from orchestrateur.harnais import Evenement
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, fiches
+from goldenbrain import transformations as T
+from goldenbrain.harnais import Evenement
+from goldenbrain.moteur import Moteur
 from conftest import RENDU, ecrire, scenario_ok, tache_md
 from test_moteur import executer, finir, moteur, vider
 
@@ -136,7 +136,7 @@ def test_decoupage_insuffisant_rien_cree(config, vault, faux, rendu):
     assert "Découpage insuffisant" in vault.tache("mere").fiche["situation"]
     # Seconde chance : le mandat attend la relance, puis s'efface si elle échoue aussi.
     assert m.mandats.attente["mere"]["essais"] == 1
-    from orchestrateur import transformations
+    from goldenbrain import transformations
     assert transformations.conclure(m, "mere", rendu, {}) == "insuffisant"
     assert m.mandats.attente == {}
 

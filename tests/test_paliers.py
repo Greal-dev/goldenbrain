@@ -4,9 +4,9 @@ Le tableau des sujets du palier 2 : `test_sujets.py`."""
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api
-from orchestrateur.config import ConfigInterface, charger
-from orchestrateur.moteur import Moteur
+from goldenbrain import api
+from goldenbrain.config import ConfigInterface, charger
+from goldenbrain.moteur import Moteur
 
 H = {"X-Orchestrateur": "1"}
 
@@ -59,7 +59,7 @@ def test_palier_persiste_dans_config_toml(client_paliers, config):
     c, _ = client_paliers
     c.put("/api/interface", headers=H, json={"palier": "chat"})
     toml = config.chemin.read_text(encoding="utf-8")
-    assert 'mode = "avance"' in toml and 'palier = "chat"' in toml
+    assert 'mode = "avance"' in toml and 'tier = "chat"' in toml  # INV-CONFIG-1 : clé neuve, nom anglais
 
 
 def test_palier_n_ouvre_ni_ne_ferme_aucune_famille_pour_les_agents(client_paliers):

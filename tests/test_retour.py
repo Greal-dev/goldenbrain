@@ -12,9 +12,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, points, retour
-from orchestrateur.harnais import Evenement
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, points, retour
+from goldenbrain.harnais import Evenement
+from goldenbrain.moteur import Moteur
 from conftest import scenario_ok
 
 BASE = "http://127.0.0.1:8399"
@@ -150,7 +150,7 @@ def test_refus_pendant_un_tour(config, vault, faux):
 
 
 def test_claude_option_de_reprise_au_point():
-    from orchestrateur.harnais.claude import HarnaisClaude
+    from goldenbrain.harnais.claude import HarnaisClaude
     h = HarnaisClaude({"commande": sys.executable})
     h.reprendre_a = "abc"
     argv = h._argv("s-1", False, "", "")
@@ -158,7 +158,7 @@ def test_claude_option_de_reprise_au_point():
 
 
 def test_claude_point_de_reprise_lit_le_parent_du_message(tmp_path):
-    from orchestrateur.harnais.claude import HarnaisClaude
+    from goldenbrain.harnais.claude import HarnaisClaude
     (tmp_path / "p").mkdir()
     (tmp_path / "p" / "s-1.jsonl").write_text(
         '{"type":"user","uuid":"u1","parentUuid":null,"message":{"content":"bonjour"}}\n'

@@ -2,8 +2,8 @@
 
 from fastapi.testclient import TestClient
 
-from orchestrateur import api
-from orchestrateur.moteur import Moteur
+from goldenbrain import api
+from goldenbrain.moteur import Moteur
 
 BASE = "http://127.0.0.1:8399"
 H = {"X-Orchestrateur": "1"}

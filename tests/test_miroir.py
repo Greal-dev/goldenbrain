@@ -7,10 +7,10 @@ import datetime as dt
 
 import pytest
 
-from orchestrateur import miroir
-from orchestrateur.harnais import Evenement
-from orchestrateur.config import ConfigTelegram
-from orchestrateur.vault import Conflit
+from goldenbrain import miroir
+from goldenbrain.harnais import Evenement
+from goldenbrain.config import ConfigTelegram
+from goldenbrain.vault import Conflit
 from conftest import RENDU
 from test_moteur import finir
 from test_telegram import CHAT, _bouton, relever, tg  # noqa: F401 (fixture)

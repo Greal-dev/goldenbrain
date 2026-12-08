@@ -15,13 +15,13 @@ import tomllib
 import pytest
 
 from conftest import Evenement, ecrire
-from orchestrateur import api, api_executeurs, connecteurs, connecteurs_registre as registre, connecteurs_traduction as traduction
-from orchestrateur.config_distant import ConfigDistant, ConfigExecuteurs
-from orchestrateur.harnais import mcp_tour, opencode
-from orchestrateur.harnais.claude import HarnaisClaude
-from orchestrateur.harnais.opencode import HarnaisOpencode
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Invalide, NonTrouve
+from goldenbrain import api, api_executeurs, connecteurs, connecteurs_registre as registre, connecteurs_traduction as traduction
+from goldenbrain.config_distant import ConfigDistant, ConfigExecuteurs
+from goldenbrain.harnais import mcp_tour, opencode
+from goldenbrain.harnais.claude import HarnaisClaude
+from goldenbrain.harnais.opencode import HarnaisOpencode
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Invalide, NonTrouve
 from test_connecteurs import H, client, maison, moteur  # noqa: F401  (fixtures du lot 1)
 
 SECRET = "jeton-FACTICE-lot2a-555"

@@ -5,10 +5,10 @@ gestes du Manager seul ; frontmatter de l'utilisateur préservé ; consigne « r
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, cli, miroir, sujets, telegram_assistant
-from orchestrateur.config import ConfigInterface, ConfigKanban, ConfigTelegram
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Invalide, NonTrouve
+from goldenbrain import api, cli, miroir, sujets, telegram_assistant
+from goldenbrain.config import ConfigInterface, ConfigKanban, ConfigTelegram
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Invalide, NonTrouve
 from conftest import ecrire, tache_md
 from test_moteur import vider
 from test_telegram import relever, tg  # noqa: F401 (fixture)

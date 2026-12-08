@@ -11,11 +11,11 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 
-from orchestrateur import api_maj, mise_a_jour
-from orchestrateur.config import ConfigMiseAJour
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import ErreurOrch
-from orchestrateur.version import Version
+from goldenbrain import api_maj, mise_a_jour
+from goldenbrain.config import ConfigMiseAJour
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import ErreurOrch
+from goldenbrain.version import Version
 from test_mise_a_jour import commit, depots, git  # noqa: F401  (fixture `depots`)
 
 C = ConfigMiseAJour()

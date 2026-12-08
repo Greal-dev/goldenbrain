@@ -5,10 +5,10 @@ import datetime as dt
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api
-from orchestrateur.config import ConfigEtoile
-from orchestrateur.etoile import Etoile, depot_de
-from orchestrateur.moteur import Moteur
+from goldenbrain import api
+from goldenbrain.config import ConfigEtoile
+from goldenbrain.etoile import Etoile, depot_de
+from goldenbrain.moteur import Moteur
 
 H = {"X-Orchestrateur": "1"}
 H3 = 3 * 3600
@@ -148,7 +148,7 @@ def test_pas_d_usage_demesure(config, horloge):
 
 
 def test_routes(config, vault, monkeypatch):
-    from orchestrateur import etoile as module
+    from goldenbrain import etoile as module
     monkeypatch.setattr(module, "sonder_github", lambda d: True)
     monkeypatch.setattr(module, "origine_git", lambda *a: "https://github.com/exemple/depot")
     config.etoile = ConfigEtoile(seuil_h=0.01)

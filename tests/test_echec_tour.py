@@ -6,9 +6,9 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, echecs, fiches
-from orchestrateur.harnais import Evenement, agy, codex, opencode
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, echecs, fiches
+from goldenbrain.harnais import Evenement, agy, codex, opencode
+from goldenbrain.moteur import Moteur
 from conftest import scenario_ok
 
 BASE = "http://127.0.0.1:8399"

@@ -190,7 +190,7 @@ def controles() -> list[str]:
     import dictionnaires  # INV-LANGUE-1 : quatre dictionnaires aux clés identiques, aucun libellé en dur dans web/
     erreurs += dictionnaires.controles()
     sys.path.insert(0, str(RACINE / "src"))
-    from orchestrateur import guide  # INV-GUIDE-1 : section manquante au guide → porte rouge
+    from goldenbrain import guide  # INV-GUIDE-1 : section manquante au guide → porte rouge
     erreurs += guide.manquements(guide.lire())
     erreurs += guide.manquements_traduits()  # INV-LANGUE-1 : chaque guide traduit porte toutes les ancres
     for f in sorted((RACINE / "src").rglob("*.py")):

@@ -6,9 +6,9 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, pilotage
-from orchestrateur.config_distant import ConfigDistant, ConfigExecuteurs
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, pilotage
+from goldenbrain.config_distant import ConfigDistant, ConfigExecuteurs
+from goldenbrain.moteur import Moteur
 from test_natif import faux_natif, onglet  # noqa: F401  (fixtures partagées : harnais et terminal factices)
 
 H = {"X-Orchestrateur": "1"}

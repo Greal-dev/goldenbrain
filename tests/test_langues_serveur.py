@@ -3,9 +3,9 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import accueil, api, incidents, langues
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Invalide
+from goldenbrain import accueil, api, incidents, langues
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Invalide
 from test_telegram import _bouton, relever, tg  # noqa: F401 (fixture)
 
 

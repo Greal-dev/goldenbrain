@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from orchestrateur import poste_ram  # noqa: E402
+from goldenbrain import poste_ram  # noqa: E402
 
 AGENT = r"""
 import subprocess, sys, time

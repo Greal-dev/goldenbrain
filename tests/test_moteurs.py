@@ -9,10 +9,10 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, fiches, sessions
-from orchestrateur.harnais import Evenement, codex
-from orchestrateur.harnais.codex import HarnaisCodex
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, fiches, sessions
+from goldenbrain.harnais import Evenement, codex
+from goldenbrain.harnais.codex import HarnaisCodex
+from goldenbrain.moteur import Moteur
 from conftest import scenario_ok
 
 BASE = "http://127.0.0.1:8399"
@@ -314,7 +314,7 @@ def test_echec_immediat_ne_retombe_pas_en_bas_du_fil():
     """Symptôme : un échec daté à la seconde, dans la seconde du tour, finissait après la reprise suivante."""
     import datetime as dt
 
-    from orchestrateur.harnais import Message
+    from goldenbrain.harnais import Message
     debut = dt.datetime(2026, 12, 4, 19, 55, 1, 300000, tzinfo=dt.timezone.utc)
     ms = [Message("utilisateur", "a", [], debut.isoformat()),
           Message("assistant", "b", [], (debut + dt.timedelta(seconds=.1)).isoformat()),

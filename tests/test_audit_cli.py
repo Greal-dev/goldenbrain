@@ -14,9 +14,9 @@ import pytest
 from fastapi.testclient import TestClient
 from conftest import ecrire, tache_md
 
-from orchestrateur import api, cli, fiches, liens
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Conflit, Invalide
+from goldenbrain import api, cli, fiches, liens
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Conflit, Invalide
 
 BASE = "http://127.0.0.1:8399"
 H = {"X-Orchestrateur": "1"}
@@ -57,7 +57,7 @@ def detail(statut="a-faire", lignes=()):
 # --- B1 ------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("args", [["executeur"], ["executeur", "--serveur", "http://100.64.0.1:8300", "--code", "ABCD-EFGH"]])
 def test_orch_executeur_sans_action_demarre_ou_explique(monkeypatch, args):
-    from orchestrateur import executeur
+    from goldenbrain import executeur
     recus = []
     monkeypatch.setattr(executeur, "main", lambda *a: recus.append(a) or 0)
     assert cli.main(args) == 0

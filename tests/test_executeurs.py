@@ -12,10 +12,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import PORT, ecrire, scenario_ok, tache_md
-from orchestrateur import api, executeur, executeurs
-from orchestrateur.config import ConfigExecuteurs
-from orchestrateur.harnais import Evenement
-from orchestrateur.moteur import Envoi, Moteur
+from goldenbrain import api, executeur, executeurs
+from goldenbrain.config import ConfigExecuteurs
+from goldenbrain.harnais import Evenement
+from goldenbrain.moteur import Envoi, Moteur
 
 H = {"X-Orchestrateur": "1"}
 LOCAL = f"http://127.0.0.1:{PORT}"
@@ -195,7 +195,7 @@ def test_epinglage_conversation_et_vault_par_l_api(banc, vault, faux):
 
 def test_executeur_applique_la_prudence_du_poste_principal(banc, vault, faux, config, monkeypatch):
     """INV-PRUDENCE-1 : le niveau part du chef avec chaque tour ; l'exécuteur en tire les arguments."""
-    from orchestrateur import prudence
+    from goldenbrain import prudence
     monkeypatch.setitem(prudence.LIMITE, "faux", ["--restreint"])
     confs = []
     ecrire(vault.racine, "Projets/C1-Alpha/taches/mere.md", tache_md(extra="executeur: pc2\n", titre="Mère"))
@@ -216,7 +216,7 @@ def test_executeur_applique_la_prudence_du_poste_principal(banc, vault, faux, co
 
 
 def test_niveau_recu_par_l_executeur():
-    from orchestrateur import prudence
+    from goldenbrain import prudence
     assert [prudence.recu(n) for n in (None, "", "libre", "limite", "tout")] == [
         "libre", "libre", "libre", "limite", "limite"]
 

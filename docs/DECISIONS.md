@@ -129,7 +129,7 @@ Conventions :
 
 ### D-026 — Lot 7 : serveur à jour (INV-VERSION-1) (13/11, `f4fe036`, `733b8e2`, `8e6772e`)
 - **Contexte** : cause du « glisser-déposer qui ne marche pas » : le serveur tournait depuis la veille ; l'interface (fichiers relus du disque) était neuve, le code Python en mémoire ancien.
-- **Décision** : INV-VERSION-1 — au démarrage, empreinte du code (`src/orchestrateur/**/*.py` : chemins, tailles, dates → hachage court) ; `GET /etat` gagne `version {demarree, disque, a_jour, depuis}` (`disque` recalculé au plus toutes les 15 s) ; quand `a_jour` est faux, toute 404 porte `"perime": true`. `POST /redemarrer` : 409 si un tour tourne ou attend (sauf `force`), sinon 202 puis sortie code 3 après fermeture propre ; `lancer.cmd` relance tant que le code est 3. Interface : bandeau persistant + bouton « Redémarrer » (voile d'attente, rechargement ; sans relance après 20 s, demande de relancer à la main).
+- **Décision** : INV-VERSION-1 — au démarrage, empreinte du code (`src/goldenbrain/**/*.py` : chemins, tailles, dates → hachage court) ; `GET /etat` gagne `version {demarree, disque, a_jour, depuis}` (`disque` recalculé au plus toutes les 15 s) ; quand `a_jour` est faux, toute 404 porte `"perime": true`. `POST /redemarrer` : 409 si un tour tourne ou attend (sauf `force`), sinon 202 puis sortie code 3 après fermeture propre ; `lancer.cmd` relance tant que le code est 3. Interface : bandeau persistant + bouton « Redémarrer » (voile d'attente, rechargement ; sans relance après 20 s, demande de relancer à la main).
 - **Conséquence** : module `version.py` ; `/redemarrer` répond `{"code_sortie": 3}`, uvicorn a 5 s de grâce.
 
 ### D-027 — Lot 7 : conversation, étapes à la demande ; rattachement depuis la tâche (13/11, `f4fe036`, `8e6772e`)

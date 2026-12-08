@@ -3,9 +3,9 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, cli, fiches
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Invalide
+from goldenbrain import api, cli, fiches
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Invalide
 
 BASE = "http://127.0.0.1:8399"
 H = {"X-Orchestrateur": "1"}
@@ -98,7 +98,7 @@ def test_cli_renommer_et_proposer_renommer(monkeypatch, capsys):
 
 def test_consignes_des_agents_citent_le_renommage():
     from pathlib import Path
-    from orchestrateur import config
+    from goldenbrain import config
     assert "proposer renommer" in config.REVUE
     exemple = (Path(__file__).resolve().parents[1] / "config.exemple.toml").read_text(encoding="utf-8")
     assert exemple.count("proposer renommer") >= 2  # consigne commune et revue de cohérence

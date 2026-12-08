@@ -4,9 +4,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import ecrire, tache_md
-from orchestrateur import api, decisions, etat_main
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Invalide
+from goldenbrain import api, decisions, etat_main
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Invalide
 from test_api import BASE, H
 
 
@@ -178,7 +178,7 @@ def test_decision_repondue_reste_affichee_tant_que_le_tour_n_a_pas_demarre(monde
 
 def test_decision_reportee_masquee_jusqu_a_sa_date_par_toutes_les_voies(monde):
     """Symptôme (23/11) : un report ne retirait pas la décision. Voies : POST /temps et geste Telegram ; retour à la date."""
-    from orchestrateur import telegram_assistant, temps
+    from goldenbrain import telegram_assistant, temps
     assert {"q-comm", "q-pas", "a-valider", "en-retard"} <= set(par_tache(decisions.rassembler(monde)))
     avant = set(etat_main.humain_par_id(monde))
     temps.poser(monde.vault, "q-comm", "2099-01-01", None)  # voie de l'interface (POST /taches/{id}/temps)

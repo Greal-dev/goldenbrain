@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from orchestrateur import nouveautes
+from goldenbrain import nouveautes
 
 ID = ["-c", "user.name=Test", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false"]
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "nouveautes.py"

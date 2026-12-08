@@ -8,8 +8,8 @@ import time
 
 import pytest
 
-from orchestrateur.harnais import HARNAIS, copilot
-from orchestrateur.harnais.copilot import HarnaisCopilot, analyser
+from goldenbrain.harnais import HARNAIS, copilot
+from goldenbrain.harnais.copilot import HarnaisCopilot, analyser
 
 FAUX_COPILOT = r'''
 import json, os, sys, time

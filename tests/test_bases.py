@@ -8,10 +8,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import ecrire
-from orchestrateur import api, bases
-from orchestrateur.config import ConfigNotes
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Invalide
+from goldenbrain import api, bases
+from goldenbrain.config import ConfigNotes
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Invalide
 
 H = {"X-Orchestrateur": "1"}
 LOYERS = {

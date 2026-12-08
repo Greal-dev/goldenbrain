@@ -19,9 +19,9 @@ from pathlib import Path
 
 import pytest
 
-from orchestrateur import connecteurs, connecteurs_registre as registre
-from orchestrateur.harnais import garde_mcp
-from orchestrateur.harnais.claude import HarnaisClaude
+from goldenbrain import connecteurs, connecteurs_registre as registre
+from goldenbrain.harnais import garde_mcp
+from goldenbrain.harnais.claude import HarnaisClaude
 
 SCRIPT = Path(garde_mcp.__file__)
 
@@ -128,7 +128,7 @@ def test_harnais_ecrit_liste_et_reglage_a_0600_puis_les_efface(tmp_path, monkeyp
     assert hooks[0]["hooks"][0]["timeout"] > garde_mcp.DELAI_ACCORD  # sinon Claude coupe l'attente avant le refus
     h.garde_reglages = reglages
     # Le binaire n'est jamais lancé : un exécutable simulé évite de dépendre du PATH du poste (CI sans claude).
-    monkeypatch.setattr("orchestrateur.harnais.claude.shutil.which", lambda nom: f"/usr/bin/{nom}")
+    monkeypatch.setattr("goldenbrain.harnais.claude.shutil.which", lambda nom: f"/usr/bin/{nom}")
     argv = h._argv("s", False, "", "")
     assert argv[argv.index("--settings") + 1] == str(reglages)
     # Fin de tour : le lancement efface la liste et le réglage, même si le tour échoue.

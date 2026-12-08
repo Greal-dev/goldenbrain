@@ -28,7 +28,7 @@ from pathlib import Path
 import construction as c
 
 sys.path.insert(0, str(c.RACINE / "src"))
-from orchestrateur import nouveautes  # noqa: E402
+from goldenbrain import nouveautes  # noqa: E402
 
 DEPOT_DISTANT = c.DEPOT_PUBLIC.removeprefix("https://github.com/").removesuffix(".git")  # propriétaire/dépôt
 # (code, langue nommée pour le traducteur, installation, titre des nouveautés, nouveautés vides), dans l'ordre affiché.

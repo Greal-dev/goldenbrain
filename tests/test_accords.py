@@ -10,10 +10,10 @@ import uuid
 
 import pytest
 
-from orchestrateur import accords, api, api_appareils, api_executeurs
-from orchestrateur.config_distant import ConfigDistant, ConfigExecuteurs
-from orchestrateur.harnais import garde_mcp
-from orchestrateur.moteur import Moteur
+from goldenbrain import accords, api, api_appareils, api_executeurs
+from goldenbrain.config_distant import ConfigDistant, ConfigExecuteurs
+from goldenbrain.harnais import garde_mcp
+from goldenbrain.moteur import Moteur
 from test_connecteurs import H, client, maison, moteur  # noqa: F401  (fixtures du lot 1)
 
 ROUTE = "/api/decisions/accords"

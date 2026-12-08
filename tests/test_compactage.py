@@ -8,14 +8,14 @@ from pathlib import Path
 import pytest
 
 from conftest import RENDU, ecrire, tache_md
-from orchestrateur import compactage, fiches
-from orchestrateur.config import ConfigCompactage
-from orchestrateur.harnais import Evenement
-from orchestrateur.harnais.agy import analyser as analyser_agy
-from orchestrateur.harnais.claude import HarnaisClaude, _contexte
-from orchestrateur.harnais.codex import HarnaisCodex, analyser as analyser_codex
-from orchestrateur.harnais.opencode import analyser as analyser_opencode
-from orchestrateur.moteur import Moteur
+from goldenbrain import compactage, config_cles, fiches
+from goldenbrain.config import ConfigCompactage
+from goldenbrain.harnais import Evenement
+from goldenbrain.harnais.agy import analyser as analyser_agy
+from goldenbrain.harnais.claude import HarnaisClaude, _contexte
+from goldenbrain.harnais.codex import HarnaisCodex, analyser as analyser_codex
+from goldenbrain.harnais.opencode import analyser as analyser_opencode
+from goldenbrain.moteur import Moteur
 
 DONNEES = Path(__file__).parent / "donnees"
 
@@ -300,7 +300,7 @@ def test_journal_de_mesure_absent_ou_abime_se_lit_vide(tmp_path):
 # --- routes -------------------------------------------------------------------------------
 def test_routes_lire_regler_persister_et_refuser(config, vault, faux, tmp_path):
     from fastapi.testclient import TestClient
-    from orchestrateur import api
+    from goldenbrain import api
     chemin = tmp_path / "config.toml"
     chemin.write_text("[moteur]\nsauts_max = 3\n", encoding="utf-8")
     config.chemin = chemin
@@ -312,8 +312,9 @@ def test_routes_lire_regler_persister_et_refuser(config, vault, faux, tmp_path):
     r = c.put("/api/compactage", headers=h, json={"pct": 50, "plafond": 300_000})
     assert r.status_code == 200 and r.json()["pct"] == 50 and config.compactage.plafond == 300_000
     texte = chemin.read_text("utf-8")
-    assert "[compactage]" in texte and "pct = 50.0" in texte and "plafond = 300000" in texte
-    assert "sauts_max = 3" in texte
+    ecrit = config_cles.lire(chemin)  # section neuve écrite en anglais, la française existante intacte (INV-CONFIG-1)
+    assert ecrit["compactage"] == {"pct": 50.0, "plafond": 300000}
+    assert ecrit["moteur"]["sauts_max"] == 3 and "sauts_max = 3" in texte
     for mauvais in ({"pct": 0}, {"pct": 101}, {"plafond": -5}):
         assert c.put("/api/compactage", headers=h, json=mauvais).status_code == 400
         assert config.compactage.pct == 50 and config.compactage.plafond == 300_000  # rien n'a changé
@@ -341,7 +342,7 @@ def test_signaux_porte_rouge_et_terminee_refusee_quand_le_controle_requis_echoue
 
 
 def test_tour_de_compactage_repris_apres_redemarrage_reste_un_ordre_de_compactage(config, vault, faux):
-    from orchestrateur import reprise
+    from goldenbrain import reprise
     classe = _faux_repli(faux, [1])
     vault.modifier("mere", {"session": "s-1"})
 
@@ -357,7 +358,7 @@ def test_tour_de_compactage_repris_apres_redemarrage_reste_un_ordre_de_compactag
 
 
 def test_le_pourcentage_claude_est_transmis_au_codespace():
-    from orchestrateur.harnais import distant
+    from goldenbrain.harnais import distant
     h = HarnaisClaude({})
     h.compactage = (45.0, 90_000)
     script = distant.script_distant(["claude", "-p"], {"ORCH_URL": "x", **h._env_compactage()}, "~", "claude", "cs")

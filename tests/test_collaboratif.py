@@ -14,9 +14,9 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
-from orchestrateur import maj_auto, mise_a_jour, signalement
-from orchestrateur.config import ConfigMiseAJour
-from orchestrateur.vault import Invalide
+from goldenbrain import maj_auto, mise_a_jour, signalement
+from goldenbrain.config import ConfigMiseAJour
+from goldenbrain.vault import Invalide
 from test_mise_a_jour import api, depots, git, publier  # noqa: F401  (fixtures)
 
 RACINE = Path(__file__).resolve().parents[1]

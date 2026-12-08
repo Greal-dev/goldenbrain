@@ -8,9 +8,9 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, reprise
-from orchestrateur.harnais import Evenement
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, reprise
+from goldenbrain.harnais import Evenement
+from goldenbrain.moteur import Moteur
 from conftest import RENDU, scenario_ok
 
 BASE = "http://127.0.0.1:8399"

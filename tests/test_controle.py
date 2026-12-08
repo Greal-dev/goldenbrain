@@ -8,8 +8,8 @@ import subprocess
 import pytest
 
 from conftest import ecrire, scenario_ok, tache_md
-from orchestrateur import controle
-from orchestrateur.moteur import Moteur
+from goldenbrain import controle
+from goldenbrain.moteur import Moteur
 
 VERIF = "import pathlib, sys\nsys.exit(0 if pathlib.Path('ok.txt').read_text().strip() == 'ok' else 3)\n"
 

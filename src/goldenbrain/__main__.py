@@ -1,4 +1,4 @@
-"""Point d'entrée : `python -m orchestrateur` démarre uvicorn sur 127.0.0.1.
+"""Point d'entrée : `python -m goldenbrain` démarre uvicorn sur 127.0.0.1.
 
 Rôle : charger la configuration (`config.toml` à la racine du dépôt, ou `ORCH_CONFIG`) et servir
 l'API ; sortir avec le code 3 si un redémarrage a été demandé (`lancer.cmd` relance alors).
@@ -22,7 +22,8 @@ from pathlib import Path
 import uvicorn
 
 from .api import creer_app
-from .config import charger
+from . import config_cles
+from .config import charger, chemin_par_defaut
 from .propositions import maintenant
 
 if sys.platform == "win32":
@@ -114,6 +115,9 @@ def proteger_etat(donnees: Path) -> None:
 
 
 def main() -> None:
+    lignes = config_cles.migrer_fichier(chemin_par_defaut())  # INV-CONFIG-1 : copie `.bak` d'abord, aucune clé perdue
+    if lignes:
+        logging.getLogger(__name__).info("configuration : %d lignes passées au nommage anglais (copie : .bak)", lignes)
     config = charger()
     verrou = prendre_verrou(fichier_verrou(config.vault.racine), config.vault.racine, config.port)  # noqa: F841
     app = creer_app(config)

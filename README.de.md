@@ -14,7 +14,7 @@ GoldenBrain ist eine App, die auf Ihrem Computer läuft: Sie übertragen Aufgabe
 
 [▶ Demo-Video (etwa 40 s)](docs/captures/demo-de.webm)
 
-Konfigurationsschlüssel und Entwurfsdokumente sind auf Französisch; dieses README, die Beitragsrichtlinie und die Sicherheitsrichtlinie gibt es in vier Sprachen. Bildschirmfotos und Video stammen aus einem fiktiven Demo-Vault (`python scripts/captures.py`).
+Die Konfigurationsschlüssel sind auf Englisch (die früheren französischen Schlüssel werden weiter gelesen, und `config.toml` wird beim ersten Start migriert); Code-Bezeichner und Entwurfsdokumente bleiben vorerst auf Französisch. Dieses README, die Beitragsrichtlinie und die Sicherheitsrichtlinie gibt es in vier Sprachen. Bildschirmfotos und Video stammen aus einem fiktiven Demo-Vault (`python scripts/captures.py`).
 
 ## Schnellinstallation
 
@@ -52,7 +52,7 @@ Set-Content python.local "$PWD\.venv\Scripts\python.exe" -Encoding ascii
 .\lancer.cmd
 ```
 
-Öffnen Sie dann http://127.0.0.1:8300 (bleiben Sie bei dieser Adresse: `localhost` antwortet auch, aber der Browser führt getrennte Daten je Adresse; `lancer.cmd` öffnet sie für Sie). Der erste Start legt `config.toml` an, die nur Ihre Abweichungen enthält; alles andere kommt aus `config.exemple.toml`. Anderer Vault: in `config.toml` `[vault]`, dann `racine = "~/pfad/zum/vault"`. Anderer Port: `[serveur]`, dann `port = 8301`. Der erste Start öffnet „Ihr zweites Gehirn einrichten“: Wählen Sie den Vault-Ordner in der Oberfläche (ein vorhandener Obsidian-Vault wird an Ort und Stelle übernommen), ohne eine Datei zu bearbeiten.
+Öffnen Sie dann http://127.0.0.1:8300 (bleiben Sie bei dieser Adresse: `localhost` antwortet auch, aber der Browser führt getrennte Daten je Adresse; `lancer.cmd` öffnet sie für Sie). Der erste Start legt `config.toml` an, die nur Ihre Abweichungen enthält; alles andere kommt aus `config.exemple.toml`. Anderer Vault: in `config.toml` `[vault]`, dann `root = "~/pfad/zum/vault"`. Anderer Port: `[server]`, dann `port = 8301`. Der erste Start öffnet „Ihr zweites Gehirn einrichten“: Wählen Sie den Vault-Ordner in der Oberfläche (ein vorhandener Obsidian-Vault wird an Ort und Stelle übernommen), ohne eine Datei zu bearbeiten.
 
 | KI-Assistent | Installation (die App kann sie übernehmen) | Anmeldung |
 |---|---|---|
@@ -103,7 +103,7 @@ Jeder KI-Assistent für die Kommandozeile (Claude Code, Codex, OpenCode…) kann
 
 - Standardmäßig arbeiten die Agenten **ohne Rückfrage** (`--dangerously-skip-permissions` für Claude Code und Antigravity, `--dangerously-bypass-approvals-and-sandbox` für Codex, `--auto` für OpenCode, `--allow-all-tools --no-ask-user` Copilot), ab Ihrem Benutzerordner, sofern die Aufgabe keinen anderen nennt: Ein Agent kann Ihre Dateien lesen, ändern oder löschen. Probieren Sie es zuerst mit einer harmlosen Anweisung und lesen Sie [SECURITY.md](SECURITY.md), bevor Sie echte Arbeit übertragen; die Argumente stehen in `config.exemple.toml`.
 - Ein Benutzer, ein Arbeitsplatz: Der Server lauscht auf `127.0.0.1` ohne Authentifizierung. Setzen Sie ihn nie dem Internet aus; Fernzugriff nur über Tailscale.
-- Oberfläche auf Französisch, Englisch, Deutsch und Spanisch; Konfigurationsschlüssel und Entwurfsdokumente bleiben auf Französisch.
+- Oberfläche auf Französisch, Englisch, Deutsch und Spanisch; Konfigurationsschlüssel sind auf Englisch; Code-Bezeichner und Entwurfsdokumente bleiben vorerst auf Französisch.
 - Windows und Linux (Debian) werden täglich genutzt; macOS sollte funktionieren, wurde aber nicht erprobt.
 - Ein KI-Assistent muss von Ihnen mit eigenem Abonnement oder Schlüssel angemeldet sein: GoldenBrain kann die Installation anbieten, meldet sich aber nie an und zahlt nie für Sie. Für die `npm`-Assistenten wird Node.js benötigt. Der Copilot-CLI-Adapter wurde noch nicht mit einem echten Abonnement erprobt.
 - Die Oberflächentests (Playwright) gehören nicht zu `python scripts/check.py`; sie laufen lokal mit `python scripts/check_ui.py`.

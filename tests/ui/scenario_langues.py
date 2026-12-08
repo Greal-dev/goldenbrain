@@ -20,16 +20,19 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import expect
 
+from goldenbrain import config_cles
+
 import univers
 from aides_arbre import deplier_tout
 from conftest import demarrer
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-from orchestrateur.equipe import EXEMPLES  # noqa: E402
+from goldenbrain.equipe import EXEMPLES  # noqa: E402
 
 RACINE = Path(__file__).resolve().parents[2]
 DICOS = RACINE / "web" / "langues"
-INVARIABLES = {"GoldenBrain", "Telegram", "Claude", "Codex", "Markdown", "Guide", "Notes", "Version"}
+# « Pause » est aussi un mot allemand (« bis zur Pause ») : la valeur française de statut.pause ne décèle aucune fuite en allemand.
+INVARIABLES = {"Pause", "GoldenBrain", "Telegram", "Claude", "Codex", "Markdown", "Guide", "Notes", "Version"}
 
 # Contenu du vault de démonstration : titres neutres, aucune donnée personnelle (INV-PUB-1).
 PROJETS = {
@@ -139,7 +142,7 @@ def _choisir_langue(page, url: str, code: str, config: Path) -> None:
         with page.expect_navigation():
             choix.select_option(code)
     page.wait_for_function("(c) => document.documentElement.lang === c", arg=code)
-    assert re.search(rf'^langue\s*=\s*"{code}"', config.read_text(encoding="utf-8"), re.M)
+    assert config_cles.lire(config)["interface"]["langue"] == code
 
 
 def _ecran(page, url: str, hachure: str, attendu: str) -> None:

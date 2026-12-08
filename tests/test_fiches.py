@@ -4,7 +4,7 @@ import datetime as dt
 
 import pytest
 
-from orchestrateur import fiches
+from goldenbrain import fiches
 
 ORIGINAL = (
     "---\r\n"

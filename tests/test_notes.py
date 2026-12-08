@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from orchestrateur import notes
-from orchestrateur.index_notes import IndexNotes, normaliser
-from orchestrateur.vault import ErreurOrch, Invalide, NonTrouve
+from goldenbrain import notes
+from goldenbrain.index_notes import IndexNotes, normaliser
+from goldenbrain.vault import ErreurOrch, Invalide, NonTrouve
 
 from conftest import ecrire
 

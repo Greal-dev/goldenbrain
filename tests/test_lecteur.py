@@ -6,12 +6,12 @@ import sys
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, lecteur, resultat
-from orchestrateur.config import Config
-from orchestrateur.config_distant import ConfigDistant, ConfigExecuteurs
-from orchestrateur.config_lecteur import ConfigLecteur
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Invalide
+from goldenbrain import api, config_cles, lecteur, resultat
+from goldenbrain.config import Config
+from goldenbrain.config_distant import ConfigDistant, ConfigExecuteurs
+from goldenbrain.config_lecteur import ConfigLecteur
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Invalide
 from conftest import ecrire, tache_md
 
 H = {"X-Orchestrateur": "1"}
@@ -181,8 +181,7 @@ def test_reglages_ecrits_et_valides(client, config, tmp_path):
     config.chemin = tmp_path / "config.toml"
     r = client.put("/api/lecteur/reglages", json={"dossiers": ["C:\\Docs"], "lecteur": [], "application": ["md"]}, headers=H)
     assert r.status_code == 200 and r.json()["registre"]["md"] == "application"
-    import tomllib
-    assert tomllib.loads(config.chemin.read_text(encoding="utf-8"))["lecteur"]["dossiers"] == ["C:\\Docs"]
+    assert config_cles.lire(config.chemin)["lecteur"]["dossiers"] == ["C:\\Docs"]  # nommage interne (INV-CONFIG-1)
     assert client.put("/api/lecteur/reglages", json={"lecteur": ["x y"]}, headers=H).status_code == 400
 
 

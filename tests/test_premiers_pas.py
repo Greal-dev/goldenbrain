@@ -5,8 +5,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import PORT
-from orchestrateur import api, cerveau, installation, premiers_pas
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, cerveau, installation, premiers_pas
+from goldenbrain.moteur import Moteur
 from test_installation import Faux
 
 H = {"X-Orchestrateur": "1"}

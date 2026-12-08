@@ -6,10 +6,10 @@ import asyncio
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, api_appareils, documents, resultat
-from orchestrateur.config import ConfigDocuments
-from orchestrateur.harnais import Evenement
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, api_appareils, documents, resultat
+from goldenbrain.config import ConfigDocuments
+from goldenbrain.harnais import Evenement
+from goldenbrain.moteur import Moteur
 from conftest import RENDU, ecrire, tache_md
 
 BASE = "http://127.0.0.1:8399"

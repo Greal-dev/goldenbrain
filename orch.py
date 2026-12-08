@@ -8,6 +8,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
-from orchestrateur.cli import main  # noqa: E402
+from goldenbrain.cli import main  # noqa: E402
 
 sys.exit(main())

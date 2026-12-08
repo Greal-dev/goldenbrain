@@ -10,10 +10,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from orchestrateur import maj_auto
-from orchestrateur.config import ConfigMiseAJour
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import ErreurOrch, Invalide
+from goldenbrain import maj_auto
+from goldenbrain.config import ConfigMiseAJour
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import ErreurOrch, Invalide
 from test_mise_a_jour import commit, depots, git, publier  # noqa: F401  (fixture `depots`)
 
 C = ConfigMiseAJour()
@@ -65,7 +65,7 @@ def monter(tmp_path, depots, **kw):
     faux, version = Faux(tmp_path), Version()
 
     async def controle(actualiser):
-        from orchestrateur import mise_a_jour
+        from goldenbrain import mise_a_jour
         return mise_a_jour.etat(local, C, recuperer=True)
     auto = maj_auto.MajAuto(faux, version, local, C, controle, lambda: None, tmp_path / "etat" / "maj_auto.json",
                             calme_s=0, **kw)
@@ -250,7 +250,7 @@ def test_le_gel_empeche_tout_nouveau_tour_et_se_leve(config, vault, faux):
 
 
 def test_revenir_refuse_une_empreinte_invalide(depots):
-    from orchestrateur import mise_a_jour
+    from goldenbrain import mise_a_jour
     with pytest.raises(ErreurOrch):
         mise_a_jour.revenir(depots[1], "--hard")
 

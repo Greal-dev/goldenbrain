@@ -7,10 +7,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import ecrire, tache_md
-from orchestrateur import agents_cc, api, decisions
-from orchestrateur.config import ConfigAgentsCC
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Invalide
+from goldenbrain import agents_cc, api, decisions
+from goldenbrain.config import ConfigAgentsCC
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Invalide
 from test_api import BASE, H
 
 

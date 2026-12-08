@@ -13,7 +13,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import verrou  # noqa: E402
 
-from orchestrateur.harnais.processus import SESSION_PROPRE, Processus  # noqa: E402
+from goldenbrain.harnais.processus import SESSION_PROPRE, Processus  # noqa: E402
 
 PETIT_FILS = r'''
 import subprocess, time

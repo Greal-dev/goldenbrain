@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import pytest
 
-from orchestrateur import connecteurs_classement as classement
-from orchestrateur import connecteurs_registre as registre
-from orchestrateur.vault import Invalide, NonTrouve
+from goldenbrain import connecteurs_classement as classement
+from goldenbrain import connecteurs_registre as registre
+from goldenbrain.vault import Invalide, NonTrouve
 
 from test_connecteurs import H, client, maison, moteur  # noqa: F401  (fixtures du lot 1)
 from test_connecteurs_registre import corps_stdio, declarer

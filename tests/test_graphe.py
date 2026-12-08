@@ -4,9 +4,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import ecrire
-from orchestrateur import api, graphe
-from orchestrateur.config import ConfigNotes
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, graphe
+from goldenbrain.config import ConfigNotes
+from goldenbrain.moteur import Moteur
 
 BASE = "http://127.0.0.1:8399"
 H = {"X-Orchestrateur": "1"}

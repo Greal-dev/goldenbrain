@@ -5,10 +5,10 @@ import logging
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, arbre, fiches
-from orchestrateur.config import ConfigVault
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Conflit, NonTrouve, Vault
+from goldenbrain import api, arbre, fiches
+from goldenbrain.config import ConfigVault
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Conflit, NonTrouve, Vault
 from conftest import ecrire, tache_md
 
 H = {"X-Orchestrateur": "1"}

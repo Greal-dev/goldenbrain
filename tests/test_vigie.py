@@ -7,11 +7,11 @@ import asyncio
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, diagnostic, liens, poste_ram, vigie
-from orchestrateur.diagnostic import Processus, analyser, descendants
-from orchestrateur.harnais import Evenement
-from orchestrateur.vault import Conflit, Invalide
-from orchestrateur.vigie import Vigie, phrase_outil, phrase_texte
+from goldenbrain import api, diagnostic, liens, poste_ram, vigie
+from goldenbrain.diagnostic import Processus, analyser, descendants
+from goldenbrain.harnais import Evenement
+from goldenbrain.vault import Conflit, Invalide
+from goldenbrain.vigie import Vigie, phrase_outil, phrase_texte
 from test_simultanes import laisser, lent, moteur, poste  # noqa: F401 (fixtures)
 
 H = {"X-Orchestrateur": "1"}
@@ -266,7 +266,7 @@ def test_raison_d_attente_prerequis(config, vault, lent, poste):
 
 # --- API -----------------------------------------------------------------------------------
 def test_api_vigie_lit_et_enrichit_l_etat(config, vault, lent):
-    from orchestrateur.moteur import Moteur
+    from goldenbrain.moteur import Moteur
     m = Moteur(config, vault, {"faux": lent})
     with TestClient(api.creer_app(config, m), base_url="http://127.0.0.1:8399") as c:
         assert isinstance(m.vigie, vigie.Vigie)

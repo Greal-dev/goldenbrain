@@ -10,12 +10,12 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, codespace
-from orchestrateur.harnais import distant
-from orchestrateur.harnais.claude import HarnaisClaude
-from orchestrateur.harnais.codex import HarnaisCodex
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Invalide
+from goldenbrain import api, codespace
+from goldenbrain.harnais import distant
+from goldenbrain.harnais.claude import HarnaisClaude
+from goldenbrain.harnais.codex import HarnaisCodex
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Invalide
 from conftest import ecrire
 
 BASE = "http://127.0.0.1:8399"
@@ -257,7 +257,7 @@ def test_harnais_non_connecte_dit_comment_le_connecter():
 
 
 def test_depot_puis_codespace_le_codespace_l_emporte(gh, rattache, config, vault, tmp_path):
-    from orchestrateur import depot
+    from goldenbrain import depot
     ecrire(rattache, "Projets/C1-Alpha/contexte.md",
            "---\ntype: contexte\ncasquette: C1-Pro\nnom: Alpha\ncodespace: proprio/depot\n"
            f"depot: {tmp_path}\n---\n")
@@ -269,7 +269,7 @@ def test_depot_puis_codespace_le_codespace_l_emporte(gh, rattache, config, vault
 
 
 def test_interface_native_refusee_pour_une_tache_au_codespace(rattache, config, vault, faux):
-    from orchestrateur.vault import Conflit
+    from goldenbrain.vault import Conflit
     vault.modifier("mere", {"ou": "codespace"})
     m = Moteur(config, vault, {"faux": faux})
     with pytest.raises(Conflit, match="codespace"):

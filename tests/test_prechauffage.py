@@ -2,8 +2,8 @@
 
 import asyncio
 
-from orchestrateur import prechauffage
-from orchestrateur.moteur import Moteur
+from goldenbrain import prechauffage
+from goldenbrain.moteur import Moteur
 
 
 def test_prechauffage_remplit_les_caches_de_l_index(config, vault, faux):

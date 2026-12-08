@@ -4,9 +4,9 @@ import os
 
 import pytest
 
-from orchestrateur import fiches
-from orchestrateur.transformations import creer_projet
-from orchestrateur.vault import Conflit, Invalide, NonTrouve
+from goldenbrain import fiches
+from goldenbrain.transformations import creer_projet
+from goldenbrain.vault import Conflit, Invalide, NonTrouve
 from conftest import ecrire, tache_md
 
 SOUS_PROJETS = "Projets/*/*/taches/*.md"  # lot 7 : le projet promu naît dans son conteneur

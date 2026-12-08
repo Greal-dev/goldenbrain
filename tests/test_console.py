@@ -8,9 +8,9 @@ import pytest
 import uvicorn
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, cli, console, fil
-from orchestrateur.harnais import Evenement
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, cli, console, fil
+from goldenbrain.harnais import Evenement
+from goldenbrain.moteur import Moteur
 
 H = {"X-Orchestrateur": "1"}
 

@@ -1,7 +1,7 @@
 // Rôle : écran « Guide » — rendu de docs/GUIDE.md (GET /api/guide) avec sommaire, recherche dans la page et
 // ancres par section ; bouton « ? » contextuel des autres écrans.
 // Frontières : lit le guide, n'écrit rien ; le rendu Markdown est celui de md.js. INV-GUIDE-1 : les ancres
-// sont calculées comme `ancre()` de src/orchestrateur/guide.py, que la porte vérifie contre le registre.
+// sont calculées comme `ancre()` de src/goldenbrain/guide.py, que la porte vérifie contre le registre.
 import { h, remplacer } from './dom.js';
 import { rendreMd } from './md.js';
 import { S, ouvrirVue, erreur } from './store.js';

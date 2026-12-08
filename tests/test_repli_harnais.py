@@ -4,9 +4,9 @@ tâche bloquée retenue puis rejouée (INV-EXEC-11), reconnaissance Telegram san
 
 import pytest
 
-from orchestrateur import echecs, incidents, roles, telegram_connexion
-from orchestrateur.config import ConfigRole
-from orchestrateur.moteur import Moteur
+from goldenbrain import echecs, incidents, roles, telegram_connexion
+from goldenbrain.config import ConfigRole
+from goldenbrain.moteur import Moteur
 from conftest import FauxHarnais, scenario_ok
 from test_moteur import executer, finir
 from test_telegram import CHAT, relever, tg, une_releve  # noqa: F401 — `tg` est une fixture

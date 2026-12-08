@@ -4,10 +4,10 @@ conversation triviale, trace dans la fiche, effort du modèle, relance manuelle.
 import asyncio
 
 from conftest import FauxHarnais, ecrire, tache_md
-from orchestrateur import rex
-from orchestrateur.config import ConfigRole
-from orchestrateur.harnais import Evenement, Message
-from orchestrateur.moteur import Moteur
+from goldenbrain import rex
+from goldenbrain.config import ConfigRole
+from goldenbrain.harnais import Evenement, Message
+from goldenbrain.moteur import Moteur
 
 BLOC = ("Fait.\n<rex>\nbilan: deux détours sur les chemins\nmodifie:\n- ~/.claude/skills/x/SKILL.md — "
         "précisé\npropose:\n- aucun\n</rex>")

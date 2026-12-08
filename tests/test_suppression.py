@@ -5,12 +5,12 @@ import asyncio
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, fiches
-from orchestrateur import suppression as S
-from orchestrateur.alignement import Aligneur
-from orchestrateur.harnais import Evenement
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Conflit, aujourdhui
+from goldenbrain import api, fiches
+from goldenbrain import suppression as S
+from goldenbrain.alignement import Aligneur
+from goldenbrain.harnais import Evenement
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Conflit, aujourdhui
 from conftest import ecrire, tache_md
 from test_moteur import executer, finir, moteur
 

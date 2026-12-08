@@ -14,7 +14,7 @@ GoldenBrain es una aplicación que funciona en su ordenador: usted confía tarea
 
 [▶ Vídeo de demostración (unos 40 s)](docs/captures/demo-es.webm)
 
-Las claves de configuración y los documentos de diseño están en francés; este README, la guía de contribución y la política de seguridad existen en cuatro idiomas. Las capturas y el vídeo proceden de un vault de demostración ficticio (`python scripts/captures.py`).
+Las claves de configuración están en inglés (las antiguas claves en francés se siguen leyendo, y `config.toml` se migra en el primer arranque); los identificadores del código y los documentos de diseño siguen en francés por ahora. Este README, la guía de contribución y la política de seguridad existen en cuatro idiomas. Las capturas y el vídeo proceden de un vault de demostración ficticio (`python scripts/captures.py`).
 
 ## Instalación rápida
 
@@ -52,7 +52,7 @@ Set-Content python.local "$PWD\.venv\Scripts\python.exe" -Encoding ascii
 .\lancer.cmd
 ```
 
-Abra después http://127.0.0.1:8300 (quédese en esta dirección: `localhost` también responde, pero el navegador guarda datos distintos por dirección; `lancer.cmd` la abre por usted). El primer arranque crea `config.toml`, que solo contiene sus diferencias; todo lo demás viene de `config.exemple.toml`. Otro vault: en `config.toml`, `[vault]` y luego `racine = "~/ruta/al/vault"`. Otro puerto: `[serveur]` y luego `port = 8301`. El primer inicio abre «Configure su segundo cerebro»: elija la carpeta del vault en la interfaz (un vault de Obsidian existente se usa en su sitio), sin editar ningún archivo.
+Abra después http://127.0.0.1:8300 (quédese en esta dirección: `localhost` también responde, pero el navegador guarda datos distintos por dirección; `lancer.cmd` la abre por usted). El primer arranque crea `config.toml`, que solo contiene sus diferencias; todo lo demás viene de `config.exemple.toml`. Otro vault: en `config.toml`, `[vault]` y luego `root = "~/ruta/al/vault"`. Otro puerto: `[server]` y luego `port = 8301`. El primer inicio abre «Configure su segundo cerebro»: elija la carpeta del vault en la interfaz (un vault de Obsidian existente se usa en su sitio), sin editar ningún archivo.
 
 | Asistente de IA | Instalación (la aplicación puede hacerla) | Inicio de sesión |
 |---|---|---|
@@ -103,7 +103,7 @@ Cualquier asistente de IA de línea de comandos (Claude Code, Codex, OpenCode…
 
 - Por defecto, los agentes trabajan **sin pedir confirmación** (`--dangerously-skip-permissions` para Claude Code y Antigravity, `--dangerously-bypass-approvals-and-sandbox` para Codex, `--auto` para OpenCode, `--allow-all-tools --no-ask-user` Copilot), desde su carpeta personal salvo que la tarea indique otra: un agente puede leer, modificar o borrar sus archivos. Pruebe primero con una instrucción inocua y lea [SECURITY.md](SECURITY.md) antes de confiarle trabajo real; los argumentos están en `config.exemple.toml`.
 - Un solo usuario, un solo puesto: el servidor escucha en `127.0.0.1` sin autenticación. No lo exponga nunca a Internet; el acceso remoto pasa solo por Tailscale.
-- Interfaz en francés, inglés, alemán y español; las claves de configuración y los documentos de diseño siguen en francés.
+- Interfaz en francés, inglés, alemán y español; las claves de configuración están en inglés; los identificadores del código y los documentos de diseño siguen en francés por ahora.
 - Windows y Linux (Debian) se usan a diario; macOS debería funcionar pero no se ha probado.
 - Usted debe iniciar la sesión del asistente de IA, con su suscripción o clave: GoldenBrain puede ofrecer instalarlo, pero nunca inicia sesión ni paga por usted. Node.js hace falta para los que usan `npm`. El adaptador de Copilot CLI aún no se ha probado con una suscripción real.
 - Las pruebas de interfaz (Playwright) no forman parte de `python scripts/check.py`; se ejecutan en local con `python scripts/check_ui.py`.

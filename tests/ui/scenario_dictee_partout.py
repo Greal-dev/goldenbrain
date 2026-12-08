@@ -6,13 +6,13 @@ commande factice (jamais de vrai whisper)."""
 import shlex
 import shutil
 import sys
-import tomllib
 
 import pytest
 from playwright.sync_api import expect
 
 import univers
 from aides_arbre import nettoyer_vault  # noqa: F401  (fixture autouse)
+from goldenbrain import config_cles
 
 MICRO = "[data-id='dictee-champ']"
 FAUX = """
@@ -107,7 +107,7 @@ def test_reglages_etat_enregistrement_et_essai_d_une_commande_factice(page, serv
         expect(page.locator("[data-id=dictee-resultat]")).to_contain_text("silence fr")
         page.click("[data-id=dictee-enregistrer]")
         expect(etat).to_have_attribute("data-etat", "locale")
-        assert tomllib.loads(serveur.config.read_text(encoding="utf-8"))["dictee"]["commande"] == commande
+        assert config_cles.lire(serveur.config)["dictee"]["commande"] == commande  # nommage interne (INV-CONFIG-1)
         page.fill("[data-id=dictee-commande]", '"C:\\w.exe" {fichier}')
         page.click("[data-id=dictee-enregistrer]")
         expect(page.locator("[data-id=dictee-resultat]")).to_contain_text("guillemet double")

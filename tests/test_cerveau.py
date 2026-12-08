@@ -10,9 +10,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import PORT
-from orchestrateur import api, cerveau, installation
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Invalide
+from goldenbrain import api, cerveau, config_cles, installation
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Invalide
 from test_installation import Faux
 
 H = {"X-Orchestrateur": "1"}
@@ -45,7 +45,7 @@ def test_poser_racine_ne_touche_que_cette_cle(tmp_path, avant, racine):
     f = tmp_path / "config.toml"
     f.write_text(avant, encoding="utf-8")
     cerveau.poser_racine(f, racine)
-    lu = tomllib.loads(f.read_text(encoding="utf-8"))
+    lu = config_cles.lire(f)  # nommage interne : un fichier neuf écrit `root`, un fichier français garde `racine` (INV-CONFIG-1)
     assert lu["vault"]["racine"] == racine
     assert tomllib.loads(avant).get("serveur") == lu.get("serveur") and tomllib.loads(avant).get("vault", {}).get("taches") == lu["vault"].get("taches")
     assert tomllib.loads(avant).get("moteur") == lu.get("moteur")
@@ -87,7 +87,7 @@ def test_examiner_dossier_non_inscriptible(config, tmp_path):
 
 
 def test_examiner_dossier_deja_servi_par_une_autre_instance(config, tmp_path, monkeypatch):
-    from orchestrateur.__main__ import fichier_verrou, prendre_verrou
+    from goldenbrain.__main__ import fichier_verrou, prendre_verrou
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "cache"))
     autre = tmp_path / "autre vault"
     autre.mkdir()
@@ -177,7 +177,7 @@ def test_appliquer_refuse_sans_rien_ecrire_dossier_absent_non_demande_ou_fichier
 
 
 def test_appliquer_refuse_un_dossier_servi_par_une_autre_instance(client, tmp_path):
-    from orchestrateur.__main__ import fichier_verrou, prendre_verrou
+    from goldenbrain.__main__ import fichier_verrou, prendre_verrou
     autre = tmp_path / "pris"
     autre.mkdir()
     tenu = prendre_verrou(fichier_verrou(autre), autre, 8300)

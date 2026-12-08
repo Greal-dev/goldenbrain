@@ -7,8 +7,8 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, appareils, telegram
-from orchestrateur.config import ConfigDistant, ConfigExecuteurs, ConfigTelegram
+from goldenbrain import api, appareils, telegram
+from goldenbrain.config import ConfigDistant, ConfigExecuteurs, ConfigTelegram
 from test_appareils import DISTANT, ECOUTE, LOCAL, H, Horloge
 from test_moteur import executer, moteur
 from test_telegram import CHAT, TRANSFERE, _bouton, tg  # noqa: F401 (tg : fixture du faux Telegram)

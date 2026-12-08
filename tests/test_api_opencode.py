@@ -1,15 +1,14 @@
 """INV-OPENCODE-1 : OpenCode proposé au premier lancement — rien sans geste humain, aucun modèle présélectionné."""
 
 import time
-import tomllib
 
 import pytest
 from fastapi.testclient import TestClient
 
 from conftest import PORT
-from orchestrateur import api, api_opencode, installation, opencode_gere, premiers_pas
-from orchestrateur.harnais.opencode import HarnaisOpencode
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, api_opencode, config_cles, installation, opencode_gere, premiers_pas
+from goldenbrain.harnais.opencode import HarnaisOpencode
+from goldenbrain.moteur import Moteur
 from test_installation import Faux
 
 H = {"X-Orchestrateur": "1"}
@@ -37,7 +36,7 @@ def client(config, vault, faux, tmp_path, monkeypatch):
 
 
 def ecrit(client) -> dict:
-    return tomllib.loads(client.config.chemin.read_text(encoding="utf-8"))
+    return config_cles.lire(client.config.chemin)  # nommage interne : le fichier s'écrit en anglais (INV-CONFIG-1)
 
 
 def test_etat_initial_sans_modele_choisi(client):

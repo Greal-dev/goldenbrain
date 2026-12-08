@@ -3,10 +3,10 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, liens
-from orchestrateur.api_interface import ecrire_section
-from orchestrateur.config import ConfigInterface, charger
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, config_cles, liens
+from goldenbrain.api_interface import ecrire_section
+from goldenbrain.config import ConfigInterface, charger
+from goldenbrain.moteur import Moteur
 from conftest import ecrire
 from test_liens import propager
 from test_revues import OK, evs, lancer_tache, multi, persona, rendu
@@ -56,7 +56,7 @@ def test_equipe_debrayee_aucune_revue_et_la_tache_attend_l_humain(config, vault,
 
 
 def test_jardinage_debraye_ne_lance_rien(config, vault, faux):
-    from orchestrateur.jardinage import Jardinier
+    from goldenbrain.jardinage import Jardinier
     config.interface = ConfigInterface(mode="simple")
     j = Jardinier(Moteur(config, vault, {"faux": faux}))
     j.cfg.rythme = "quotidien"
@@ -98,8 +98,7 @@ def test_route_lit_et_bascule_en_simple_sans_toucher_aux_autres_reglages(client,
 
 
 def charger_interface(config):
-    import tomllib
-    return ConfigInterface(**tomllib.loads(config.chemin.read_text(encoding="utf-8"))["interface"])
+    return ConfigInterface(**config_cles.lire(config.chemin)["interface"])  # nommage interne (INV-CONFIG-1)
 
 
 def test_valeurs_invalides_400(client):

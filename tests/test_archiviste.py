@@ -7,10 +7,10 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, archiviste
-from orchestrateur.config import ConfigRole
-from orchestrateur.harnais import Evenement
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, archiviste
+from goldenbrain.config import ConfigRole
+from goldenbrain.harnais import Evenement
+from goldenbrain.moteur import Moteur
 
 BASE = "http://127.0.0.1:8399"
 H = {"X-Orchestrateur": "1"}

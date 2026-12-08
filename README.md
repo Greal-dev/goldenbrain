@@ -14,7 +14,7 @@ GoldenBrain is an app that runs on your computer: you hand tasks to AI assistant
 
 [▶ Demonstration video (about 40 s)](docs/captures/demo-en.webm)
 
-Configuration keys and design documents are in French; this README, the contribution guide and the security policy exist in four languages. Screenshots and video come from a fictitious demonstration vault (`python scripts/captures.py`).
+Configuration keys are in English (the former French keys are still read, and `config.toml` is migrated on the first start); code identifiers and design documents are still in French. This README, the contribution guide and the security policy exist in four languages. Screenshots and video come from a fictitious demonstration vault (`python scripts/captures.py`).
 
 ## Quick install
 
@@ -52,7 +52,7 @@ Set-Content python.local "$PWD\.venv\Scripts\python.exe" -Encoding ascii
 .\lancer.cmd
 ```
 
-Then open http://127.0.0.1:8300 (stay on this address: `localhost` also answers, but the browser keeps separate data per address; `lancer.cmd` opens it for you). The first launch creates `config.toml`, which holds only your deviations; everything else comes from `config.exemple.toml`. Another vault: in `config.toml`, `[vault]` then `racine = "~/path/to/vault"`. Another port: `[serveur]` then `port = 8301`. First launch opens “Configure your second brain”: pick your vault folder in the interface (an existing Obsidian vault is used in place), no file editing.
+Then open http://127.0.0.1:8300 (stay on this address: `localhost` also answers, but the browser keeps separate data per address; `lancer.cmd` opens it for you). The first launch creates `config.toml`, which holds only your deviations; everything else comes from `config.exemple.toml`. Another vault: in `config.toml`, `[vault]` then `root = "~/path/to/vault"`. Another port: `[server]` then `port = 8301`. First launch opens “Configure your second brain”: pick your vault folder in the interface (an existing Obsidian vault is used in place), no file editing.
 
 | AI assistant | Install (the app can do it for you) | Log in |
 |---|---|---|
@@ -103,7 +103,7 @@ Any command-line AI assistant (Claude Code, Codex, OpenCode…) can steer Golden
 
 - Agents run **without asking for confirmation** by default (`--dangerously-skip-permissions` for Claude Code and Antigravity, `--dangerously-bypass-approvals-and-sandbox` Codex, `--auto` OpenCode, `--allow-all-tools --no-ask-user` Copilot), from your home folder unless the task names another one: an agent can read, change or delete your files. Try it on a harmless instruction first, and read [SECURITY.md](SECURITY.md) before handing it real work; the arguments are in `config.exemple.toml`.
 - Single user, single workstation: the server listens on `127.0.0.1` with no authentication. Never expose it to the Internet; remote access goes through Tailscale only.
-- Interface in French, English, German and Spanish; configuration keys and design documents stay in French.
+- Interface in French, English, German and Spanish; configuration keys are in English; code identifiers and design documents stay in French for now.
 - Windows and Linux (Debian) are used daily; macOS is expected to work but has not been tried.
 - An AI assistant must be logged in by you, with your own subscription or key: GoldenBrain can offer to install it, but never logs in or pays for you. Node.js is needed for the `npm` ones. The Copilot CLI adapter has not yet been tried against a real subscription.
 - Interface tests (Playwright) are not part of `python scripts/check.py`; they run locally with `python scripts/check_ui.py`.

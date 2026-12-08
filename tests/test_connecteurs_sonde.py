@@ -14,9 +14,9 @@ from pathlib import Path
 
 import pytest
 
-from orchestrateur import api, api_executeurs, connecteurs_registre as registre, connecteurs_sonde as sonde
-from orchestrateur.config_distant import ConfigDistant, ConfigExecuteurs
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, api_executeurs, connecteurs_registre as registre, connecteurs_sonde as sonde
+from goldenbrain.config_distant import ConfigDistant, ConfigExecuteurs
+from goldenbrain.moteur import Moteur
 from test_connecteurs import H, client, maison, moteur  # noqa: F401  (fixtures du lot 1)
 
 SECRET = "jeton-FACTICE-lot2b-777"

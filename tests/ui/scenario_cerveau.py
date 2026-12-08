@@ -3,12 +3,12 @@
 config.toml (sélecteur de dossier) et le serveur repart dessus ; « Plus tard » laisse un rappel ; Réglages rouvre le parcours."""
 
 import shutil
-import tomllib
 
 import pytest
 from playwright.sync_api import expect
 
 from conftest import demarrer
+from goldenbrain import config_cles
 
 
 def poste_neuf(tmp_path_factory, vault):
@@ -96,7 +96,7 @@ def test_vault_ailleurs_choisi_au_selecteur_serveur_redemarre_dessus(navigateur,
     page.click('[data-id="cerveau-continuer"]')
     expect(page.locator('[data-id="cerveau-redemarrage"]')).to_be_visible()
     assert garni.proc.wait(20) == 3  # code de redémarrage : le lanceur relance sur le nouveau vault
-    assert tomllib.loads((garni.dossier / "config.toml").read_text(encoding="utf-8"))["vault"]["racine"] == str(ailleurs)
+    assert config_cles.lire(garni.dossier / "config.toml")["vault"]["racine"] == str(ailleurs)  # nommage interne (INV-CONFIG-1)
     assert (ailleurs / "Idées.md").read_text(encoding="utf-8") == "# Idées\n"  # repris en place, intact
     page.ctx.close()
 

@@ -7,11 +7,11 @@ import asyncio
 import pytest
 
 from conftest import FauxHarnais, ecrire, tache_md
-from orchestrateur import repetitions
-from orchestrateur.config import ConfigRole
-from orchestrateur.harnais import Evenement, Message
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Invalide
+from goldenbrain import repetitions
+from goldenbrain.config import ConfigRole
+from goldenbrain.harnais import Evenement, Message
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Invalide
 
 REDIGE = ("Voici.\n<skill>\nnom: rapport-ventes\ndescription: Produire le rapport hebdomadaire des ventes\n"
           "contenu:\n---\nname: rapport-ventes\ndescription: Produire le rapport hebdomadaire des ventes\n---\n\n"

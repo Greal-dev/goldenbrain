@@ -2,8 +2,8 @@
 
 import asyncio
 
-from orchestrateur import depot
-from orchestrateur.moteur import Moteur
+from goldenbrain import depot
+from goldenbrain.moteur import Moteur
 from conftest import ecrire, tache_md
 
 

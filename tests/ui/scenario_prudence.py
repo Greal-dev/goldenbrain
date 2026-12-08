@@ -6,6 +6,8 @@ from aides_arbre import nettoyer_vault  # noqa: F401  (fixture autouse)
 from aides_arbre import _ECRITS, charger, ligne
 from playwright.sync_api import expect
 
+from goldenbrain import config_cles
+
 CAS = "Casquettes/C9-Prud"
 
 
@@ -17,7 +19,7 @@ def test_prudence_limite_choisie_puis_relue(page, serveur):
         with page.expect_response(lambda r: r.url.endswith("/api/prudence") and r.request.method == "PUT") as rep:
             page.click("[data-id=prudence-limite]")
         assert rep.value.json()["niveau"] == "limite"
-        assert 'niveau = "limite"' in (serveur.vault.parent / "config.toml").read_text("utf-8")
+        assert config_cles.lire(serveur.vault.parent / "config.toml")["prudence"]["niveau"] == "limite"
         page.reload()
         page.wait_for_selector("[data-id=prudence-limite]")
         expect(page.locator("[data-id=prudence-limite]")).to_have_attribute("aria-pressed", "true")

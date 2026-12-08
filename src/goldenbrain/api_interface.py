@@ -17,7 +17,7 @@ from pathlib import Path
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from . import langues, statuts
+from . import config_cles, langues, statuts
 from .config import FAMILLES, Config, ConfigInterface
 from .fiches import ecrire_atomique
 from .vault import Invalide
@@ -76,6 +76,9 @@ def ecrire_section(chemin: Path, interface: ConfigInterface) -> None:
 def remplacer_section(chemin: Path, nom: str, cles: list[tuple[str, str]], garder: tuple[str, ...] = ()) -> None:
     """Remplace (ou ajoute) la section `[nom]` par `cles` (valeurs TOML déjà rendues), sauf les clés de `garder` ; INV-INTERFACE-2."""
     texte = chemin.read_bytes().decode("utf-8") if chemin.is_file() else ""  # sans conversion de fins de ligne
+    nom, carte = config_cles.pour_fichier(texte, nom)  # INV-CONFIG-1 : le nommage que le fichier emploie déjà
+    cles = [(carte.get(k, k), v) for k, v in cles]
+    garder = tuple({*garder, *(carte.get(g, g) for g in garder)})
     eol = "\r\n" if "\r\n" in texte else "\n"
     lignes = texte.splitlines(keepends=True)
     bloc = [f"[{nom}]{eol}", *(f"{k} = {v}{eol}" for k, v in cles)]

@@ -7,10 +7,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import PORT, ecrire, tache_md
-from orchestrateur import api, cli
-from orchestrateur.moteur import Moteur
-from orchestrateur.poste import Poste
-from orchestrateur.vault import Conflit
+from goldenbrain import api, cli
+from goldenbrain.moteur import Moteur
+from goldenbrain.poste import Poste
+from goldenbrain.vault import Conflit
 
 H = {"X-Orchestrateur": "1"}
 

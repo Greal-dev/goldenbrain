@@ -6,11 +6,11 @@ import asyncio
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, roles
-from orchestrateur import config as cfg_mod
-from orchestrateur.config import ConfigConseil, ConfigRole
-from orchestrateur.harnais import Evenement
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, roles
+from goldenbrain import config as cfg_mod
+from goldenbrain.config import ConfigConseil, ConfigRole
+from goldenbrain.harnais import Evenement
+from goldenbrain.moteur import Moteur
 from conftest import FauxHarnais, scenario_ok
 from test_conseil import bloc
 from test_moteur import executer, finir, moteur
@@ -124,8 +124,8 @@ def test_chaine_de_trois_moteurs_deux_replis_journalises(config, reg):
 
 
 def test_modeles_claude_d_antigravity_sont_acceptes_et_proposes(monkeypatch):
-    from orchestrateur import catalogue
-    from orchestrateur.harnais.agy import HarnaisAgy
+    from goldenbrain import catalogue
+    from goldenbrain.harnais.agy import HarnaisAgy
     ids = ["gemini-3.8-flash-medium", "claude-sonnet-5-5-medium", "claude-opus-5-5-high"]
     monkeypatch.setattr(HarnaisAgy, "decouvrir_modeles", lambda self: ids)
     monkeypatch.setattr(catalogue, "resoudre", lambda commande: [commande])

@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from orchestrateur import cli, m365
+from goldenbrain import cli, m365
 
 CLIENT = "00000000-0000-0000-0000-000000000001"
 

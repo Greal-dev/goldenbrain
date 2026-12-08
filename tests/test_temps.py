@@ -5,9 +5,9 @@ import datetime as dt
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, cli, fiches, recherche, temps
-from orchestrateur import vault as V
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, cli, fiches, recherche, temps
+from goldenbrain import vault as V
+from goldenbrain.moteur import Moteur
 
 JOUR = dt.date(2026, 11, 14)
 UN_JOUR = dt.timedelta(days=1)

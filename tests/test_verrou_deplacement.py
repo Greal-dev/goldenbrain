@@ -7,10 +7,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import PORT, tache_md
-from orchestrateur import api
-from orchestrateur.config import Config, ConfigAlignement, ConfigMoteur, ConfigVault
-from orchestrateur.moteur import Moteur
-from orchestrateur.vault import Conflit
+from goldenbrain import api
+from goldenbrain.config import Config, ConfigAlignement, ConfigMoteur, ConfigVault
+from goldenbrain.moteur import Moteur
+from goldenbrain.vault import Conflit
 from test_alignement import FICHIERS, H, MOTIFS, ctx, faire, git
 
 CITANTE = tache_md(titre="Citante") + "Voir Projets/Vieux/C1-Loin/l.md\n"

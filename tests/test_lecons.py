@@ -6,10 +6,10 @@ import asyncio
 from types import SimpleNamespace
 
 from conftest import FauxHarnais, ecrire, tache_md
-from orchestrateur import envoi_immediat, lecons
-from orchestrateur.config import ConfigRole
-from orchestrateur.harnais import Evenement, Message
-from orchestrateur.moteur import Moteur
+from goldenbrain import envoi_immediat, lecons
+from goldenbrain.config import ConfigRole
+from goldenbrain.harnais import Evenement, Message
+from goldenbrain.moteur import Moteur
 
 SESSION = "session: s-1\nharnais: faux\n"
 BLOC = "Vu.\n<rex>\nbilan: étape oubliée\nmodifie:\n- SKILL.md — étape ajoutée\npropose:\n- aucun\n</rex>"

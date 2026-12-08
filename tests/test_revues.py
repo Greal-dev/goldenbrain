@@ -5,11 +5,11 @@ import json
 
 import pytest
 
-from orchestrateur import fiches
-from orchestrateur.config import ConfigValidation
-from orchestrateur.harnais import Evenement
-from orchestrateur.moteur import Moteur
-from orchestrateur.revues import analyser_avis
+from goldenbrain import fiches
+from goldenbrain.config import ConfigValidation
+from goldenbrain.harnais import Evenement
+from goldenbrain.moteur import Moteur
+from goldenbrain.revues import analyser_avis
 from conftest import ecrire, tache_md
 from test_moteur import executer, moteur, vider
 

@@ -7,9 +7,9 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, fil
-from orchestrateur.harnais import Message
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, fil
+from goldenbrain.harnais import Message
+from goldenbrain.moteur import Moteur
 
 ID = "2026-01-01-ma-tache"
 

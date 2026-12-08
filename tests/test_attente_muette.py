@@ -5,8 +5,8 @@ import asyncio
 import pytest
 from fastapi.testclient import TestClient
 
-from orchestrateur import api, etat_main
-from orchestrateur.moteur import Moteur
+from goldenbrain import api, etat_main
+from goldenbrain.moteur import Moteur
 from conftest import RENDU, ecrire, scenario_ok, tache_md
 
 EN_COURS = "<fiche>\nstatut: en_cours\nfait: un morceau\nreste: la suite\nprochain_pas:\n</fiche>"

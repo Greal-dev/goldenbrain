@@ -5,8 +5,8 @@ import json
 import sys
 import time
 
-from orchestrateur.harnais import HARNAIS
-from orchestrateur.harnais.claude import HarnaisClaude
+from goldenbrain.harnais import HARNAIS
+from goldenbrain.harnais.claude import HarnaisClaude
 
 FAUX_CLAUDE = r'''
 import json, sys, time
