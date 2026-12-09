@@ -55,7 +55,7 @@ DEMO = {
             "csv": ("Je prépare l'export trimestriel.", "Export prêt : un fichier par trimestre.",
                     {"fait": "export CSV écrit", "situation": "en bonne voie", "reste": "tests", "prochain_pas": "lancer les tests"}, ["écrire l'export"]),
             "relances": ("Je liste les factures de plus de 30 jours.", "Trois relances rédigées, prêtes à partir.",
-                         {"fait": "trois relances rédigées", "situation": "à relire avant envoi", "reste": "envoi", "prochain_pas": "relire et envoyer"}, ["lister", "rédiger"]),
+                         {"fait": "trois relances rédigées", "situation": "à relire avant envoi", "reste": "envoi", "prochain_pas": "envoyer les trois relances ? a) oui b) non, je relis d'abord"}, ["lister", "rédiger"]),
             "calendrier": ("Je croise les itinéraires et les vacances scolaires.", "Calendrier 2027 proposé : douze sorties, deux week-ends.",
                            {"fait": "calendrier proposé", "situation": "à soumettre au bureau", "reste": "vote du bureau", "prochain_pas": "envoyer au bureau"}, ["croiser", "proposer"]),
         },

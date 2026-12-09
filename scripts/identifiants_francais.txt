@@ -1407,6 +1407,7 @@ attente_muette.py	chemin
 attente_muette.py	conclusion
 attente_muette.py	consigne
 attente_muette.py	demande
+attente_muette.py	demande_precise
 attente_muette.py	epuise
 attente_muette.py	etat
 attente_muette.py	moteur
@@ -3195,6 +3196,7 @@ fiches.py	donnees
 fiches.py	ecrire_atomique
 fiches.py	ecrire_fiche
 fiches.py	ecrire_lignes
+fiches.py	essai
 fiches.py	fermeture
 fiches.py	fiche_vide
 fiches.py	fin_de_ligne

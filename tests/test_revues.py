@@ -82,7 +82,7 @@ def lances(faux, cle):
 
 @pytest.mark.parametrize("declaree, statut", [
     ("en_cours", "retour-humain"), ("en_attente", "retour-humain"), ("terminee", "fait"),
-    ("terminée", "fait"), ("n'importe", "retour-humain"), (None, "retour-humain")])
+    ("terminée", "fait"), ("n'importe", "bloque"), (None, "bloque")])  # statut illisible : relancé, puis bloqué (INV-FINTOUR-1)
 def test_declaration_de_la_fiche_donne_le_statut(config, vault, faux, declaree, statut):
     texte = "Fait.\n<fiche>\nfait: x\n</fiche>" if declaree is None else rendu(declaree)
     multi(faux, {"": evs("s-1", texte)})

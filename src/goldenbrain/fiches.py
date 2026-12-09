@@ -14,6 +14,7 @@ import json
 import os
 import re
 import stat
+import unicodedata
 import uuid
 from pathlib import Path
 
@@ -385,11 +386,23 @@ def sans_rendu(texte: str) -> str:
 
 
 DECLARATIONS = ("en_cours", "en_attente", "terminee")
+# INV-FINTOUR-1 : noms que les agents écrivent pour les trois déclarations (libellés d'écran, anglais, clé du
+# vault) ; ni « cloture », ni « valide », ni « abandonne » : un agent ne valide ni n'annule.
+_ALIAS = {"en_cours": "en_cours", "encours": "en_cours", "en_attente": "en_attente", "bloque": "en_attente",
+          "retour_humain": "en_attente", "retour_aleaume": "en_attente", "terminee": "terminee",
+          "termine": "terminee", "fait": "terminee", "fini": "terminee", "finie": "terminee", "done": "terminee"}
 
 
 def declaration(texte: str) -> str:
-    """Ligne `statut:` du dernier bloc `<fiche>` ; absente ou invalide = `en_attente`."""
+    """Ligne `statut:` du dernier bloc `<fiche>` : `en_cours`, `en_attente` ou `terminee` ; `""` si elle est
+    absente ou illisible (INV-FINTOUR-1 : jamais lue comme « Bloqué » faute de mieux)."""
     blocs = re.findall(r"<fiche>(.*?)</fiche>", texte or "", flags=re.S)
-    m = re.search(r"^\s*statut\s*:\s*(\S+)", blocs[-1], flags=re.M) if blocs else None
-    valeur = m.group(1).casefold().replace("é", "e").replace("-", "_") if m else ""
-    return valeur if valeur in DECLARATIONS else "en_attente"
+    m = re.search(r"^\s*statut\s*:\s*(.*)$", blocs[-1], flags=re.M) if blocs else None
+    brut = unicodedata.normalize("NFD", m.group(1).casefold()) if m else ""
+    brut = "".join(c for c in brut if not unicodedata.combining(c)).strip()
+    if "|" in brut:
+        return ""  # la liste des valeurs recopiée du gabarit ne choisit rien
+    for essai in (re.split(r"[(]", brut)[0].strip(), (brut.split() or [""])[0]):
+        if (valeur := _ALIAS.get(re.sub(r"[\s-]+", "_", essai))):
+            return valeur
+    return ""

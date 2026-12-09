@@ -9,7 +9,8 @@ Frontières : aucun harnais lancé ici (le renvoi passe par `Moteur.soumettre`) 
 par l'humain, de pilotage ou permanente ; jamais pour un tour arrêté, en échec ou sans fiche (autres gardes :
 INV-EXEC-1, INV-EXEC-8, INV-EXEC-12). Un geste humain (`soumettre(humain=True)`) remet le compteur à zéro.
 Invariants portés : INV-MAIN-2 (une fin de tour sans conclusion est renvoyée, au plus MAX_RENVOIS fois,
-sans boucle), INV-MAIN-3 (renvois épuisés = demande humaine nommée, jamais un silence).
+sans boucle), INV-MAIN-3 (renvois épuisés = demande humaine nommée, jamais un silence), INV-FINTOUR-1
+(Bloqué = une question précise ; Terminé = fini, à valider ; attente machine = En cours nommée).
 """
 
 from __future__ import annotations
@@ -19,16 +20,32 @@ import logging
 import os
 import re
 
-from . import etat_main
+from . import etat_main, langues
 from .vault import ErreurOrch
 
 log = logging.getLogger(__name__)
 MAX_RENVOIS = 2
-MESSAGE = ("[GoldenBrain — conclus] Ton dernier tour ne conclut pas : la tâche n'est ni terminée ni en attente "
-           "d'une demande précise. Ne refais pas le travail. Rends seulement un bloc <fiche> final : statut "
-           "terminee si c'est fini ; sinon statut en_attente avec, dans prochain_pas, UNE demande humaine "
-           "précise qui tient seule : la question, les options a) b) c), ce qui se passe selon la réponse. Une fiche « reste : … » sans demandeur n'est pas une conclusion.")
+MESSAGE = ("[GoldenBrain — conclus] Ton dernier tour ne conclut pas : la tâche n'est ni terminée, ni en attente "
+           "d'une question précise, ni en attente d'une chose nommée. Ne refais pas le travail. Rends seulement un "
+           "bloc <fiche> final : statut terminee si ton travail est fait (l'utilisateur le valide) ; statut "
+           "en_attente seulement si l'utilisateur seul peut te répondre, avec, dans prochain_pas, UNE question "
+           "qui tient seule (la question terminée par « ? », les options a) b) c), ce qui se passe selon la réponse) ; "
+           "si tu attends une machine ou un autre agent (porte, intégration, tâche enfant, réveil), ce n'est ni "
+           "Bloqué ni Terminé : statut en_cours, l'attente nommée dans prochain_pas, et une vraie attente (tâche "
+           "enfant par `orch deleguer`, ou réveil). Une fiche « reste : … » sans demandeur n'est pas une conclusion.")
+OPTIONS = re.compile(r"(?:^|[\s(])a[).]\s", re.I)
 VIDE = re.compile(r"^\W*(rien|aucun[e]?|néant|n/?a|none|tout est fait)?\W*$", re.I)
+
+
+def consigne() -> str:
+    """INV-FINTOUR-1 : règle de fin de tour, jointe à la consigne de tout agent (même sans gabarit à jour)."""
+    return "\n" + langues.t("serveur.fin_de_tour.consigne")
+
+
+def demande_precise(demande: str) -> bool:
+    """INV-FINTOUR-1 : une demande à l'utilisateur est une question (« ? ») ou un choix (a) b)), non vide."""
+    demande = " ".join(str(demande or "").split())
+    return bool(demande) and not VIDE.match(demande) and ("?" in demande or bool(OPTIONS.search(demande)))
 
 
 class AttenteMuette:
@@ -69,7 +86,7 @@ class AttenteMuette:
             return True
         demande = " ".join(str(fiche.get("prochain_pas") or "").split())
         if statut == self.m.vault.retour:
-            return bool(demande) and not VIDE.match(demande)
+            return demande_precise(demande)  # INV-FINTOUR-1 : « Bloqué » sans question n'est pas une conclusion
         if statut == "en-cours":
             return etat_main.en_attente_legitime(self.m, etat_main.Contexte(self.m), t) is not None
         return True  # bloque, etc. : déjà expliqué par ses propres gardes

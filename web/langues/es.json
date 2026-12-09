@@ -2980,6 +2980,7 @@
  "serveur.feux_verts.sans_demandeur": "solicitud de luz verde sin tarea solicitante (ORCH_TACHE)",
  "serveur.feux_verts.sha_attendu": "se espera el identificador de versión: 40 caracteres hexadecimales (git rev-parse HEAD)",
  "serveur.feux_verts.verdict_inconnu": "veredicto desconocido: {geste}",
+ "serveur.fin_de_tour.consigne": "Fin de turno (regla de GoldenBrain): tres finales que nunca se confunden. `en_attente` = Bloqueado: tú solo no puedes terminar, necesitas una respuesta o una información del usuario; prochain_pas plantea UNA pregunta precisa que se sostiene sola (terminada en «?», opciones a) b) c), qué ocurre según la respuesta); sin pregunta, GoldenBrain te devuelve «concluye». `terminee` = Terminado: tu trabajo está hecho y solo falta la validación del usuario, no se espera ningún seguimiento; «Validado» es solo gesto del usuario, nunca lo escribes (ni cloture ni abandonne). `en_cours`: sigues, o esperas a una máquina u otro agente (puerta, integración, tarea hija, despertador): no es ni Bloqueado ni Terminado; nombra la espera en prochain_pas y hazla real (tarea hija con `{orch} deleguer`, o un despertador). Una línea `statut:` ilegible se devuelve, nunca se lee como Bloqueado.",
  "serveur.geste.avert_code": "«{titre}» contiene una carpeta del código (git) o una carpeta .claude: su carpeta no se mueve, se asocia de forma lógica (clave parent:)",
  "serveur.geste.casquette_inconnue": "Rol desconocido: asócielo a un rol con nombre",
  "serveur.geste.casquette_ou_nom": "Rol desconocido o nombre de operación inutilizable como carpeta",

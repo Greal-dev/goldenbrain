@@ -119,8 +119,8 @@ class FauxHarnais:
         return f"faux --resume {session}"
 
 
-RENDU = ("Travail fait.\n<fiche>\nfait: lu le dossier\nsituation: en bonne voie\nreste: tout\n"
-         "prochain_pas: écrire\nsous_taches:\n- [x] lire\n- [ ] écrire\n</fiche>")
+RENDU = ("Travail fait.\n<fiche>\nstatut: en_attente\nfait: lu le dossier\nsituation: en bonne voie\nreste: tout\n"
+         "prochain_pas: écrire la suite ?\nsous_taches:\n- [x] lire\n- [ ] écrire\n</fiche>")
 
 
 def scenario_ok(session="s-1", rendu=RENDU) -> list:

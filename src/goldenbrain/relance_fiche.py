@@ -18,11 +18,13 @@ from .vault import ErreurOrch
 
 log = logging.getLogger(__name__)
 
-MESSAGE = ("[GoldenBrain — fiche manquante] Ton dernier message ne se termine pas par le bloc <fiche>. "
-           "Ne refais pas le travail : rends seulement le bloc <fiche> final (statut, fait, resultat, essai, "
-           "situation, reste, prochain_pas, sous_taches). Statut en_attente uniquement si une décision de "
-           "l'utilisateur est réellement requise.")
-MOTIF = "fiche absente après relance : l'agent n'a pas rendu son bloc <fiche>"
+MESSAGE = ("[GoldenBrain — fiche manquante] Ton dernier message ne se termine pas par un bloc <fiche> lisible : "
+           "la ligne `statut:` doit valoir exactement en_cours, en_attente ou terminee (jamais cloture, validé "
+           "ni plusieurs valeurs). Ne refais pas le travail : rends seulement le bloc <fiche> final (statut, "
+           "fait, resultat, essai, situation, reste, prochain_pas, sous_taches). terminee = ton travail est "
+           "fait, l'utilisateur le valide ; en_attente = l'utilisateur seul peut te répondre, avec une "
+           "question dans prochain_pas ; en_cours = tu continues ou tu attends une machine ou un autre agent.")
+MOTIF = "fiche absente ou statut illisible après relance : l'agent n'a pas rendu de bloc <fiche> valide"
 
 
 class RelanceFiche:
@@ -31,8 +33,9 @@ class RelanceFiche:
         self.compte = {"absentes": 0, "relancees": 0, "bloquees": 0}
 
     def juger(self, ident: str, final: str | None) -> str | None:
-        """None (fiche présente), `relancer` ou `bloquer`."""
-        if final is not None and fiches.analyser_rendu(final) is not None:
+        """None (fiche présente et lisible), `relancer` ou `bloquer`. INV-FINTOUR-1 : une fiche dont la ligne
+        `statut:` est absente ou illisible vaut une fiche absente : relancée, jamais lue comme « Bloqué »."""
+        if final is not None and fiches.analyser_rendu(final) is not None and fiches.declaration(final):
             self.relancees.discard(ident)
             return None
         self.compte["absentes"] += 1

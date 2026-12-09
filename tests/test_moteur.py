@@ -95,7 +95,7 @@ def test_fiche_absente_relancee_une_fois_puis_bloque_sans_retour_utilisateur(con
     m = executer(scenario())
     assert [x["message"][:30] for x in faux.lances][1:] == ["[GoldenBrain — fiche manquante"]
     t = vault.tache("mere")
-    assert t.fm["statut"] == "bloque" and "fiche absente après relance" in t.fm["echec_tour"]
+    assert t.fm["statut"] == "bloque" and "fiche absente ou statut illisible après relance" in t.fm["echec_tour"]
     assert m.relance_fiche.public() == {"absentes": 2, "relancees": 1, "bloquees": 1}
 
 

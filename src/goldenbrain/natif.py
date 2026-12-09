@@ -203,8 +203,8 @@ class Natifs:
                     tour = [] if msg.role == "utilisateur" else tour + [msg.texte]
                 rendu = "\n\n".join(tour)
                 if not coupe and (fiche := fiches.analyser_rendu(rendu)) is not None:
-                    if t.statut == "en-cours" or t.verrouille:
-                        statut = m.vault.statut_declare(fiches.declaration(rendu))
+                    if (t.statut == "en-cours" or t.verrouille) and (decl := fiches.declaration(rendu)):  # INV-FINTOUR-1 : statut illisible = inchangé
+                        statut = m.vault.statut_declare(decl)
                         if statut == "fait" and str(t.fm.get("nature") or "") in NATURES_SANS_FIN:
                             statut = "en-cours"  # INV-EXEC-7
                         m.vault.poser_statut(ident, statut)

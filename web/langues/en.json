@@ -2980,6 +2980,7 @@
  "serveur.feux_verts.sans_demandeur": "green light request without a requesting task (ORCH_TACHE)",
  "serveur.feux_verts.sha_attendu": "version identifier expected: 40 hexadecimal characters (git rev-parse HEAD)",
  "serveur.feux_verts.verdict_inconnu": "unknown verdict: {geste}",
+ "serveur.fin_de_tour.consigne": "End of turn (GoldenBrain rule): three endings that are never mixed up. `en_attente` = Blocked: you alone cannot finish, you need an answer or information from the user; prochain_pas asks ONE precise question that stands alone (ending with “?”, options a) b) c), what happens depending on the answer); without a question GoldenBrain sends you back with “conclude”. `terminee` = Done: your work is finished and only the user’s validation remains, no follow-up is expected; “Validated” is the user’s gesture alone, you never write it (neither cloture nor abandonne). `en_cours`: you carry on, or you wait for a machine or another agent (gate, integration, child task, wake-up): that is neither Blocked nor Done; name the wait in prochain_pas and make it real (child task through `{orch} deleguer`, or a wake-up). An unreadable `statut:` line is sent back, never read as Blocked.",
  "serveur.geste.avert_code": "“{titre}” contains a code folder (git) or a .claude folder: its folder does not move, it is attached logically (parent: key)",
  "serveur.geste.casquette_inconnue": "Unknown role: attach it to a named role",
  "serveur.geste.casquette_ou_nom": "Unknown role, or operation name that cannot be used as a folder name",

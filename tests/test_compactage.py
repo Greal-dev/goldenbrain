@@ -325,7 +325,7 @@ def test_signaux_porte_rouge_et_terminee_refusee_quand_le_controle_requis_echoue
     classe = type("FauxCtl", (faux,), {"lances": [], "arrets": []})
     classe.scenario = [Evenement("session", session="s-1"), Evenement(
         "fin", session="s-1", mesure={"contexte": 5, "cout": None}, texte=(
-            "Fait.\n<fiche>\nstatut: terminee\nfait: x\nsituation: y\nreste: rien\nprochain_pas: z\n</fiche>"))]
+            "Fait.\n<fiche>\nstatut: terminee\nfait: x\nsituation: y\nreste: rien\nprochain_pas: z ?\n</fiche>"))]
 
     async def scenario():
         m = Moteur(config, vault, {"faux": classe})
