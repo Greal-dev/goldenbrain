@@ -1,6 +1,6 @@
 # Guía de GoldenBrain
 
-Actualizado el 2026-12-08.
+Actualizado el 2026-12-09.
 
 GoldenBrain es un puesto de mando: usted confía tareas a agentes de IA (Claude Code, Codex, OpenCode, Copilot, Antigravity), cada una guardada en su lugar dentro de su vault (una carpeta de notas en Markdown). GoldenBrain organiza y supervisa; el agente trabaja en su propia conversación, que usted puede retomar en cualquier momento.
 
@@ -285,7 +285,7 @@ El vault es su **segundo cerebro**: notas corrientes (archivos Markdown) que Gol
 ### Notas {#notes}
 
 - **Para qué sirve**: recorrer y modificar todo el vault sin salir de GoldenBrain.
-- **Cómo se hace**: panel izquierdo, pestaña «Tareas» (notas y tareas en el mismo árbol, botón «Notas» encendido; modo Avanzado). Un clic abre una nota o despliega una carpeta; «Nueva nota» (en la carpeta actual), «Actualizar» (↻) y «Grafo» están en la fila bajo los botones; las notas no se mueven arrastrando y soltando. «Nueva nota»; «Modificar» (tecla `e`, Ctrl+S guarda); «Renombrar / mover…» reescribe los enlaces.
+- **Cómo se hace**: panel izquierdo, pestaña «Tareas» (notas y tareas en el mismo árbol, botón «Notas» encendido; modo Avanzado). Un clic abre una nota o despliega una carpeta; «Nueva nota» (en la carpeta actual), «Actualizar» (↻) y «Grafo» están en la fila bajo los botones; las notas no se mueven arrastrando y soltando. «Nueva nota»; «Modificar» (tecla `e`, Ctrl+S guarda); «Renombrar / mover…» reescribe los enlaces. «Eliminar…» (botón rojo en la lectura, no para notas-tarea) muestra primero las notas que enlazan a esta y luego la mueve a `Archives/supprimes/<fecha>/`: nada se borra, y los enlaces hacia ella quedan rotos.
 - **Con formato / Fuente**: la nota se muestra con formato (títulos, listas, tablas, casillas, enlaces y `[[wikienlaces]]` en los que se puede hacer clic); el botón «Fuente» muestra el texto sin formato, y «Modificar» abre siempre la edición del archivo entero. Se recuerda su elección. El HTML escrito en una nota nunca se ejecuta.
 - **Títulos plegables**: en la vista con formato, cada título de `##` a `######` se pliega o se despliega con un clic (en el título o en su flecha) y arrastra todo lo que sigue hasta el próximo título del mismo nivel o superior. Al abrir, los `##` están desplegados y los `###` visibles pero plegados: se leen de entrada los niveles 1 y 2, y el detalle se despliega con un clic. La barra «Plegar todo» / «Niveles 1–2» / «Desplegar todo» cambia todo de una vez; la elección se recuerda para cada nota en este dispositivo. El título `#` del documento no se pliega, una nota sin `##` no tiene barra, y la impresión lo despliega todo.
 - **Conviene saber**: si la nota ha cambiado en otro sitio (Obsidian, un agente), el guardado se rechaza y se le ofrecen las dos versiones. Los bloques Dataview no se ejecutan.

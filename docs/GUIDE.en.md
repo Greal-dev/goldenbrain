@@ -1,6 +1,6 @@
 # GoldenBrain guide
 
-Updated on 2026-12-08.
+Updated on 2026-12-09.
 
 GoldenBrain is a control station: you hand tasks to AI agents (Claude Code, Codex, OpenCode, Copilot, Antigravity), each filed in its proper place in your vault (a folder of Markdown notes). GoldenBrain organises and supervises; the agent works in its own conversation, which you can pick up again at any time.
 
@@ -285,7 +285,7 @@ The vault is your **second brain**: ordinary notes (Markdown files) that GoldenB
 ### Notes {#notes}
 
 - **What it is for**: browsing and editing the whole vault without leaving GoldenBrain.
-- **How to do it**: left pane, “Tasks” tab (notes and tasks in the same tree, “Notes” button on; Advanced mode). A click opens a note or unfolds a folder; “New note” (in the current folder), “Refresh” (↻) and “Graph” are in the row under the buttons; notes cannot be moved by drag and drop. “New note”; “Edit” (the `e` key, Ctrl+S saves); “Rename / move…” rewrites the links.
+- **How to do it**: left pane, “Tasks” tab (notes and tasks in the same tree, “Notes” button on; Advanced mode). A click opens a note or unfolds a folder; “New note” (in the current folder), “Refresh” (↻) and “Graph” are in the row under the buttons; notes cannot be moved by drag and drop. “New note”; “Edit” (the `e` key, Ctrl+S saves); “Rename / move…” rewrites the links. “Delete…” (red button when reading, not for task notes) first lists the notes that link to this one, then moves it to `Archives/supprimes/<date>/`: nothing is erased, and links to it become dead.
 - **Formatted / Source**: the note is shown formatted (headings, lists, tables, boxes, clickable links and `[[wikilinks]]`); the “Source” button shows the raw text, “Edit” always opens editing of the whole file. Your choice is remembered. HTML written in a note is never run.
 - **Foldable headings**: in the formatted view, each `##` to `######` heading folds or unfolds with a click (on the heading or its chevron) and takes with it everything that follows up to the next heading of the same or higher level. On opening, `##` headings are unfolded and `###` headings are visible but folded: you read levels 1 and 2 at once, and the detail unfolds on click. The “Fold all” / “Levels 1–2” / “Unfold all” bar changes everything at once; the choice is remembered for each note on this device. The document's `#` title does not fold, a note without `##` has no bar, and printing unfolds everything.
 - **Good to know**: if the note has changed elsewhere (Obsidian, an agent), saving is refused and both versions are offered to you. Dataview blocks are not run.

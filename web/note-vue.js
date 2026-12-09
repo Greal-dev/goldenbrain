@@ -7,7 +7,7 @@ import { api, post } from './api.js';
 import { vueMd } from './md-vue.js';
 import { voirDossier } from './arbre-notes.js';
 import { editer, enEdition, signalerChangement, enregistrementRecent } from './note-edition.js';
-import { nouvelleNote, deplacerNote, deplacerDisponible, neuves } from './note-gestes.js';
+import { nouvelleNote, deplacerNote, deplacerDisponible, neuves, supprimerNote } from './note-gestes.js';
 import { reduire } from './transfo.js';
 import { creerChat } from './notes_chat.js';
 import { t } from './langues.js';
@@ -43,6 +43,11 @@ function surReduire() {
 
 function surSupprimer() { import('./suppression.js').then((m) => m.supprimer({ conteneur: dossierDe(note.chemin) })); }
 
+// INV-SUPPR-2 : une note se range (archives), jamais s'efface ; la tâche se supprime depuis sa fiche.
+async function surSupprimerNote() {
+  if (await supprimerNote(note)) voirDossier(dossierDe(note.chemin));
+}
+
 // INV-VALID-2 : le réglage de validation du projet est l'accord écrit de l'utilisateur, tracé dans le contexte.
 // Chargé à la demande : budget de requêtes du premier affichage.
 function reglageValidation() {
@@ -63,6 +68,7 @@ function barreLecture() {
       title: t('note_vue.archiviste_titre'), onclick: () => { neuves.delete(note.chemin); barreLecture(); chat.archiviste(); } }, t('note_vue.archiviste')),
     estContexte() ? b(t('note_vue.reduire'), surReduire, { titre: t('note_vue.reduire_titre') }) : null,
     estContexte() ? b(t('cascade.supprimer'), surSupprimer, { cls: 'danger', titre: t('cascade.supprimer_titre') }) : null,
+    !estContexte() && !note.tache ? b(t('note_vue.supprimer'), surSupprimerNote, { cls: 'danger', titre: t('note_vue.supprimer_titre') }) : null,
     estContexte() ? reglageValidation() : null,
     b(t('note_vue.graphe'), () => ouvrirGraphe(note.chemin), { titre: t('note_vue.graphe_titre') }),
     note.tache ? b(t('note_vue.ouvrir_tache'), () => ouvrir(note.tache), { cls: 'primaire', titre: t('note_vue.ouvrir_tache_titre') }) : null,

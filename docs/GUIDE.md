@@ -1,6 +1,6 @@
 # Guide de GoldenBrain
 
-Mis à jour le 2026-12-08.
+Mis à jour le 2026-12-09.
 
 GoldenBrain est un poste de pilotage : vous confiez des tâches à des agents IA (Claude Code, Codex, OpenCode, Copilot, Antigravity), chacune rangée à sa place dans votre vault (un dossier de notes Markdown). GoldenBrain organise et supervise ; l'agent travaille dans sa propre conversation, que vous pouvez reprendre à tout moment.
 
@@ -285,7 +285,7 @@ Le vault est votre **second cerveau** : des notes ordinaires (fichiers Markdown)
 ### Notes
 
 - **À quoi ça sert** : parcourir et modifier tout le vault sans quitter GoldenBrain.
-- **Comment faire** : volet gauche, onglet « Tâches » (notes et tâches dans le même arbre, bouton « Notes » allumé ; mode Avancé). Un clic ouvre une note ou déplie un dossier ; « Nouvelle note » (dans le dossier courant), « Actualiser » (↻) et « Graphe » sont dans la rangée sous les boutons ; les notes ne se déplacent pas par glisser-déposer. « Nouvelle note » ; « Modifier » (touche `e`, Ctrl+S enregistre) ; « Renommer / déplacer… » réécrit les liens.
+- **Comment faire** : volet gauche, onglet « Tâches » (notes et tâches dans le même arbre, bouton « Notes » allumé ; mode Avancé). Un clic ouvre une note ou déplie un dossier ; « Nouvelle note » (dans le dossier courant), « Actualiser » (↻) et « Graphe » sont dans la rangée sous les boutons ; les notes ne se déplacent pas par glisser-déposer. « Nouvelle note » ; « Modifier » (touche `e`, Ctrl+S enregistre) ; « Renommer / déplacer… » réécrit les liens. « Supprimer… » (bouton rouge en lecture, hors notes-tâches) affiche d'abord les notes qui citent celle-ci, puis la range dans `Archives/supprimes/<date>/` : rien n'est effacé, et les liens vers elle deviennent morts.
 - **Mise en forme / Source** : la note s'affiche mise en forme (titres, listes, tableaux, cases, liens et `[[wikiliens]]` cliquables) ; le bouton « Source » montre le texte brut, « Modifier » ouvre toujours l'édition du fichier entier. Votre choix est mémorisé. Le HTML écrit dans une note n'est jamais exécuté.
 - **Titres repliables** : en vue mise en forme, chaque titre `##` à `######` se replie ou se déplie d'un clic (sur le titre ou son chevron) et entraîne tout ce qui le suit jusqu'au titre de même niveau ou supérieur. À l'ouverture, les `##` sont dépliés et les `###` visibles mais repliés : on lit d'emblée les niveaux 1 et 2, le détail se déplie au clic. La barre « Tout replier » / « Niveaux 1–2 » / « Tout déplier » change tout d'un coup ; le choix est mémorisé pour chaque note sur cet appareil. Le titre `#` du document ne se replie pas, une note sans `##` n'a pas de barre, et l'impression déplie tout.
 - **À savoir** : si la note a changé ailleurs (Obsidian, un agent), l'enregistrement est refusé et les deux versions vous sont proposées. Les blocs Dataview ne sont pas exécutés.

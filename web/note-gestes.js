@@ -1,7 +1,7 @@
 // Rôle : gestes sur les notes qui passent par un formulaire — créer, renommer / déplacer.
 // Frontières : API /vault/note ; ouvre le résultat par store.ouvrirNote ; 501 sur le déplacement = fonction absente du serveur (bouton masqué).
 import { S, emit, erreur, ouvrirNote } from './store.js';
-import { post } from './api.js';
+import { api, post } from './api.js';
 import { formulaire } from './dialogue.js';
 import { dossierDe, nomDe } from './dom.js';
 import { t, tn } from './langues.js';
@@ -33,6 +33,27 @@ export async function nouvelleNote(dossier = '', nom = '') {
 export function creerDepuisLien(cible) {
   const dossier = cible.includes('/') ? dossierDe(cible) : (S.note ? dossierDe(S.note) : '');
   return nouvelleNote(dossier, nomDe(cible).replace(/\.md$/i, ''));
+}
+
+// INV-SUPPR-2 : l'aperçu (citations, archive) s'affiche avant le geste ; rien n'est effacé, la note part dans les archives.
+// Renvoie true si la note a été rangée, sinon false (annulé ou refusé).
+export async function supprimerNote(note) {
+  let apercu;
+  try { apercu = await api(`/vault/note/suppression?chemin=${encodeURIComponent(note.chemin)}`); } catch (e) { erreur(e.message); return false; }
+  const cites = apercu.cites_par.length
+    ? t('note_gestes.supprimer_cites', { n: apercu.cites_par.length, liste: apercu.cites_par.join(', ') })
+    : t('note_gestes.supprimer_sans_cite');
+  const v = await formulaire({
+    titre: t('note_gestes.supprimer_titre'), valider: t('note_gestes.supprimer'), danger: true,
+    texte: `${t('note_gestes.supprimer_texte', { archive: apercu.archive })} ${cites}`,
+  });
+  if (!v) return false;
+  try {
+    await post('/vault/note/supprimer', { chemin: note.chemin });
+    emit('note-ecrite', note.chemin);
+    erreur(t('note_gestes.supprimee', { archive: apercu.archive }), 'info');
+    return true;
+  } catch (e) { erreur(e.message); return false; }
 }
 
 // Renvoie la note déplacée, ou null (annulé, refusé, ou route absente : 501).

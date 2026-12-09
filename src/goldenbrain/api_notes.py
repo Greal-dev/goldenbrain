@@ -19,7 +19,8 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
-from . import archiviste, langues, notes, notes_chat
+from . import archiviste, langues, notes, notes_chat, suppression_notes
+from .api_suppression import human_only
 from .config import Config
 from .graphe import PLAFOND, Graphe
 from .index_notes import IndexNotes
@@ -71,6 +72,11 @@ class CorpsNoteDeplacer(BaseModel):
     chemin: str
     vers: str
     creer_dossier: bool = False
+    forcer: bool = False  # INV-VERROU-1
+
+
+class NoteDeleteBody(BaseModel):
+    chemin: str
     forcer: bool = False  # INV-VERROU-1
 
 
@@ -230,6 +236,25 @@ def routes(config: Config, vault: Vault, publier, verrou) -> APIRouter:
         if tache:
             publier("arbre")
         return {"note": n, "fichiers_reecrits": nb}
+
+    @r.get("/note/suppression")
+    async def get_suppression_note(chemin: str, request: Request):
+        # INV-SUPPR-2 : l'aperçu (cités et archive) ne quitte la surface humaine qu'à l'utilisateur.
+        human_only(request)
+        rel, p = sur(chemin)
+        return await asyncio.to_thread(suppression_notes.preview, index, vault, rel, p)
+
+    @r.post("/note/supprimer")
+    async def delete_note(c: NoteDeleteBody, request: Request):
+        # INV-SUPPR-2 : rangement sous Archives/supprimes/<date>/, jamais d'effacement (geste humain).
+        human_only(request)
+        await demi_verrou(c.chemin, c.forcer, seule=True)
+        rel, p = sur(c.chemin)
+        n = await asyncio.to_thread(suppression_notes.delete, index, vault, rel, p,
+                                    config.donnees / "journal")
+        vault._index = None
+        publier("arbre")
+        return n
 
     @r.post("/note/ia")
     async def note_ia(c: CorpsNoteIA, request: Request):

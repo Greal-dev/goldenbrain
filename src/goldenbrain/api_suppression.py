@@ -33,7 +33,7 @@ class CorpsSupprimerConteneur(BaseModel):
     vers: str | None = None
 
 
-def _humain(request: Request) -> None:
+def human_only(request: Request) -> None:
     # INV-SUPPR-1 : effacer est un geste humain ; un agent ne supprime jamais.
     if request.headers.get("x-orch-tache") or request.headers.get(api_executeurs.ENTETE):
         raise Interdit(langues.t("serveur.suppression.agent_refuse"))
@@ -48,13 +48,13 @@ def routes(moteur, aligneur) -> APIRouter:
 
     @r.post("/taches/{ident}/supprimer")
     async def supprimer_tache(ident: str, c: CorpsSupprimerTache, request: Request):
-        _humain(request)
+        human_only(request)
         return await suppression.supprimer(moteur, aligneur, partial(
             suppression.plan_tache, moteur, ident, c.sous_taches, c.vers))
 
     @r.post("/conteneurs/supprimer")
     async def supprimer_conteneur(c: CorpsSupprimerConteneur, request: Request):
-        _humain(request)
+        human_only(request)
         return await suppression.supprimer(moteur, aligneur, partial(
             suppression.plan_projet, moteur, aligneur, c.conteneur, c.contenu, c.vers))
 

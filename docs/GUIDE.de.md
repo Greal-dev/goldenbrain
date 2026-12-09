@@ -1,6 +1,6 @@
 # GoldenBrain-Anleitung
 
-Aktualisiert am 2026-12-08.
+Aktualisiert am 2026-12-09.
 
 GoldenBrain ist ein Steuerpult: Sie übergeben Aufgaben an KI-Agenten (Claude Code, Codex, OpenCode, Copilot, Antigravity), und jede Aufgabe wird an ihrem Platz in Ihrem Vault (einem Ordner mit Markdown-Notizen) abgelegt. GoldenBrain organisiert und beaufsichtigt; der Agent arbeitet in seiner eigenen Unterhaltung, die Sie jederzeit wieder aufnehmen können.
 
@@ -285,7 +285,7 @@ Der Vault ist Ihr **zweites Gehirn**: gewöhnliche Notizen (Markdown-Dateien), d
 ### Notizen {#notes}
 
 - **Wozu es dient**: den ganzen Vault durchsuchen und ändern, ohne GoldenBrain zu verlassen.
-- **So geht es**: linke Spalte, Reiter „Aufgaben“ (Notizen und Aufgaben im selben Baum, Schaltfläche „Notizen“ an; Modus Erweitert). Ein Klick öffnet eine Notiz oder klappt einen Ordner auf; „Neue Notiz“ (im aktuellen Ordner), „Aktualisieren“ (↻) und „Graph“ stehen in der Zeile unter den Schaltflächen; Notizen lassen sich nicht per Ziehen und Ablegen verschieben. „Neue Notiz“; „Ändern“ (Taste `e`, Strg+S speichert); „Umbenennen / verschieben …“ schreibt die Verknüpfungen um.
+- **So geht es**: linke Spalte, Reiter „Aufgaben“ (Notizen und Aufgaben im selben Baum, Schaltfläche „Notizen“ an; Modus Erweitert). Ein Klick öffnet eine Notiz oder klappt einen Ordner auf; „Neue Notiz“ (im aktuellen Ordner), „Aktualisieren“ (↻) und „Graph“ stehen in der Zeile unter den Schaltflächen; Notizen lassen sich nicht per Ziehen und Ablegen verschieben. „Neue Notiz“; „Ändern“ (Taste `e`, Strg+S speichert); „Umbenennen / verschieben …“ schreibt die Verknüpfungen um. „Löschen …“ (roter Knopf in der Ansicht, nicht bei Aufgaben-Notizen) zeigt zuerst die Notizen, die darauf verlinken, und verschiebt sie dann nach `Archives/supprimes/<Datum>/`: nichts wird gelöscht, Links darauf werden tot.
 - **Formatiert / Quelltext**: Die Notiz wird formatiert angezeigt (Überschriften, Listen, Tabellen, Kästchen, anklickbare Links und `[[Wikilinks]]`); die Schaltfläche „Quelltext“ zeigt den Rohtext, „Ändern“ öffnet immer die Bearbeitung der ganzen Datei. Ihre Wahl wird gemerkt. In eine Notiz geschriebenes HTML wird nie ausgeführt.
 - **Einklappbare Überschriften**: In der formatierten Ansicht lässt sich jede Überschrift von `##` bis `######` per Klick (auf die Überschrift oder ihren Pfeil) ein- oder ausklappen; mit ihr klappt alles bis zur nächsten Überschrift gleicher oder höherer Ebene. Beim Öffnen sind die `##` aufgeklappt und die `###` sichtbar, aber eingeklappt: Sie lesen sofort Ebene 1 und 2, die Einzelheiten klappen per Klick auf. Die Leiste „Alles einklappen“ / „Ebenen 1–2“ / „Alles ausklappen“ ändert alles auf einmal; die Wahl wird für jede Notiz auf diesem Gerät gemerkt. Der `#`-Titel des Dokuments klappt nicht, eine Notiz ohne `##` hat keine Leiste, und beim Drucken wird alles aufgeklappt.
 - **Gut zu wissen**: Hat sich die Notiz anderswo geändert (Obsidian, ein Agent), wird das Speichern abgelehnt, und Ihnen werden beide Fassungen angeboten. Dataview-Blöcke werden nicht ausgeführt.
