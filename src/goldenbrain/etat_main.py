@@ -11,7 +11,8 @@ Invariants portés : INV-MAIN-1 (quatre états et pas un de plus, motif et geste
 les tâches en `humain` hors « à confier », en trois catégories), INV-MAIN-6 (une tâche permanente ou un groupe
 sans travail propre est « terminé pour l'instant », jamais une alerte ; un groupe dit ses enfants), INV-MAIN-7
 (l'exécutant humain d'une tâche : « à faire par vous », « Confier à l'IA » jamais suggéré), INV-WORKFLOW-3 (« En
-attente de validation par … » : attente nommée ; plafond de refus : à regarder).
+attente de validation par … » : attente nommée ; plafond de refus : à regarder), INV-MAIN-8 (unité détachée qui réveillera la tâche par `orch dire` :
+attente nommée, en file).
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ import re
 import unicodedata
 from collections import defaultdict
 
-from . import attendu, decisions, depot, echecs, langues, liens, reseau, temps, workflow
+from . import attendu, attente_detachee, decisions, depot, echecs, langues, liens, reseau, temps, workflow
 from .vault import Tache
 
 ETATS = ("ia", "file", "humain", "termine")
@@ -117,7 +118,7 @@ def livraison_a_integrer(m, ctx: Contexte, t: Tache) -> bool:
 
 def en_attente_legitime(m, ctx: Contexte, t: Tache) -> dict | None:
     """Une tâche `en-cours` sans agent qui attend pourtant quelque chose de nommé : sous-tâche, prérequis,
-    réveil, routine, report. None si rien n'explique l'attente (= attente muette)."""
+    réveil, routine, report, unité détachée (INV-MAIN-8). None si rien n'explique l'attente (= attente muette)."""
     if (att := m.attente_prerequis(t.id)):
         return _etat("file", "dependance", langues.t("serveur.main.file_dependance", titres=", ".join(p["titre"] for p in att)))
     if (w := workflow.de(m)) and (par := w.attente_controle(t.id)):  # INV-WORKFLOW-3 : attente nommée
@@ -133,6 +134,8 @@ def en_attente_legitime(m, ctx: Contexte, t: Tache) -> dict | None:
     if temps.reportee(t):
         return _etat("file", "horaire", langues.t("serveur.main.file_report", date=str(t.fm.get("reporte_jusqu_au") or "")),
                      reprise=str(t.fm.get("reporte_jusqu_au") or ""))
+    if (nom := attente_detachee.reconnue(t.fiche)):  # INV-MAIN-8 : unité détachée qui réveillera la tâche par `orch dire`
+        return _etat("file", "detachee", langues.t("serveur.main.file_detachee", attente=_premiere_phrase(nom, 160)))
     return None
 
 

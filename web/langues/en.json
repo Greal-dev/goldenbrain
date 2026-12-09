@@ -3137,6 +3137,7 @@
  "serveur.main.epuise": "The agent did not conclude after two resends: give an instruction or take over",
  "serveur.main.file_controle": "Awaiting approval by {titres}",
  "serveur.main.file_dependance": "Queued: waiting for {titres} to finish",
+ "serveur.main.file_detachee": "The AI is waiting for a detached unit that will wake it: {attente}",
  "serveur.main.file_enfants": "The AI is waiting for its sub-tasks: {titres}",
  "serveur.main.file_motif": "Queued: {raison}",
  "serveur.main.file_pause": "Paused: set aside, resume whenever you like",

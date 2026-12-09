@@ -3137,6 +3137,7 @@
  "serveur.main.epuise": "L'agent n'a pas conclu après deux renvois : précisez une consigne ou reprenez la main",
  "serveur.main.file_controle": "En attente de validation par {titres}",
  "serveur.main.file_dependance": "En file : attend la fin de {titres}",
+ "serveur.main.file_detachee": "L'IA attend une unité détachée qui la réveillera : {attente}",
  "serveur.main.file_enfants": "L'IA attend ses sous-tâches : {titres}",
  "serveur.main.file_motif": "En file : {raison}",
  "serveur.main.file_pause": "En pause : mise de côté, à reprendre quand vous voulez",

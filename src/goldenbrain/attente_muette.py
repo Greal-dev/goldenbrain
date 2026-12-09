@@ -1,7 +1,7 @@
 """Pas d'attente muette : à la fin d'un tour, l'agent conclut ou il est renvoyé (deux fois au plus).
 
 Rôle : juger la fin d'un tour réussi. Conclusion valable = « terminé », ou une demande humaine précise
-(`prochain_pas` renseigné), ou une attente nommée (file, sous-tâche, réveil, routine, report). Sinon le tour
+(`prochain_pas` renseigné), ou une attente nommée (file, sous-tâche, réveil, routine, report, unité détachée qui réveillera la tâche : INV-MAIN-8). Sinon le tour
 est muet : GoldenBrain renvoie à l'IA « conclus : terminé ou demande précise » (`MESSAGE`), au plus
 `MAX_RENVOIS` fois ; ensuite la tâche passe en « Action humaine nécessaire : l'agent n'a pas conclu »
 (`epuise`) et reste au statut retour. Compter les renvois par tâche, persistés dans `<donnees>/etat/attente.json`.

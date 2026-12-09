@@ -1399,6 +1399,8 @@ attendu.py	de
 attendu.py	lettres
 attendu.py	marques
 attendu.py	texte
+attente_detachee.py	REVEIL
+attente_detachee.py	texte
 attente_muette.py	AttenteMuette
 attente_muette.py	MAX_RENVOIS
 attente_muette.py	VIDE
@@ -2841,6 +2843,7 @@ etat_main.py	morceaux
 etat_main.py	moteur
 etat_main.py	muette
 etat_main.py	noeuds
+etat_main.py	nom
 etat_main.py	par
 etat_main.py	par_categorie
 etat_main.py	poste

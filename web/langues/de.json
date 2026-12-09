@@ -3137,6 +3137,7 @@
  "serveur.main.epuise": "Der Agent hat nach zwei Rückgaben nicht abgeschlossen: Anweisung geben oder selbst übernehmen",
  "serveur.main.file_controle": "Wartet auf Bestätigung durch {titres}",
  "serveur.main.file_dependance": "In der Warteschlange: wartet auf {titres}",
+ "serveur.main.file_detachee": "Die KI wartet auf eine abgekoppelte Einheit, die sie weckt: {attente}",
  "serveur.main.file_enfants": "Die KI wartet auf ihre Unteraufgaben: {titres}",
  "serveur.main.file_motif": "In der Warteschlange: {raison}",
  "serveur.main.file_pause": "Pausiert: beiseitegelegt, jederzeit wieder aufnehmbar",

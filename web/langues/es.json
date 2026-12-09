@@ -3137,6 +3137,7 @@
  "serveur.main.epuise": "El agente no concluyó tras dos reenvíos: indique una consigna o retome usted",
  "serveur.main.file_controle": "En espera de validación por {titres}",
  "serveur.main.file_dependance": "En cola: espera a que termine {titres}",
+ "serveur.main.file_detachee": "La IA espera una unidad desacoplada que la despertará: {attente}",
  "serveur.main.file_enfants": "La IA espera sus subtareas: {titres}",
  "serveur.main.file_motif": "En cola: {raison}",
  "serveur.main.file_pause": "En pausa: aparcada, se retoma cuando quiera",

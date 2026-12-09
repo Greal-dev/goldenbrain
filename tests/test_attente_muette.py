@@ -153,3 +153,35 @@ def test_geste_confier_refuse_a_un_agent(client):
     assert r.status_code == 403
     r = client.post("/api/taches/mere/confier", json={}, headers={"X-Orchestrateur": "1", "X-Orch-Tache": "autre"})
     assert r.status_code == 403
+
+
+DETACHEE = ("<fiche>\nstatut: en_cours\nfait: porte lancée\nsituation: la porte tourne en unité systemd gb-porte-x\n"
+            "reste: avancer mvp\nprochain_pas: l'unité détachée écrira `orch dire mere \"[suite de porte] …\"` et réveillera cette tâche\n</fiche>")
+
+
+def test_attente_detachee_nommee_n_est_jamais_renvoyee_et_se_lit_en_file(config, vault, faux):
+    """INV-MAIN-8 (REX 07/12 : six « conclus » inutiles sur des fiches qui attendaient une unité systemd)."""
+    m = jouer(config, vault, faux, DETACHEE, "petit")
+    assert len(faux.lances) == 1 and m.attente_muette.renvois("petit") == 0 and not m.attente_muette.epuise("petit")
+    assert vault.tache("petit").statut == "en-cours"
+    lu = etat_main.lire(m, vault.tache("petit"))
+    assert lu["cle"] == "file" and lu["motif"] == "detachee" and "réveillera cette tâche" in lu["phrase"] and not lu["muette"]
+
+
+@pytest.mark.parametrize("champs", [
+    {"reste": "la suite", "prochain_pas": ""},  # rien de nommé
+    {"prochain_pas": "lancer orch dire à la tâche d'intégration"},  # le geste seul : aucune chose attendue
+    {"prochain_pas": "l'unité systemd finira un jour"},  # la chose seule : aucun réveil
+    {"situation": "veille en arrière-plan", "reste": "continuer"},  # aucun réveil par orch dire
+])
+def test_fiche_sans_reveil_ou_sans_unite_nommes_reste_une_attente_muette(champs):
+    from goldenbrain import attente_detachee
+    assert attente_detachee.reconnue({"statut": "en_cours", **champs}) == ""
+    assert attente_detachee.reconnue(None) == ""
+
+
+def test_reconnaissance_cherche_dans_situation_reste_et_prochain_pas():
+    from goldenbrain import attente_detachee
+    for champ in ("situation", "reste", "prochain_pas"):
+        assert attente_detachee.reconnue({champ: "tâche enfant lancée ; son retour réveillera ce tour par orch dire"})
+    assert attente_detachee.reconnue({"reste": "veille détachée ; `python orch.py dire x` la réveillera"})
