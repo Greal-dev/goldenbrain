@@ -5,7 +5,8 @@ courant ; changer le réglage (`[supervision]` de `config.toml`) ; « Rapport ma
 Frontières : aucune logique ici (`superviseur`, `supervision`) ; écritures refusées à un agent (en-tête X-Orch-Tache).
 Invariants portés : INV-SUPERVISION-3 (réglage et rapport maintenant : gestes humains), INV-API-1 (écritures sous
 l'en-tête X-Orchestrateur, contrôlé par le garde commun), INV-FINIR-1 (« Pour finir » : lecture, et « pas maintenant »,
-geste humain qui n'écrit que l'état de silence).
+geste humain qui n'écrit que l'état de silence), INV-PROFIL-1 et INV-PROFIL-2 (profil de travail : lire, corriger, effacer,
+mettre en pause, rendre une tâche incognito ; gestes humains).
 """
 
 from __future__ import annotations
@@ -15,9 +16,21 @@ from dataclasses import replace
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
-from . import langues, pour_finir
+from . import langues, pour_finir, profil_travail
 from .api_simultanes import ecrire_cles
 from .vault import Conflit, Invalide
+
+
+class CorpsProfil(BaseModel):
+    contenu: str = Field(max_length=profil_travail.TAILLE_MAX)
+
+
+class CorpsPause(BaseModel):
+    observer: bool
+
+
+class CorpsIncognito(BaseModel):
+    incognito: bool
 
 
 class CorpsSupervision(BaseModel):
@@ -64,6 +77,35 @@ def routes(sup) -> APIRouter:
     async def pas_maintenant(ident: str, req: Request):
         humain(req)
         return {"retour": pour_finir.pas_maintenant(sup.m, ident, sup.horloge().date())}
+
+    @r.get("/profil")
+    def profil():
+        return profil_travail.lire(sup.m)
+
+    @r.put("/profil")
+    async def corriger_profil(c: CorpsProfil, req: Request):
+        humain(req)
+        profil_travail.ecrire(sup.m, c.contenu)
+        return profil_travail.lire(sup.m)
+
+    @r.delete("/profil")
+    async def effacer_profil(req: Request):
+        humain(req)
+        return {"efface": profil_travail.effacer(sup.m)}
+
+    @r.put("/profil/pause")
+    async def pause_profil(c: CorpsPause, req: Request):
+        humain(req)
+        if config.chemin:
+            ecrire_cles(config.chemin, "supervision", {"observer": c.observer})  # d'abord le disque
+        config.supervision = replace(config.supervision, observer=c.observer)
+        return profil_travail.lire(sup.m)
+
+    @r.put("/profil/taches/{ident}")
+    async def incognito(ident: str, c: CorpsIncognito, req: Request):
+        humain(req)
+        sup.m.vault.modifier(ident, {"observer": "non" if c.incognito else None})  # INV-VAULT-1 : une clé gérée
+        return {"tache": ident, "incognito": c.incognito}
 
     @r.post("/maintenant", status_code=202)
     async def maintenant(req: Request):

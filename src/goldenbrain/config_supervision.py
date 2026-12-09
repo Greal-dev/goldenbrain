@@ -38,7 +38,8 @@ class ConfigSupervision:
     jours : `inactif_j` (tâche ouverte sans activité), `sans_tour_j` (tâche en cours sans tour), `ligne_j` (ligne de
     demande ouverte), `ancienne_j` (tâche ouverte ancienne) ; `anciennes_min` : tâches anciennes d'un projet qui
     font un signal ; `profondeur_max` : niveaux de sous-tâches au-delà desquels l'arbre est trop profond ;
-    `finir_j` : dormance d'une tâche « Pour finir » et durée du silence après « pas maintenant » (INV-FINIR-1)."""
+    `finir_j` : dormance d'une tâche « Pour finir » et durée du silence après « pas maintenant » (INV-FINIR-1) ;
+    `observer` : faux met en pause le profil de travail, plus rien n'est recalculé ni écrit (INV-PROFIL-1)."""
     frequence: str = "desactive"
     heure: str = "08:30"
     heures: list[str] = field(default_factory=list)
@@ -50,6 +51,7 @@ class ConfigSupervision:
     anciennes_min: int = 5
     profondeur_max: int = 4
     finir_j: int = 14
+    observer: bool = True
     consigne: str = CONSIGNE
 
     def __post_init__(self):

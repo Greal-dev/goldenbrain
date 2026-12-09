@@ -35,7 +35,7 @@ CLES_GEREES = ("statut", "updated", "harnais", "session", "parent", "projet", "c
                "alimente", "prerequis", "voir_aussi", "etiquettes", "modele", "echeance", "priorite", "echec_tour", "ou", "controle",
                "moteur_impose", "moteur_motif", "harnais_origine", "execution", "validation", "validation_accord",
                "nature", "genre", "programme", "routine", "contexte", "rattrapage",
-               "executant", "apprendre", "chaine", "chaine_phase", "reporte_jusqu_au", "depot",
+               "executant", "apprendre", "observer", "chaine", "chaine_phase", "reporte_jusqu_au", "depot",
                "developpement", "developpement_accord", "tache_unique", "pilote", "urgent",
                "relais", "controle_par", "consigne_relais", "relais_mode",
                "connecteurs", "but", "but_verifie")  # INV-BUT-1, INV-BUT-3, INV-WORKFLOW-1, INV-URGENT-1, INV-CONVERSION-1, INV-DEPOT-3, INV-UNIQUE-1, INV-DECISIONS-3, INV-ROUTINE-2, INV-EXECUTANT-1, INV-APPRENDRE-1, INV-CHAINE-1

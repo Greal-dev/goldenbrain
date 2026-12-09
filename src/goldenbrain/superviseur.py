@@ -21,7 +21,7 @@ import json
 import logging
 from collections.abc import Callable
 
-from . import fiches, langues, pour_finir, sujets, supervision
+from . import fiches, langues, pour_finir, profil_travail, sujets, supervision
 from . import telegram_assistant as assistant
 from .config_supervision import JOURS
 
@@ -110,7 +110,7 @@ class Superviseur:
         else:
             echec = {"echeance": echeance, "essais": 0}
         try:
-            ident = self.lancer(await asyncio.to_thread(self.relever))
+            ident = self.lancer(await asyncio.to_thread(self.relever, True))
         except Exception as e:  # noqa: BLE001 — INV-SUPERVISION-5 : l'échec se dit (incident), il ne se tait pas
             log.exception("rapport d'avancement non parti")
             echec = {**echec, "essais": int(echec.get("essais") or 0) + 1, "a": maintenant.isoformat(timespec="seconds")}
@@ -132,11 +132,18 @@ class Superviseur:
         return ident
 
     # --- relevé et tour -------------------------------------------------------------------
-    def relever(self) -> dict:
+    def relever(self, observer: bool = False) -> dict:
+        """`observer` : ce relevé est celui d'un rapport, le profil de travail s'actualise avec (INV-PROFIL-1) ; la lecture
+        de l'écran (`GET ?releve=true`) n'écrit rien."""
         ident = str(self.conn.etat.get("tache_tri") or "")
         exclure = (ident,) if ident else ()
         releve = supervision.relever(self.m, self.horloge(), self.cfg, exclure=exclure)
         releve["pour_finir"] = pour_finir.calculer(self.m, self.horloge(), exclure=exclure)  # INV-FINIR-1
+        if observer:
+            try:
+                profil_travail.actualiser(self.m, self.horloge().date(), exclure)
+            except Exception:  # noqa: BLE001 — INV-PROFIL-1 : une observation ratée ne retarde ni ne perd le rapport
+                log.warning("profil de travail non actualisé", exc_info=True)
         return releve
 
     def precedent(self) -> dict | None:
@@ -166,7 +173,7 @@ class Superviseur:
 
     def lancer(self, releve: dict | None = None) -> str:
         """INV-SUPERVISION-2 : un seul tour du manager, consigne + relevé comparé au précédent."""
-        releve = supervision.comparer(self.precedent(), releve or self.relever())
+        releve = supervision.comparer(self.precedent(), releve or self.relever(True))
         ident = self.conn.tache_tri()
         self._conserver(releve)
         self.m.soumettre(ident, self.message(ident, releve), source="supervision", direct=True)
