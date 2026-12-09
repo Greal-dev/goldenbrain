@@ -189,6 +189,8 @@ def controles() -> list[str]:
     sys.path.insert(0, str(RACINE / "scripts"))
     import dictionnaires  # INV-LANGUE-1 : quatre dictionnaires aux clés identiques, aucun libellé en dur dans web/
     erreurs += dictionnaires.controles()
+    import identifiants  # INV-IDENT-1 : identifiant français nouveau dans src/ → porte rouge (dette recensée tolérée)
+    erreurs += identifiants.controles()
     sys.path.insert(0, str(RACINE / "src"))
     from goldenbrain import guide  # INV-GUIDE-1 : section manquante au guide → porte rouge
     erreurs += guide.manquements(guide.lire())

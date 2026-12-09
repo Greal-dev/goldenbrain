@@ -560,6 +560,11 @@ Les tests d'interface (`ui/`) se lancent à part : `python scripts/check_ui.py`.
 | `scripts/check.py` | Porte unique : pytest + contrôles de structure et de cette carte + garde de publication (INV-PUB-1) + syntaxe des modules `web/*.js` (node --check en .mjs) + encodage explicite de toute lecture/écriture texte | INV-LANGUE-1 | — (la porte se vérifie elle-même : sortie rouge si un contrôle échoue) |
 | `scripts/installer_whisper.sh` | Installe whisper.cpp et un modèle dans un dossier de l'utilisateur (Linux Debian/Ubuntu, `apt` seul sous sudo, idempotent) et affiche la commande à coller dans Réglages. | INV-DICTEE-1 | — |
 | `scripts/dictionnaires.py` | Contrôle des dictionnaires (mêmes clés et paramètres, clés citées existantes, aucun libellé en dur dans `web/`) ; outil `ajouter` / `normaliser` / `reste` des traducteurs. | INV-LANGUE-1 | `test_langues.py` |
+| `scripts/identifiants.py` | Relevé `ast` des identifiants de `src/goldenbrain`, détection du français par lexique versionné, contrôle de la porte (cliquet sur la dette recensée) ; commandes `controle` / `ecrire`. | INV-IDENT-1 | `test_identifiants.py` |
+| `scripts/lexique_identifiants.txt` | Lexique FR→EN des mots d'identifiants (`mot \| traduction \| drapeaux D/H`), donnée de la porte. | INV-IDENT-1 | `test_identifiants.py` |
+| `scripts/identifiants_francais.txt` | Dette d'identifiants français recensée (`module<TAB>identifiant`), générée, ne fait que rétrécir. | INV-IDENT-1 | `test_identifiants.py` |
+| `scripts/renommeur.py` | Renommeur d'identifiants par table FR→EN (jetons `tokenize`, chaînes jamais modifiées, collisions refusées, suivi des importeurs, dette resserrée) : `feuilles`, `proposer`, `plan`, `appliquer`. | INV-IDENT-1 | `test_renommeur.py` |
+| `scripts/renommages/lot1.txt` | Table relue du lot 1 (`module \| ancien \| nouveau`), appliquée par `renommeur.py appliquer`. | INV-IDENT-1 | `test_renommeur.py` |
 | `scripts/langues_exceptions.txt` | Libellés visibles volontairement hors dictionnaire, chacun motivé. | INV-LANGUE-1 | — |
 | `scripts/construction.py` | Briques communes des constructions « un clic » : composants épinglés et vérifiés, Python portable, dépendances de la plateforme cible, graine git, icônes ICO/ICNS ; lanceurs, gabarits et composants épinglés dans `installation/`. | INV-PAQUET-1, INV-PAQUET-2 | `test_installation_un_clic.py` |
 | `scripts/construire_deb.py` | Construit `build/goldenbrain_<version>_amd64.deb` (Debian, Ubuntu) : Python embarqué sous `/opt/goldenbrain`, graine, menu, icônes (hors porte). | INV-PAQUET-1 | essai réel (fiche de la tâche) |
@@ -615,6 +620,8 @@ Les tests d'interface (`ui/`) se lancent à part : `python scripts/check_ui.py`.
 | `tests/test_conversion.py` | INV-CONVERSION-1 : aller, retour, aller-retour, refus (enfants, autres fichiers, agent au travail, doublon), tout ou rien. | INV-CONVERSION-1, INV-VAULT-1 | — |
 | `tests/test_equipe.py` | Équipe (fichiers de personas, filtre de déclenchement) et leurs routes. | INV-EQUIPE-1, INV-VAULT-4 | — |
 | `tests/test_feux_verts.py` | Feu vert lié à une version (INV-FEU-1) : demande, accord, refus, sha exact, vérification. | INV-FEU-1 | — |
+| `tests/test_identifiants.py` | INV-IDENT-1 : découpage des mots, lexique et drapeaux, détection, cliquet (dette tolérée, nouveau refusé), entrées périmées. | INV-IDENT-1 | — |
+| `tests/test_renommeur.py` | INV-IDENT-1 : jetons contre chaînes, portée attributs/mots-clés, collisions, application sur faux dépôt (importeurs, dette), table du lot 1. | INV-IDENT-1 | — |
 | `tests/test_garde_publication.py` | INV-PUB-1 : la garde reconnaît adresses, chemins de poste, identifiants de session, jetons ; admet les exemples fictifs ; lit `.sensible` ; avertit s'il manque. | INV-PUB-1 | — |
 | `tests/test_fiches.py` | INV-VAULT-1 / INV-VAULT-2 : édition ligne à ligne, restitution octet pour octet, bloc fiche. | INV-VAULT-1, INV-VAULT-2 | — |
 | `tests/test_geste.py` | INV-ARBRE-2 — le dossier fait foi : lecture de l'arbre par les dossiers, geste = vrai déplacement. | INV-ALIGN-3, INV-ARBRE-2 | — |
