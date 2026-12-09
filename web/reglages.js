@@ -109,6 +109,7 @@ const GROUPES = [
       ['telegram', null, null, sectionTelegram()],
       ['supervision', t('supervision.titre'), t('supervision.aide'), chargerSection('./supervision.js', 'sectionSupervision')], // INV-SUPERVISION-3
       ['profil', t('profil.titre'), t('profil.aide'), chargerSection('./profil.js', 'sectionProfil')], // INV-PROFIL-2
+      ['preferences', t('profil.pref_titre'), t('profil.pref_aide'), chargerSection('./preferences.js', 'sectionPreferences')], // INV-PREFERENCES-1
       ['messagerie', t('messagerie.titre'), t('messagerie.aide'), chargerSection('./messagerie.js', 'sectionMessagerie')],
       ['appareils', t('reglages.appareils'), t('reglages.appareils_aide'), sectionAppareils()[1]],
       ['executeurs', t('reglages.executeurs'), t('reglages.executeurs_aide'), sectionExecuteurs()[1]],

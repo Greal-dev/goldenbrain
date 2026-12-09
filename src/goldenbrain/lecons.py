@@ -107,10 +107,12 @@ class Lecons:
             return {}
         return {k: v for k, v in brut.items() if isinstance(v, dict)} if isinstance(brut, dict) else {}
 
-    def _noter(self, ident: str, issue: str, motif: str) -> None:
+    def _noter(self, ident: str, issue: str, motif: str, **plus) -> None:
+        """`plus` : `texte` (la correction) et `skills`, gardés pour les préférences apprises (INV-PREFERENCES-1)."""
         avant = self.faites.get(ident, {})
         date = avant.get("date") if issue != "en_cours" and avant.get("date") else dt.datetime.now().isoformat(timespec="seconds")
-        self.faites[ident] = {"date": date, "issue": issue, "motif": motif}
+        garde = {k: avant[k] for k in ("texte", "skills") if k in avant and k not in plus and issue != "en_cours"}
+        self.faites[ident] = {"date": date, "issue": issue, "motif": motif, **garde, **plus}
         try:
             self.chemin.parent.mkdir(parents=True, exist_ok=True)
             fiches.ecrire_atomique(self.chemin, json.dumps(self.faites, ensure_ascii=False, indent=1))
@@ -172,7 +174,7 @@ class Lecons:
             return False  # hors boucle : la veille (`boucle`) la reprendra
         a = self.attente.pop(ident)
         self.en_cours.add(ident)
-        self._noter(ident, "en_cours", a["motif"])  # INV-LECON-1 : écrit AVANT le tour, jamais de second départ
+        self._noter(ident, "en_cours", a["motif"], texte=a.get("texte", ""))  # INV-LECON-1 : écrit AVANT le tour, jamais de second départ
         tache = boucle.create_task(self._passe(ident, a))
         self._fond.add(tache)
         tache.add_done_callback(self._fond.discard)
@@ -212,7 +214,7 @@ class Lecons:
 
     async def _passe(self, ident: str, a: dict) -> None:
         """Une leçon : tout échec est noté (incident + issue), jamais relancé."""
-        final, erreur, moteur = None, None, ""
+        final, erreur, moteur, skills = None, None, "", []
         try:
             messages = await asyncio.to_thread(transcript, self.m, self.m.vault.tache(ident))
             if not (skills := skills_employes(messages)):
@@ -233,7 +235,7 @@ class Lecons:
             self.m.incidents.noter(ident, moteur, erreur or "sans résultat", langues.t("serveur.lecons.action_echec"), ROLE)
             return
         r = rex.analyser(final)
-        self._noter(ident, "fait", a["motif"])
+        self._noter(ident, "fait", a["motif"], skills=skills)
         ligne = langues.t("serveur.lecons.trace", date=dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
                           motif=langues.t(f"serveur.lecons.motif_{a['motif']}"), bilan=r["bilan"] or "—",
                           modifie="; ".join(r["modifie"]) or "—", propose=len(r["propose"]))

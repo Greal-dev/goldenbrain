@@ -21,7 +21,7 @@ import json
 import logging
 from collections.abc import Callable
 
-from . import fiches, langues, pour_finir, profil_travail, sujets, supervision
+from . import fiches, langues, pour_finir, preferences, profil_travail, sujets, supervision
 from . import telegram_assistant as assistant
 from .config_supervision import JOURS
 
@@ -142,6 +142,7 @@ class Superviseur:
         if observer:
             try:
                 profil_travail.actualiser(self.m, self.horloge().date(), exclure)
+                preferences.observer(self.m, self.horloge().date())  # INV-PREFERENCES-1 : au plus une proposition par jour
             except Exception:  # noqa: BLE001 — INV-PROFIL-1 : une observation ratée ne retarde ni ne perd le rapport
                 log.warning("profil de travail non actualisé", exc_info=True)
         return releve

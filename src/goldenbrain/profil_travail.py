@@ -7,7 +7,7 @@ Le profil se consulte, se corrige et s'efface (gestes humains, `api_supervision`
 Frontières : lecture du vault ; écritures : le fichier du profil (bloc géré seul) et `<donnees>/etat/profil-travail.json`
 (photos quotidiennes) ; aucune fiche touchée, aucun statut changé, aucun tour lancé, rien dans le dépôt (INV-PUB-1).
 Invariants portés : INV-PROFIL-1 (calcul déterministe, pause, incognito), INV-PROFIL-2 (consultable, éditable, effaçable ;
-texte hors du bloc géré conservé), INV-VAULT-1 (frontmatter jamais reformaté : seule la ligne `updated:` est recalée).
+texte hors du bloc géré conservé ; les préférences approuvées vivent dans leur propre bloc, voir `preferences`), INV-VAULT-1 (frontmatter jamais reformaté : seule la ligne `updated:` est recalée).
 """
 
 from __future__ import annotations
@@ -150,21 +150,28 @@ def _gabarit(jour: dt.date) -> str:
             f"# {langues.t('serveur.profil.titre')}\n\n{langues.t('serveur.profil.intro')}\n\n")
 
 
-def _borne(lignes: list[str]) -> tuple[int, int] | None:
+def _borne(lignes: list[str], debut: str = DEBUT, fin_: str = FIN) -> tuple[int, int] | None:
     """Le dernier repère de début seul sur sa ligne et le repère de fin qui le suit : un repère cité en prose n'est pas une borne."""
     for i in range(len(lignes) - 1, -1, -1):
-        if lignes[i].strip() == DEBUT:
-            fin = next((j for j in range(i + 1, len(lignes)) if lignes[j].strip() == FIN), None)
+        if lignes[i].strip() == debut:
+            fin = next((j for j in range(i + 1, len(lignes)) if lignes[j].strip() == fin_), None)
             return (i, fin) if fin is not None else None
     return None
 
 
-def integrer(texte: str, bloc: str, jour: dt.date) -> str:
-    """INV-PROFIL-2 : remplace le bloc géré, ajoute le bloc en fin de fichier s'il manque ; le reste est conservé tel quel."""
+def extraire(texte: str, debut: str, fin: str) -> list[str]:
+    """Les lignes entre deux repères (le bloc des préférences, INV-PREFERENCES-1), « [] » si le bloc manque."""
+    lignes = texte.split("\n")
+    return lignes[b[0] + 1:b[1]] if (b := _borne(lignes, debut, fin)) else []
+
+
+def integrer(texte: str, bloc: str, jour: dt.date, debut: str = DEBUT, fin: str = FIN) -> str:
+    """INV-PROFIL-2 : remplace le bloc géré (profil ou préférences, selon les repères), l'ajoute en fin de fichier s'il manque ;
+    le reste est conservé tel quel."""
     if not texte.strip():
         texte = _gabarit(jour)
     lignes = texte.split("\n")
-    if (b := _borne(lignes)):
+    if (b := _borne(lignes, debut, fin)):
         lignes[b[0]:b[1] + 1] = bloc.split("\n")
         texte = "\n".join(lignes)
     else:
@@ -213,7 +220,9 @@ def ecrire(moteur, contenu: str) -> None:
 def effacer(moteur) -> bool:
     """INV-PROFIL-2 : supprime le fichier ET les photos dont il est dérivé. L'observation reprend au prochain rapport,
     sauf si elle est en pause. Rend vrai si quelque chose existait."""
+    from . import preferences  # tard : `preferences` importe ce module (INV-PREFERENCES-1 : leur état part avec le profil)
     existait = chemin(moteur).is_file() or _etat(moteur).is_file()
     chemin(moteur).unlink(missing_ok=True)
     _etat(moteur).unlink(missing_ok=True)
+    preferences.effacer(moteur)
     return existait

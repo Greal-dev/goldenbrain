@@ -6,7 +6,8 @@ Frontières : aucune logique ici (`superviseur`, `supervision`) ; écritures ref
 Invariants portés : INV-SUPERVISION-3 (réglage et rapport maintenant : gestes humains), INV-API-1 (écritures sous
 l'en-tête X-Orchestrateur, contrôlé par le garde commun), INV-FINIR-1 (« Pour finir » : lecture, et « pas maintenant »,
 geste humain qui n'écrit que l'état de silence), INV-PROFIL-1 et INV-PROFIL-2 (profil de travail : lire, corriger, effacer,
-mettre en pause, rendre une tâche incognito ; gestes humains).
+mettre en pause, rendre une tâche incognito ; gestes humains), INV-PREFERENCES-1 (préférences apprises : lire, approuver une
+proposition, la rejeter, effacer une préférence ; gestes humains, jamais d'un agent).
 """
 
 from __future__ import annotations
@@ -16,13 +17,17 @@ from dataclasses import replace
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
-from . import langues, pour_finir, profil_travail
+from . import langues, pour_finir, preferences, profil_travail
 from .api_simultanes import ecrire_cles
 from .vault import Conflit, Invalide
 
 
 class CorpsProfil(BaseModel):
     contenu: str = Field(max_length=profil_travail.TAILLE_MAX)
+
+
+class CorpsApprobation(BaseModel):
+    texte: str | None = Field(None, max_length=preferences.MAX_LONGUEUR * 4)  # la proposition, corrigée par l'utilisateur
 
 
 class CorpsPause(BaseModel):
@@ -92,6 +97,25 @@ def routes(sup) -> APIRouter:
     async def effacer_profil(req: Request):
         humain(req)
         return {"efface": profil_travail.effacer(sup.m)}
+
+    @r.get("/profil/preferences")
+    def lire_preferences():
+        return preferences.lire(sup.m)
+
+    @r.post("/profil/preferences/proposee/approuver")
+    async def approuver_preference(req: Request, c: CorpsApprobation | None = None):
+        humain(req)
+        return preferences.approuver(sup.m, sup.horloge().date(), c.texte if c else None)
+
+    @r.post("/profil/preferences/proposee/rejeter")
+    async def rejeter_preference(req: Request):
+        humain(req)
+        return preferences.rejeter(sup.m)
+
+    @r.post("/profil/preferences/effacer")
+    async def effacer_preference(c: CorpsApprobation, req: Request):
+        humain(req)
+        return preferences.supprimer(sup.m, c.texte or "", sup.horloge().date())
 
     @r.put("/profil/pause")
     async def pause_profil(c: CorpsPause, req: Request):
