@@ -41,6 +41,7 @@ export function description(p, court = false) { // court : la phrase seule, le d
     case 'etiquette': return garnir(t('propositions.etiquette'), { tache, valeur: gras(p.valeur) });
     case 'renommer': return garnir(t('propositions.renommer'), { tache, valeur: gras(p.valeur) });
     case 'tache': return garnir(t('propositions.tache'), { valeur: gras(p.valeur), tache });
+    case 'tient': return garnir(t('propositions.tient'), { tache, valeur: gras(p.valeur) });
     case 'skill': return garnir(t('propositions.skill', { n: p.taches?.length || 0 }), { valeur: gras(p.valeur) }); // INV-SKILLAUTO-1
     case 'perimetre': {
       const v = String(p.valeur ?? '');

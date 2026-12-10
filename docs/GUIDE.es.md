@@ -1,6 +1,6 @@
 # Guía de GoldenBrain
 
-Actualizado el 2026-12-09.
+Actualizado el 2026-12-10.
 
 GoldenBrain es un puesto de mando: usted confía tareas a agentes de IA (Claude Code, Codex, OpenCode, Copilot, Antigravity), cada una guardada en su lugar dentro de su vault (una carpeta de notas en Markdown). GoldenBrain organiza y supervisa; el agente trabaja en su propia conversación, que usted puede retomar en cualquier momento.
 
@@ -488,6 +488,7 @@ Para leer por todo agente —Claude Code, Codex, OpenCode, Antigravity u otro—
 | `creer "<título>" --description "<una frase como mínimo>"` | crear una tarea (`--conteneur`, `--parent`, `--lancer`, `--mission`, `--but "<objetivo> — cumplido cuando <criterio>"` (primer mensaje `/goal <objetivo>`), `--lier <tipo>:<destino>` repetible); la salida lista después las tareas abiertas y las notas cercanas no enlazadas, sin enlazar nada de oficio; sin `--conteneur` ni `--parent`, una tarea de agente se ordena bajo el contenedor de la tarea actual, y si no el comando se rechaza; en un proyecto de tarea única, una petición de desarrollo se convierte en una línea de la tarea única (no se crea ninguna tarea), la operación o el pilotaje sigue siendo una tarea; rechazada si existe una tarea abierta muy parecida: completarla (`dire`) o forzar (`--nouvelle`); el tope de 10 por padre y la naturaleza solo se exceptúan, para un agente, con `--hors-rangement` |
 | `ligne <id> "<texto>" [--document <ruta>] [--fait] [--cocher N] [--decocher N]` | añadir una línea a una tarea (un trabajo corto no es una tarea), o marcar / desmarcar la línea N (sin efecto si ya lo está); al crear, un 409 de ordenación propone líneas, subgrupos y agrupaciones |
 | `livrable <id> <ruta\|url> [--titre …] [--type …] [--attendu "<título>"]` | declarar un entregable producido (archivo, página, `branche:…`, `commit:…`, `publie:<url>`) o anunciar un entregable esperado; hacerlo para todo artefacto creado |
+| `demander <id> "<necesidad>"` | (agente) pedir a la tarea que tiene el asunto un servicio concreto: recibe la petición con su identidad y su respuesta vuelve a su hilo; una sola petición abierta por tarea destino; una rutina que tiene el asunto se ejecuta de inmediato con tu necesidad y su respuesta vuelve; una tarea realizada no se vuelve a ejecutar (petición rechazada, reapertura por ti); mientras, su tarea espera («En cola»); una tarea vecina y lo que tiene figuran en la instrucción de su turno |
 | `dire <id> "<mensaje>" [--rouvrir]` | escribir a la tarea (rechazado si está cerrada o abandonada, salvo `--rouvrir`): su agente lo recibe en el próximo turno (lo lanza si está libre) |
 | `renommer <id> "<título>"` | cambiar el título de una tarea (identificador y archivo sin cambios) |
 | `relancer <id>` | relanzar una tarea fallida o interrumpida; una sesión cortada por la memoria del equipo, un reinicio o un error transitorio del servicio se reanuda sola (tres veces como máximo, «interrumpido (reanudación automática en la cola)»), luego la tarea vuelve a usted; una parada pedida por usted nunca se reanuda sola. Una sesión que Claude Code corta porque su conversación se recompacta en bucle también se reanuda sola: primero en la misma conversación con un umbral de compactación elevado y, si vuelve a ocurrir, en una conversación nueva que relee la ficha. Haga un commit de etapa en su rama en cada hito: la reanudación encuentra el árbol de trabajo y la rama que la propia tarea ha modificado (nunca los de otra tarea; si no, no cita ninguno) |
@@ -546,6 +547,7 @@ Para leer por todo agente —Claude Code, Codex, OpenCode, Antigravity u otro—
 - **Tareas «Yo»** (`executant: humain`): la persona la lleva; GoldenBrain rechaza en ella todo turno y toda escritura de agente, salvo líneas y enlaces (un agente puede leerla y proponer); «Confiar el resto» es el gesto humano que la devuelve a la IA.
 - El vault es la única base de datos; nunca reformatear el frontmatter de una nota.
 - Nunca mover una carpeta por cuenta propia: proponer (`orch proposer`), la persona acepta.
+- Declarar los temas que tiene una tarea: `orch proposer tient <id> "<tema> ; <tema>"`; la persona acepta, y las tareas vecinas ven esos temas en su instrucción.
 - Ningún envío, publicación, pago ni borrado sin conformidad escrita del usuario.
 - Un agente lanzado por GoldenBrain termina cada respuesta con el bloque `<fiche>` descrito en la instrucción recibida.
 

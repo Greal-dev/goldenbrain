@@ -18,11 +18,11 @@ import json
 import logging
 from pathlib import Path
 
-from . import annulation, depot, etiquettes, fiches, langues, liens, lignes, rangement, rapprochement, rattachement, repetitions, temps, transformations
+from . import annulation, depot, etiquettes, fiches, langues, liens, lignes, rangement, rapprochement, rattachement, repetitions, responsabilites, temps, transformations
 from .vault import Conflit, Invalide, NonTrouve, exiger_description, titre_valide
 
 TYPES_PROPOSITION = ("deplacer", "ticket", "projet", "lier", "operation", "tache", "perimetre", "echeance", "fermer",
-                     "renommer", "rattacher", "etiquette", "skill")
+                     "renommer", "rattacher", "etiquette", "skill", "tient")
 FERMETURES = ("cloture", "abandonne")  # statuts qu'une proposition « fermer » peut poser
 log = logging.getLogger(__name__)
 
@@ -87,6 +87,10 @@ class MixinPropositions:
             _lien_propose(valeur)
         if type_ == "etiquette":  # INV-ETIQUETTE-2 : l'agent propose, l'utilisateur accepte
             valeur = etiquettes.normaliser(valeur)
+        if type_ == "tient":  # INV-RESP-1 : la liste des subjects tenus ne s'écrit qu'à l'acceptation
+            if not (subjects := responsabilites.read_subjects(valeur)):
+                raise Invalide(langues.t("serveur.propositions.tient_vide"))
+            valeur = "; ".join(subjects)
         if type_ == "echeance":
             temps.valider(str(valeur).strip(), None)  # refus immédiat d'une date illisible
             valeur = str(valeur).strip()
@@ -293,6 +297,8 @@ class MixinPropositions:
             raise Conflit(langues.t("serveur.propositions.operation_par_api"))
         elif type_ == "echeance":
             self.vault.poser_temps(tache, temps.valider(valeur, None))
+        elif type_ == "tient":  # geste humain : le champ `tient:` n'est écrit qu'à l'acceptation
+            self.vault.modifier(tache, {"tient": responsabilites.read_subjects(valeur)})
         elif type_ == "fermer":  # geste humain : le statut ne change que sur acceptation
             self.vault.poser_statut(tache, valeur, humain=True)
         elif type_ == "renommer":  # geste humain : le titre ne change que sur acceptation

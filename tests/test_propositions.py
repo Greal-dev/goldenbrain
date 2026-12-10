@@ -137,3 +137,17 @@ def test_les_autres_liens_gardent_la_politique(config, vault, faux, racine):
     m = Moteur(config, vault, {"faux": faux})
     assert m.proposer("lier", "mere", "alimente:x")["etat"] == "en_attente"  # cible ordinaire
     assert m.proposer("lier", "mere", "voir_aussi:integ")["etat"] == "en_attente"  # lien autre qu'alimente
+
+
+def test_tient_proposee_n_est_ecrite_qu_a_l_acceptation(config, vault, faux):
+    """INV-RESP-1 : la liste des sujets tenus (`tient:`) ne s'écrit qu'après l'accord de l'utilisateur."""
+    m = moteur(config, vault, faux)
+    n = m.proposer("tient", "x", "relevés bancaires; CAF", de="mere")["n"]
+    assert vault.tache("x").fm.get("tient") is None
+    m.trancher(n, True)
+    assert vault.tache("x").fm["tient"] == ["relevés bancaires", "CAF"]
+
+
+def test_tient_vide_refusee_a_la_proposition(config, vault, faux):
+    with pytest.raises(Invalide):
+        moteur(config, vault, faux).proposer("tient", "x", " ; ", de="mere")

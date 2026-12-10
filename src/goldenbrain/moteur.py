@@ -24,7 +24,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from . import (buts, identite_agent, rex, statut_attente, commandes, apprendre, documents, etiquettes, assistant_absent, attente_muette, etat_main, instrumentation, agents_cc, langues, catalogue, codespace, decisions, depot, echecs, economie, executant, executeurs, fiches, incidents, liens, natif, ordonnancement, pilotage, preferences,
-               quota, registre, regroupement, reprise, reprise_auto, reseau, retour, session_perdue, sessions, simultanes, tache_unique, temps, transformations, workflow)
+               demandes, quota, registre, regroupement, reprise, responsabilites, reprise_auto, reseau, retour, routines, session_perdue, sessions, simultanes, tache_unique, temps, transformations, workflow)
 from .propagation import MixinPropagation
 from .config import RACINE_DEPOT, Config
 from .harnais import HARNAIS, Harnais
@@ -111,7 +111,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
         self.economie = economie.Economie(self)  # INV-ECO-1 : moteur du travail principal
         self.reseau = reseau.Reseau(self)  # INV-RESEAU-1
         self.executeurs = executeurs.Executeurs(self)  # INV-DISTANT-2
-        self.quota, self.incidents, self.reprise_auto = quota.Quotas(self), incidents.Incidents(self), reprise_auto.RepriseAuto(self)  # INV-QUOTA-1, INV-INCIDENT-1
+        self.quota, self.incidents, self.reprise_auto = quota.Quotas(self), incidents.Incidents(self), reprise_auto.RepriseAuto(self); self.task_requests = demandes.TaskRequests(self); self.routines = routines.Routines(self)  # INV-QUOTA-1, INV-INCIDENT-1, INV-DEMANDE-1, INV-DEMANDE-4 (routines : lues par la demande)
 
     def _sauver_actifs(self) -> None:
         if self.ferme:
@@ -225,7 +225,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
             contexte=str(self.vault.racine / t.conteneur / self.config.vault.contexte),
             soeurs=", ".join(soeurs) or "aucune", equipe=(self.revues.equipe.consigne() if self.config.interface.actif("equipe")
                     else "aucun persona actif."),
-            orch=f'"{Path(sys.executable).as_posix()}" "{(RACINE_DEPOT / "orch.py").as_posix()}"')) + "\n" + langues.consigne_langue() + registre.consigne(self, ident) + self.reprise_auto.consigne(ident) + apprendre.consigne(self.config, t.fm) + etiquettes.texte_tour(etiquettes.vue(self.vault, self.etiquettes, ident)) + documents.consigne(self, ident) + preferences.consigne(self)  # INV-PREFERENCES-3, INV-APPRENDRE-1, INV-ETIQUETTE-3, INV-DOCS-1, INV-REGISTRE-1
+            orch=f'"{Path(sys.executable).as_posix()}" "{(RACINE_DEPOT / "orch.py").as_posix()}"')) + "\n" + langues.consigne_langue() + responsabilites.instruction(self.vault, ident, self.config.vault.statuts_ouverts) + self.task_requests.instruction(ident) + registre.consigne(self, ident) + self.reprise_auto.consigne(ident) + apprendre.consigne(self.config, t.fm) + etiquettes.texte_tour(etiquettes.vue(self.vault, self.etiquettes, ident)) + documents.consigne(self, ident) + preferences.consigne(self)  # INV-PREFERENCES-3, INV-RESP-1, INV-APPRENDRE-1, INV-ETIQUETTE-3, INV-DOCS-1, INV-REGISTRE-1
 
     def _journal(self, ident: str):
         # INV-EXEC-4 : un journal brut par tour.
@@ -394,7 +394,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
         self.publier("tour_fin", **fin, **({"erreur": erreur} if erreur else {}))
         self.publier("arbre")
         if not erreur and fiche is not None:
-            pilotage.remonter(self, ident, fiche); tache_unique.livree(self, ident, fiche, terminee)  # INV-PILOTAGE-3 : une ligne, aucun tour ; INV-UNIQUE-1 : entrée au journal
+            pilotage.remonter(self, ident, fiche); tache_unique.livree(self, ident, fiche, terminee); self.task_requests.conclude(ident, final, fiche)  # INV-PILOTAGE-3 : une ligne, aucun tour ; INV-UNIQUE-1 : entrée au journal ; INV-DEMANDE-3
             if self.config.liens.propagation and self.config.interface.actif("liens"):
                 self._propager(ident, fiche, sauts + 1, de)
         if verdict == "relancer": redemander(self, ident)  # INV-EXEC-12 : une seule relance

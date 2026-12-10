@@ -123,6 +123,8 @@ def en_attente_legitime(m, ctx: Contexte, t: Tache) -> dict | None:
         return _etat("file", "dependance", langues.t("serveur.main.file_dependance", titres=", ".join(p["titre"] for p in att)))
     if (w := workflow.de(m)) and (par := w.attente_controle(t.id)):  # INV-WORKFLOW-3 : attente nommée
         return _etat("file", "dependance", langues.t("serveur.main.file_controle", titres=", ".join(par)))
+    if (dem := m.task_requests.expected_from(t.id)):  # INV-DEMANDE-3 : une demande ouverte est une attente nommée
+        return _etat("file", "dependance", langues.t("serveur.demandes.file", vers=", ".join(dem)))
     if (actives := ctx.travaille_sous(t.id)):
         return _etat("file", "dependance", langues.t("serveur.main.file_enfants", titres=", ".join(ctx.taches[k].titre for k in actives[:3])))
     if pause := m.pause_de(t.id):

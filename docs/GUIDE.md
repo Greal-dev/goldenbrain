@@ -1,6 +1,6 @@
 # Guide de GoldenBrain
 
-Mis à jour le 2026-12-09.
+Mis à jour le 2026-12-10.
 
 GoldenBrain est un poste de pilotage : vous confiez des tâches à des agents IA (Claude Code, Codex, OpenCode, Copilot, Antigravity), chacune rangée à sa place dans votre vault (un dossier de notes Markdown). GoldenBrain organise et supervise ; l'agent travaille dans sa propre conversation, que vous pouvez reprendre à tout moment.
 
@@ -489,6 +489,7 @@ Le vault est votre **second cerveau** : des notes ordinaires (fichiers Markdown)
 | `ligne <id> "<texte>" [--document <chemin>] [--fait] [--cocher N] [--decocher N]` | ajouter une ligne à une tâche (un travail court n'est pas une tâche), ou cocher / décocher la ligne N (sans effet si elle l'est déjà) ; à la création, un 409 de rangement propose lignes, sous-groupes et regroupements |
 | `livrable <id> <chemin\|url> [--titre …] [--type …] [--attendu "<titre>"]` | déclarer un livrable produit (fichier, page, `branche:…`, `commit:…`, `publie:<url>`) ou annoncer un livrable attendu ; à faire pour tout artefact créé |
 | `dire <id> "<message>" [--rouvrir]` | écrire à la tâche (refusé si elle est close ou abandonnée, sauf `--rouvrir`) : son agent le reçoit au prochain tour (le lance s'il est libre) |
+| `demander <id> "<besoin>"` | (agent) demander à la tâche qui tient le sujet un service précis : elle reçoit la demande avec votre identité, sa réponse revient dans votre fil ; une seule demande ouverte par tâche visée ; une routine qui tient le sujet se lance aussitôt avec votre besoin, et sa réponse revient ; une tâche réalisée n'est pas relancée (demande refusée, réouverture par vous) ; votre tâche attend (« En file ») pendant ce temps ; une tâche voisine et ce qu'elle tient figurent dans votre consigne de tour |
 | `renommer <id> "<titre>"` | changer le titre d'une tâche (identifiant et fichier inchangés) |
 | `relancer <id>` | relancer une tâche en échec ou interrompue ; une séance coupée par la mémoire du poste, un redémarrage ou une erreur passagère du service repart seule (trois fois au plus, « interrompu (reprise automatique dans la file) »), puis la tâche vous est rendue ; un arrêt demandé par vous ne reprend jamais seul. Une séance que Claude Code coupe parce que sa conversation se recompacte en boucle repart seule elle aussi : d'abord dans la même conversation avec un seuil de compactage relevé, puis, si elle recommence, dans une conversation neuve qui relit la fiche. Commitez une étape sur votre branche à chaque palier : la reprise retrouve l'arbre de travail et la branche que la tâche a elle-même modifiés (jamais ceux d'une autre tâche ; à défaut, elle n'en cite aucun) |
 | `arreter <id>` | arrêter le tour en cours |
@@ -546,6 +547,7 @@ Le vault est votre **second cerveau** : des notes ordinaires (fichiers Markdown)
 - **Tâches « Moi »** (`executant: humain`) : l'humain la mène ; GoldenBrain y refuse tout tour et toute écriture d'agent, sauf les lignes et les liens (un agent peut la lire et proposer) ; « Confier la suite » est le geste humain qui la rend à l'IA.
 - Le vault est la seule base de données ; ne jamais reformater le frontmatter d'une note.
 - Ne jamais déplacer un dossier soi-même : proposer (`orch proposer`), l'humain accepte.
+- Déclarer les sujets qu'une tâche tient : `orch proposer tient <id> "<sujet> ; <sujet>"` ; l'humain accepte, et les tâches voisines voient ces sujets dans leur consigne.
 - Aucun envoi, publication, paiement ni suppression sans accord écrit de l'utilisateur.
 - Un agent lancé par GoldenBrain finit chaque réponse par le bloc `<fiche>` décrit dans la consigne reçue.
 

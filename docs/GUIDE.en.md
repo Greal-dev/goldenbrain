@@ -1,6 +1,6 @@
 # GoldenBrain guide
 
-Updated on 2026-12-09.
+Updated on 2026-12-10.
 
 GoldenBrain is a control station: you hand tasks to AI agents (Claude Code, Codex, OpenCode, Copilot, Antigravity), each filed in its proper place in your vault (a folder of Markdown notes). GoldenBrain organises and supervises; the agent works in its own conversation, which you can pick up again at any time.
 
@@ -489,6 +489,7 @@ To be read by any agent — Claude Code, Codex, OpenCode, Antigravity or other �
 | `creer "<title>" --description "<at least one sentence>"` | create a task (`--conteneur`, `--parent`, `--lancer`, `--mission`, `--but "<goal> — met when <criterion>"` (first message `/goal <goal>`), `--lier <type>:<target>` repeatable); the output then lists nearby open tasks and notes not yet linked, linking nothing by itself; without `--conteneur` or `--parent`, an agent’s task is filed under the current task’s container, otherwise the command refuses; in a single-task project, a development request becomes a line of the single task (no task created), operations or steering work stays a task; refused if a very similar open task exists: complete it (`dire`) or force (`--nouvelle`); the ceiling of 10 per parent and the kind of work are waived, for an agent, only by `--hors-rangement` |
 | `ligne <id> "<text>" [--document <path>] [--fait] [--cocher N] [--decocher N]` | add a line to a task (a short piece of work is not a task), or tick / untick line N (no effect if it already is); on creation, a filing 409 offers lines, sub-groups and groupings |
 | `livrable <id> <path\|url> [--titre …] [--type …] [--attendu "<title>"]` | declare a produced deliverable (file, page, `branche:…`, `commit:…`, `publie:<url>`) or announce an expected one; to be done for every artefact created |
+| `demander <id> "<need>"` | (agent) ask the task that holds the subject for a specific service: it receives the request with your identity and its answer comes back in your thread; one open request per target task; a routine that holds the subject runs at once with your need, and its answer comes back; a finished task is not rerun (request refused, reopened by you); your task waits (« queued ») meanwhile; a neighbouring task and what it holds appear in your turn instructions |
 | `dire <id> "<message>" [--rouvrir]` | write to the task (refused if it is closed or abandoned, unless `--rouvrir`): its agent receives it on the next turn (starts it if it is free) |
 | `renommer <id> "<title>"` | change a task’s title (identifier and file unchanged) |
 | `relancer <id>` | restart a failed or interrupted task; a session cut by the machine's memory, a restart or a transient service error resumes by itself (at most three times, “interrupted (automatic resume in the queue)”), then the task is handed back to you; a stop you asked for never resumes by itself. A session that Claude Code cuts because its conversation keeps recompacting also resumes by itself: first in the same conversation with a raised compaction threshold, then, if it happens again, in a new conversation that rereads the task sheet. Commit a checkpoint on your branch at every milestone: the resume finds the working tree and the branch that the task itself modified (never those of another task; failing that, it cites none) |
@@ -547,6 +548,7 @@ To be read by any agent — Claude Code, Codex, OpenCode, Antigravity or other �
 - **“Me” tasks** (`executant: humain`): the human leads it; GoldenBrain refuses any agent turn and any agent write on it, except lines and links (an agent may read it and suggest); “Hand over” is the human action that gives it back to the AI.
 - The vault is the only database; never reformat a note’s frontmatter.
 - Never move a folder yourself: suggest it (`orch proposer`), the human accepts.
+- Declare the subjects a task holds: `orch proposer tient <id> "<subject> ; <subject>"`; the human accepts, and neighbouring tasks see these subjects in their instructions.
 - No sending, publishing, payment or deletion without the user’s written agreement.
 - An agent launched by GoldenBrain ends each reply with the `<fiche>` block described in the instruction it received.
 

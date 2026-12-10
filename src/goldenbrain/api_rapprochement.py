@@ -20,7 +20,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from . import identite_agent, etiquettes, executant, fiches, langues, liens, notes, rangement, rapprochement, rattachement, recent, tache_unique, transformations
+from . import identite_agent, etiquettes, executant, fiches, langues, liens, notes, rangement, rapprochement, rattachement, recent, responsabilites, tache_unique, transformations
 from .api_temps import CorpsGroupe
 from .vault import Conflit, Invalide, NonTrouve, exiger_description
 
@@ -92,6 +92,12 @@ def creer(moteur, tache, c, source: str | None):
         raise Invalide(langues.t("serveur.etiquettes.agent_inconnue_creation", mot=inconnue))
     ng = c.nouveau_groupe
     if not c.forcer:
+        if agent and (held := responsabilites.tenues(moteur.vault, c.titre, exclude=(source, c.de))):
+            # INV-RESP-1 : une tâche ouverte tient déjà ce sujet ; l'agent lui demande (`orch demander`), il n'en double pas une.
+            mesure.refus(c.titre, held)
+            return JSONResponse(status_code=409, content={
+                "detail": langues.t("serveur.api_rapprochement.tient_sujet", ids=", ".join(x["id"] for x in held)),
+                "candidates": held})
         cands = rapprochement.proches(moteur.vault, c.titre, c.description, ng.dans if ng else c.conteneur,
                                       exclure=(c.parent, source, c.de), etiquettes=mots)
         if rapprochement.forte(cands):

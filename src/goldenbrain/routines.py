@@ -141,8 +141,9 @@ class Routines:
             self.moteur.publier("arbre")
         return self.public(ident)
 
-    def executer(self, ident: str, origine: str = "manuelle") -> str:
-        """Soumet une exécution maintenant ; 409 si la précédente n'est pas finie (INV-ROUTINE-1)."""
+    def executer(self, ident: str, origine: str = "manuelle", complement: str = "", requester: str | None = None) -> str:
+        """Soumet une exécution maintenant ; 409 si la précédente n'est pas finie (INV-ROUTINE-1).
+        `complement` : le besoin d'un demandeur (INV-DEMANDE-4), ajouté à la consigne de la routine ; `requester` : son identifiant."""
         t = self._routine(ident)
         self._clore(ident)
         if self.moteur.etat_de(ident) in OCCUPEE:
@@ -152,8 +153,9 @@ class Routines:
         quand = self.horloge()
         texte = (f"[Routine « {t.titre} » — exécution {origine} du {quand:%d/%m/%Y %H:%M}]\n"
                  f"{consigne_de(t)}\n\n(INV-ROUTINE-4) Si l'exécution produit un livrable ou une action "
-                 "pour l'utilisateur, dis-le dans ta fiche et, si besoin, crée une tâche (orch creer).")
-        etat = self.moteur.soumettre(ident, texte, humain=origine == "manuelle")  # INV-STATUT-2 : le bouton est un geste humain
+                 "pour l'utilisateur, dis-le dans ta fiche et, si besoin, crée une tâche (orch creer)."
+                 + (f"\n\n{complement}" if complement else ""))
+        etat = self.moteur.soumettre(ident, texte, de=requester, humain=origine == "manuelle")  # INV-STATUT-2 : le bouton est un geste humain
         self._noter(ident, {"a": quand.isoformat(timespec="seconds"), "origine": origine, "issue": "en_cours"})
         return etat
 

@@ -1122,7 +1122,6 @@ api_supervision.py	texte
 api_suppression.py	CorpsSupprimerConteneur
 api_suppression.py	CorpsSupprimerTache
 api_suppression.py	Interdit
-api_suppression.py	_humain
 api_suppression.py	apercu
 api_suppression.py	contenu
 api_suppression.py	moteur
@@ -1659,6 +1658,11 @@ cli_chaines.py	appeler
 cli_chaines.py	executer
 cli_chaines.py	marque
 cli_chaines.py	sous
+cli_demandes.py	COMMANDES
+cli_demandes.py	ajouter
+cli_demandes.py	appeler
+cli_demandes.py	executer
+cli_demandes.py	sous
 cli_divers.py	cible
 cli_divers.py	fichier
 cli_divers.py	natif

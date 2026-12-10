@@ -1,6 +1,6 @@
 # GoldenBrain-Anleitung
 
-Aktualisiert am 2026-12-09.
+Aktualisiert am 2026-12-10.
 
 GoldenBrain ist ein Steuerpult: Sie übergeben Aufgaben an KI-Agenten (Claude Code, Codex, OpenCode, Copilot, Antigravity), und jede Aufgabe wird an ihrem Platz in Ihrem Vault (einem Ordner mit Markdown-Notizen) abgelegt. GoldenBrain organisiert und beaufsichtigt; der Agent arbeitet in seiner eigenen Unterhaltung, die Sie jederzeit wieder aufnehmen können.
 
@@ -487,6 +487,7 @@ Zu lesen von jedem Agenten — Claude Code, Codex, OpenCode, Antigravity oder an
 | `creer "<Titel>" --description "<mindestens ein Satz>"` | eine Aufgabe erstellen (`--conteneur`, `--parent`, `--lancer`, `--mission`, `--but "<Ziel> — erreicht, wenn <Kriterium>"` (erste Nachricht `/goal <Ziel>`), `--lier <Art>:<Ziel>` wiederholbar); die Ausgabe listet anschließend die offenen Aufgaben und die nahen, nicht verknüpften Notizen, ohne von sich aus etwas zu verknüpfen; ohne `--conteneur` und `--parent` ordnet sich die Aufgabe eines Agenten unter dem Container der aktuellen Aufgabe ein, sonst lehnt der Befehl ab; in einem Projekt mit Einzelaufgabe wird eine Entwicklungsanfrage zu einer Zeile der Einzelaufgabe (keine Aufgabe erstellt), Betrieb oder Steuerung bleibt eine Aufgabe; abgelehnt, wenn eine sehr ähnliche offene Aufgabe existiert: sie ergänzen (`dire`) oder erzwingen (`--nouvelle`); die Obergrenze von 10 pro Elternteil und die Art lassen sich für einen Agenten nur mit `--hors-rangement` umgehen |
 | `ligne <id> "<Text>" [--document <Pfad>] [--fait] [--cocher N] [--decocher N]` | einer Aufgabe eine Zeile hinzufügen (eine kurze Arbeit ist keine Aufgabe) oder die Zeile N abhaken / das Häkchen entfernen (ohne Wirkung, wenn sie schon so steht); bei der Erstellung schlägt ein 409 der Ordnung Zeilen, Untergruppen und Zusammenlegungen vor |
 | `livrable <id> <Pfad\|url> [--titre …] [--type …] [--attendu "<Titel>"]` | ein erstelltes Ergebnis melden (Datei, Seite, `branche:…`, `commit:…`, `publie:<url>`) oder ein erwartetes Ergebnis ankündigen; für jedes erstellte Artefakt zu tun |
+| `demander <id> "<Bedarf>"` | (Agent) die Aufgabe, die das Thema hält, um eine genaue Leistung bitten: sie erhält die Anfrage mit Ihrer Identität, ihre Antwort kommt in Ihren Verlauf zurück; eine offene Anfrage je Zielaufgabe; eine Routine, die das Thema hält, läuft sofort mit Ihrem Bedarf, ihre Antwort kommt zurück; eine erledigte Aufgabe wird nicht erneut ausgeführt (Anfrage abgelehnt, Wiederöffnung durch Sie); Ihre Aufgabe wartet inzwischen (»In der Warteschlange«); eine Nachbaraufgabe und was sie hält steht in Ihrer Rundenanweisung |
 | `dire <id> "<Nachricht>" [--rouvrir]` | an die Aufgabe schreiben (abgelehnt, wenn sie abgeschlossen oder aufgegeben ist, außer mit `--rouvrir`): Ihr Agent erhält es im nächsten Durchlauf (startet ihn, wenn er frei ist) |
 | `renommer <id> "<Titel>"` | den Titel einer Aufgabe ändern (Kennung und Datei unverändert) |
 | `relancer <id>` | eine gescheiterte oder unterbrochene Aufgabe neu starten; eine durch den Arbeitsspeicher, einen Neustart oder einen vorübergehenden Dienstfehler unterbrochene Sitzung läuft von selbst weiter (höchstens dreimal, „unterbrochen (automatische Wiederaufnahme in der Warteschlange)“), danach geht die Aufgabe an Sie zurück; ein von Ihnen verlangter Stopp setzt nie von selbst fort. Eine Sitzung, die Claude Code abbricht, weil sich ihr Gespräch in einer Schleife neu verdichtet, läuft ebenfalls von selbst weiter: zuerst im selben Gespräch mit angehobener Verdichtungsschwelle, dann, falls es sich wiederholt, in einem neuen Gespräch, das die Karte erneut liest. Speichern Sie bei jeder Etappe einen Zwischenstand auf Ihrem Zweig: die Wiederaufnahme findet Arbeitsbaum und Zweig |
@@ -545,6 +546,7 @@ Zu lesen von jedem Agenten — Claude Code, Codex, OpenCode, Antigravity oder an
 - **Aufgaben „Ich“** (`executant: humain`): Der Mensch führt sie; GoldenBrain lehnt dort jeden Turn und jeden Schreibzugriff eines Agenten ab, außer Zeilen und Verknüpfungen (ein Agent kann sie lesen und etwas vorschlagen); „Übergeben“ ist die menschliche Handlung, die sie an die KI zurückgibt.
 - Der Vault ist die einzige Datenbank; nie das Frontmatter einer Notiz umformatieren.
 - Nie selbst einen Ordner verschieben: vorschlagen (`orch proposer`), der Mensch nimmt an.
+- Die Themen einer Aufgabe festhalten: `orch proposer tient <id> "<Thema> ; <Thema>"`; der Mensch nimmt an, und benachbarte Aufgaben sehen diese Themen in ihrer Anweisung.
 - Kein Versand, keine Veröffentlichung, keine Zahlung und keine Löschung ohne schriftliche Zustimmung des Nutzers.
 - Ein von GoldenBrain gestarteter Agent beendet jede Antwort mit dem Block `<fiche>`, der in der erhaltenen Anweisung beschrieben ist.
 
