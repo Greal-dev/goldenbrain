@@ -7,10 +7,18 @@ L'orchestrateur pilote ; il n'exécute rien : chaque tâche est une conversation
 0. `docs/GUIDE.md` (ou `python orch.py guide`) — ce que voit et fait l'utilisateur, écran par écran ; section « Pour un agent IA ».
 1. `docs/ARCHITECTURE.md` — carte des modules, invariants `INV-*`, contrats (API, harnais, fiche).
 2. `config.exemple.toml` — tout ce qui dépend du vault ou du poste.
+3. Pièges d'exploitation (porte, poste, file, intégration, `$TMPDIR`) : le `CLAUDE.md` du projet dans le vault (`Projets/<projet>/`, hors dépôt, non chargé depuis ici) — à lire avant une porte ou une intégration.
+
+## Chemins d'exploration
+- Vue « Récent » (INV-RECENT-1 à 3) : `src/goldenbrain/recent.py` (sélection, tri, geste humain), `src/goldenbrain/config_recents.py` (`[recents] jours`), `src/goldenbrain/pilotage.py` (conteneurs de pilotage), tests `tests/test_recent.py`.
+- Hooks Claude Code (démarrage, inbox, skills) : source `etat/synchro-config/claude/hooks/` (dépôt imbriqué, ignoré par `.gitignore`, branches `gb/…`). `~/.claude/hooks` est un lien symbolique vers ce dossier : éditer la source modifie le hook vivant, sans étape de copie. Archiver l'ancienne version depuis `git show HEAD:claude/hooks/<nom>` avant d'éditer ; un `cp` depuis `~/.claude/hooks` archive déjà la nouvelle.
+- Surface de démarrage (`task-surface.sh`) : projet détecté par le registre `Vault/_meta/projets-externes.md` (cwd → projet). Une ligne par poste (chemin Windows et chemin Linux) : sans la ligne Linux, aucun projet n'est détecté.
+- Contrôle d'une tâche dont la branche est dans `etat/synchro-config` : la porte de l'orchestrateur est `scripts/check.py` à la racine de ce dépôt ; un contrôle lancé sur `etat/synchro-config/scripts/check.py` échoue (code 2, observé 10-11/12).
 
 ## Commandes canoniques
 - Python 3.12 avec FastAPI, uvicorn, PyYAML, et pour les tests pytest et httpx (`pip install .[test]` ; TestClient l'exige — sans lui la collecte échoue) ; ne rien installer d'autre. Les lanceurs (`.cmd`, `.sh`) lisent son chemin dans `python.local` (non suivi), sinon `python` du PATH.
 - Gate unique : `python scripts/check.py` (tests + contrôles) — doit être vert avant tout commit.
+- Contrôles en secondes, à lancer avant toute porte complète (≈ 37 min) : `python -c "import sys; sys.path[:0]=['scripts','src']; import check; print(check.controles())"` (liste vide = verts). Ils refusent les identifiants français nouveaux (INV-IDENT-1), les fichiers absents de `docs/CODE_MAP.md`, les chemins personnels ; lancés à la racine du poste, ils voient aussi les fichiers non suivis (`config.toml.bak`) : les lancer dans un arbre propre.
 - Intégration : `python scripts/porte.py` lance la porte complète (check.py + check_ui.py) et, si elle est verte sur un arbre propre, écrit le reçu signé que la CI locale relit (INV-PORTE-1) ; `porte.py verifier` le contrôle.
 - Interface : `python scripts/check_ui.py` (Playwright, vrai serveur, vault temporaire, harnais factice ; hors porte rapide) — voir `tests/ui/README.md`.
 - Lancer : `lancer.cmd` (Windows) ou `./lancer.sh` (Linux) (le Python embarqué ignore `PYTHONPATH` : le script ajoute `src` lui-même), puis http://127.0.0.1:8300. `config.toml` se copie de `config.exemple.toml`.
