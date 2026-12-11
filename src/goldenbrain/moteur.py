@@ -23,7 +23,7 @@ from collections import defaultdict, deque
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from . import (buts, identite_agent, rex, statut_attente, commandes, apprendre, conduct, documents, etiquettes, assistant_absent, attente_muette, etat_main, instrumentation, agents_cc, langues, catalogue, codespace, decisions, depot, echecs, economie, executant, executeurs, fiches, incidents, liens, natif, ordonnancement, pilotage, preferences,
+from . import (buts, identite_agent, rex, subagents, loop_failure, statut_attente, commandes, apprendre, conduct, documents, etiquettes, assistant_absent, attente_muette, etat_main, instrumentation, agents_cc, langues, catalogue, codespace, decisions, depot, echecs, economie, executant, executeurs, fiches, incidents, liens, natif, ordonnancement, pilotage, preferences,
                demandes, quota, registre, regroupement, reprise, responsabilites, reprise_auto, reseau, retour, routines, session_perdue, sessions, simultanes, tache_unique, temps, transformations, workflow)
 from .propagation import MixinPropagation
 from .config import RACINE_DEPOT, Config
@@ -79,10 +79,12 @@ class Tour:
     arrete: bool = False
     arret: str = ""  # cause de l'arrêt : "humain", "ram", "serveur" (INV-REPRISE-1)
     persona: str = ""  # tour de revue d'un persona (INV-EQUIPE-1), vide pour un tour de tâche
+    subagents: set = field(default_factory=set)  # INV-SUBAGENT-1 : sous-agents lancés dans le tour
+    traces_start: int = 0  # INV-SUBAGENT-1 : traces de la fiche au début du tour
 
 
 class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, MixinPropositions, ordonnancement.MixinOrdonnancement,
-             MixinPropagation, regroupement.MixinRegroupement, MixinReveil):  # INV-REGROUPE-3 : etat_de ; INV-EXEC-10
+             MixinPropagation, regroupement.MixinRegroupement, MixinReveil, loop_failure.MixinLoopFailure):  # INV-REGROUPE-3 : etat_de ; INV-EXEC-10
     def __init__(self, config: Config, vault: Vault | None = None, registre: dict | None = None):
         self.config = config
         self.vault = vault or Vault(config.vault)
@@ -90,6 +92,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
         self.files: dict[str, deque[Envoi]] = defaultdict(deque)
         self.etats: dict[str, str] = {}; self.tours: dict[str, Tour] = {}; self.boucles: dict[str, asyncio.Task] = {}
         self.a_deriver: dict[str, str] = {}; self.relance_fiche, self.attente_muette = RelanceFiche(), attente_muette.AttenteMuette(self)  # INV-EXEC-12, INV-MAIN-2
+        self.subagent_gate = subagents.Gate()  # INV-SUBAGENT-1 : sous-agents du développement sans trace
         self.envois: dict[str, Envoi] = {}  # message du tour en cours (conversation en direct)
         self.en_file_depuis: dict[str, str] = {}; self.abonnes: set[asyncio.Queue] = set()  # INV-VERROU-1 : « depuis » avant tout tour
         self._sem = simultanes.Creneaux(self)  # INV-SIMULT-1 : nombre fixe, optimisation ou plafond de RAM
@@ -188,13 +191,13 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
                 except asyncio.CancelledError:
                     raise
                 except Exception as e:
-                    self._echec_boucle(ident, e)
+                    self._loop_failure(ident, e)
                 self.attente.pop(ident, None)
                 if self.etat_de(ident) in ("interrompu", reseau.ETAT) or ident in self.retenus: return  # INV-EXEC-11
         except asyncio.CancelledError:
             raise
         except Exception as e:
-            self._echec_boucle(ident, e)
+            self._loop_failure(ident, e)
         finally:
             self.envois.pop(ident, None); self.attente.pop(ident, None)
             self.en_file_depuis.pop(ident, None)
@@ -204,14 +207,6 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
                 log.warning("mandat de %s resté sans tour", ident)
                 self.publier("mandat_sans_tour", tache=ident)
 
-    def _echec_boucle(self, ident: str, e: Exception) -> None:
-        log.exception("boucle de la tâche %s : %s", ident, e)
-        self.tours.pop(ident, None)
-        self.actifs.pop(ident, None)
-        self._sauver_actifs()
-        self.publier("tour_fin", tache=ident, statut="bloque", fiche_absente=False,
-                     erreur=f"{type(e).__name__}: {e}")
-
     def _consigne(self, ident: str) -> str:
         taches, conts = self.vault.index()
         t = taches[ident]
@@ -219,7 +214,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
         soeurs = [str(s.chemin) for s in taches.values() if s.conteneur == t.conteneur
                   and s.id != ident and parents[s.id] == parents[ident]
                   and s.statut in self.config.vault.statuts_ouverts and not s.pilotage][:20]
-        return (self.config.consigne + liens.consigne() + buts.consigne() + attente_muette.consigne()).format_map(_Gabarit(  # INV-LIEN-3 : même sans gabarit à jour
+        return (self.config.consigne + liens.consigne() + buts.consigne() + attente_muette.consigne() + subagents.guidance(t)).format_map(_Gabarit(  # INV-LIEN-3 : même sans gabarit à jour
             titre=t.titre, chemin=str(t.chemin),
             fil_ariane=" > ".join(self.vault.fil_ariane(ident)),
             contexte=str(self.vault.racine / t.conteneur / self.config.vault.contexte),
@@ -275,7 +270,8 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
                                           "de": envoi.de, "harnais": nom, "date": maintenant()},
                                          ensure_ascii=False) + "\n")
                 tour = self.tours[ident] = Tour(ident, maintenant(),
-                                                self.instancier(ident, t, nom, modele, fabrique))  # INV-COMPACT-1
+                                                self.instancier(ident, t, nom, modele, fabrique),
+                                                traces_start=subagents.traces_of(self.vault, ident))  # INV-COMPACT-1 ; INV-SUBAGENT-1
                 await self.point_avant_tour(ident, tour.harnais, journal, choix)  # INV-RETOUR-1, INV-RETOUR-3
                 env = {**self.env_mcp(ident), "ORCH_TACHE": ident, "ORCH_SAUTS": str(envoi.sauts), **identite_agent.environnement(self.config.donnees, ident, envoi.sauts),
                        "ORCH_URL": f"http://127.0.0.1:{self.config.port}"}
@@ -313,7 +309,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
                             elif ev.type == "outil":
                                 outils = True; documents.observer(self, ident, ev.brut, tour)  # INV-DOCS-1 : point unique de détection
                                 self.publier("tour_outil", tache=ident, texte=ev.texte)
-                            elif ev.type == "suivi" and ev.suivi: self.publier("suivi", tache=ident, **ev.suivi)  # INV-TRAVAUX-1
+                            elif ev.type == "suivi" and ev.suivi: subagents.note(tour, ev.suivi); self.publier("suivi", tache=ident, **ev.suivi)  # INV-TRAVAUX-1 ; INV-SUBAGENT-1
                             elif ev.type == "fin":
                                 final = ev.texte or tour.dernier
                                 self.retenir_mesure(ident, {**(ev.mesure or {}), **instrumentation.echantillon(tour.harnais)})  # INV-COMPACT-1
@@ -341,12 +337,12 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
         try:
             await self._conclure_tour(ident, tour, final, erreur, envoi)  # INV-CONTROLE-1, INV-COMPACT-1
         except Exception as e:  # INV-EXEC-6 : une conclusion en échec ne tue pas la boucle
-            self._echec_boucle(ident, e)
+            self._loop_failure(ident, e)
         self._reveil_fin(ident, envoi, erreur, nom, (tour.arret or "humain") if tour and tour.arrete else "")
 
     def _conclure(self, ident: str, tour: Tour | None, final, erreur, sauts: int = 0,
                   de: str = "") -> None:
-        fiche_absente, fiche, decoupage, verdict = False, None, None, None
+        fiche_absente, fiche, decoupage, verdict, gate_verdict = False, None, None, None, None
         if tour and tour.arrete:
             # INV-EXEC-1 : interrompu, rendu à l'humain, jamais relancé.
             self.etats[ident] = "interrompu"
@@ -354,6 +350,8 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
             if self.reprise_auto.marquer(ident, tour): statut = "en-cours"  # INV-REPRISE-1 : reprise d'office, statut inchangé
         elif erreur or final is None:
             statut, erreur = "bloque", erreur or "tour terminé sans résultat"
+        elif gate_verdict := self.subagent_gate.verdict(self.vault, ident, tour):  # INV-SUBAGENT-1 : sous-agent sans trace
+            statut, erreur = ("en-cours", None) if gate_verdict == "retry" else ("bloque", subagents.block_reason())
         elif verdict := self.relance_fiche.juger(ident, final):  # INV-EXEC-12 : fiche absente ≠ question
             statut, erreur = ("en-cours", None) if verdict == "relancer" else ("bloque", MOTIF_FICHE)
         else:
@@ -397,7 +395,8 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
             pilotage.remonter(self, ident, fiche); tache_unique.livree(self, ident, fiche, terminee); self.task_requests.conclude(ident, final, fiche)  # INV-PILOTAGE-3 : une ligne, aucun tour ; INV-UNIQUE-1 : entrée au journal ; INV-DEMANDE-3
             if self.config.liens.propagation and self.config.interface.actif("liens"):
                 self._propager(ident, fiche, sauts + 1, de)
-        if verdict == "relancer": redemander(self, ident)  # INV-EXEC-12 : une seule relance
+        if gate_verdict == "retry": self.subagent_gate.redo(self, ident)  # INV-SUBAGENT-1 : une relance, puis blocage
+        elif verdict == "relancer": redemander(self, ident)  # INV-EXEC-12 : une seule relance
         elif not (erreur or fiche_absente or (tour and tour.arrete)) and fiche: self.attente_muette.juger(ident, statut, fiche)  # INV-MAIN-2
         if terminee and not erreur and (self.config.interface.actif("equipe")  # INV-INTERFACE-1
                                         or self.validation_auto.applique(ident)):  # INV-VALID-2

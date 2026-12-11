@@ -259,6 +259,7 @@ class MixinCompactage:
             "contexte": contexte, "fenetre": s["fenetre"], "seuil": s["seuil"], "cout": fin.get("cout"),
             "duree_s": round(time.monotonic() - s["debut"], 1), "signaux": signaux,
             "compactage": compacte, "rss_ko": fin.get("rss_ko"), "petits_fils": fin.get("petits_fils"),
+            "sous_agents": len(tour.subagents) if tour else 0,
             "apres_compactage": not compacte and (ident in self._apres or bool(
                 contexte and avant and contexte < BAISSE * avant))})
         if not compacte:
