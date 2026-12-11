@@ -54,6 +54,9 @@ def test_volet_manager_message_geste_confirme_et_memoire(page, serveur, tmp_path
     sel_m = moteur_box.get_by_label("Modèle", exact=True)
     expect(btn_auto).to_have_attribute("aria-pressed", "true")
     expect(sel_h).to_be_enabled()
+    # Moteur au repos : un tour en cours désactive le sélecteur (dessinerMoteur). Attendre cet état évite qu'un
+    # re-rendu SSE (tour_fin) remette la saisie libre à « caché » pendant qu'on la remplit.
+    expect(sel_m).to_be_enabled()
     sel_m.select_option("__autre")
     libre = moteur_box.get_by_label("Modèle (saisie libre)")
     expect(libre).to_be_visible()

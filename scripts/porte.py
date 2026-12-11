@@ -9,7 +9,8 @@ Frontières : n'écrit rien dans le dépôt ; le dossier d'état (`GOLDENBRAIN_E
 Windows) porte la clé de signature (créée à droits 0600) et les reçus. La signature (HMAC-SHA256) arrête
 l'affirmation sans preuve et la copie d'un reçu vers un autre arbre ; elle n'arrête pas un processus
 qui lirait la clé avec les droits de l'utilisateur.
-Invariants portés : INV-PORTE-1.
+La porte ne part que sous le poste réservé par la tâche appelante (`ORCH_TACHE`, INV-POSTE-1).
+Invariants portés : INV-PORTE-1, INV-POSTE-1.
 """
 
 import argparse
@@ -55,6 +56,42 @@ def arbre(dossier: Path, rev: str = "HEAD") -> str:
 def propre(dossier: Path) -> bool:
     """Aucun fichier suivi modifié, aucun fichier non suivi non ignoré : l'arbre testé EST le commit."""
     return not _git(dossier, "status", "--porcelain")
+
+
+def fichier_poste(dossier: Path) -> Path:
+    """Réservations du poste (INV-POSTE-1) : `etat/poste.json` à côté de la config du GoldenBrain.
+
+    Le dépôt testé peut être un arbre de travail (worktree) sans `config.toml` : on remonte au dépôt
+    principal, dont le dossier porte la config (`ORCH_CONFIG` l'emporte s'il est défini).
+    """
+    if (c := os.environ.get("ORCH_CONFIG")):
+        return Path(c).resolve().parent / "etat" / "poste.json"
+    commun = Path(_git(dossier, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+    return commun.parent / "etat" / "poste.json"
+
+
+def poste_reserve(dossier: Path, maintenant: float | None = None) -> tuple[bool, str]:
+    """La porte n'part que sous le poste réservé par la tâche appelante (INV-PORTE-1, INV-POSTE-1).
+
+    Sans cette garde, deux portes d'interface tournent en concurrence et faussent les seuils de
+    réactivité : l'identité est `ORCH_TACHE`, la réservation est lue dans `poste.json`.
+    """
+    tache = os.environ.get("ORCH_TACHE", "").strip()
+    if not tache:
+        return False, ("porte refusée : lancée hors d'une tâche (ORCH_TACHE absent) ; "
+                       "réserver le poste d'abord (`orch poste reserver`)")
+    t = time.time() if maintenant is None else maintenant
+    try:
+        liste = json.loads(fichier_poste(dossier).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        liste = []
+    res = liste[0] if liste and isinstance(liste[0], dict) else {}
+    if res.get("tache") != tache:
+        return False, (f"porte refusée : le poste n'est pas réservé par {tache} "
+                       f"(titulaire : {res.get('tache') or 'aucun'})")
+    if float(res.get("expire") or 0) <= t:
+        return False, "porte refusée : la réservation du poste a expiré ; la renouveler"
+    return True, f"poste réservé par {tache}"
 
 
 def _cle(etat: Path, creer: bool) -> bytes | None:
@@ -144,6 +181,11 @@ def _tests(sortie: str) -> str:
 
 def lancer(dossier: Path, etat: Path) -> int:
     """Porte complète ; reçu seulement si verte ET sur un arbre propre, identique avant et après."""
+    ok, motif = poste_reserve(dossier)
+    if not ok:
+        print(motif, file=sys.stderr)
+        return 3
+    print(motif)
     avant, commit, net = arbre(dossier), _git(dossier, "rev-parse", "HEAD"), propre(dossier)
     code, s1 = _passer(dossier, "check.py")
     if code:

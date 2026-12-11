@@ -105,3 +105,18 @@ def test_verrou_le_demandeur_ordinaire_cede_le_tour_au_prioritaire():
     libre = verrou.prendre(nom)  # marque rendue : la voie est libre
     assert libre is not None
     libre.close()
+
+
+def test_verrou_ne_depend_pas_de_tmpdir(monkeypatch, tmp_path):
+    # INV-VERROU-1 : le verrou est partagé entre tâches (TMPDIR propre à chacune) ; il ne suit pas TMPDIR.
+    monkeypatch.setenv("TMPDIR", str(tmp_path / "tache-a"))
+    monkeypatch.delenv("GOLDENBRAIN_VERROUS", raising=False)
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "etat"))
+    assert verrou.dossier_verrous() == tmp_path / "etat" / "goldenbrain" / "verrous"
+    premier = verrou.prendre("test-tmpdir")
+    assert premier is not None
+    try:
+        monkeypatch.setenv("TMPDIR", str(tmp_path / "tache-b"))  # autre tâche, même poste
+        assert verrou.prendre("test-tmpdir") is None
+    finally:
+        premier.close()

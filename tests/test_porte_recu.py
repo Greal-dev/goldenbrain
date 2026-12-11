@@ -7,6 +7,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import porte  # noqa: E402
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def poste_reserve_pour_la_porte(monkeypatch):
+    """La garde du poste (INV-POSTE-1) se teste à part (test_porte_poste.py) : ici, poste tenu."""
+    monkeypatch.setattr(porte, "poste_reserve", lambda dossier: (True, "poste réservé (test)"))
 
 
 def _depot(tmp_path):

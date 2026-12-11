@@ -16,8 +16,11 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
+import sys
 import time
 from functools import cached_property
+from pathlib import Path
 
 from . import executant, fiches, instrumentation, langues
 from .propositions import lire_liste, maintenant
@@ -26,12 +29,23 @@ from .vault import Conflit, NonTrouve
 log = logging.getLogger(__name__)
 
 
+def lock_directory() -> Path:
+    """Dossier des verrous du poste : la même règle que `scripts/verrou.py::dossier_verrous` (INV-VERROU-1).
+
+    Doublée ici parce que `scripts/` n'est pas dans le paquet ; `tests/test_poste_verrou.py` garde
+    les deux égaux. Jamais sous TMPDIR : propre à chaque tâche, il ne verrait aucune porte d'une autre.
+    """
+    if (d := os.environ.get("GOLDENBRAIN_VERROUS")):
+        return Path(d)
+    if sys.platform == "win32":
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local") / "GoldenBrain" / "verrous"
+    base = os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state"
+    return Path(base) / "goldenbrain" / "verrous"
+
+
 def porte_vivante() -> bool:
     """Vrai si une porte d'interface tourne (verrou `scripts/verrou.py`, nom « check_ui », tenu par un autre processus)."""
-    import sys
-    import tempfile
-    from pathlib import Path
-    chemin = Path(tempfile.gettempdir()) / "goldenbrain-check_ui.verrou"
+    chemin = lock_directory() / "goldenbrain-check_ui.verrou"
     if not chemin.exists():
         return False
     try:

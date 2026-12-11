@@ -1,21 +1,35 @@
 """Verrou d'exemplaire unique : `prendre(nom)` rend le fichier verrouillé, ou None si un autre vit.
 
-Rôle : empêcher deux `check_ui.py` simultanés (≈ 1,4 Go en pic). Frontières : fichier sous
-`tempfile.gettempdir()` ; `fcntl.flock` sous POSIX, `msvcrt.locking` sous Windows. Le verrou tombe
+Rôle : empêcher deux `check_ui.py` simultanés (≈ 1,4 Go en pic). Frontières : fichier dans un
+dossier fixe du poste (jamais sous `TMPDIR`, propre à chaque tâche : sinon chaque tâche prenait son
+propre verrou et les `check_ui` s'empilaient, 11/12) ; `fcntl.flock` sous POSIX, `msvcrt.locking`
+sous Windows. Le verrou tombe
 avec le processus (même tué) : aucun fichier périmé à nettoyer.
 Attente : `prendre(nom, attente=s)` réessaie jusqu'à l'échéance. Un demandeur prioritaire (la CI
 locale) tient pendant son attente la marque `<nom>-prioritaire` ; les autres lui cèdent le tour, sans
 quoi les portes des agents, enchaînées, ne laissaient jamais passer la CI (02/12).
 """
 
+import os
 import sys
-import tempfile
 import time
 from pathlib import Path
 
 
+def dossier_verrous() -> Path:
+    # INV-VERROU-1 : dossier fixe du poste, indépendant de TMPDIR (propre à chaque tâche).
+    if (d := os.environ.get("GOLDENBRAIN_VERROUS")):
+        return Path(d)
+    if sys.platform == "win32":
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local") / "GoldenBrain" / "verrous"
+    base = os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state"
+    return Path(base) / "goldenbrain" / "verrous"
+
+
 def _verrouiller(nom: str):
-    fichier = open(Path(tempfile.gettempdir()) / f"goldenbrain-{nom}.verrou", "a+", encoding="utf-8")
+    dossier = dossier_verrous()
+    dossier.mkdir(parents=True, exist_ok=True)
+    fichier = open(dossier / f"goldenbrain-{nom}.verrou", "a+", encoding="utf-8")
     try:
         if sys.platform == "win32":
             import msvcrt
