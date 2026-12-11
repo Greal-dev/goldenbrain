@@ -19,7 +19,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import (api_distant, api_lecteur, api_styles, api_compagnon, api_apprendre, api_accueil, api_lignes, api_livrables, api_documents, modeles, api_appareils, api_arbre, api_codespace, api_executeurs, api_installation, api_retour, api_rex, api_compactage, api_decisions,
+from . import (api_distant, api_lecteur, api_styles, api_compagnon, api_apprendre, api_conduct, api_accueil, api_lignes, api_livrables, api_documents, modeles, api_appareils, api_arbre, api_codespace, api_executeurs, api_installation, api_retour, api_rex, api_compactage, api_decisions,
                api_economie, api_etoile, api_executant, api_execution, api_feux, api_interface, api_maj, api_notes, api_pilotage, api_poste,
                api_rapprochement, api_resultat, api_routines, api_simultanes, api_manager, api_telegram, api_temps, api_titre, api_conteneurs_titre,
                api_reflexes, api_travaux, api_validation, api_vigie, api_chaines, api_lots, api_etiquettes, api_demandes, api_bases,api_suppression, api_mail, api_prudence, api_developpement, api_consignes, api_conversion, api_brouillons, api_urgence, urgence, api_commandes, api_dictee, api_workflow, api_sujets, api_connecteurs, connecteurs)
@@ -107,6 +107,8 @@ class CorpsLien(BaseModel):
 class CorpsPersona(BaseModel):
     nom: str = ""
     actif: bool = True
+    conduct: bool = False  # agent de conduite (INV-CONDUCT-1) : affectable à une tâche
+    subagents: bool = False  # autorise les sous-agents pendant la conduite
     declenchement: str = "filtre"
     casquettes: list[str] = []
     conteneurs: list[str] = []
@@ -469,7 +471,7 @@ def creer_app(config: Config, moteur: Moteur | None = None) -> FastAPI:
     app.include_router(api_economie.routes(config, moteur))  # INV-ECO-1
     app.include_router(api_compactage.routes(config, moteur))  # INV-COMPACT-1
     app.include_router(api_apprendre.routes(config, moteur, tache))  # INV-APPRENDRE-1
-    for rt in (api_lignes.routes(config, moteur, tache), api_conversion.routes(moteur, tache), api_livrables.routes(config, moteur), api_documents.routes(config, moteur), api_routines.routes(moteur.routines), api_chaines.routes(moteur), api_compagnon.routes(config, moteur)): app.include_router(rt)  # INV-ROUTINE-1, INV-CHAINE-1, INV-DOCS-1, INV-CONVERSION-1
+    for rt in (api_lignes.routes(config, moteur, tache), api_conversion.routes(moteur, tache), api_livrables.routes(config, moteur), api_documents.routes(config, moteur), api_routines.routes(moteur.routines), api_chaines.routes(moteur), api_compagnon.routes(config, moteur), api_conduct.routes(config, moteur, tache)): app.include_router(rt)  # INV-ROUTINE-1, INV-CHAINE-1, INV-DOCS-1, INV-CONVERSION-1, INV-CONDUCT-1
     app.include_router(api_accueil.routes(config, moteur, vault))  # INV-ACCUEIL-1 : poste seulement
     app.include_router(api_installation.routes())  # INV-INSTALL-1 : poste seulement (garde INV-DISTANT-1)
     for rt in (api_validation.routes(moteur), api_developpement.routes(config, moteur)): app.include_router(rt)  # INV-VALID-2, INV-UNIQUE-1

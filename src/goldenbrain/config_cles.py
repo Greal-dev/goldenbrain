@@ -65,7 +65,7 @@ TABLE: dict[str, tuple[str, dict[str, str]]] = {
                                 "plafond": "cap", "recentes_jours": "recent_days"}),
     "validation": ("validation", {"boucles_max": "max_loops", "revue_harnais": "review_harness",
                                   "revue_modele": "review_model", "lecons": "lessons"}),
-    "equipe": ("team", {"dossier": "folder"}),
+    "equipe": ("team", {"dossier": "folder", "default_agent": "default_agent"}),
     "alignement": ("alignment", {"externes": "external", "apres": "after"}),
     "notes": ("notes", {"exclure": "exclude"}),
     "archiviste": ("archivist", {"regles": "rules"}),

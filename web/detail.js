@@ -3,7 +3,7 @@
 import { h, libelleStatut, cleHuit, nomLisible, pastilleCle, remplacer, ajouter as ajouterDom } from './dom.js';
 import { mentions } from './md.js';
 import { S, on, emit, erreur, ouvrir, ouvrirVue, ouvrirNote, ouvrirGraphe, noeudTache } from './store.js';
-import { filVisible, simple } from './interface.js';
+import { filVisible, simple, ouvert } from './interface.js';
 import { cheminVaultTache } from './ponts.js';
 import { notesLiees } from './notes-liees.js';
 import { api, post } from './api.js';
@@ -15,6 +15,7 @@ import { carteRevues, solliciter } from './revues.js';
 import { chargerHarnais, selecteurMoteur, libelleMoteur } from './moteur.js';
 import { blocEconomie } from './economie.js';
 import { selecteurApprendre } from './apprendre.js';
+import { selecteurConduct } from './conduct.js';
 import { selecteurIncognito } from './profil.js';
 import { choixConnecteurs } from './connecteurs-tache.js';
 import { modifierMessage, blocVersions } from './modifier.js';
@@ -232,6 +233,7 @@ function dessinerTete() {
       butDe(tk) ? null : ligneBut(tk, appliquer), // INV-BUT-1 : sans but, « Fixer un but » vit dans « Détails »
       selecteurMoteur(tk.harnais || '', modeleDe(tk), changerMoteur),
       selecteurApprendre(tk, appliquer),  // INV-APPRENDRE-1
+      ouvert('equipe') ? selecteurConduct(tk, appliquer) : null,  // INV-CONDUCT-1 : fermé avec la famille équipe
       selecteurIncognito(tk, appliquer),  // INV-PROFIL-1
       selecteurNature(tk, appliquer),  // INV-NATURE-1
       choixConnecteurs(tk, appliquerOuRecharger),  // INV-CONN-1 : réponse tardive écartée si la fiche a changé

@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from goldenbrain import api, cli
 from goldenbrain import config as cfg_mod
-from goldenbrain.equipe import Equipe, normaliser_persona, s_applique
+from goldenbrain.equipe import CONDUITE, Equipe, normaliser_persona, s_applique
 from goldenbrain.moteur import Moteur
 from goldenbrain.vault import Invalide
 from conftest import ecrire, tache_md
@@ -44,11 +44,12 @@ def test_amorce_ecriture_lecture_retrait(tmp_path):
     e = Equipe(tmp_path / "equipe")
     e.amorcer()
     exemples = e.lister()
-    assert [x["id"] for x in exemples] == ["relecteur", "revue-code", "rssi"]
+    assert {"relecteur", "revue-code", "rssi"} <= {x["id"] for x in exemples}
     assert not any(x["actif"] for x in exemples)
     assert e.lire("rssi")["declenchement"] == "toujours"
     assert e.lire("revue-code")["mots"] == ["code", "script", "dev"]
-    assert all(3 <= len(x[k].splitlines()) <= 5 for x in exemples for k in ("mandat", "focus"))
+    assert all(3 <= len(x[k].splitlines()) <= 5 for x in exemples if x["id"] in ("relecteur", "revue-code", "rssi")
+               for k in ("mandat", "focus"))
     ecrit = e.ecrire("dev", {"nom": "Dev : relecteur", "actif": True, "mots": ["a b"],
                              "mandat": "M\nM2", "focus": "F"})
     assert e.lire("dev") == ecrit and ecrit["mandat"] == "M\nM2"
@@ -73,7 +74,7 @@ def test_fichier_illisible_ignore(tmp_path, caplog):
 
 def test_dossier_d_equipe_amorce_au_demarrage(config, vault, faux):
     Moteur(config, vault, {"faux": faux})
-    assert len(list((config.donnees / "equipe").glob("*.md"))) == 3
+    assert len(list((config.donnees / "equipe").glob("*.md"))) == 3 + len(CONDUITE)  # INV-CONDUCT-1
 
 
 @pytest.fixture
@@ -85,12 +86,12 @@ def client(config, vault, faux):
 
 
 def test_routes_equipe(client, config):
-    assert len(client.get("/api/equipe").json()) == 3
+    assert len(client.get("/api/equipe").json()) == 3 + len(CONDUITE)
     corps = {"nom": "RSSI", "actif": True, "declenchement": "toujours", "focus": "secrets"}
     r = client.put("/api/equipe/rssi", headers=H, json=corps)
     assert r.status_code == 200 and r.json()["actif"] is True
     assert set(r.json()) == {"id", "nom", "actif", "declenchement", "casquettes", "conteneurs",
-                             "mots", "harnais", "modele", "mandat", "focus"}
+                             "mots", "harnais", "modele", "mandat", "focus", "conduct", "subagents"}
     assert client.put("/api/equipe/Bad_Id", headers=H, json=corps).status_code == 400
     assert client.put("/api/equipe/x", headers=H, json={"harnais": "inconnu"}).status_code == 400
     (config.donnees / "equipe" / "abime.md").write_text("---\n: :\n", encoding="utf-8")

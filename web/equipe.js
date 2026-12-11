@@ -42,6 +42,8 @@ async function editer(p) {
       { nom: 'nom', label: t('equipe.nom'), requis: true, valeur: p?.nom, aide: t('equipe.nom_aide') },
       { nom: 'declenchement', label: t('equipe.declenchement'), type: 'select', valeur: p?.declenchement || 'filtre', options: Object.entries(DECL).map(([valeur, libelle]) => ({ valeur, libelle })) },
       { nom: 'actif', label: t('equipe.actif'), type: 'checkbox', valeur: p ? p.actif : true },
+      { nom: 'conduct', label: t('equipe.conduct_case'), type: 'checkbox', valeur: !!p?.conduct }, // INV-CONDUCT-1
+      { nom: 'subagents', label: t('equipe.subagents_case'), type: 'checkbox', valeur: !!p?.subagents },
       { nom: 'casquettes', label: t('equipe.casquettes_filtre'), valeur: csv(p?.casquettes), aide: 'C1, META' },
       { nom: 'mots', label: t('equipe.mots_filtre'), valeur: csv(p?.mots), aide: t('equipe.mots_aide') },
       { nom: 'conteneurs', label: t('equipe.conteneurs_filtre'), valeur: csv(p?.conteneurs), aide: 'Projets/C1-ORION-V2' },
@@ -52,7 +54,7 @@ async function editer(p) {
     ],
   });
   if (!v) return;
-  const ok = await enregistrer({ id: v.id.trim(), nom: v.nom.trim(), actif: v.actif, declenchement: v.declenchement, casquettes: liste(v.casquettes),
+  const ok = await enregistrer({ id: v.id.trim(), nom: v.nom.trim(), actif: v.actif, declenchement: v.declenchement, conduct: v.conduct, subagents: v.subagents, casquettes: liste(v.casquettes),
     conteneurs: liste(v.conteneurs), mots: liste(v.mots), harnais: v.harnais, modele: v.modele.trim(), mandat: v.mandat, focus: v.focus });
   if (ok) await dessinerEquipe(racine);
 }
@@ -69,7 +71,8 @@ function ligne(p) {
   const b = (txt, f, cls = '') => h('button', { class: `btn petit ${cls}`, type: 'button', onclick: f, 'aria-label': t('equipe.aria_bouton', { action: txt, nom: p.nom || p.id }) }, txt);
   return h('tr', { class: p.actif ? '' : 'inactif' },
     h('th', { scope: 'row' }, h('div', { class: 'eq-nom' }, p.nom || p.id), h('div', { class: 'eq-id' }, p.id)),
-    h('td', null, h('span', { class: `pill ${p.actif ? 'pill-ok' : 'pill-off'}` }, p.actif ? t('equipe.actif') : t('equipe.inactif'))),
+    h('td', null, h('span', { class: `pill ${p.actif ? 'pill-ok' : 'pill-off'}` }, p.actif ? t('equipe.actif') : t('equipe.inactif')),
+      p.conduct ? h('span', { class: 'pill', 'data-id': 'eq-conduite' }, t('equipe.conduite')) : null),
     h('td', null, DECL[p.declenchement] || p.declenchement),
     h('td', { class: 'eq-filtre', title: resume(p) }, resume(p)),
     h('td', { class: 'eq-mot' }, p.harnais || p.modele ? libelleMoteur(p.harnais, p.modele) : t('equipe.par_defaut_min')),

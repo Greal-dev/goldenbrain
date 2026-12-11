@@ -18,6 +18,7 @@ import { sectionMiseAJour } from './maj-auto.js';
 import { sectionEconomie } from './economie.js';
 import { sectionCompactage } from './compactage.js';
 import { sectionApprendre } from './apprendre.js';
+import { sectionConduct } from './conduct.js';
 import { sectionIntegration } from './integration.js';
 import { sectionEvitable } from './evitable.js';
 import { sectionExecuteurs } from './executeurs.js';
@@ -83,7 +84,7 @@ const GROUPES = [
     sous: () => [['familles', null, null, h('ul', { class: 'rg-liste' }, FAMILLES.map(interrupteur))],
       ['lecteur', t('reglages.lecteur'), t('reglages.lecteur_aide'), sectionLecteur()]] },
   { id: 'agents', titre: t('reglages.agents'), aide: t('reglages.agents_aide'),
-    resume: () => parts('prudence', 'simultanes', 'economie', 'compactage', 'apprendre', 'reflexes'),
+    resume: () => parts('prudence', 'simultanes', 'economie', 'compactage', 'apprendre', 'conduct', 'reflexes'),
     sous: () => [
       ['prudence', t('prudence.titre'), t('prudence.aide'), chargerSection('./prudence.js', 'sectionPrudence')], // INV-PRUDENCE-1
       ['simultanes', t('reglages.simultanes'), t('reglages.simultanes_aide'), sectionSimultanes()[1]],
@@ -92,6 +93,7 @@ const GROUPES = [
       ['economie', t('reglages.economie'), t('reglages.economie_aide'), sectionEconomie()[1]],
       ['compactage', t('reglages.compactage'), t('reglages.compactage_aide'), sectionCompactage()[1]],
       ['apprendre', t('apprendre.titre'), null, sectionApprendre()[1]],
+      ...(ouvert('equipe') ? [['conduct', t('conduct.titre'), t('conduct.sect_aide'), sectionConduct()[1]]] : []), // INV-CONDUCT-1
       ['reflexes', t('reflexes.titre'), t('reflexes.aide'), sectionReflexes()],
       ['rangement', t('lignes.rangement'), t('lignes.rangement_aide'), sectionRangement()],
       ['etiquettes', t('etiquettes.titre'), t('etiquettes.reglages_aide'), chargerSection('./etiquettes.js', 'sectionEtiquettes')],
@@ -126,7 +128,7 @@ const GROUPES = [
       ['accueil', t('accueil.titre'), null, h('div', null, ...sectionAccueil().slice(1))]] },
 ];
 // Sous-section → groupe, pour l'ancre #reglages/<sous-section>.
-const ANCRES = { prudence: 'agents', mode: 'affichage', theme: 'affichage', familles: 'fonctions', lecteur: 'fonctions', simultanes: 'agents', hygiene: 'agents', fenetres: 'agents', economie: 'agents', compactage: 'agents', apprendre: 'agents', reflexes: 'agents', rangement: 'agents',
+const ANCRES = { prudence: 'agents', mode: 'affichage', theme: 'affichage', familles: 'fonctions', lecteur: 'fonctions', simultanes: 'agents', hygiene: 'agents', fenetres: 'agents', economie: 'agents', compactage: 'agents', apprendre: 'agents', conduct: 'agents', reflexes: 'agents', rangement: 'agents',
   moteurs: 'agents', propositions: 'validation', telegram: 'connexions', supervision: 'connexions', profil: 'connexions', messagerie: 'connexions', appareils: 'connexions', executeurs: 'connexions', dictee: 'connexions',
   installation: 'installation', langue: 'affichage', version: 'installation', etoile: 'affichage', evitable: 'validation', perimetres: 'validation', integration: 'validation',
   'maj-auto': 'installation', signaler: 'installation', accueil: 'installation', cerveau: 'installation', 'premiers-pas': 'installation' };

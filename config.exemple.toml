@@ -409,6 +409,8 @@ lessons = true   # INV-LECON-1: on-the-spot lesson when you correct an agent (pe
 [team]
 # Folder of the personas (one Markdown file each). Empty = the `equipe` folder next to this file.
 folder = ""
+# Conduct agent used when a task has no `agent:` of its own. Empty = none. Must name an active conduct persona.
+default_agent = ""
 
 [alignment]
 # Places outside the vault where paths that cite a moved folder are reported (without modifying them).

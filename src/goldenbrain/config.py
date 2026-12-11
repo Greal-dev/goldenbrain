@@ -187,8 +187,8 @@ class ConfigValidation:
 
 @dataclass
 class ConfigEquipe:
-    # Dossier des personas ; vide = `<donnees>/equipe`, relatif = sous `<donnees>`.
-    dossier: str = ""
+    dossier: str = ""  # Dossier des personas ; vide = `<donnees>/equipe`, relatif = sous `<donnees>`.
+    default_agent: str = ""  # INV-CONDUCT-1 : agent de conduite par défaut ; vide = aucun.
 
 
 @dataclass

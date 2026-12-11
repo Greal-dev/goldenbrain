@@ -1,9 +1,14 @@
 """Équipe de personas : un fichier Markdown par persona (frontmatter + Mandat + Focus).
 
+Un seul registre, deux usages (décision de la tâche « Agents de conduite », 2026-12-10) :
+- regard (défaut) : sollicité par `orch solliciter` ou déclenché par une revue ;
+- conduite (`conduct: true`) : affecté à une tâche, il oriente la manière de la produire (`conduct.py`).
+Un persona de conduite n'est jamais un regard (INV-CONDUCT-1) : il est exclu des déclenchements et de la consigne d'équipe.
+
 Rôle : lire, écrire, retirer les personas ; dire si un persona se déclenche sur une tâche ;
-rendre la ligne `{equipe}` de la consigne ; amorcer trois exemples inactifs au premier démarrage.
+rendre la ligne `{equipe}` de la consigne ; amorcer les exemples inactifs au premier démarrage.
 Frontières : n'écrit que dans le dossier d'équipe ; ne lance aucun tour ; ne touche pas au vault.
-Invariants portés : INV-VAULT-2 (écriture atomique, un retrait déplace sans jamais supprimer).
+Invariants portés : INV-VAULT-2 (écriture atomique, un retrait déplace sans jamais supprimer), INV-CONDUCT-1.
 """
 
 from __future__ import annotations
@@ -52,6 +57,48 @@ EXEMPLES = {
                  "Erreurs gérées aux frontières, secrets jamais en dur."},
 }
 
+# Agents de conduite (tâche « Agents de conduite affectables à une tâche », 2026-12-10).
+# Amorcés une seule fois : le marqueur empêche de rétablir un agent que l'utilisateur a retiré.
+CONDUITE = {
+    "developpeur": {
+        "nom": "Développeur", "conduct": True, "subagents": True, "actif": False,
+        "mandat": "Tu conduis la tâche comme développeur : tu écris le code demandé, en diff minimal.\n"
+                  "Tu vérifies chaque changement par les tests existants avant de le déclarer fait.\n"
+                  "Tu peux confier une exploration ou un contrôle indépendant à un sous-agent.",
+        "focus": "Tests verts avant tout livrable.\n"
+                 "Code minimal : pas de fonction spéculative.\n"
+                 "Une branche par livraison, commit d'étape à chaque palier."},
+    "architecte": {
+        "nom": "Architecte", "conduct": True, "actif": False,
+        "mandat": "Tu conduis la tâche comme architecte : tu cadres la solution avant de la réaliser.\n"
+                  "Tu fixes frontières, contrats et risques, puis tu laisses l'exécution à d'autres.",
+        "focus": "Frontières entre modules et sens des dépendances.\n"
+                 "Contrats d'interface stables, modes de défaillance nommés.\n"
+                 "Décision réversible ou coût de retour en arrière explicité."},
+    "consultant-strategie": {
+        "nom": "Consultant stratégie", "conduct": True, "actif": False,
+        "mandat": "Tu conduis la tâche comme consultant en stratégie : tu structures le choix avant l'action.\n"
+                  "Tu distingues le constat, l'hypothèse et la recommandation.",
+        "focus": "Enjeu et décision attendue, formulés en une phrase.\n"
+                 "Options comparées, avec ce que chacune sacrifie.\n"
+                 "Hypothèses marquées et vérifiables."},
+    "redacteur": {
+        "nom": "Rédacteur", "conduct": True, "actif": False,
+        "mandat": "Tu conduis la tâche comme rédacteur : tu produis un texte clair, au ton demandé.\n"
+                  "Tu vérifies les faits cités avant de les écrire.",
+        "focus": "Lecteur visé et ce qu'il doit comprendre.\n"
+                 "Phrases nettes, sans remplissage ni superlatif.\n"
+                 "Sources citées pour chaque affirmation factuelle."},
+    "analyste": {
+        "nom": "Analyste", "conduct": True, "actif": False,
+        "mandat": "Tu conduis la tâche comme analyste : tu mesures avant de conclure.\n"
+                  "Tu sépares ce qui est observé de ce qui est déduit.",
+        "focus": "Données sources identifiées et datées.\n"
+                 "Méthode de calcul énoncée pour pouvoir la refaire.\n"
+                 "Conclusion accompagnée de son degré de certitude."},
+}
+CONDUCT_MARKER = ".amorce-conduite"
+
 
 def ident_valide(ident: str) -> str:
     if not re.fullmatch(r"[a-z0-9-]+", ident or ""):
@@ -71,8 +118,9 @@ def normaliser_persona(ident: str, d: dict) -> dict:
          "actif": d.get("actif", True), "declenchement": str(d.get("declenchement") or "filtre"),
          **{k: _liste(d.get(k)) for k in FILTRES},
          "harnais": str(d.get("harnais") or ""), "modele": str(d.get("modele") or ""),
-         "mandat": str(d.get("mandat") or "").strip(), "focus": str(d.get("focus") or "").strip()}
-    if not isinstance(p["actif"], bool):
+         "mandat": str(d.get("mandat") or "").strip(), "focus": str(d.get("focus") or "").strip(),
+         "conduct": d.get("conduct", False), "subagents": d.get("subagents", False)}
+    if not all(isinstance(p[k], bool) for k in ("actif", "conduct", "subagents")):
         raise Invalide(langues.t("serveur.equipe.actif_attendu"))
     if p["declenchement"] not in DECLENCHEMENTS:
         raise Invalide(langues.t("serveur.equipe.declenchement_attendu", valeurs=", ".join(DECLENCHEMENTS)))
@@ -89,7 +137,7 @@ def _yaml(v) -> str:
 
 
 def rendre(p: dict) -> str:
-    cles = ("nom", "actif", "declenchement", *FILTRES, "harnais", "modele")
+    cles = ("nom", "actif", "conduct", "subagents", "declenchement", *FILTRES, "harnais", "modele")
     tete = "".join(f"{k}: {_yaml(p[k])}\n" for k in cles)
     return f"---\n{tete}---\n\n## Mandat\n{p['mandat']}\n\n## Focus\n{p['focus']}\n"
 
@@ -100,11 +148,20 @@ class Equipe:
         self._cache: dict[Path, tuple] = {}
 
     def amorcer(self) -> None:
-        """Premier démarrage (dossier sans persona) : trois exemples INACTIFS."""
-        if self.dossier.is_dir() and any(self.dossier.glob("*.md")):
+        """Premier démarrage : regards INACTIFS si l'équipe est vide ; agents de conduite
+        INACTIFS une seule fois (marqueur), sans rétablir ceux que l'utilisateur a retirés."""
+        if not (self.dossier.is_dir() and any(self.dossier.glob("*.md"))):
+            for ident, d in EXEMPLES.items():
+                self.ecrire(ident, {**d, "actif": False})
+        marker = self.dossier / CONDUCT_MARKER
+        if marker.exists():
             return
-        for ident, d in EXEMPLES.items():
-            self.ecrire(ident, {**d, "actif": False})
+        for ident, d in CONDUITE.items():
+            if not ((self.dossier / f"{ident}.md").exists()
+                    or (self.dossier / RETIRES / f"{ident}.md").exists()):
+                self.ecrire(ident, d)
+        self.dossier.mkdir(parents=True, exist_ok=True)
+        marker.touch()
 
     def _lire(self, chemin: Path) -> dict | None:
         try:
@@ -155,8 +212,11 @@ class Equipe:
             dest = dest_dir / f"{ident}-{dt.datetime.now():%Y%m%d%H%M%S%f}.md"
         os.rename(chemin, dest)
 
+    def lister_conduite(self) -> list[dict]:
+        return [p for p in self.lister() if p["conduct"]]
+
     def consigne(self) -> str:
-        actifs = [p for p in self.lister() if p["actif"]]
+        actifs = [p for p in self.lister() if p["actif"] and not p["conduct"]]
         if not actifs:
             return "aucun persona actif."
         return "; ".join(f"{p['id']} — {p['nom']} : {' '.join(p['focus'].split())[:160]}"
@@ -165,7 +225,7 @@ class Equipe:
 
 def s_applique(p: dict, titre: str, fiche: dict, casquette: str, conteneur: str) -> bool:
     """Le persona se déclenche-t-il sur cette tâche lors d'une revue automatique ?"""
-    if not p["actif"] or p["declenchement"] == "a-la-demande":
+    if p["conduct"] or not p["actif"] or p["declenchement"] == "a-la-demande":  # INV-CONDUCT-1
         return False
     if p["declenchement"] == "toujours":
         return True
