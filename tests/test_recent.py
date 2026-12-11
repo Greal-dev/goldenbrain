@@ -298,3 +298,28 @@ def test_duree_hors_bornes_refusee():
     assert ConfigRecents().jours == 3
     with pytest.raises(ValueError):
         ConfigRecents(jours=0)
+
+
+# --- INV-RECENT-1 / INV-RECENT-3 : une discussion parente (conversation de conteneur ou tâche mère) reste suivie ---
+
+def test_conversation_de_pilotage_sans_sous_tache_ne_pose_pas_recent(vault, racine):
+    ecrire(racine, "Projets/C1-Alpha/taches/conv.md", tache_md(extra="nature: pilotage\n", titre="Conv"))
+    vault._index = None
+    recent.entrer(vault, "conv")
+    assert mots(vault, "conv") == []
+
+
+def test_conversation_de_pilotage_avec_sous_tache_pose_recent(vault, racine):
+    ecrire(racine, "Projets/C1-Alpha/taches/conv.md", tache_md(extra="nature: pilotage\n", titre="Conv"))
+    ecrire(racine, "Projets/C1-Alpha/taches/fille.md", tache_md(extra='parent: "[[conv]]"\n', titre="Fille"))
+    vault._index = None
+    recent.entrer(vault, "conv")
+    assert mots(vault, "conv") == ["recent"]
+
+
+def test_mere_reste_dans_recent_tant_qu_une_sous_tache_recoit_des_messages(client, vault, racine):
+    _age(racine, "mere", 10)
+    assert "mere" not in _presentes(client, vault)
+    recent.noter_humain(client.app.state.moteur, "enfant")
+    assert "mere" in _presentes(client, vault)
+    assert client.get("/api/etat").json()["recent"] == 1

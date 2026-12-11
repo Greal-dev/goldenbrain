@@ -5,9 +5,11 @@ Rôle : poser et retirer l'étiquette `recent` (affichée « Récent ») à la p
 Frontières : écrit par `etiquettes.appliquer` / `Vault.modifier` seulement (INV-VAULT-1) ; ne lance aucun tour ;
 l'entrée par HTTP passe par `apres` (appelé par la garde de `api.py`), la création par `api_rapprochement.creer`,
 la réouverture et la sortie par `Vault.poser_statut` (`pour_statut`).
-Invariants portés : INV-RECENT-1 (entrée sur geste humain seulement, sortie à la clôture ou au bouton « Non prioritaire »),
+Invariants portés : INV-RECENT-1 (entrée sur geste humain seulement, sortie à la clôture ou au bouton « Non prioritaire » ; une
+conversation de conteneur n'entre que si elle a des sous-tâches, `_tracked`),
 INV-RECENT-2 (vue « Récent » : sans routine, triée par dernier message de l'humain, statut lisible),
-INV-RECENT-3 (fenêtre : une tâche sans activité depuis `[recents] jours` sort de la vue et du compteur).
+INV-RECENT-3 (fenêtre : une tâche sans activité depuis `[recents] jours` sort de la vue et du compteur ; l'activité humaine
+d'une sous-tâche compte pour sa mère).
 """
 
 from __future__ import annotations
@@ -30,10 +32,16 @@ MAX_LIGNES = 100   # vue et compagnon : même borne
 GESTES = re.compile(r"^/api/(?:taches/([^/]+)/(?:messages|relancer|reprise|renvoyer)|rapprochement/taches/([^/]+)/completer)$")
 
 
+def _tracked(vault, t) -> bool:
+    """Hors conversation de conteneur (INV-PILOTAGE-1), sauf celle d'une tâche mère : une discussion parente que
+    l'humain suit (INV-RECENT-1)."""
+    return not t.pilotage or bool(vault.enfants(t.id))
+
+
 def entrer(vault, ident: str) -> None:
-    """Pose `recent` sur une tâche (hors conversation de conteneur). Jamais bloquant : le geste de l'utilisateur a déjà abouti."""
+    """Pose `recent` sur une tâche suivie. Jamais bloquant : le geste de l'utilisateur a déjà abouti."""
     try:
-        if not vault.tache(ident).pilotage:
+        if _tracked(vault, vault.tache(ident)):
             etiquettes.appliquer(vault, ident, [MOT])
     except ErreurOrch as e:
         log.warning("étiquette %s non posée sur %s : %s", MOT, ident, e)
@@ -52,11 +60,13 @@ def pour_statut(fm: dict, etait_ouverte: bool, devient_ouverte: bool, humain: bo
 def compter(moteur) -> int:
     """Tâches non terminées de la vue « Récent », routines exclues (INV-RECENT-2), dans la fenêtre (INV-RECENT-3)."""
     v, humains, limite = moteur.vault, _lire(moteur), _debut_fenetre(moteur)
-    return sum(1 for k, t in v.index()[0].items() if _vue(v, t) and v.ouverte(t) and reference(t, humains, k) >= limite)
+    taches = v.index()[0]
+    last = _last_child(v, taches, humains)
+    return sum(1 for k, t in taches.items() if _vue(v, t) and v.ouverte(t) and _ref(t, humains, k, last) >= limite)
 
 
 def _vue(vault, t) -> bool:
-    return not t.pilotage and not routines.est_routine(t) and MOT in etiquettes.de(t.fm)
+    return _tracked(vault, t) and not routines.est_routine(t) and MOT in etiquettes.de(t.fm)
 
 
 def _fichier(moteur) -> Path:
@@ -137,6 +147,19 @@ def _debut_fenetre(moteur, maintenant: dt.datetime | None = None) -> dt.datetime
     return (maintenant or dt.datetime.now()) - dt.timedelta(days=moteur.config.recents.jours)
 
 
+def _last_child(vault, taches, humains: dict[str, str]) -> dict[str, dt.datetime]:
+    """INV-RECENT-3 : pour une tâche mère, le dernier message humain de ses sous-tâches (suivre un enfant garde la mère)."""
+    last: dict[str, dt.datetime] = {}
+    for child, mere in vault._parents(taches).items():
+        if mere and (i := _instant(humains.get(child))) and i > last.get(mere, dt.datetime.min):
+            last[mere] = i
+    return last
+
+
+def _ref(t, humains: dict[str, str], ident: str, last: dict[str, dt.datetime]) -> dt.datetime:
+    return max(reference(t, humains, ident), last.get(ident, dt.datetime.min))
+
+
 def reference(t, humains: dict[str, str], ident: str) -> dt.datetime:
     """INV-RECENT-3 : dernière mise à disposition de l'humain = le plus récent de la création, du dernier message
     humain et de la dernière écriture de la fiche (tour de l'IA, document produit, modification). Calculée à chaque
@@ -168,15 +191,17 @@ def selection(moteur, maintenant: dt.datetime | None = None, terminees: bool = F
     v, humains, exclues = moteur.vault, _lire(moteur), _exclues(moteur)
     limite = (maintenant or dt.datetime.now()) - dt.timedelta(days=TERMINEES_JOURS)
     debut = _debut_fenetre(moteur, maintenant)
+    taches = v.index()[0]
+    last = _last_child(v, taches, humains)
     lignes = []
-    for k, t in v.index()[0].items():
-        if t.pilotage or routines.est_routine(t):
+    for k, t in taches.items():
+        if not _tracked(v, t) or routines.est_routine(t):
             continue
         ouverte, i = v.ouverte(t), _instant(humains.get(k))
         if not ouverte and not terminees:
             continue
         recente = i and i >= limite and (k not in exclues or humains[k] > exclues[k])
-        if ((ouverte and MOT in etiquettes.de(t.fm)) or (not ouverte and recente)) and reference(t, humains, k) >= debut:
+        if ((ouverte and MOT in etiquettes.de(t.fm)) or (not ouverte and recente)) and _ref(t, humains, k, last) >= debut:
             lignes.append({"id": k, "tache": t, "quand": quand(t, humains, k), "etat": etat(moteur, k, t), "ouverte": ouverte})
     lignes.sort(key=lambda x: (x["quand"], x["id"]), reverse=True)
     lignes.sort(key=lambda x: not x["ouverte"])  # tri stable : les terminées passent en bas
