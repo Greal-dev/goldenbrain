@@ -105,3 +105,13 @@ def test_recentes_ouvertes_etiquetees_recent_seulement(config, vault, faux, raci
         j = c.get(URL).json()
     assert [x["titre"] for x in j["recentes"]] == ["Neuve", "Vieille"]  # ouvertes, la plus récente d'abord
     assert set(j["recentes"][0]) == {"tache", "titre", "statut", "etat"}
+
+
+def test_tache_epinglable_porte_statut_et_etat_execution(config, vault, faux, racine):
+    # Une tâche épinglée affiche son statut et son état d'agent : l'instantané doit les porter (INV-STATUT-1).
+    ecrire(racine, "Projets/C1-Alpha/taches/epinglee.md", tache_md(statut="en-cours", titre="Épinglée"))
+    with TestClient(_local(config, vault, faux), base_url=f"http://127.0.0.1:{PORT}") as c:
+        j = c.get(URL).json()
+    n = next(x for x in j["arbre"] if x["titre"] == "Épinglée")
+    assert n["statut8"] == "en-cours"
+    assert n["etat_execution"] == "inactif"

@@ -4057,6 +4057,7 @@
  "travail.envoyer": "Send",
  "travail.epingle": "Pin or unpin from my work",
  "travail.hors_ligne": "Computer unreachable: the list is a preview, chat is unavailable.",
+ "travail.inactif": "Agent idle",
  "travail.introuvable": "Task not found (finished or moved)",
  "travail.message": "Message to the task’s agent",
  "travail.retirer": "Remove from my work",

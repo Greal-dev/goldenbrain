@@ -35,6 +35,8 @@
 .tr-pin[aria-pressed="true"] { color: var(--c-attente); }
 .compagnon.travail { padding-bottom: 0; }
 .tr-tete { display: flex; align-items: center; gap: 4px; }
+.tr-statut { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: none; font-size: 13px; color: var(--texte-2); }
+.tr-statut .co-meta { margin: 0; }
 .tr-tete .co-retour { margin: 0; min-width: 44px; font-size: 22px; }
 .tr-conv { flex: 1; min-height: 0; overflow-y: auto; }
 /* INV-FIL-1 : le compagnon montre ce que montre Échanges par défaut ; le compteur d'un tour déplie ses étapes. */

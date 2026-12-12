@@ -183,3 +183,36 @@ def test_accueil_liste_les_taches_recentes_entre_en_cours_et_arbre(navigateur, p
         expect(page).to_have_url(re.compile(r"#etiquette=recent"))
     finally:
         ctx.close()
+
+
+def test_epingle_affiche_statut_et_suit_la_fin_sans_recharger(navigateur, poste):
+    """Une tâche épinglée montre son statut (liste et chat), mis à jour en direct quand l'arbre change — bureau et téléphone."""
+    univers.ecrire(poste.vault, "Projets/C1-Co/taches/co-statut.md", univers.tache("Statut Épinglée", statut="en-cours"))
+    for largeur, hauteur, mobile in ((1366, 768, False), (412, 839, True)):
+        ctx = navigateur.new_context(viewport={"width": largeur, "height": hauteur}, is_mobile=mobile, has_touch=True, locale="fr-FR")
+        page = ctx.new_page()
+        try:
+            # Remise en cours (la passe précédente l'a terminée) : une tâche finie sort de l'arbre.
+            page.request.post(poste.url + "/api/taches/co-statut/statut", headers={"X-Orchestrateur": "1"}, data={"statut": "en-cours"})
+            page.goto(poste.url + "/#travail")
+            # Épinglage par l'identifiant de l'instantané (même réglage que l'étoile du compagnon).
+            page.evaluate("""async () => {
+              const j = await (await fetch('/api/compagnon/instantane')).json();
+              const n = j.arbre.find((x) => x.titre === 'Statut Épinglée');
+              localStorage.setItem('orch.compagnon.epingles', JSON.stringify([n.id]));
+            }""")
+            page.reload()
+            expect(page.locator(".compagnon.travail .co-liste .tr-statut")).to_contain_text("En cours", timeout=8000)
+            page.locator(".compagnon.travail .co-ligne").tap()
+            expect(page.locator(".tr-tete .tr-statut")).to_contain_text("En cours")
+            # L'agent a fini (statut retour au vault) : l'en-tête suit sans rechargement de la page.
+            # Le geste passe par le serveur (il publie « arbre », comme la fin d'un tour) ; un écrit direct du vault ne l'annonce pas.
+            page.evaluate("""async () => {
+              const id = JSON.parse(localStorage.getItem('orch.compagnon.epingles'))[0];
+              await fetch('/api/taches/' + id + '/statut', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Orchestrateur': '1' }, body: JSON.stringify({ statut: 'fait' }) });
+            }""")
+            expect(page.locator(".tr-tete .tr-statut")).to_contain_text("Terminé", timeout=30000)
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+            page.locator(".tr-tete .tr-pin").tap()   # nettoyage du réglage de l'appareil
+        finally:
+            ctx.close()
