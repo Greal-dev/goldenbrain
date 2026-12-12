@@ -134,12 +134,25 @@ export function rechargerManager() { if (charge) charger(); }
 // Redessiné seulement si son état change : un fil qui se relit (réponse de l'assistant, fin de tour) ne doit pas
 // détacher le sélecteur pendant une saisie en cours (« Autre… » ouvert, modèle à moitié tapé).
 let signatureMoteur = '';
+let baseMoteur = '';
 function dessinerMoteur() {
   const zone = $('#mgr-moteur');
   if (!zone || !fil) return;
   const signature = JSON.stringify([fil.auto, fil.harnais, fil.modele, fil.effectif, fil.en_cours, listeHarnais().length]);
   if (signature === signatureMoteur && zone.firstChild) return;
   signatureMoteur = signature;
+  // Une saisie « Autre » ouverte survit au seul passage en/hors tour : on ne reconstruit pas le sélecteur,
+  // on met à jour l'état désactivé (sinon le choix et le texte tapé disparaissent au tour_debut/tour_fin).
+  const base = JSON.stringify([fil.auto, fil.harnais, fil.modele, listeHarnais().length]);
+  const affiche = zone.querySelector('.mgr-auto-actif')?.textContent || '';
+  const attendu = fil.auto && fil.effectif ? fil.effectif : '';
+  if (base === baseMoteur && affiche === attendu && zone.querySelector('.moteur input:not([hidden])')) {
+    const encours = Boolean(fil.en_cours);
+    zone.querySelectorAll('#mgr-auto, .moteur select, .moteur input').forEach((x) => { x.disabled = encours; });
+    zone.querySelector('.mgr-moteur-barre').title = encours ? t('manager.moteur_en_cours') : '';
+    return;
+  }
+  baseMoteur = base;
   const auto = Boolean(fil.auto);
   const btnAuto = h('button', {
     type: 'button', id: 'mgr-auto', class: `btn petit${auto ? ' primaire' : ''}`,
