@@ -3542,6 +3542,8 @@
  "serveur.synchro.retour_impossible": "Rückkehr zu dieser Version nicht möglich (Datei im Konflikt oder unbekannte Version).",
  "serveur.synchro.rex": "Erfahrungsbericht zur Aufgabe {tache}",
  "serveur.synchro.sans_conflit": "Kein Konflikt bei dieser Datei.",
+  "serveur.telegram.fichier_absent": "Datei nicht gefunden: {chemin}",
+  "serveur.telegram.legende_longue": "Beschriftung länger als 1024 Zeichen",
  "serveur.synchro.sans_gestionnaire": "Für git ist kein sicherer Anmeldedaten-Manager eingerichtet (oder er speichert im Klartext): Das Token wird nicht gespeichert. Installieren Sie den Git Credential Manager (oder libsecret unter Linux) oder melden Sie sich mit der GitHub CLI an.",
  "serveur.synchro.sans_gh": "GitHub CLI (gh) ist auf diesem Rechner nicht installiert.",
  "serveur.telegram.acces_autorise": "Zugang für „{nom}“ ({ip}) zugelassen.",

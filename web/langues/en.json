@@ -3542,6 +3542,8 @@
  "serveur.synchro.retour_impossible": "Cannot restore this version (file in conflict or unknown version).",
  "serveur.synchro.rex": "Lessons learned from task {tache}",
  "serveur.synchro.sans_conflit": "No conflict on this file.",
+  "serveur.telegram.fichier_absent": "file not found: {chemin}",
+  "serveur.telegram.legende_longue": "caption longer than 1024 characters",
  "serveur.synchro.sans_gestionnaire": "No secure git credential manager is configured (or it stores in plain text): the token is not saved. Install Git Credential Manager (or libsecret on Linux), or sign in with GitHub CLI.",
  "serveur.synchro.sans_gh": "GitHub CLI (gh) is not installed on this computer.",
  "serveur.telegram.acces_autorise": "Access approved for “{nom}” ({ip}).",

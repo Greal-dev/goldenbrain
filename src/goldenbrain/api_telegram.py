@@ -12,12 +12,13 @@ from __future__ import annotations
 import json
 
 from fastapi import APIRouter
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from . import coffre, langues, telegram_jeton
 from .api_interface import remplacer_section
 from . import telegram_connexion
 from .telegram import Connecteur, ErreurTelegram, dans_un_fil
+from .telegram_upload import send_upload
 from .vault import Conflit, Invalide
 
 CLES = ("actif", "discussions", "reception", "conteneur")
@@ -47,6 +48,12 @@ class CorpsQuestion(BaseModel):
     vise: str = ""  # tâche touchée : sa ligne (titre, place, lien) suit le texte
     choix: list[str] = []  # 2-3 tâches candidates : boutons de choix
     geste: str = ""  # statut=… | echeance=… | priorite=… sur `vise`, appliqué sur Confirmer
+
+
+class UploadBody(BaseModel):
+    tache: str
+    path: str = Field(alias="chemin")  # chemin absolu sur le poste ; réservé au poste (api_appareils.POSTE_SEUL)
+    caption: str = Field(default="", alias="legende")
 
 
 def _toml(v) -> str:
@@ -131,6 +138,13 @@ def routes(config, moteur, connecteur: Connecteur) -> APIRouter:
     async def question(c: CorpsQuestion):
         try:
             return await connecteur.question(c.tache, c.texte, c.boutons, c.choix, c.geste, c.vise)
+        except ErreurTelegram as e:
+            raise Conflit(langues.t("serveur.api_telegram.conflit", detail=e)) from None
+
+    @r.post("/fichier")
+    async def upload_route(c: UploadBody):
+        try:
+            return await send_upload(connecteur, c.tache, c.path, c.caption)
         except ErreurTelegram as e:
             raise Conflit(langues.t("serveur.api_telegram.conflit", detail=e)) from None
 

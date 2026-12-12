@@ -3542,6 +3542,8 @@
  "serveur.synchro.retour_impossible": "No se puede volver a esta versión (archivo en conflicto o versión desconocida).",
  "serveur.synchro.rex": "Lecciones de la tarea {tache}",
  "serveur.synchro.sans_conflit": "No hay conflicto en este archivo.",
+  "serveur.telegram.fichier_absent": "archivo no encontrado: {chemin}",
+  "serveur.telegram.legende_longue": "leyenda de más de 1024 caracteres",
  "serveur.synchro.sans_gestionnaire": "No hay un gestor de credenciales seguro para git (o guarda en texto plano): el token no se guarda. Instale Git Credential Manager (o libsecret en Linux), o inicie sesión con GitHub CLI.",
  "serveur.synchro.sans_gh": "GitHub CLI (gh) no está instalado en este equipo.",
  "serveur.telegram.acces_autorise": "Acceso autorizado para «{nom}» ({ip}).",

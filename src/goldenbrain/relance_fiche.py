@@ -19,7 +19,8 @@ from .vault import ErreurOrch
 log = logging.getLogger(__name__)
 
 MESSAGE = ("[GoldenBrain — fiche manquante] Ton dernier message ne se termine pas par un bloc <fiche> lisible : "
-           "la ligne `statut:` doit valoir exactement en_cours, en_attente ou terminee (jamais cloture, validé "
+           "le bloc s'encadre des balises <fiche> et </fiche>, pas d'un bloc de code (``` ) ; la ligne `statut:` "
+           "doit valoir exactement en_cours, en_attente ou terminee (jamais cloture, validé "
            "ni plusieurs valeurs). Ne refais pas le travail : rends seulement le bloc <fiche> final (statut, "
            "fait, resultat, essai, situation, reste, prochain_pas, sous_taches). terminee = ton travail est "
            "fait, l'utilisateur le valide ; en_attente = l'utilisateur seul peut te répondre, avec une "

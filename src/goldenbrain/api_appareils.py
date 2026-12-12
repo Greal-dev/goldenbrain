@@ -35,7 +35,7 @@ LIBRES = {"/appairer.html", "/appairer.js", "/favicon.svg", "/style.css", "/icon
 POSTE_SEUL = ("/api/appareils", "/api/installation", "/api/executeurs/jetons", "/api/executeurs/appairage",
               "/api/executeurs/reparations", "/api/lecteur/ouvrir", "/api/lecteur/dossier", "/api/lecteur/reglages",
               "/api/mail/reglages", "/api/mail/mdp", "/api/mail/tester", "/api/prudence", "/api/dossier-travail", "/api/pilotage/natif", "/api/consignes", "/api/documents/",
-              "/api/accueil", "/api/telegram/jeton", "/api/connecteurs", "/api/decisions/accords")  # INV-MAIL-7 : réglages (adresse, mot de passe) au poste ; le reste de la messagerie est ouvert aux appareils appairés
+              "/api/accueil", "/api/telegram/jeton", "/api/telegram/fichier", "/api/connecteurs", "/api/decisions/accords")  # INV-MAIL-7 : réglages (adresse, mot de passe) au poste ; le reste de la messagerie est ouvert aux appareils appairés ; un envoi de fichier lit un chemin du poste, donc au poste seul
 POSTE_SEUL_RE = re.compile(r"/api/taches/[^/]+/(natif|console|resultat(/ouvrir)?|livrables/ouvrir|connecteurs)")  # terminal, fichiers et navigateur du poste
 RISQUE_RE = re.compile(r"/api/(redemarrer|mise-a-jour|lots(/[^/]+/annuler)?|taches/[^/]+/(arret|vigie/arreter-enfant))")
 TAILSCALE = "https://tailscale.com/download"

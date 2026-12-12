@@ -28,7 +28,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import cli_chaines, cli_demandes, cli_documents, cli_etiquettes, cli_hygiene, cli_liens, cli_lignes, cli_reflexes, cli_sujets, cli_workflow
+from . import cli_chaines, cli_demandes, cli_documents, cli_etiquettes, cli_hygiene, cli_liens, cli_lignes, cli_reflexes, cli_sujets, cli_upload, cli_workflow
 from .cli_divers import _agents_cc, _m365, natif  # noqa: F401  (réexportés : `orch natif`, `m365`, `agents-cc`)
 from .cli_erreurs import ErreurCli, ParseurFr
 
@@ -250,7 +250,7 @@ def main(argv: list[str] | None = None) -> int:
     ra.add_argument("envoi", type=int)
     ra.add_argument("id")
     te = sous.add_parser("telegram", help="poser une question sur Telegram ; la réponse revient à la tâche courante")
-    te.add_argument("texte")
+    cli_upload.options(te)
     te.add_argument("--validation", action="store_true", help="compte rendu à valider : boutons Valider / Renvoyer")
     te.add_argument("--tache", default="", help="tâche touchée : ajoute sa ligne (titre, place, lien)")
     te.add_argument("--choix", action="append", default=[], help="tâche candidate (2 ou 3 fois) : boutons de choix au lieu de deviner")
@@ -433,6 +433,7 @@ def main(argv: list[str] | None = None) -> int:
         elif a.commande == "rattacher":
             r = appeler("POST", f"/telegram/envois/{a.envoi}/issue", {"tache": a.id, "cree": False})
             sortie = [f"Telegram : {r['texte']}"]
+        elif a.commande == "telegram" and a.upload: sortie = cli_upload.send(a, source, appeler)
         elif a.commande == "telegram":
             if not source:
                 raise ErreurCli("ORCH_TACHE absent : telegram s'emploie depuis une tâche")

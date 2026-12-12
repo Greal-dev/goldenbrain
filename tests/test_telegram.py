@@ -59,6 +59,10 @@ class FauxTelegram:
                 jeton, methode = self.path.split("/")[1][3:], self.path.split("/")[2]
                 if jeton != JETON:
                     return self._repondre(401, {"ok": False, "description": "Unauthorized"})
+                if methode in ("sendDocument", "sendPhoto"):  # multipart : le corps brut suffit au test
+                    faux.n += 1
+                    faux.envoyes.append({"methode": methode, "corps": corps, "message_id": faux.n})
+                    return self._repondre(200, {"ok": True, "result": {"message_id": faux.n}})
                 params = json.loads(corps or b"{}")
                 faux.requetes.append((methode, params))
                 if methode == "getUpdates":

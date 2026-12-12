@@ -3542,6 +3542,8 @@
  "serveur.synchro.retour_impossible": "Retour à cette version impossible (fichier en conflit ou version inconnue).",
  "serveur.synchro.rex": "REX de la tâche {tache}",
  "serveur.synchro.sans_conflit": "Aucun conflit sur ce fichier.",
+  "serveur.telegram.fichier_absent": "fichier introuvable : {chemin}",
+  "serveur.telegram.legende_longue": "légende de plus de 1024 caractères",
  "serveur.synchro.sans_gestionnaire": "Aucun gestionnaire d'identifiants sûr n'est configuré pour git (ou il stocke en clair) : le jeton n'est pas enregistré. Installez Git Credential Manager (ou libsecret sous Linux), ou connectez-vous avec GitHub CLI.",
  "serveur.synchro.sans_gh": "GitHub CLI (gh) n'est pas installé sur ce poste.",
  "serveur.telegram.acces_autorise": "Accès autorisé pour « {nom} » ({ip}).",
