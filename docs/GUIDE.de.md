@@ -1,6 +1,6 @@
 # GoldenBrain-Anleitung
 
-Aktualisiert am 2026-12-10.
+Aktualisiert am 2026-12-11.
 
 GoldenBrain ist ein Steuerpult: Sie übergeben Aufgaben an KI-Agenten (Claude Code, Codex, OpenCode, Copilot, Antigravity), und jede Aufgabe wird an ihrem Platz in Ihrem Vault (einem Ordner mit Markdown-Notizen) abgelegt. GoldenBrain organisiert und beaufsichtigt; der Agent arbeitet in seiner eigenen Unterhaltung, die Sie jederzeit wieder aufnehmen können.
 
@@ -178,6 +178,12 @@ Der Vault ist Ihr **zweites Gehirn**: gewöhnliche Notizen (Markdown-Dateien), d
 - **So geht es**: drei Schritte, „Auswählen“, „Durchsehen“, „Bestätigen“. Die gewünschten Quellen ankreuzen (ein paar Fragen, ein bezeichneter Ordner, Ihre Unterhaltungen mit Claude Code oder Codex, Ihr Markdown-Vault), dann „Struktur vorschlagen“; die vorgeschlagenen Elemente umbenennen, abwählen oder verschieben; „Bestätigen“ schreibt, „Meinen Baum öffnen“ beendet. „Später“ schließt, ohne etwas zu schreiben. Der Schritt „Auswählen“ bietet außerdem, optional, „Meine Konfiguration zwischen meinen Rechnern synchronisieren“ an (siehe „Anweisungen und Skills“).
 - **Leerer Vault**: Die Fragen sind von vornherein angekreuzt („Ihre wichtigsten Rollen (durch Kommas getrennt)“, „Ihre laufenden Projekte (durch Kommas getrennt)“); der Schritt „Durchsehen“ schlägt zusätzlich eine „Grundablage“ vor (Ordner `Casquettes/`, `Projets/`, `Inbox/`, `Ressources/`, `Archives/` und die Notiz `Lisez-moi.md`), die sich abwählen lässt. Jedes Projekt erhält eine zu ergänzende Datei `contexte.md` (Ziel, Anhaltspunkte, Hinweise für die KI). Die Schaltfläche „?“ öffnet „Ihr zweites Gehirn organisieren“ in einem neuen Reiter.
 - **Gut zu wissen**: nur lokales Lesen, nichts verlässt den Rechner, und es wird kein Modell aufgerufen. Nichts wird überschrieben; eine übernommene Aufgabe setzt ihre ursprüngliche Unterhaltung fort. Einstellungen → „Willkommensassistenten neu starten“ schlägt nur vor, was fehlt. Beim ersten Start folgt der Willkommensbildschirm den ersten Schritten (siehe „Erste Schritte“); haben Sie die Demo gestartet, öffnet er sich nicht mehr von selbst: „Willkommensassistenten neu starten“ öffnet ihn wieder.
+
+### Projektzusammenfassung {#resume-projet}
+
+- **Wozu**: Ein Projekt hat eine kurze Zusammenfassung (`_RESUME.md`, in seinem Ordner im Vault): Stand, offene Aufgaben nach Status, geltende Entscheidungen und nächster Schritt. Sie bleibt unter 3 KB; der Agent liest sie zuerst, bevor er eine Aufgabe des Projekts wieder aufnimmt.
+- **So geht's**: Nichts zu tun; sie wird bei jeder festgehaltenen Protokollierung aktualisiert. Für den genauen Stand einer Aufgabe liest `orch resume <id>` die Karte sofort.
+- **Gut zu wissen**: GoldenBrain erzeugt die Datei; bearbeiten Sie sie nicht von Hand (sie würde überschrieben). Eine Statusänderung ohne Protokollierung aktualisiert die Zusammenfassung nicht; `orch resume` bleibt die Referenz.
 
 ### Baum und Listen {#arbre-et-listes}
 
@@ -478,6 +484,7 @@ Zu lesen von jedem Agenten — Claude Code, Codex, OpenCode, Antigravity oder an
 | `etiquettes` | bekannte Labels, Nutzung und Anweisung |
 | `conteneurs` | Container, in die eine Aufgabe abgelegt werden kann |
 | `rapprochement ["<Titel>"]` | Aufgaben, die einem Titel nahekommen; ohne Titel: vermiedene Erstellungen |
+| `resume <id>` | genauer Stand einer Aufgabe: Titel, Status, Lage, Rest, nächster Schritt, letzte Traces (nur lesend; die Projektzusammenfassung ist `_RESUME.md`) |
 | `tracer <id> "<Text>" [--document <Pfad>]…` | in der Karte (Abschnitt „Traces“) festhalten, was getan wurde und welche Dokumente erstellt oder geändert wurden; ein Dokument des Vaults wird zum Link |
 | `reflexes [etat\|apercu\|installer\|retirer] [--harnais <id>] [--dossier <Projekt>] [--langue fr] [--accord]` | GoldenBrain-Reflexe in den Anweisungen des Assistenten: Zustand, Vorschau (Diff); schreibt nur mit `--accord`, nachdem Sie sie dem Nutzer gezeigt haben |
 | `documents <id>` | verknüpfte Dokumente einer Aufgabe oder eines Containers: Art, Pfad, Datum (nur lesend); der Agent erhält die Liste (höchstens 15) auch zu Beginn jedes Durchlaufs |

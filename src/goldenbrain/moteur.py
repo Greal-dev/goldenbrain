@@ -23,7 +23,7 @@ from collections import defaultdict, deque
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from . import (buts, identite_agent, rex, subagents, loop_failure, statut_attente, commandes, apprendre, conduct, documents, etiquettes, assistant_absent, attente_muette, etat_main, instrumentation, agents_cc, langues, catalogue, codespace, decisions, depot, echecs, economie, executant, executeurs, fiches, incidents, liens, natif, ordonnancement, pilotage, preferences,
+from . import (buts, identite_agent, rex, subagents, loop_failure, statut_attente, commandes, apprendre, conduct, documents, etiquettes, assistant_absent, attente_muette, etat_main, instrumentation, agents_cc, langues, catalogue, codespace, decisions, depot, echecs, economie, executant, executeurs, fiches, incidents, liens, natif, ordonnancement, pilotage, preferences, resume_projet,
                demandes, quota, registre, regroupement, reprise, responsabilites, reprise_auto, reseau, retour, routines, session_perdue, sessions, simultanes, tache_unique, temps, transformations, workflow)
 from .propagation import MixinPropagation
 from .config import RACINE_DEPOT, Config
@@ -220,7 +220,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
             contexte=str(self.vault.racine / t.conteneur / self.config.vault.contexte),
             soeurs=", ".join(soeurs) or "aucune", equipe=(self.revues.equipe.consigne() if self.config.interface.actif("equipe")
                     else "aucun persona actif."),
-            orch=f'"{Path(sys.executable).as_posix()}" "{(RACINE_DEPOT / "orch.py").as_posix()}"')) + "\n" + langues.consigne_langue() + responsabilites.instruction(self.vault, ident, self.config.vault.statuts_ouverts) + self.task_requests.instruction(ident) + registre.consigne(self, ident) + self.reprise_auto.consigne(ident) + apprendre.consigne(self.config, t.fm) + conduct.instruction(self.config, t.fm, self.revues.equipe) + etiquettes.texte_tour(etiquettes.vue(self.vault, self.etiquettes, ident)) + documents.consigne(self, ident) + preferences.consigne(self)  # INV-PREFERENCES-3, INV-RESP-1, INV-APPRENDRE-1, INV-CONDUCT-1, INV-ETIQUETTE-3, INV-DOCS-1, INV-REGISTRE-1
+            orch=f'"{Path(sys.executable).as_posix()}" "{(RACINE_DEPOT / "orch.py").as_posix()}"')) + resume_projet.instruction(self.vault, ident) + "\n" + langues.consigne_langue() + responsabilites.instruction(self.vault, ident, self.config.vault.statuts_ouverts) + self.task_requests.instruction(ident) + registre.consigne(self, ident) + self.reprise_auto.consigne(ident) + apprendre.consigne(self.config, t.fm) + conduct.instruction(self.config, t.fm, self.revues.equipe) + etiquettes.texte_tour(etiquettes.vue(self.vault, self.etiquettes, ident)) + documents.consigne(self, ident) + preferences.consigne(self)  # INV-PREFERENCES-3, INV-RESP-1, INV-APPRENDRE-1, INV-CONDUCT-1, INV-ETIQUETTE-3, INV-DOCS-1, INV-REGISTRE-1
 
     def _journal(self, ident: str):
         # INV-EXEC-4 : un journal brut par tour.

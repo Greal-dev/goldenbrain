@@ -3,8 +3,9 @@
 Rôle : `reflexes` montre l'état du bloc de réflexes GoldenBrain dans les consignes de chaque assistant et, pour
 l'un d'eux, le changement proposé (diff) ; avec `--accord` seulement, l'écrit (installer, mettre à jour,
 retirer). `tracer` consigne dans la fiche d'une tâche ce qui a été fait et les documents créés ou modifiés.
-Frontières : `reflexes` travaille sur le poste où tourne l'agent, sans serveur (`reflexes.py`) ; `tracer` passe
-par l'API (`POST /api/taches/{id}/traces`). Rien n'est importé du moteur ni du vault.
+`resume` affiche le résumé du projet d'une tâche (`_RESUME.md`, lu en direct depuis l'API).
+Frontières : `reflexes` travaille sur le poste où tourne l'agent, sans serveur (`reflexes.py`) ; `tracer` et
+`resume` passent par l'API (`POST /api/taches/{id}/traces`, `GET /api/taches/{id}/resume`). Rien n'est importé du moteur ni du vault.
 Invariants portés : INV-REFLEXES-1 (sans `--accord`, rien n'est écrit), INV-TRACE-1.
 """
 
@@ -14,7 +15,7 @@ import os
 
 from .cli_erreurs import ErreurCli
 
-COMMANDES = ("reflexes", "tracer")
+COMMANDES = ("reflexes", "tracer", "resume")
 HARNAIS = ("claude", "codex", "opencode", "agy", "copilot")  # = reflexes.CIBLES, sans l'importer à chaque appel
 ETATS = {"absent": "absent", "a_jour": "à jour", "ancien": "ancienne version", "retouche": "retouché à la main"}
 
@@ -31,6 +32,8 @@ def ajouter(sous) -> None:
     tr.add_argument("id")
     tr.add_argument("texte", help="ce qui a été fait, ou le résultat")
     tr.add_argument("--document", action="append", default=[], help="fichier créé ou modifié (répétable)")
+    rs = sous.add_parser("resume", help="état d'une tâche : situation, reste, registre et dernières traces")
+    rs.add_argument("id")
 
 
 def _reflexes(a) -> list[str]:
@@ -57,9 +60,21 @@ def _reflexes(a) -> list[str]:
     return [f"{chemin} : {('bloc retiré' if action == 'retirer' else 'bloc posé') if change else 'déjà à jour'}"]
 
 
+def _resume(r: dict) -> list[str]:
+    f, reg = r["fiche"], r.get("registre") or {}
+    sortie = [f"{r['id']} — {r['titre']} ({r['statut']})"]
+    sortie += [f"{key} : {f[key]}" for key in ("situation", "reste", "prochain_pas") if f.get(key)]
+    if reg.get("texte"):
+        sortie.append(f"registre : {reg['texte']}")
+    sortie += [f"- {t['quand']} — {t['texte']}" for t in r.get("traces", [])] or ["(aucune trace)"]
+    return sortie
+
+
 def executer(a, appeler, quoter, source: str = "") -> list[str]:
     if a.commande == "reflexes":
         return _reflexes(a)
+    if a.commande == "resume":
+        return _resume(appeler("GET", f"/taches/{quoter(a.id)}/resume"))
     docs = [os.path.abspath(d) for d in a.document]  # le serveur ne connaît pas le dossier courant de l'agent
     r = appeler("POST", f"/taches/{quoter(a.id)}/traces", {"texte": a.texte, "documents": docs})
     return [f"tracé dans {r.get('id', a.id)} ({len(docs)} document(s))"]

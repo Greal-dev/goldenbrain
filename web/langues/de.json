@@ -3453,6 +3453,7 @@
  "serveur.resultat.rien": "Noch nichts zu zeigen: Der Assistent hat weder eine Datei noch eine Website noch einen Arbeitsordner genannt. Bitten Sie ihn, anzugeben, wo sich sein Ergebnis befindet.",
  "serveur.resultat.site_fiche": "Lokale Website {cible}",
  "serveur.resultat.site_index": "Website: {nom}",
+ "serveur.resume.consigne": "Zuerst die Projektzusammenfassung: lies `{chemin}` (offene Aufgaben, neueste Entscheidungen) vor allem anderen; genauer Stand deiner Aufgabe: `orch resume {id}`.",
  "serveur.retour.message_vide": "leere Nachricht",
  "serveur.retour.sans_restauration": "kein verwendbarer Wiederherstellungspunkt des Codes für diese Arbeitssitzung",
  "serveur.retour.tour_en_cours": "für diese Aufgabe läuft oder wartet eine Arbeitssitzung: ändern Sie die Nachricht nach der Sitzung",

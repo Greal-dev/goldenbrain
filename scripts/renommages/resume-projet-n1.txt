@@ -1,0 +1,9 @@
+# Second passage du renommage du résumé de projet (P5) : identifiants réintroduits par la synthèse N1 (INV-IDENT-1).
+# Format : `module | ancien | nouveau`. Les chaînes ne sont jamais modifiées.
+resume_projet.py | SYNTHESE | SYNTHESIS
+resume_projet.py | SYNTHESE_FIN | SYNTHESIS_END
+resume_projet.py | MAX_LIGNES | MAX_LINES
+resume_projet.py | candidats | candidates
+resume_projet.py | dernier | last
+resume_projet.py | prochain | next
+resume_projet.py | reste | remainder

@@ -1,0 +1,22 @@
+# Renommage des identifiants français introduits par le résumé de projet (P5, INV-IDENT-1).
+# Format : `module | ancien | nouveau` (module relatif à src/goldenbrain). Les chaînes ne sont jamais modifiées.
+resume_projet.py | NOM | NAME
+resume_projet.py | BORNE | BOUND
+resume_projet.py | TITRE_MAX | TITLE_MAX
+resume_projet.py | TEXTE_MAX | TEXT_MAX
+resume_projet.py | _court | _short
+resume_projet.py | _rendre | _render
+resume_projet.py | _maintenant | _now
+resume_projet.py | maintenant | now
+resume_projet.py | projet_de | project_of
+resume_projet.py | consigne | instruction
+resume_projet.py | nb_ouvertes | open_count
+resume_projet.py | ouvertes | open_tasks
+resume_projet.py | ligne | line
+resume_projet.py | lignes | lines
+resume_projet.py | quand | when
+resume_projet.py | statut | status
+resume_projet.py | texte | text
+resume_projet.py | nom | name
+resume_projet.py | dans | inside
+cli_reflexes.py | cle | key

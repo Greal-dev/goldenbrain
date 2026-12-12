@@ -18,7 +18,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from . import fiches, langues, reflexes
+from . import fiches, langues, reflexes, resume_projet
 from .vault import Vault
 
 ROUTE = "/api/accueil/reflexes"
@@ -100,9 +100,14 @@ def routes_traces(vault: Vault, publier, tache, noter=None) -> APIRouter:
         quand = datetime.now().strftime("%Y-%m-%d %H:%M")
         docs = ", ".join(lien(vault, d) for d in c.documents if d.strip())
         vault.consigner(ident, SECTION, f"- {quand} — {c.texte}" + (f" — {docs}" if docs else ""))
+        resume_projet.regenerer(vault, ident)  # INV-RESUME-2 : le résumé du projet suit chaque trace
         if noter:
             noter(ident, [d for d in c.documents if d.strip()])  # INV-DOCS-1 : registre des documents liés
         publier("arbre")
         return tache(ident)
+
+    @r.get("/taches/{ident}/resume")
+    async def resume(ident: str):
+        return resume_projet.resume_tache(vault, ident)  # lecture seule : l'état exact, pas le fichier
 
     return r

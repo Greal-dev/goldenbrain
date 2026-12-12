@@ -1,6 +1,6 @@
 # GoldenBrain guide
 
-Updated on 2026-12-10.
+Updated on 2026-12-11.
 
 GoldenBrain is a control station: you hand tasks to AI agents (Claude Code, Codex, OpenCode, Copilot, Antigravity), each filed in its proper place in your vault (a folder of Markdown notes). GoldenBrain organises and supervises; the agent works in its own conversation, which you can pick up again at any time.
 
@@ -178,6 +178,12 @@ The vault is your **second brain**: ordinary notes (Markdown files) that GoldenB
 - **How to do it**: three steps, “Choose”, “Review”, “Confirm”. Tick the sources you want (a few questions, a designated folder, your Claude Code or Codex conversations, your Markdown vault), then “Suggest a structure”; rename, untick or drag the suggested items; “Confirm” writes, “Open my tree” finishes. “Later” closes without writing anything. The “Choose” step also offers, optionally, “Sync my configuration across my computers” (see “Instructions and skills”).
 - **Empty vault**: the questions are ticked by default (“Your main roles (separated by commas)”, “Your current projects (separated by commas)”); the “Review” step also suggests a “Starter filing system” (folders `Casquettes/`, `Projets/`, `Inbox/`, `Ressources/`, `Archives/` and the note `Lisez-moi.md`), which can be unticked. Each project receives a `contexte.md` sheet to complete (goal, landmarks, instructions for the AI). The “?” button opens “Organise your second brain” in a new tab.
 - **Good to know**: local reading only, nothing leaves the computer and no model is called. Nothing is overwritten; a task taken over continues its original conversation. Settings → “Restart the welcome” only suggests what is missing. On first launch, the welcome screen follows the first steps (see “First steps”); if you started the demo, it no longer opens by itself: “Restart the welcome” reopens it.
+
+### Project summary {#resume-projet}
+
+- **What it is for**: a project has a short summary (`_RESUME.md`, in its vault folder): its state, its open tasks by status, its decisions in force and its next step. It stays under 3 KB; the agent reads it first before taking up a task of the project.
+- **How to**: nothing to do; it is updated at each recorded trace. For the exact state of a task, `orch resume <id>` reads the sheet right now.
+- **Good to know**: GoldenBrain generates the file; do not edit it by hand (it would be rewritten). A status change without a trace does not refresh the summary; `orch resume` stays the reference.
 
 ### Tree and lists {#arbre-et-listes}
 
@@ -480,6 +486,7 @@ To be read by any agent — Claude Code, Codex, OpenCode, Antigravity or other �
 | `etiquettes` | known labels, their use and instruction |
 | `conteneurs` | containers in which a task can be filed |
 | `rapprochement ["<title>"]` | tasks close to a title; without a title, creations avoided |
+| `resume <id>` | exact state of a task: title, status, situation, remainder, next step, latest traces (read only; the project summary is `_RESUME.md`) |
 | `tracer <id> "<text>" [--document <path>]…` | record in the sheet (“Traces” section) what was done and the documents created or modified; a vault document becomes a link |
 | `reflexes [etat\|apercu\|installer\|retirer] [--harnais <id>] [--dossier <project>] [--langue fr] [--accord]` | GoldenBrain reflexes in the assistant’s instructions: state, preview (diff); writes only with `--accord`, after showing it to the user |
 | `documents <id>` | linked documents of a task or container: kind, path, date (read-only); the agent also receives the list (15 at most) at the head of each turn |

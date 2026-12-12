@@ -3453,6 +3453,7 @@
  "serveur.resultat.rien": "Rien à montrer pour l'instant : l'assistant n'a indiqué ni fichier, ni site, ni dossier de travail. Demandez-lui de préciser où se trouve ce qu'il a produit.",
  "serveur.resultat.site_fiche": "Site local {cible}",
  "serveur.resultat.site_index": "Site : {nom}",
+ "serveur.resume.consigne": "Résumé du projet d'abord : lis `{chemin}` (tâches ouvertes, décisions récentes) avant le reste ; état exact de ta tâche : `orch resume {id}`.",
  "serveur.retour.message_vide": "message vide",
  "serveur.retour.sans_restauration": "aucun point de restauration du code utilisable pour cette séance de travail",
  "serveur.retour.tour_en_cours": "une séance de travail est en cours ou en attente sur cette tâche : modifiez le message après la séance",

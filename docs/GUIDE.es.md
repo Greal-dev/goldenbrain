@@ -1,6 +1,6 @@
 # Guía de GoldenBrain
 
-Actualizado el 2026-12-10.
+Actualizado el 2026-12-11.
 
 GoldenBrain es un puesto de mando: usted confía tareas a agentes de IA (Claude Code, Codex, OpenCode, Copilot, Antigravity), cada una guardada en su lugar dentro de su vault (una carpeta de notas en Markdown). GoldenBrain organiza y supervisa; el agente trabaja en su propia conversación, que usted puede retomar en cualquier momento.
 
@@ -178,6 +178,12 @@ El vault es su **segundo cerebro**: notas corrientes (archivos Markdown) que Gol
 - **Cómo se hace**: tres pasos, «Elegir», «Revisar», «Validar». Marque las fuentes deseadas (unas preguntas, una carpeta designada, sus conversaciones de Claude Code o Codex, su vault de Markdown) y luego «Proponer una estructura»; renombre, desmarque o arrastre los elementos propuestos; «Validar» escribe, «Abrir mi árbol» termina. «Más tarde» cierra sin escribir nada. El paso «Elegir» propone también, de forma opcional, «Sincronizar mi configuración entre mis equipos» (véase «Instrucciones y skills»).
 - **Vault vacío**: las preguntas vienen marcadas de oficio («Sus roles principales (separados por comas)», «Sus proyectos en curso (separados por comas)»); el paso «Revisar» propone además una «Clasificación inicial» (carpetas `Casquettes/`, `Projets/`, `Inbox/`, `Ressources/`, `Archives/` y la nota `Lisez-moi.md`), que se puede desmarcar. Cada proyecto recibe una ficha `contexte.md` por completar (objetivo, referencias, instrucciones para la IA). El botón «?» abre «Organizar su segundo cerebro» en una pestaña nueva.
 - **Conviene saber**: lectura solo local, nada sale del equipo y no se llama a ningún modelo. No se sobrescribe nada; una tarea retomada continúa su conversación de origen. Ajustes → «Reiniciar la bienvenida» solo propone lo que falta. En el primer inicio, la bienvenida sigue los primeros pasos (véase «Primeros pasos»); si ha iniciado la demostración, ya no se abre por sí sola: «Reiniciar la bienvenida» la reabre.
+
+### Resumen del proyecto {#resume-projet}
+
+- **Para qué sirve**: un proyecto tiene un resumen breve (`_RESUME.md`, en su carpeta del vault): su estado, sus tareas abiertas por estado, sus decisiones vigentes y su próximo paso. No supera 3 KB; el agente lo lee primero antes de retomar una tarea del proyecto.
+- **Cómo hacerlo**: no hay nada que hacer; se actualiza en cada traza registrada. Para el estado exacto de una tarea, `orch resume <id>` lee la ficha en ese momento.
+- **Conviene saber**: GoldenBrain genera el archivo; no lo edite a mano (se reescribiría). Un cambio de estado sin traza no actualiza el resumen; `orch resume` sigue siendo la referencia.
 
 ### Árbol y listas {#arbre-et-listes}
 
@@ -479,6 +485,7 @@ Para leer por todo agente —Claude Code, Codex, OpenCode, Antigravity u otro—
 | `etiquettes` | etiquetas conocidas, su uso y consigna |
 | `conteneurs` | contenedores donde ordenar una tarea |
 | `rapprochement ["<título>"]` | tareas cercanas a un título; sin título, creaciones evitadas |
+| `resume <id>` | estado exacto de una tarea: título, estado, situación, pendiente, siguiente paso, últimas trazas (solo lectura; el resumen del proyecto es `_RESUME.md`) |
 | `tracer <id> "<texto>" [--document <ruta>]…` | consignar en la ficha (sección «Traces») lo que se ha hecho y los documentos creados o modificados; un documento del vault se convierte en enlace |
 | `reflexes [etat\|apercu\|installer\|retirer] [--harnais <id>] [--dossier <proyecto>] [--langue fr] [--accord]` | reflejos de GoldenBrain en las instrucciones del asistente: estado, vista previa (diff); solo escribe con `--accord`, tras haberlo mostrado al usuario |
 | `documents <id>` | documentos vinculados de una tarea o de un contenedor: naturaleza, ruta, fecha (solo lectura); el agente recibe también la lista (15 como máximo) al principio de cada turno |

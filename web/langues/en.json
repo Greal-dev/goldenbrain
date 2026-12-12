@@ -3453,6 +3453,7 @@
  "serveur.resultat.rien": "Nothing to show yet: the assistant has not pointed to any file, site or working folder. Ask it to say where what it produced can be found.",
  "serveur.resultat.site_fiche": "Local site {cible}",
  "serveur.resultat.site_index": "Site: {nom}",
+ "serveur.resume.consigne": "Project summary first: read `{chemin}` (open tasks, recent decisions) before anything else; exact state of your task: `orch resume {id}`.",
  "serveur.retour.message_vide": "empty message",
  "serveur.retour.sans_restauration": "no usable code restore point for this work session",
  "serveur.retour.tour_en_cours": "a work session is running or waiting on this task: edit the message once it is over",
