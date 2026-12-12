@@ -154,3 +154,11 @@ def test_octets_non_utf8_restitues(tmp_path):
     p.write_bytes(b"---\nstatut: a\n---\n\xff\xfe latin\n")
     fiches.ecrire_atomique(p, fiches.modifier_cles(fiches.lire(p), {"statut": "b"}))
     assert p.read_bytes() == b"---\nstatut: b\n---\n\xff\xfe latin\n"
+
+
+def test_section_lines_rend_les_traces_dans_l_ordre_sans_toucher_au_reste():
+    texte = ("---\ntype: tache\n---\n\n## Traces\n- 2026-12-11 14:50 — Résultat : point 4 fait\n"
+             "- 2026-12-11 15:20 — suite\n\n## Autre\n- ailleurs\n")
+    assert fiches.section_lines(texte, "Traces") == [
+        "- 2026-12-11 14:50 — Résultat : point 4 fait", "- 2026-12-11 15:20 — suite"]
+    assert fiches.section_lines(texte, "Absente") == []

@@ -32,6 +32,7 @@ from .vault import Conflit, ErreurOrch, Invalide, NonTrouve
 
 log = logging.getLogger(__name__)
 AVIS_MAX = 50  # avis conservés par tâche
+REVIEW_TRACES = 8  # dernières traces données à la revue (la fiche seule peut être périmée)
 ORIGINES = {"revue": "Revue", "validation": "Validation", "demande": "Sollicitation"}
 CONSIGNE = """Tu es un membre de l'équipe de relecture de l'orchestrateur : un regard (mandat et
 focus donnés dans le message), pas l'agent de la tâche. Tu lis ce qu'il faut (fiche, fichiers,
@@ -258,6 +259,12 @@ class Revues:
                   "Fiche courante :", f"- Fait : {f['fait']}", f"- Situation : {f['situation']}",
                   f"- Reste à faire : {f['reste']}", f"- Prochain pas : {f['prochain_pas']}",
                   *(f"- [{'x' if s['fait'] else ' '}] {s['texte']}" for s in f["sous_taches"])]
+        # La fiche n'est réécrite qu'au tour de l'agent : une trace postérieure peut la contredire.
+        # Elle est donnée à la revue, la plus récente faisant foi (ex. « fait » tracé après « reste »).
+        traces = fiches.section_lines(fiches.lire(t.chemin), "Traces")[-REVIEW_TRACES:]
+        if traces:
+            lignes += ["", "Traces de la tâche (chronologiques ; la plus récente fait foi "
+                           "si elle contredit la fiche) :", *traces]
         if question:
             lignes += ["", f"Question : {question}"]
         lignes += ["", "Termine ta réponse par :", BLOC_AVIS]

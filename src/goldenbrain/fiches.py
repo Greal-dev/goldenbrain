@@ -356,6 +356,22 @@ def ajouter_a_section(texte: str, titre: str, ligne: str) -> str:
     return avant + eol + eol + f"## {titre}" + eol + ligne + eol + (eol if bornes else "") + texte[pos:]
 
 
+def section_lines(texte: str, titre: str) -> list[str]:
+    """Lignes de liste `- …` de la section `## <titre>` du corps, dans l'ordre (lecture seule)."""
+    tete = re.compile(rf"^## {re.escape(titre)}\r?$", re.M).search(texte)
+    if not tete:
+        return []
+    pos = texte.find("\n", tete.end())
+    if pos < 0:
+        return []
+    pos += 1
+    lignes = []
+    while (m := re.match(r"- [^\n]*(\n|$)", texte[pos:])) and m.group(0):
+        lignes.append(m.group(0).rstrip("\r\n"))
+        pos += len(m.group(0))
+    return lignes
+
+
 def corps_sans_fiche(texte: str) -> str:
     corps = decouper(texte)[3]
     for bornes_de in (_bornes_bloc, bornes_notes, bornes_lignes, bornes_livrables):  # les notes s'affichent dans leur panneau
