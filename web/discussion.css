@@ -25,6 +25,12 @@ body.barre-fine .b-menu { display: none; position: absolute; right: 0; top: 100%
   min-width: 220px; padding: 8px; background: var(--panneau); border: 1px solid var(--bord-fort); border-radius: 8px; box-shadow: var(--ombre); }
 body.barre-fine .b-menu.ouvert { display: flex; }
 body.barre-fine .b-menu > .btn { text-align: left; padding: 5px 10px; font-size: 13px; }
+/* INV-BARRE-1 : fenêtre basse (zoom, dock) — deux colonnes, sinon les dernières entrées (Réglages) sortent de l'écran. Pas de défilement :
+   il rognerait les aperçus « À moi », qui s'ouvrent à gauche du menu. */
+@media (max-height: 720px) and (min-width: 700px) {
+  body.barre-fine .b-menu.ouvert { display: grid; grid-template-columns: repeat(2, minmax(200px, auto)); grid-auto-flow: dense; }
+  body.barre-fine .b-menu > .rel.a-moi { grid-column: 1; } /* leur aperçu ne recouvre pas l'autre colonne */
+}
 
 /* 2. Arbre : rail étroit à intercalaire (survol = aperçu, clic = épinglé). */
 body.discussion #corps { grid-template-columns: calc(30px + var(--l-arbre)) 1fr; }

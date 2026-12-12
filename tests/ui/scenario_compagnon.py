@@ -216,3 +216,30 @@ def test_epingle_affiche_statut_et_suit_la_fin_sans_recharger(navigateur, poste)
             page.locator(".tr-tete .tr-pin").tap()   # nettoyage du réglage de l'appareil
         finally:
             ctx.close()
+
+
+# 1093×560 et 911×467 : le même écran, zoom à 125 % et 150 % ; la barre y replie ses pastilles dans « Menu », qui s'allonge.
+@pytest.mark.parametrize("largeur,hauteur", [(1366, 700), (1093, 560), (911, 467)])
+def test_menu_reglages_visible_avec_huit_epingles(navigateur, poste, largeur, hauteur):
+    """Régression : avec 8 épingles, le menu tient dans la fenêtre ; Réglages reste visible et cliquable."""
+    ids = [f"co-menu-{i}" for i in range(8)]
+    for i, identifiant in enumerate(ids):
+        univers.ecrire(poste.vault, f"Projets/C1-Co/taches/{identifiant}.md", univers.tache(f"Menu Épinglée {i}", statut="en-cours"))
+    ctx = navigateur.new_context(viewport={"width": largeur, "height": hauteur}, locale="fr-FR")
+    page = ctx.new_page()
+    try:
+        page.goto(poste.url + "/#travail")
+        page.evaluate("(ids) => localStorage.setItem('orch.compagnon.epingles', JSON.stringify(ids))", ids)
+        page.reload()
+        expect(page.locator(".compagnon.travail .tr-ligne")).to_have_count(8)
+        page.locator("#btn-menu").click()
+        reglages = page.locator("#btn-reglages")
+        expect(reglages).to_be_visible()
+        box = reglages.bounding_box()
+        assert box["y"] >= 0 and box["y"] + box["height"] <= hauteur, box
+        menu = page.locator("#b-menu").bounding_box()
+        assert menu["x"] >= 0 and menu["y"] + menu["height"] <= hauteur, menu
+        reglages.click()
+        expect(page.locator("body")).to_have_class(re.compile(r"vue-reglages"))
+    finally:
+        ctx.close()
