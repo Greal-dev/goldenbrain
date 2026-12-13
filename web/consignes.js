@@ -10,6 +10,7 @@ import { api, post } from './api.js';
 import { erreur, ouvrir, ouvrirVue } from './store.js';
 import { t } from './langues.js';
 import { arbreSkills } from './skills-vue.js';
+import { load, failure } from './skills-onglet.js';
 import { vueMd } from './md-vue.js';
 
 const enc = encodeURIComponent;
@@ -86,9 +87,14 @@ function projet(p) {
     h('div', { class: 'note' }, p.racine), liste(p.fichiers, true));
 }
 
-function dessiner(corps, d) {
+// Arborescence (à gauche) et fichier choisi (à droite) : partagés par l'écran Consignes et la page Skills plein écran (dessinerSkillsPleine).
+function disposition(d) {
   panneau = h('section', { class: 'sk-contenu', 'data-id': 'sk-contenu', 'aria-live': 'polite' }, h('p', { class: 'note' }, t('consignes.choisir_skill')));
   arbre = arbreSkills(d, { pref: 'cs', ouvrir: depuisArbre });
+  return h('div', { class: 'sk-disposition', 'data-id': 'sk-disposition' }, arbre.el, panneau);
+}
+
+function dessiner(corps, d) {
   remplacer(corps,
     h('h3', null, t('consignes.globales')),
     d.assistants.length ? d.assistants.map((a) => h('section', { class: 'cs-assistant', 'data-id': `cs-assistant-${a.id}` },
@@ -97,7 +103,7 @@ function dessiner(corps, d) {
     h('h3', null, t('consignes.projets')), h('p', { class: 'note' }, t('consignes.projets_aide')),
     d.projets.length ? h('ul', { class: 'cs-liste' }, d.projets.map(projet)) : h('p', { class: 'note' }, t('consignes.aucun_projet')),
     h('h3', null, t('consignes.skills')),
-    h('div', { class: 'sk-disposition', 'data-id': 'sk-disposition' }, arbre.el, panneau));
+    disposition(d));
 }
 
 export async function dessinerConsignes(zone) {
@@ -109,8 +115,15 @@ export async function dessinerConsignes(zone) {
     h('details', { class: 'cs-synchro', 'data-id': 'cs-synchro', ontoggle: (e) => { if (e.target.open && !synchro.childNodes.length) import('./synchro.js').then((m) => m.dessinerSynchro(synchro)); } },
       h('summary', null, h('b', null, t('synchro.titre'))), synchro), editeur, corps));
   try { branche = !!(await api('/consignes/synchro')).branche; } catch { branche = false; }
-  try { dessiner(corps, await api('/consignes')); } catch { remplacer(corps, h('p', { class: 'note' }, t('consignes.poste_seulement'))); return; }
+  try { dessiner(corps, await load()); } catch (e) { remplacer(corps, failure(e, () => dessinerConsignes(zone))); return; }
   if (voulue) { arbre.aller(...decouper(voulue)); arbre.el.scrollIntoView({ block: 'start' }); }
+}
+/** Page Skills plein écran (#skills) : les seuls skills, arbre et fichier, sur toute la largeur. */
+export async function dessinerSkillsPleine(zone) {
+  const body = h('div', null, h('p', { class: 'note', role: 'status' }, t('consignes.skills_chargement')));
+  remplacer(zone, h('div', { class: 'consignes skills-page', 'data-id': 'skills-page' }, h('h2', null, t('skills.titre')),
+    h('p', { class: 'note' }, t('skills.aide')), body));
+  try { remplacer(body, disposition(await load())); } catch (e) { remplacer(body, failure(e, () => dessinerSkillsPleine(zone))); }
 }
 // L'onglet « Skills » (skills-onglet.js) et l'adresse (#consignes=<skill>/<fichier>) désignent un fichier : ouvert tout de suite si l'écran est
 // affiché, sinon à son prochain dessin.

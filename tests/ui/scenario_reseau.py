@@ -3,6 +3,7 @@ paraît et la tâche passe « En attente du réseau » ; le point d'accès sond�
 reprend de lui-même."""
 
 import socket
+import time
 
 import univers
 from aides_arbre import nettoyer_vault  # noqa: F401  (fixture autouse)
@@ -33,7 +34,10 @@ def test_coupure_reseau_gele_l_agent_puis_il_reprend_au_retour(page, serveur):
         ouvert.listen()
         expect(bandeau).to_be_hidden(timeout=15000)
         expect(page.locator(".d-une .main")).not_to_have_attribute("data-main", "file", timeout=15000)
-        assert page.request.get(serveur.url + "/api/taches/rc-agent").json()["etat_execution"] == "inactif"
+        deadline = time.monotonic() + 15  # « plus en file » vaut aussi pour l'agent qui travaille : on attend la fin de sa reprise
+        while (state := page.request.get(serveur.url + "/api/taches/rc-agent").json()["etat_execution"]) != "inactif" and time.monotonic() < deadline:
+            page.wait_for_timeout(200)
+        assert state == "inactif"
     finally:
         if ouvert:
             ouvert.close()

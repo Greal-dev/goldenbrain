@@ -118,6 +118,7 @@ Les tests d'interface (`ui/`) se lancent à part : `python scripts/check_ui.py`.
 | `tests/test_consignes.py` | Consignes : inventaire, lecture, écriture et sauvegarde, refus (traversée, lien, binaire, secret, agent, appareil), tâche d'optimisation. | — | — |
 | `tests/ui/scenario_consignes.py` | Écran « Consignes et skills » à 1366×690 : ouvrir, déplier un skill, éditer et enregistrer, Optimiser → tâche créée, skills par famille et recherche. | INV-CONSIGNES-1, INV-CONSIGNES-2 | — |
 | `tests/ui/scenario_onglet_skills.py` | Onglet « Skills » du volet gauche : visible sans déborder, rien demandé avant ouverture, familles et comptes, recherche, clic → SKILL.md, clavier, mémorisation. | INV-CONSIGNES-1, INV-CONSIGNES-2 |  |
+| `tests/ui/scenario_skills_page.py` | Page Skills plein écran (#skills) : ouverte par « Ouvrir en grand », cascade dépliée, fichier lu puis modifié et enregistré (disque vérifié). | INV-CONSIGNES-2 |  |
 | `tests/test_synchro_config.py` | Synchro de configuration : deux postes sur un dépôt nu, conflit, mémoires, exclusions, anti-secret, un lien par skill, liens, versions, réseau, jonction simulée, débrancher. | — | — |
 | `tests/test_synchro_acces.py` | Accès au dépôt (faux git, gh, gestionnaire par PATH), jeton jamais écrit ni renvoyé, refus agent, branchement par l'API, exécuteur. | — | — |
 | `tests/ui/scenario_synchro.py` | Synchro à 1366×690 : étape de l'accueil, brancher, conflit, voir les deux, garder l'autre. | INV-SYNCCFG-1, INV-SYNCCFG-2 | — |

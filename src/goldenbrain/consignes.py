@@ -3,7 +3,7 @@
 Rôle : recenser les fichiers de consignes (globaux de chaque assistant détecté, règles de Claude, ceux du dossier
 `depot:` de chaque projet) et les skills perso (`SKILL.md`, références, scripts) ; lire un fichier ; l'écrire après
 une copie de secours horodatée ; rédiger titre et mission de la tâche d'optimisation.
-Frontières : ne lit ni n'écrit que les fichiers de l'inventaire, recalculé à chaque geste ; aucune route ici
+Frontières : ne lit ni n'écrit que les fichiers de l'inventaire (relu à chaque liste, retenu 30 s pour l'ouverture) ; aucune route ici
 (`api_consignes.py`) ; ne lance rien (le moteur crée et lance la tâche) ; les skills de plugins tiers
 (`plugin:…`, hors des dossiers `skills/` perso) n'y entrent pas.
 Invariants portés : INV-CONSIGNES-1, INV-CONSIGNES-2.
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import os
 import re
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -43,6 +44,11 @@ def _dans(p: Path, racine: Path) -> bool:
         return False
 
 
+# Racines déjà résolues pendant UN inventaire (vidé à son début) : une racine n'est résolue qu'une fois au lieu
+# d'une fois par fichier. Hors inventaire (gestes), `_dans` résout toujours : INV-CONSIGNES-1 relu au geste.
+_resolved_roots: dict[str, Path] = {}
+
+
 def _fiche(p: Path, base: Path, racine: Path | None = None) -> dict:
     """`rel` depuis `base` ; `racine` (défaut : `base`) borne la cible résolue d'un lien."""
     racine = racine or base
@@ -50,8 +56,15 @@ def _fiche(p: Path, base: Path, racine: Path | None = None) -> dict:
         taille = p.stat().st_size
     except OSError:
         taille = 0
+    try:
+        key = str(racine)
+        # local : un autre fil peut vider le cache entre la lecture et l'usage
+        root = _resolved_roots.get(key) or _resolved_roots.setdefault(key, racine.resolve())
+        sortant = not p.resolve().is_relative_to(root)
+    except (OSError, RuntimeError):
+        sortant = True  # même repli que `_dans` : un chemin qu'on ne sait pas résoudre n'est pas tenu pour sûr
     return {"chemin": str(p), "rel": p.relative_to(base).as_posix(), "taille": taille, "racine": str(racine),
-            "secret": secret(p.name), "sortant": not _dans(p, racine)}
+            "secret": secret(p.name), "sortant": sortant}
 
 
 def _arbre_skill(dossier: Path) -> list[Path]:
@@ -121,7 +134,29 @@ def _projets(vault) -> list[dict]:
     return sorted(out, key=lambda x: x["titre"].casefold())
 
 
+INVENTORY_TTL_S = 30
+_inventory_memo: dict = {}
+
+
 def inventaire(vault) -> dict:
+    """Toujours relu sur le disque : un skill ajouté ou retiré hors de l'application se voit à la lecture suivante.
+    Retenu INVENTORY_TTL_S secondes pour `trouver` seulement (ouvrir un fichier ne relit pas tous les skills)."""
+    inv = _fresh_inventory(vault)
+    _inventory_memo[_memo_key(vault)] = (time.monotonic(), inv)
+    return inv
+
+
+def _memo_key(vault) -> tuple[str, str]:
+    return str(vault.racine), str(reflexes.maison())
+
+
+def _recent_inventory(vault) -> dict | None:
+    hit = _inventory_memo.get(_memo_key(vault))
+    return hit[1] if hit and time.monotonic() - hit[0] < INVENTORY_TTL_S else None
+
+
+def _fresh_inventory(vault) -> dict:
+    _resolved_roots.clear()
     m = reflexes.maison()
     assistants, skills, memo = [], [], {}
     for h, (conf, glob, _) in reflexes.CIBLES.items():
@@ -155,6 +190,12 @@ def trouver(vault, chemin: str, inv: dict | None = None) -> tuple[Path, dict, Pa
     brut = str(chemin or "")
     if not brut or "\x00" in brut or ".." in Path(brut.replace("\\", "/")).parts:
         raise Invalide(langues.t("serveur.consignes.chemin_invalide"))
+    # Inventaire récent d'abord ; un fichier qui n'y est pas, ou plus sur le disque, se juge sur un inventaire relu.
+    # La cible du lien et le nom secret restent contrôlés au geste (`_garder`).
+    recent = None if inv else _recent_inventory(vault)
+    for f, racine in _fichiers(recent) if recent else ():
+        if f["chemin"] == brut and Path(brut).is_file():
+            return Path(brut), f, racine
     for f, racine in _fichiers(inv or inventaire(vault)):
         if f["chemin"] == brut:
             return Path(brut), f, racine

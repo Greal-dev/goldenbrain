@@ -107,12 +107,17 @@ def _jsonable(v):
     return v
 
 
+# Même résultat que `yaml.safe_load`, en code C (libyaml) : l'inventaire des skills relit chaque SKILL.md à
+# chaque passe ; à froid sur le vault réel, c'est ~25 % du temps (mesuré 2026-12-12). Repli pur Python si absent.
+_CHARGEUR = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
 def frontmatter(texte: str) -> dict:
     tete = decouper(texte)[0]
     if tete is None:
         return {}
     try:
-        donnees = yaml.safe_load("".join(tete))
+        donnees = yaml.load("".join(tete), Loader=_CHARGEUR)  # noqa: S506 — chargeur sûr (SafeLoader ou C)
     except yaml.YAMLError:
         # INV-VAULT-4, INV-EXEC-3 : un YAML cassé ne doit pas faire oublier `paperclip` ni `session`.
         return _repli(tete)

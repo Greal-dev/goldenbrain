@@ -227,3 +227,28 @@ def test_catalogue_prioritaire_sur_la_description_sinon_description(vault, clone
     a = _skill(inv, "alpha")
     assert (a["role"], a["declencheur"]) == ("Rôle du catalogue", "quand on dit alpha")
     assert (_skill(inv, "beta")["declencheur"], _skill(inv, "gamma")["role"]) == ("", "Desc gamma")
+
+
+def test_opening_files_reuses_the_recent_inventory(vault, maison, monkeypatch, tmp_path):
+    passes = []
+    fresh = consignes._fresh_inventory
+    monkeypatch.setattr(consignes, "_fresh_inventory", lambda v: passes.append(1) or fresh(v))
+    ecrire(maison, ".claude/CLAUDE.md", "# Avant\n")
+    path = str(maison / ".claude/CLAUDE.md")
+    consignes.inventaire(vault)
+    consignes.lire(vault, path)
+    consignes.ecrire(vault, path, "# Après\n", tmp_path / "donnees")
+    assert consignes.lire(vault, path)["texte"] == "# Après\n"
+    assert len(passes) == 1
+
+
+def test_files_added_or_removed_on_disk_are_seen_at_once(vault, maison):
+    ecrire(maison, ".claude/CLAUDE.md", "# Global\n")
+    consignes.inventaire(vault)
+    ecrire(maison, ".claude/skills/neuf/SKILL.md", "---\nname: neuf\n---\n# Neuf\n")
+    path = maison / ".claude/skills/neuf/SKILL.md"
+    assert "# Neuf" in consignes.lire(vault, str(path))["texte"]  # absent de l'inventaire retenu : relu
+    assert _skill(consignes.inventaire(vault), "neuf")
+    path.unlink()
+    with pytest.raises(consignes.Refus):  # retenu mais disparu : refus, pas d'erreur interne
+        consignes.lire(vault, str(path))

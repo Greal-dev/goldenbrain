@@ -29,7 +29,20 @@
 .sk-ariane .b-lien { border: 0; background: none; padding: 0; cursor: pointer; color: var(--accent); }
 .sk-ariane .b-lien[aria-current="page"] { color: var(--texte); font-weight: 600; text-decoration: none; }
 .sk-contenu h4 { margin: 4px 0; }
+/* Page Skills plein écran (#skills, consignes.js) : toute la largeur ; l'arbre et le fichier défilent chacun dans la hauteur restante.
+   Hauteur prise au conteneur, jamais déduite de l'écran : un bandeau affiché en haut réduit la place d'autant. */
+.consignes.skills-page { max-width: none; height: 100%; min-height: 440px; box-sizing: border-box; display: flex; flex-direction: column; }
+.skills-page > * { flex: none; }
+.skills-page > :last-child { flex: 1; min-height: 0; }
+.skills-page .sk-disposition { height: 100%; grid-template-columns: minmax(220px, 320px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.skills-page .sk-disposition > .sk-arbre-bloc { max-height: 100%; }
+.skills-page .sk-contenu { max-height: 100%; box-sizing: border-box; overflow: auto; }
+
 @media (max-width: 760px) {
   .sk-disposition { grid-template-columns: minmax(0, 1fr); }
   .sk-disposition > .sk-arbre-bloc { position: static; max-height: 50vh; }
+  .consignes.skills-page { display: block; height: auto; min-height: 0; }
+  .skills-page .sk-disposition { height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .skills-page .sk-disposition > .sk-arbre-bloc { max-height: 50vh; }
+  .skills-page .sk-contenu { max-height: none; }
 }

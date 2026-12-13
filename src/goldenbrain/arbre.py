@@ -24,6 +24,13 @@ from . import vault as V
 
 log = logging.getLogger(__name__)
 SEP = " > "
+_SIGNALES: set[tuple[str, str]] = set()  # la structure est rebâtie à chaque lecture : une anomalie se signale une fois
+
+
+def _report(message: str, cid: str) -> None:
+    if (message, cid) not in _SIGNALES:
+        _SIGNALES.add((message, cid))
+        log.warning(message, cid)
 
 
 @dataclass
@@ -98,7 +105,7 @@ class Structure:
         # sa propre place ; les segments suivants sont des opérations sous lui.
         resolus = [par_nom.get((c.casquette, s.casefold())) for s in c.chemin]
         if c.id in resolus:
-            log.warning("chemin qui se cite lui-même, rendu sous sa casquette : %s", c.id)
+            _report("chemin qui se cite lui-même, rendu sous sa casquette : %s", c.id)
             ancre = None, []
         else:
             k = max((i for i, r in enumerate(resolus) if r), default=-1)
@@ -114,7 +121,7 @@ class Structure:
                 vus.add(x)
                 x = self._ancres[x][0]
             if x == cid:
-                log.warning("cycle de conteneurs coupé, rendu sous sa casquette : %s", cid)
+                _report("cycle de conteneurs coupé, rendu sous sa casquette : %s", cid)
                 self._ancres[cid] = (None, [])
                 self.implicites.discard(cid)
                 self.logiques.add(cid)
