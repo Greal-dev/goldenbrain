@@ -3,7 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from goldenbrain import api, cli, fiches
+from goldenbrain import api, cli, fiches, niveaux
 from goldenbrain.moteur import Moteur
 from goldenbrain.vault import Invalide
 
@@ -34,7 +34,8 @@ def test_vault_renomme_sans_changer_identifiant_ni_fichier(vault):
     vault.renommer("x", "  Un   titre\nexplicite ")
     apres = vault.tache("x")
     assert apres.titre == "Un titre explicite" and apres.id == "x" and apres.chemin == avant.chemin
-    nouveau = fiches.lire(apres.chemin)
+    # Le bloc N1 est géré par le code (retiré ici) ; le reste doit rester tel quel.
+    nouveau = niveaux.remove(fiches.lire(apres.chemin))
     garde = lambda t: [ligne for ligne in fiches.decouper(t)[0] if not ligne.startswith("updated:")]
     assert garde(nouveau) == garde(brut) and fiches.decouper(nouveau)[3] == fiches.decouper(brut)[3].replace(
         f"# {avant.titre}", "# Un titre explicite")

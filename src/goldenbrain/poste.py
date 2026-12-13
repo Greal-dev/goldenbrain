@@ -196,29 +196,37 @@ class MixinPoste:
             titre = r["tache"]
         return {"par": r["tache"], "titre": titre, "motif": r["motif"]}
 
-    def _noter_attente(self, ident: str, envoi, t: list) -> None:
+    def _noter_attente(self, ident: str, envoi, t: list, by: dict) -> None:
         """Une ligne `attente` au journal de mesure au moment du lancement : file (depuis la mise en
-        file du message), prérequis, poste, réseau, créneau — en secondes (instrumentation.py)."""
+        file du message), prérequis, poste, réseau, créneau — en secondes (instrumentation.py) —
+        et, dans `par`, la cause de chacune (INV-ATTENTE-1 : tâches bloquantes relevées au départ)."""
         fin = instrumentation.horloge()
         self.mesures.ajouter({"type": "attente", "date": maintenant(), "tache": ident,
                               "file_s": round(fin - envoi.t_file, 1), "prerequis_s": round(t[1] - t[0], 1),
                               "poste_s": round(t[2] - t[1], 1), "reseau_s": round(t[3] - t[2], 1),
-                              "creneau_s": round(fin - t[3], 1), "role": envoi.role})
+                              "creneau_s": round(fin - t[3], 1), "role": envoi.role, "par": by})
 
     async def _tour_au_poste(self, ident: str, envoi) -> None:
         # INV-POSTE-1 : attend la libération sans tenir de créneau (`_sem`) ; rend d'office la
         # réservation du titulaire quand son tour se termine, quelle qu'en soit l'issue.
+        # INV-ATTENTE-1 : `par` relève qui retient la tâche ; il ne change ni l'ordre ni les attentes.
         h = instrumentation.horloge
         t = [h()]
+        by: dict = {"prerequis": [p["id"] for p in self.attente_prerequis(ident)],
+                    "poste": None, "reseau": None, "creneau": []}
         await self._attendre_prerequis(ident)  # INV-ORDO-1, sans créneau
         t.append(h())
         attendu = False
-        while self.poste.bloque(ident, self._fm(ident)):
+        while r := self.poste.bloque(ident, self._fm(ident)):
             attendu = True
+            by["poste"] = r["tache"]
             await asyncio.sleep(self.INTERVALLE_POSTE_S)
         if attendu:
             self.publier("arbre")
         t.append(h())
+        harnais = self.reseau.harnais_de(ident, envoi)
+        if self.reseau.bloque(harnais):
+            by["reseau"] = harnais
         await self.reseau.attendre_depart(ident, envoi)  # INV-RESEAU-1 : sans créneau
         t.append(h())
         if executant.humain(self.vault.tache(ident)):
@@ -226,7 +234,7 @@ class MixinPoste:
         if lieu := self.executeurs.placer(ident, envoi):
             # INV-DISTANT-2 : un tour placé sur un exécuteur n'occupe pas de créneau du chef.
             await self.executeurs.attendre_place(lieu)
-            self._noter_attente(ident, envoi, t)
+            self._noter_attente(ident, envoi, t, by)
             self.executeurs.lieux[ident] = lieu
             try:
                 await self._tour(ident, envoi)
@@ -234,8 +242,11 @@ class MixinPoste:
                 self.executeurs.lieux.pop(ident, None)
                 self.poste.rendre(ident)
             return
+        # INV-ATTENTE-1 : occupants relevés au départ de l'attente de créneau (approximation : la file
+        # n'enregistre pas l'identifiant de chaque occupant).
+        by["creneau"] = sorted(i for i in self.tours if i != ident)
         async with self._sem.pour(ident, envoi):  # INV-ORDO-2 : créneau pris à son rang
-            self._noter_attente(ident, envoi, t)
+            self._noter_attente(ident, envoi, t, by)
             try:
                 await self._tour(ident, envoi)
             finally:

@@ -14,7 +14,7 @@ from __future__ import annotations
 import posixpath
 import re
 
-from . import arbre, fiches, langues, pilotage, transformations
+from . import arbre, fiches, langues, niveaux, pilotage, transformations
 from .verrou import Occupee
 from .vault import Conflit
 
@@ -82,7 +82,7 @@ def en_tache(moteur, cid: str) -> str:
             texte = fiches.lire(nouveau)
             if desc and desc not in texte:
                 eol = fiches.fin_de_ligne(texte)
-                fiches.ecrire_atomique(nouveau, texte.rstrip("\r\n") + eol + eol + desc + eol)
+                niveaux.write_task(nouveau, texte.rstrip("\r\n") + eol + eol + desc + eol)
         else:
             ident = v.creer(c.titre, parent, None, desc, cles=cas)
             nouveau = v.tache(ident).chemin

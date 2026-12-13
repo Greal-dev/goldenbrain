@@ -5,7 +5,7 @@ import datetime as dt
 import pytest
 from fastapi.testclient import TestClient
 
-from goldenbrain import api, cli, fiches, recherche, temps
+from goldenbrain import api, cli, fiches, niveaux, recherche, temps
 from goldenbrain import vault as V
 from goldenbrain.moteur import Moteur
 
@@ -58,7 +58,8 @@ def test_pose_ligne_a_ligne_et_retrait(vault, racine):
     assert "echeance: 2026-11-20\n" in texte and "priorite: haute\n" in texte
     assert fiches.frontmatter(texte)["echeance"] == "2026-11-20"
     sans = texte.replace("echeance: 2026-11-20\n", "").replace("priorite: haute\n", "")
-    assert sans.replace("updated: 2026-11-14\n", "") == avant  # le reste, octet pour octet
+    # Le bloc N1 est géré par le code (retiré ici) ; le reste doit rester octet pour octet.
+    assert niveaux.remove(sans).replace("updated: 2026-11-14\n", "") == avant
     vault.poser_temps("mere", temps.valider("", ""))
     assert "echeance" not in chemin.read_text("utf-8")
 

@@ -14,7 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import PORT, Evenement, ecrire
-from goldenbrain import api, api_executeurs, connecteurs
+from goldenbrain import api, api_executeurs, connecteurs, fiches
 from goldenbrain.config_distant import ConfigDistant, ConfigExecuteurs
 from goldenbrain.harnais import mcp_tour, opencode
 from goldenbrain.harnais.claude import HarnaisClaude
@@ -320,13 +320,13 @@ def test_ecriture_frontmatter_connecteurs_inv_vault_1(client, racine, fin):
     fichier.write_bytes(fin.join(lignes).encode("utf-8"))
     assert client.put("/api/taches/octets/connecteurs", headers=H,
                       json={"connecteurs": ["navigateur", "a: b, c"]}).status_code == 200
-    apres = fichier.read_bytes().decode("utf-8")
+    apres = fiches.write_synthesis(fichier.read_bytes().decode("utf-8"), [])  # hors bloc N1 géré
     ajoutees = [ligne for ligne in apres.split(fin) if ligne.startswith(("connecteurs:", "updated:"))]
     assert len(ajoutees) == 2
     assert fin.join(ligne for ligne in apres.split(fin) if ligne not in ajoutees) == fin.join(lignes)
     assert client.get("/api/taches/octets").json()["connecteurs"] == ["navigateur", "a: b, c"]
     assert client.put("/api/taches/octets/connecteurs", headers=H, json={"connecteurs": []}).status_code == 200
-    apres = fichier.read_bytes().decode("utf-8")
+    apres = fiches.write_synthesis(fichier.read_bytes().decode("utf-8"), [])  # hors bloc N1 géré
     assert "connecteurs:" not in apres
     assert fin.join(ligne for ligne in apres.split(fin) if not ligne.startswith("updated:")) == fin.join(lignes)
 

@@ -1,9 +1,10 @@
 """INV-ATTENTE-1 : attente de prérequis calculée (terminé = levé, lien cassé), ligne de déblocage unique
 et idempotente, tâche non ouverte ignorée."""
 
+import re
 import time
 
-from goldenbrain import fiches, liens
+from goldenbrain import fiches, liens, logbook, logbook_files
 from conftest import ecrire, tache_md
 
 T = "Projets/C1-Alpha/taches/"
@@ -14,7 +15,8 @@ def attente(vault, ident):
 
 
 def traces(vault, ident):
-    return fiches.lire(vault.tache(ident).chemin)
+    chemin = vault.tache(ident).chemin
+    return fiches.lire(chemin) + logbook_files.read_log(chemin)  # traces au journal, corps inclus
 
 
 def test_prerequis_ouvert_fait_attendre_et_termine_leve_l_attente(vault):
@@ -60,6 +62,9 @@ def test_deblocage_idempotent_et_sans_ligne_hors_transition(vault):
     liens.lier(vault, "enfant", "prerequis", "mere")
     vault.poser_statut("mere", "fait")
     vault.poser_statut("mere", "cloture")  # terminé -> terminé : pas de deuxième ligne
+    journal = logbook.log_path(vault.tache("enfant").chemin)  # trace d'une minute passée : le texte seul fait foi
+    journal.write_text(re.sub(r"- \d{4}-\d\d-\d\d \d\d:\d\d", "- 2026-01-01 08:00", journal.read_text("utf-8")),
+                       encoding="utf-8")
     liens.debloquer(vault, "mere")  # rappel direct : la ligne existe déjà
     assert traces(vault, "enfant").count("Prérequis terminé") == 1
 

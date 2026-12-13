@@ -321,7 +321,7 @@ async function demarrer() {
   ouvrirFlux(surEvenement, (ok) => {
     $('#conn').hidden = ok;
     if (ok && deja) toutRecharger();
-    if (ok) deja = true;
+    if (ok) { deja = true; rechargerManager(); } // INV-MANAGER-1 : un message publié avant l'ouverture du flux n'a été annoncé à personne
   });
 }
 demarrer();

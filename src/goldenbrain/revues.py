@@ -24,7 +24,7 @@ from contextlib import aclosing, suppress
 from dataclasses import asdict
 from pathlib import Path
 
-from . import executant, fiches, langues
+from . import executant, fiches, langues, logbook_files
 from . import moteur as _moteur  # import circulaire : attributs lus à l'appel seulement
 from .equipe import Equipe, s_applique
 from .roles import Choix
@@ -261,7 +261,7 @@ class Revues:
                   *(f"- [{'x' if s['fait'] else ' '}] {s['texte']}" for s in f["sous_taches"])]
         # La fiche n'est réécrite qu'au tour de l'agent : une trace postérieure peut la contredire.
         # Elle est donnée à la revue, la plus récente faisant foi (ex. « fait » tracé après « reste »).
-        traces = fiches.section_lines(fiches.lire(t.chemin), "Traces")[-REVIEW_TRACES:]
+        traces = logbook_files.trace_lines(t.chemin)[-REVIEW_TRACES:]
         if traces:
             lignes += ["", "Traces de la tâche (chronologiques ; la plus récente fait foi "
                            "si elle contredit la fiche) :", *traces]

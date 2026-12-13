@@ -10,6 +10,7 @@ import time
 import pytest
 
 from goldenbrain import etat_main, vigie
+from goldenbrain import logbook_files
 from goldenbrain.moteur import Envoi, Moteur
 from goldenbrain.reprise_figees import JOUR_S, RepriseFigees
 from conftest import ecrire, scenario_ok, tache_md
@@ -79,7 +80,7 @@ def test_plafond_par_24h_puis_reprise_abandonnee_visible_et_consignee(config, va
         h.avancer(11)
         assert await f.examiner() == []
         assert len(appels) == 2
-        assert "reprise automatique abandonnée après 2 relances" in (config.vault.racine / CHEMIN).read_text(encoding="utf-8")
+        assert "reprise automatique abandonnée après 2 relances" in logbook_files.read_with_log(config.vault.racine / CHEMIN)
         lu = etat_main.lire(m, vault.tache("figee"))
         assert lu["cle"] == "humain" and lu["motif"] == "abandon" and lu["geste"] == "renvoyer"
         h.avancer(JOUR_S / 60 + 1)

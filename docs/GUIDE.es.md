@@ -1,6 +1,6 @@
 # Guía de GoldenBrain
 
-Actualizado el 2026-12-11.
+Actualizado el 2026-12-12.
 
 GoldenBrain es un puesto de mando: usted confía tareas a agentes de IA (Claude Code, Codex, OpenCode, Copilot, Antigravity), cada una guardada en su lugar dentro de su vault (una carpeta de notas en Markdown). GoldenBrain organiza y supervisa; el agente trabaja en su propia conversación, que usted puede retomar en cualquier momento.
 
@@ -486,7 +486,7 @@ Para leer por todo agente —Claude Code, Codex, OpenCode, Antigravity u otro—
 | `conteneurs` | contenedores donde ordenar una tarea |
 | `rapprochement ["<título>"]` | tareas cercanas a un título; sin título, creaciones evitadas |
 | `resume <id>` | estado exacto de una tarea: título, estado, situación, pendiente, siguiente paso, últimas trazas (solo lectura; el resumen del proyecto es `_RESUME.md`) |
-| `tracer <id> "<texto>" [--document <ruta>]…` | consignar en la ficha (sección «Traces») lo que se ha hecho y los documentos creados o modificados; un documento del vault se convierte en enlace |
+| `tracer <id> "<texto>" [--document <ruta>]…` | consignar en el diario de la tarea (sección «Traces» del archivo `journal/<tarea>.md`, enlazado desde la ficha) lo que se ha hecho y los documentos creados o modificados; un documento del vault se convierte en enlace |
 | `reflexes [etat\|apercu\|installer\|retirer] [--harnais <id>] [--dossier <proyecto>] [--langue fr] [--accord]` | reflejos de GoldenBrain en las instrucciones del asistente: estado, vista previa (diff); solo escribe con `--accord`, tras haberlo mostrado al usuario |
 | `documents <id>` | documentos vinculados de una tarea o de un contenedor: naturaleza, ruta, fecha (solo lectura); el agente recibe también la lista (15 como máximo) al principio de cada turno |
 | `hygiene [nettoyer [--inactif-h N]]` | memoria y disco de los agentes (carpeta temporal del sistema, intercambio, tareas más pesadas, programas que quedaron abiertos); `nettoyer` mueve a la papelera, recuperable, lo inactivo de la carpeta temporal y vacía las carpetas desechables de las tareas terminadas (permitido a un agente; «Cerrar» un programa sigue siendo humano) |
@@ -521,6 +521,7 @@ Para leer por todo agente —Claude Code, Codex, OpenCode, Antigravity u otro—
 | `fiche` | ficha y estado propuesto de una ejecución agrupada |
 | `natif <fichier>` | relevo de la interfaz nativa (lo lanza GoldenBrain, no a mano) |
 | `poste etat` | ver quién tiene el puesto |
+| `attentes [--depuis AAAA-MM-JJ]` | tiempo pasado en cola por causa (requisitos previos, puesto, red, turno) y las tareas que más retienen a las demás; lee el registro de medición y no cambia el orden |
 
 `python orch.py <comando> -h` da las opciones de cada uno.
 

@@ -7,7 +7,7 @@ import asyncio
 import pytest
 from fastapi.testclient import TestClient
 
-from goldenbrain import api, api_appareils, api_executeurs, cli, fiches, liens, mutualisation, tache_unique
+from goldenbrain import api, api_appareils, api_executeurs, cli, fiches, liens, mutualisation, tache_unique, logbook_files
 from goldenbrain.moteur import Moteur
 from conftest import ecrire, scenario_ok, tache_md
 
@@ -49,7 +49,7 @@ def test_activer_cree_la_tache_unique_et_son_journal_lie(client, vault, racine):
     assert "developpement: tache-unique" in contexte and f"tache_unique: {u}" in contexte
     assert contexte.startswith("---\ntype: contexte\ncasquette: C1-Pro\n")  # INV-VAULT-1 : le reste intact
     assert journal(racine).startswith("---\ntype: journal\n") and "# Journal de développement" in journal(racine)
-    assert f"[[{ALPHA}/journal-de-developpement]]" in fiches.lire(vault.tache(u).chemin)
+    assert f"[[{ALPHA}/journal-de-developpement]]" in logbook_files.read_with_log(vault.tache(u).chemin)
     vue = client.get("/api/developpement", params={"conteneur": ALPHA}).json()
     assert vue["mode"] == "tache-unique" and vue["perimetre"] == ALPHA and vue["tache"] == u
     assert vue["journal"] == f"{ALPHA}/journal-de-developpement.md"
@@ -99,7 +99,7 @@ def test_formulaire_devient_ligne_a_faire_sans_nouvelle_tache(client, vault):
     assert set(vault.index()[0]) == avant
     assert lignes(vault, u)[-1] | {"date": ""} == {"fait": False, "texte": "Ajouter un export CSV", "date": "",
                                                     "auteur": "moi", "lien": ""}
-    assert "Ajouter un export CSV : Depuis la vue liste, un bouton." in fiches.lire(vault.tache(u).chemin)
+    assert "Ajouter un export CSV : Depuis la vue liste, un bouton." in logbook_files.read_with_log(vault.tache(u).chemin)
 
 
 def test_nouvelle_tache_sous_une_tache_du_projet_devient_ligne(client, vault):
@@ -381,7 +381,7 @@ def test_creation_repetee_ni_seconde_ligne_ni_second_message(client, moteur, vau
     deux = client.post("/api/taches", json=corps, headers=H).json()
     assert deux["doublon"] and deux["ligne"] == un["ligne"] and envois == [u]
     assert [x["texte"] for x in lignes(vault, u)] == ["Ajouter un export"]
-    assert fiches.lire(vault.tache(u).chemin).count("Un export CSV de la liste.") == 1
+    assert logbook_files.read_with_log(vault.tache(u).chemin).count("Un export CSV de la liste.") == 1
     # une description différente, ou la même demande après livraison, reste une demande neuve
     client.post("/api/taches", json=corps | {"description": "Aussi en tableur."}, headers=H)
     assert len(lignes(vault, u)) == 2 and envois == [u, u]

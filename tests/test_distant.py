@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from goldenbrain import api, distant
+from goldenbrain import logbook_files
 from goldenbrain.moteur import Moteur
 from goldenbrain.vault import Conflit
 from conftest import FauxHarnais, scenario_ok
@@ -137,7 +138,7 @@ def test_echec_de_rattachement_sans_orphelin_et_trace(config, vault, claude, sim
 
     m = asyncio.run(scenario())
     assert m.natif.ouvert("mere") is None and procs[0].returncode is not None
-    assert "n'a pas pu démarrer" in vault.tache("mere").chemin.read_text(encoding="utf-8")
+    assert "n'a pas pu démarrer" in logbook_files.read_with_log(vault.tache("mere").chemin)
 
 
 def test_deux_ouvertures_simultanees_un_seul_processus(config, vault, claude, simule):

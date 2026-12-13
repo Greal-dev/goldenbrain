@@ -2,7 +2,7 @@
 
 import pytest
 
-from goldenbrain import decisions, fiches, liens
+from goldenbrain import decisions, fiches, liens, logbook_files
 from goldenbrain.moteur import Moteur
 from goldenbrain.vault import Conflit
 
@@ -21,7 +21,7 @@ def test_proposition_de_routine_ne_surcharge_plus_decisions_appliquee_d_office_e
     assert [r["id"] for r in liens.refs(vault.index()[0], "x")["alimente_par"]] == ["mere"]
     assert not [d for d in decisions.rassembler(m)["decisions"] if d["genre"] == "proposition"]
     assert [o["n"] for o in decisions.rassembler(m)["office"]] == [p["n"]]
-    assert "lier alimente:x" in fiches.lire(vault.tache("mere").chemin)
+    assert "lier alimente:x" in logbook_files.read_with_log(vault.tache("mere").chemin)
 
 
 @pytest.mark.parametrize("type_,tache,valeur", [
@@ -42,7 +42,7 @@ def test_geste_d_office_annulable_depuis_le_journal(config, vault, faux, type_, 
     assert (apres.titre, apres.conteneur, apres.fm.get("echeance")) == (titre, conteneur, echeance)
     assert not liens.refs(vault.index()[0], "x")["alimente_par"]
     assert not [t for t in vault.index()[0].values() if t.titre == "Sous-ticket neuf" and t.statut != "abandonne"]
-    assert "annulé" in fiches.lire(vault.tache(tache).chemin)
+    assert "annulé" in logbook_files.read_with_log(vault.tache(tache).chemin)
     with pytest.raises(Conflit):
         m.annuler(p["n"])  # une seule fois
     assert not decisions.rassembler(m)["office"]
@@ -53,7 +53,7 @@ def test_reste_a_faire_d_un_agent_devient_une_ligne_pas_une_tache_a_trancher(con
     nb = len(vault.index()[0])
     r = m.proposer("tache", "mere", "Vérifier la suite d'audit", de="enfant", motif=MOTIF)
     assert r["etat"] == "ligne" and r["tache"] == "enfant"
-    assert "Vérifier la suite d'audit" in fiches.lire(vault.tache("enfant").chemin)
+    assert "Vérifier la suite d'audit" in logbook_files.read_with_log(vault.tache("enfant").chemin)
     assert len(vault.index()[0]) == nb and not m.propositions.liste
 
 

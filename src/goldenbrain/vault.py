@@ -20,7 +20,7 @@ import unicodedata
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from . import arbre, fiches, langues, rangement, statuts
+from . import arbre, fiches, langues, logbook, logbook_files, niveaux, rangement, statuts
 from .config import STATUTS_FIXES, ConfigVault
 
 log = logging.getLogger(__name__)
@@ -345,7 +345,7 @@ class Vault:
         if fiche is not None:
             texte = fiches.ecrire_fiche(texte, fiche)
         self._index = None
-        fiches.ecrire_atomique(t.chemin, texte)
+        niveaux.write_task(t.chemin, texte)
 
     def renommer(self, ident: str, titre: str) -> None:
         """Change le titre affiché (le `# …` du corps) ; identifiant et nom de fichier restent (INV-RENOMMER-1)."""
@@ -355,7 +355,7 @@ class Vault:
             return
         texte = fiches.modifier_cles(fiches.lire(t.chemin), {"updated": aujourdhui()})
         self._index = None
-        fiches.ecrire_atomique(t.chemin, fiches.renommer_titre(texte, titre))
+        niveaux.write_task(t.chemin, fiches.renommer_titre(texte, titre))
 
     def statut_declare(self, declaration: str) -> str:
         """`statut:` d'une fiche (`en_cours`, `en_attente`, `terminee`) -> statut vault."""
@@ -394,7 +394,7 @@ class Vault:
             raise Conflit(langues.t("serveur.vault.pas_tenue_paperclip"))
         texte = fiches.retirer_cles(fiches.lire(t.chemin), ("paperclip", "execution"))
         self._index = None
-        fiches.ecrire_atomique(t.chemin, texte)
+        niveaux.write_task(t.chemin, texte)
 
     def creer(self, titre: str, conteneur: str | None = None, parent: str | None = None,
               description: str = "", harnais: str | None = None,
@@ -418,7 +418,7 @@ class Vault:
         lignes = [f"{k}: {fiches.valeur_yaml(v)}" for k, v in fm.items() if v is not None]
         corps = f"# {titre.strip()}\n" + (f"\n{description.strip()}\n" if description else "")
         self._index = None
-        fiches.ecrire_atomique(chemin, "---\n" + "\n".join(lignes) + "\n---\n\n" + corps)
+        niveaux.write_task(chemin, "---\n" + "\n".join(lignes) + "\n---\n\n" + corps)
         return next(t.id for t in self.index()[0].values() if t.chemin == chemin)
 
     def _deplacer(self, ids: list[str], conteneur: str, maj: dict[str, dict]) -> None:
@@ -472,9 +472,12 @@ class Vault:
     def consigner(self, ident: str, section: str, ligne: str) -> None:
         """Ajoute une ligne horodatée à une section du corps (feux verts) ; frontmatter intact."""
         t = self.tache(ident)
-        texte = fiches.ajouter_a_section(fiches.lire(t.chemin), section, ligne)
+        if section in logbook.SECTIONS:  # INV-NIVEAUX-1 : demandes et traces vont au journal
+            logbook_files.record(t.chemin, self.racine, section, ligne, t.titre)
+        else:
+            texte = fiches.ajouter_a_section(fiches.lire(t.chemin), section, ligne)
+            niveaux.write_task(t.chemin, texte)
         self._index = None
-        fiches.ecrire_atomique(t.chemin, texte)
 
     def reecrire(self, ident: str, transformer) -> None:
         """Réécrit le fichier par `transformer(texte) -> texte` (bloc géré des notes) ; le
@@ -482,7 +485,7 @@ class Vault:
         t = self.tache(ident)
         texte = transformer(fiches.lire(t.chemin))
         self._index = None
-        fiches.ecrire_atomique(t.chemin, texte)
+        niveaux.write_task(t.chemin, texte)
 
     def poser_temps(self, ident: str, maj: dict) -> None:
         """Pose ou retire (valeur None) `echeance` et `priorite` ; `maj` vient de `temps.valider`."""

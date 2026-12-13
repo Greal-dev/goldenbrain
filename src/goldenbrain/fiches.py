@@ -39,7 +39,7 @@ CLES_GEREES = ("statut", "updated", "harnais", "session", "parent", "projet", "c
                "executant", "apprendre", "observer", "chaine", "chaine_phase", "reporte_jusqu_au", "depot",
                "developpement", "developpement_accord", "tache_unique", "pilote", "urgent",
                "relais", "controle_par", "consigne_relais", "relais_mode", "tient",
-               "connecteurs", "but", "but_verifie", "agent")  # INV-BUT-1, INV-BUT-3, INV-WORKFLOW-1, INV-URGENT-1, INV-CONVERSION-1, INV-DEPOT-3, INV-UNIQUE-1, INV-DECISIONS-3, INV-ROUTINE-2, INV-EXECUTANT-1, INV-APPRENDRE-1, INV-CHAINE-1, INV-CONDUCT-2
+               "connecteurs", "but", "but_verifie", "agent", "session_par_lot", "journal")  # INV-LOT-1, INV-BUT-1, INV-BUT-3, INV-WORKFLOW-1, INV-URGENT-1, INV-CONVERSION-1, INV-DEPOT-3, INV-UNIQUE-1, INV-DECISIONS-3, INV-ROUTINE-2, INV-EXECUTANT-1, INV-APPRENDRE-1, INV-CHAINE-1, INV-CONDUCT-2, INV-NIVEAUX-1
 CHAMPS = (("fait", "Fait"), ("resultat", "Résultat"), ("essai", "Essai"),
           ("situation", "Situation"), ("reste", "Reste à faire"), ("prochain_pas", "Prochain pas"))
 # INV-APPRENDRE-1 : champ facultatif, hors CHAMPS (les autres lecteurs de la fiche l'ignorent) ; une seule ligne.
@@ -241,6 +241,42 @@ def bornes_livrables(texte: str) -> tuple[int, int] | None:
     return bornes_lignes(texte, "livrables")
 
 
+# N1 « synthèse » (ontologie v3) : bloc régénéré par `niveaux.py` à chaque écriture de la tâche ; placé
+# après le H1, hors du bloc fiche. INV-NIVEAUX-2 : personne ne l'édite à la main.
+SYNTHESIS_START = "<!-- orchestrateur:synthese -->"
+SYNTHESIS_END = "<!-- orchestrateur:synthese-fin -->"
+
+
+def synthesis_bounds(texte: str) -> tuple[int, int] | None:
+    return _bornes_geres(texte, SYNTHESIS_START, SYNTHESIS_END)
+
+
+def write_synthesis(texte: str, lignes: list[str]) -> str:
+    """Remplace le bloc N1, ou l'insère après le H1 du corps ; `lignes` vide le retire. Rien hors du bloc
+    ne bouge (INV-VAULT-1). Sans H1, le texte est rendu tel quel."""
+    eol = fin_de_ligne(texte)
+    bornes = synthesis_bounds(texte)
+    if not lignes:
+        if not bornes:
+            return texte
+        # Retrait exact : l'insertion ajoute deux fins de ligne avant le bloc, on les reprend.
+        avant = texte[:bornes[0]]
+        if avant.endswith(eol + eol):
+            avant = avant[: -len(eol + eol)]
+        return avant + texte[bornes[1]:]
+    bloc = eol.join([SYNTHESIS_START, *lignes, SYNTHESIS_END])
+    if bornes:
+        return texte[:bornes[0]] + bloc + texte[bornes[1]:]
+    # Le H1 se cherche dans le corps seul : une « # » de frontmatter (commentaire YAML) n'en est pas un,
+    # et la classe exclut le \r de fin de ligne (sinon l'insertion le dédouble).
+    _, _, _, corps = decouper(texte)
+    debut = len(texte) - len(corps)
+    if not (tete := re.search(r"^# [^\r\n]*", corps, re.M)):
+        return texte
+    fin = debut + tete.end()
+    return texte[:fin] + eol + eol + bloc + texte[fin:]
+
+
 # Une ligne : `- [x] texte · AAAA-MM-JJ · Moi|IA[ · lien]` ; le texte peut contenir « · » (lecture ancrée à droite).
 _LIGNE = re.compile(r"^- \[([ xX])\] (.*?) · (\d{4}-\d{2}-\d{2}) · (Moi|IA)(?: · (.+))?$")
 
@@ -356,25 +392,9 @@ def ajouter_a_section(texte: str, titre: str, ligne: str) -> str:
     return avant + eol + eol + f"## {titre}" + eol + ligne + eol + (eol if bornes else "") + texte[pos:]
 
 
-def section_lines(texte: str, titre: str) -> list[str]:
-    """Lignes de liste `- …` de la section `## <titre>` du corps, dans l'ordre (lecture seule)."""
-    tete = re.compile(rf"^## {re.escape(titre)}\r?$", re.M).search(texte)
-    if not tete:
-        return []
-    pos = texte.find("\n", tete.end())
-    if pos < 0:
-        return []
-    pos += 1
-    lignes = []
-    while (m := re.match(r"- [^\n]*(\n|$)", texte[pos:])) and m.group(0):
-        lignes.append(m.group(0).rstrip("\r\n"))
-        pos += len(m.group(0))
-    return lignes
-
-
 def corps_sans_fiche(texte: str) -> str:
     corps = decouper(texte)[3]
-    for bornes_de in (_bornes_bloc, bornes_notes, bornes_lignes, bornes_livrables):  # les notes s'affichent dans leur panneau
+    for bornes_de in (_bornes_bloc, bornes_notes, bornes_lignes, bornes_livrables, synthesis_bounds):  # les notes s'affichent dans leur panneau ; la synthèse N1 est une carte, pas du corps
         if bornes := bornes_de(corps):
             corps = corps[:bornes[0]] + corps[bornes[1]:]
     return corps.strip()

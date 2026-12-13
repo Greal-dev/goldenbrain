@@ -57,8 +57,8 @@ def test_poser_n_ecrit_que_la_cle_inv_vault_1(racine, moteur):
     avant = chemin.read_text("utf-8")
     executant.poser(moteur, "mere", "humain")
     apres = chemin.read_text("utf-8")
-    retire = re.sub(r"^(executant: humain|updated: .*)\n", "", apres, flags=re.M)
-    assert retire == avant  # seules la clé posée et la date de mise à jour gérée changent
+    retire = fiches.write_synthesis(re.sub(r"^(executant: humain|updated: .*)\n", "", apres, flags=re.M), [])
+    assert retire == fiches.write_synthesis(avant, [])  # seules la clé posée et la date de mise à jour gérée changent
     with pytest.raises(Exception):
         executant.poser(moteur, "mere", "robot")
 
@@ -114,8 +114,8 @@ def test_notes_ajoutees_et_editees_sans_toucher_au_reste_inv_vault_1(client, rac
     assert [n["texte"] for n in notes] == ["devis signé", piege.replace("<!--", " <!--")]
     texte = chemin.read_text("utf-8")
     debut, fin = fiches.bornes_notes(texte)
-    reste = texte[:debut] + texte[fin:]
-    assert re.sub(r"^updated: .*\n", "", reste, flags=re.M).rstrip("\n") == re.sub(r"^updated: .*\n", "", avant, flags=re.M).rstrip("\n")
+    reste = fiches.write_synthesis(texte[:debut] + texte[fin:], [])
+    assert re.sub(r"^updated: .*\n", "", reste, flags=re.M).rstrip("\n") == re.sub(r"^updated: .*\n", "", fiches.write_synthesis(avant, []), flags=re.M).rstrip("\n")
     assert "orchestrateur:notes" not in client.get("/api/taches/mere").json()["corps"]
 
 

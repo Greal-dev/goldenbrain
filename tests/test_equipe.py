@@ -5,7 +5,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from goldenbrain import api, cli
+from goldenbrain import api, cli, fiches
 from goldenbrain import config as cfg_mod
 from goldenbrain.equipe import CONDUITE, Equipe, normaliser_persona, s_applique
 from goldenbrain.moteur import Moteur
@@ -110,7 +110,8 @@ def test_valider_renvoyer_liberer(client, racine, faux):
     t = client.post("/api/taches/pc/liberer", headers=H).json()
     assert t["statut_verrouille"] is False
     octets = (racine / "Projets/C1-Alpha/taches/pc.md").read_bytes()
-    assert octets == b"---\r\ntype: tache\r\nstatut: en-cours\r\n# note\r\n---\r\n\r\n# PC\r\n"
+    octets = fiches.write_synthesis(octets.decode("utf-8"), []).encode("utf-8")  # hors bloc N1 géré
+    assert octets ==b"---\r\ntype: tache\r\nstatut: en-cours\r\n# note\r\n---\r\n\r\n# PC\r\n"
     assert client.post("/api/taches/pc/liberer", headers=H).status_code == 409
     r = client.post("/api/taches/mere/renvoyer", headers=H, json={"texte": "reprends"})
     assert r.status_code == 200

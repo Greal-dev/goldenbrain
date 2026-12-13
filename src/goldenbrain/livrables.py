@@ -19,7 +19,7 @@ import webbrowser
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import arbre, executant, fiches, langues, resultat
+from . import arbre, executant, fiches, langues, logbook_files, resultat
 from .vault import Conflit, Invalide, NonTrouve, aujourdhui
 
 TYPES = ("note", "fichier", "url", "publie", "branche", "commit")
@@ -266,7 +266,7 @@ def propres(moteur, ident: str, distant: bool) -> dict:
             attendus.append({"index": i, "titre": x["texte"], "produit": x["fait"], "date": x["date"], "auteur": x["auteur"]})
         elif it := _item(vault, x["lien"], x["texte"], x["date"], x["auteur"], "declare", distant):
             items.append({**it, "index": i})
-    for date, _texte, cible in _traces(texte):
+    for date, _texte, cible in _traces(texte) + _traces(logbook_files.read_log(t.chemin)):
         if it := _item(vault, cible, "", date, auteur_trace, "trace", distant):
             items.append(it)
     for x in fiches.lire_lignes(texte):

@@ -1,6 +1,6 @@
 # GoldenBrain guide
 
-Updated on 2026-12-11.
+Updated on 2026-12-12.
 
 GoldenBrain is a control station: you hand tasks to AI agents (Claude Code, Codex, OpenCode, Copilot, Antigravity), each filed in its proper place in your vault (a folder of Markdown notes). GoldenBrain organises and supervises; the agent works in its own conversation, which you can pick up again at any time.
 
@@ -487,7 +487,7 @@ To be read by any agent — Claude Code, Codex, OpenCode, Antigravity or other �
 | `conteneurs` | containers in which a task can be filed |
 | `rapprochement ["<title>"]` | tasks close to a title; without a title, creations avoided |
 | `resume <id>` | exact state of a task: title, status, situation, remainder, next step, latest traces (read only; the project summary is `_RESUME.md`) |
-| `tracer <id> "<text>" [--document <path>]…` | record in the sheet (“Traces” section) what was done and the documents created or modified; a vault document becomes a link |
+| `tracer <id> "<text>" [--document <path>]…` | record in the task's journal (“Traces” section of the file `journal/<task>.md`, linked from the sheet) what was done and the documents created or modified; a vault document becomes a link |
 | `reflexes [etat\|apercu\|installer\|retirer] [--harnais <id>] [--dossier <project>] [--langue fr] [--accord]` | GoldenBrain reflexes in the assistant’s instructions: state, preview (diff); writes only with `--accord`, after showing it to the user |
 | `documents <id>` | linked documents of a task or container: kind, path, date (read-only); the agent also receives the list (15 at most) at the head of each turn |
 | `hygiene [nettoyer [--inactif-h N]]` | agents' memory and disk (system temporary folder, swap, heaviest tasks, programs left open); `nettoyer` moves idle items of the temporary folder to the bin, recoverable, and empties the throwaway folders of finished tasks (allowed to an agent; “Close” on a program stays human) |
@@ -522,6 +522,7 @@ To be read by any agent — Claude Code, Codex, OpenCode, Antigravity or other �
 | `fiche` | card and proposed status of a grouped run |
 | `natif <fichier>` | native-interface relay (started by GoldenBrain, not by hand) |
 | `poste etat` | see who holds the workstation |
+| `attentes [--depuis AAAA-MM-JJ]` | time spent queued by cause (prerequisites, workstation, network, slot) and the tasks that hold up the others most; reads the measurement log, changes nothing in the order |
 
 `python orch.py <command> -h` gives the options of each.
 

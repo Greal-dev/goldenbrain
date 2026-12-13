@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from goldenbrain import fiches, liens
+from goldenbrain import fiches, liens, logbook_files
 from goldenbrain.moteur import Moteur
 from goldenbrain.vault import Conflit, Invalide
 from conftest import ecrire, tache_md
@@ -120,7 +120,7 @@ def test_livraison_bloquee_une_nuit_par_un_lien_d_integration_en_attente(config,
     assert p["etat"] == "acceptee" and p["auto"] is True
     assert [r["id"] for r in liens.refs(vault.index()[0], "mere")["alimente"]] == ["integ"]
     assert not [q for q in m.propositions.liste if q["etat"] == "en_attente"]
-    assert "lier alimente:integ" in fiches.lire(vault.tache("mere").chemin)  # mention discrète dans « Traces »
+    assert "lier alimente:integ" in logbook_files.read_log(vault.tache("mere").chemin)  # mention discrète dans « Traces »
 
 
 def test_lien_vers_une_tache_permanente_est_pose_meme_si_les_propositions_sont_ignorees(config, vault, faux, racine):

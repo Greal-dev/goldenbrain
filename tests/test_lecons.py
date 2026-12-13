@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 from conftest import FauxHarnais, ecrire, tache_md
 from goldenbrain import envoi_immediat, lecons
+from goldenbrain import logbook_files
 from goldenbrain.config import ConfigRole
 from goldenbrain.harnais import Evenement, Message
 from goldenbrain.moteur import Moteur
@@ -79,7 +80,7 @@ def test_message_correctif_lecon_apres_le_tour_pas_pendant(racine, config, vault
     message = lecons_de(faux)[0]["message"]
     assert "- rapport : " in message and "- plugin:autre : " not in message and "Non, pas ça" in message
     assert lec.faites["t"]["issue"] == "fait" and lec.faites["t"]["motif"] == "correction"
-    assert "Leçon à chaud (correction) : étape oubliée" in vault.tache("t").chemin.read_text(encoding="utf-8")
+    assert "Leçon à chaud (correction) : étape oubliée" in logbook_files.read_with_log(vault.tache("t").chemin)
     assert m.rex.faits == {}  # pas de REX : la leçon ne pose aucun statut
 
 

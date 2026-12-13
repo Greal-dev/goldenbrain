@@ -128,8 +128,8 @@ async function charger() {
   if (perime) charger();
 }
 
-// Reconnexion SSE ou redémarrage du serveur : le fil se relit, s'il a déjà été chargé.
-export function rechargerManager() { if (charge) charger(); }
+// Ouverture ou reconnexion SSE, redémarrage du serveur : le fil se relit, s'il a déjà été chargé ou se charge (la lecture en cours peut être antérieure).
+export function rechargerManager() { if (charge || enCharge) charger(); }
 
 // Redessiné seulement si son état change : un fil qui se relit (réponse de l'assistant, fin de tour) ne doit pas
 // détacher le sélecteur pendant une saisie en cours (« Autre… » ouvert, modèle à moitié tapé).

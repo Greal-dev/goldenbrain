@@ -1,6 +1,6 @@
 # GoldenBrain-Anleitung
 
-Aktualisiert am 2026-12-11.
+Aktualisiert am 2026-12-12.
 
 GoldenBrain ist ein Steuerpult: Sie übergeben Aufgaben an KI-Agenten (Claude Code, Codex, OpenCode, Copilot, Antigravity), und jede Aufgabe wird an ihrem Platz in Ihrem Vault (einem Ordner mit Markdown-Notizen) abgelegt. GoldenBrain organisiert und beaufsichtigt; der Agent arbeitet in seiner eigenen Unterhaltung, die Sie jederzeit wieder aufnehmen können.
 
@@ -485,7 +485,7 @@ Zu lesen von jedem Agenten — Claude Code, Codex, OpenCode, Antigravity oder an
 | `conteneurs` | Container, in die eine Aufgabe abgelegt werden kann |
 | `rapprochement ["<Titel>"]` | Aufgaben, die einem Titel nahekommen; ohne Titel: vermiedene Erstellungen |
 | `resume <id>` | genauer Stand einer Aufgabe: Titel, Status, Lage, Rest, nächster Schritt, letzte Traces (nur lesend; die Projektzusammenfassung ist `_RESUME.md`) |
-| `tracer <id> "<Text>" [--document <Pfad>]…` | in der Karte (Abschnitt „Traces“) festhalten, was getan wurde und welche Dokumente erstellt oder geändert wurden; ein Dokument des Vaults wird zum Link |
+| `tracer <id> "<Text>" [--document <Pfad>]…` | im Journal der Aufgabe (Abschnitt „Traces“ der Datei `journal/<Aufgabe>.md`, aus der Karte verlinkt) festhalten, was getan wurde und welche Dokumente erstellt oder geändert wurden; ein Dokument des Vaults wird zum Link |
 | `reflexes [etat\|apercu\|installer\|retirer] [--harnais <id>] [--dossier <Projekt>] [--langue fr] [--accord]` | GoldenBrain-Reflexe in den Anweisungen des Assistenten: Zustand, Vorschau (Diff); schreibt nur mit `--accord`, nachdem Sie sie dem Nutzer gezeigt haben |
 | `documents <id>` | verknüpfte Dokumente einer Aufgabe oder eines Containers: Art, Pfad, Datum (nur lesend); der Agent erhält die Liste (höchstens 15) auch zu Beginn jedes Durchlaufs |
 | `hygiene [nettoyer [--inactif-h N]]` | Speicher und Platz der Agenten (temporärer Systemordner, Auslagerung, schwerste Aufgaben, offen gebliebene Anwendungen); `nettoyer` verschiebt ruhende Elemente des temporären Ordners wiederherstellbar in den Papierkorb und leert die Wegwerfordner beendeter Aufgaben (einem Agenten erlaubt; „Schließen“ eines Programms bleibt menschlich) |
@@ -520,6 +520,7 @@ Zu lesen von jedem Agenten — Claude Code, Codex, OpenCode, Antigravity oder an
 | `fiche` | Ergebniskarte und vorgeschlagener Status eines gebündelten Laufs |
 | `natif <fichier>` | Relais der nativen Oberfläche (von GoldenBrain gestartet, nicht von Hand) |
 | `poste etat` | sehen, wer den Rechner belegt |
+| `attentes [--depuis AAAA-MM-JJ]` | Wartezeit in der Warteschlange nach Ursache (Voraussetzungen, Rechner, Netzwerk, Platz) und die Aufgaben, die die anderen am meisten aufhalten; liest das Messprotokoll und ändert nichts an der Reihenfolge |
 
 `python orch.py <Befehl> -h` nennt die Optionen jedes Befehls.
 

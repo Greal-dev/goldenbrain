@@ -8,12 +8,10 @@ Telegram), arrêt et relance d'une tâche (chat de projet, INV-PILOTAGE-1) ; `co
 `console.py` ; `m365` délègue à `m365.py` (INV-M365-1) ; `telegram-jeton` à `telegram_jeton.py` (saisie sans écho, INV-TELEGRAM-2), `messagerie-mdp` à `mail_mdp.py` (INV-MAIL-1) ; `natif <fichier>`, relais de l'interface native lancé dans l'onglet du terminal
 (INV-NATIF-1) ; `executeur` délègue à `executeur.py` (INV-DISTANT-1), `executeur installer` à `installation.py` (INV-INSTALL-1) ; `jeton-executeur` crée
 ou révoque le jeton d'un exécuteur, depuis le poste du chef.
-Frontières : stdlib seule (hors `console`, `m365`, `executeur`, `installation`, importés tard) ; n'importe ni le moteur ni le vault ; sortie texte, code de retour
-non nul en cas d'erreur.
+Frontières : stdlib seule (hors `console`, `m365`, `executeur`, `installation`, importés tard) ; n'importe ni le moteur ni le vault ; sortie texte, code de retour non nul en cas d'erreur.
 Invariants portés : INV-MSG-1 (transmet `ORCH_SAUTS` + 1), INV-EXEC-5 (ne fait que proposer), `reflexes` et `tracer` : `cli_reflexes.py`,
 INV-EQUIPE-1 (un tour de persona, marqué `ORCH_PERSONA`, ne sollicite pas l'équipe),
-INV-BUT-1 (`--but` de `creer` et `deleguer`), INV-FEU-1 (`feu-vert verifier` rend 0 seulement pour un feu vert accordé à ce sha exact ; serveur
-injoignable = non nul).
+INV-BUT-1 (`--but` de `creer` et `deleguer`), INV-FEU-1 (`feu-vert verifier` rend 0 seulement pour un feu vert accordé à ce sha exact ; serveur injoignable = non nul).
 """
 
 from __future__ import annotations
@@ -28,7 +26,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import cli_chaines, cli_demandes, cli_documents, cli_etiquettes, cli_hygiene, cli_liens, cli_lignes, cli_reflexes, cli_sujets, cli_upload, cli_workflow
+from . import cli_attentes, cli_chaines, cli_demandes, cli_documents, cli_etiquettes, cli_hygiene, cli_liens, cli_lignes, cli_reflexes, cli_sujets, cli_upload, cli_workflow
 from .cli_divers import _agents_cc, _m365, natif  # noqa: F401  (réexportés : `orch natif`, `m365`, `agents-cc`)
 from .cli_erreurs import ErreurCli, ParseurFr
 
@@ -216,6 +214,7 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("message")
     d.add_argument("--rouvrir", action="store_true", help="la tâche est close : la rouvrir en lui écrivant (sinon refusé)")
     sous.add_parser("chercher", help="tâches dont le titre, la fiche ou la place contiennent tous les mots").add_argument("mots")
+    cli_attentes.add_command(sous)  # INV-ATTENTE-1
     for m in (cli_reflexes, cli_chaines, cli_lignes, cli_etiquettes, cli_liens, cli_demandes, cli_documents, cli_workflow, cli_hygiene, cli_sujets): m.ajouter(sous)  # reflexes, tracer, chaine, ligne, lier, relais : INV-REFLEXES-1, INV-TRACE-1, INV-CHAINE-3, INV-LIEN-3, INV-WORKFLOW-1
     de = sous.add_parser("deleguer", help="confier un travail à une tâche enfant, lancée par GoldenBrain")
     de.add_argument("titre")
@@ -349,6 +348,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if m := next((m for m in (cli_reflexes, cli_chaines, cli_lignes, cli_etiquettes, cli_liens, cli_demandes, cli_documents, cli_workflow, cli_hygiene, cli_sujets) if a.commande in m.COMMANDES), None):
             sortie = m.executer(a, appeler, _q, source)
+        elif a.commande in cli_attentes.COMMANDS: sortie = cli_attentes.run(a, appeler)  # INV-ATTENTE-1
         elif a.commande == "arbre":
             sortie = rendre_arbre(appeler("GET", "/arbre")["noeuds"]) or ["(aucune tâche ouverte)"]
             if source:  # INV-ETIQUETTE-3 : à la suite de l'arbre, ce que partage la tâche courante

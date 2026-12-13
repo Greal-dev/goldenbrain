@@ -16,7 +16,7 @@ import logging
 import re
 from pathlib import Path
 
-from . import fiches, langues, registre
+from . import fiches, langues, logbook_files, registre
 
 log = logging.getLogger(__name__)
 
@@ -55,28 +55,34 @@ def _short(text: str, n: int) -> str:
     return text if len(text) <= n else text[: n - 1] + "…"
 
 
+def _shares(counts: dict[str, int], budget: int) -> dict[str, int]:
+    """Places par statut, une à la fois à tour de rôle : un statut fourni n'évince pas les autres (INV-RESUME-3)."""
+    shares = dict.fromkeys(counts, 0)
+    while budget > 0 and (waiting := [k for k in sorted(counts) if shares[k] < counts[k]]):
+        for status in waiting[:budget]:
+            shares[status] += 1
+        budget -= len(waiting)
+    return shares
+
+
 def _render(rel: str, now: str, total: int, open_tasks: dict[str, list], decisions: list,
             next: tuple | None, n_t: int, n_d: int) -> str:
     """Fichier `_RESUME.md` : H1 puis bloc N1 géré (INV-RESUME-3), ≤ MAX_LIGNES lignes dans le bloc."""
     name = rel.split("/")[-1]
     open_count = sum(len(v) for v in open_tasks.values())
     bloc = [f"- État : {total} tâches, {open_count} ouvertes, {total - open_count} closes"]
-    budget = n_t
+    shares = _shares({k: len(v) for k, v in open_tasks.items()}, n_t)
     for status in sorted(open_tasks):
-        items = []
-        for t in open_tasks[status]:
-            if budget <= 0:
-                break
-            items.append(f"[[{t.id}]] {_short(t.titre, TITLE_MAX)}")
-            budget -= 1
-        if items:
-            remainder = len(open_tasks[status]) - len(items)
-            suite = f" … {remainder} de plus" if remainder else ""
-            bloc.append(f"- {status} ({len(open_tasks[status])}) : " + " ; ".join(items) + suite)
+        shown = open_tasks[status][:shares[status]]
+        items = " ; ".join(f"[[{t.id}]] {_short(t.titre, TITLE_MAX)}" for t in shown)
+        remainder = len(open_tasks[status]) - len(shown)
+        suite = f" … {remainder} de plus" if items and remainder else ""
+        bloc.append(f"- {status} ({len(open_tasks[status])})" + (f" : {items}" if items else "") + suite)
     if open_count > n_t:
         bloc.append(f"- … {open_count - n_t} autre(s) ouverte(s) (`orch chercher`)")
+    room = max(0, MAX_LINES - len(bloc) - bool(next))  # le prochain pas garde sa ligne
     bloc += [f"- Décision {when[:10]} [[{ident}]] — {_short(text, TEXT_MAX)}"
-             for when, ident, text in decisions[:n_d]]
+             for when, ident, text in decisions[:min(n_d, room)]]
     if next:
         ident, step = next
         bloc.append(f"- Prochain pas : [[{ident}]] {_short(step, STEP_MAX)}")
@@ -95,7 +101,7 @@ def composer(vault, rel: str, now: str) -> str:
     decisions, last, pas = [], {}, {}
     for t in taches:
         content = fiches.lire(t.chemin)
-        tr = traces(content)
+        tr = traces(logbook_files.read_with_log(t.chemin))  # INV-NIVEAUX-1 : traces au journal
         if tr:
             last[t.id] = max(q for q, _ in tr)
         decisions += [(when, t.id, text) for when, text in tr if DECISION.match(text)]
@@ -158,4 +164,5 @@ def resume_tache(vault, ident: str) -> dict:
     return {"id": ident, "titre": t.titre, "statut": t.statut,
             "fiche": {c: fiche.get(c) or "" for c in CHAMPS_FICHE},
             "registre": registre.vue(text),
-            "traces": [{"quand": q, "texte": x} for q, x in traces(text)[-5:]]}
+            "traces": [{"quand": q, "texte": x} for q, x in
+                       sorted(traces(logbook_files.read_with_log(t.chemin)), key=lambda x: x[0])[-5:]]}

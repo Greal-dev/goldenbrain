@@ -48,6 +48,8 @@ def test_badge_fiche_filtre_et_deblocage(page, serveur):
     ligne(page, "Façade Attend").click()
     expect(page.locator(".d-titre")).to_have_text("Façade Attend")
     expect(page.locator("[data-id=liens-attend]")).to_have_count(0)
-    corps = page.request.get(page.url_serveur + "/api/taches/at-b").json()["corps"]
-    assert corps.count("Prérequis terminé : Fondation Attend — plus rien n'attend") == 1
+    # INV-NIVEAUX-1 : la trace du déblocage va au journal de la tâche, une seule fois, et non dans sa fiche.
+    trace = "Prérequis terminé : Fondation Attend — plus rien n'attend"
+    assert (serveur.vault / "Projets/C1-Attend/journal/at-b.md").read_text(encoding="utf-8").count(trace) == 1
+    assert trace not in page.request.get(page.url_serveur + "/api/taches/at-b").json()["corps"]
     assert not page.erreurs, page.erreurs

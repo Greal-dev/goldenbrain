@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import RENDU, ecrire, scenario_ok, tache_md
-from goldenbrain import api, cli_workflow, documents, etat_main, fiches, liens
+from goldenbrain import api, cli_workflow, documents, etat_main, fiches, liens, logbook_files
 from goldenbrain.config_workflow import ConfigWorkflow
 from goldenbrain.moteur import Moteur
 from goldenbrain.vault import Conflit
@@ -98,7 +98,7 @@ def test_controle_valide_puis_relais_bout_en_bout(config, vault, faux):
         m.vigie.fermer()
         await asyncio.gather(*m.boucles.values(), return_exceptions=True)
         assert "Suite WF" in faux.lances[2]["consigne"] and "« Alpha WF » (wa)" in faux.lances[2]["message"]
-        assert "Contrôle validé par « Testeur WF »" in fiches.lire(vault.tache("wa").chemin)
+        assert "Contrôle validé par « Testeur WF »" in logbook_files.read_with_log(vault.tache("wa").chemin)
     executer(scenario())
 
 
@@ -168,7 +168,7 @@ def test_plafond_d_allers_retours_a_regarder(config, vault, faux):
     w.refuser("wa", "toujours non", "wb")
     a = vault.tache("wa")
     assert a.statut == vault.retour and [e[0] for e in envois] == ["wb", "wa", "wb"]
-    assert "Contrôle refusé 2 fois par « Testeur WF » (plafond : 1)" in fiches.lire(a.chemin)
+    assert "Contrôle refusé 2 fois par « Testeur WF » (plafond : 1)" in logbook_files.read_with_log(a.chemin)
     e = etat_main.lire(m, a)
     assert e["cle"] == "humain" and "Contrôle refusé 2 fois" in e["phrase"]
     w.valider("wa")  # l'humain tranche à la place du contrôleur
@@ -199,8 +199,8 @@ def test_destinataire_humain_ou_ferme(config, vault, faux):
     m, w, envois = monde(config, vault, faux)
     conclure(vault, w, "wa")
     assert envois == []
-    assert "Relais reçu de « Alpha WF »" in fiches.lire(vault.tache("wb").chemin)
-    assert "Relais non transmis à « Fermée WF »" in fiches.lire(vault.tache("wa").chemin)
+    assert "Relais reçu de « Alpha WF »" in logbook_files.read_with_log(vault.tache("wb").chemin)
+    assert "Relais non transmis à « Fermée WF »" in logbook_files.read_with_log(vault.tache("wa").chemin)
 
 
 def test_cycle_refuse(vault):
@@ -211,7 +211,7 @@ def test_cycle_refuse(vault):
     liens.lier(vault, "wb", "controle_par", "wc")
     with pytest.raises(Conflit, match="boucle"):
         liens.lier(vault, "wc", "relais", "wa")
-    assert "relais: [wb]\n" in fiches.lire(vault.tache("wa").chemin)
+    assert "relais: [wb]\n" in logbook_files.read_with_log(vault.tache("wa").chemin)
 
 
 def test_idempotent_apres_redemarrage(config, vault, faux):

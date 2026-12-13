@@ -26,7 +26,7 @@ import webbrowser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from . import arbre, depot, documents_notes, fiches, langues, lecteur, livrables, resultat, sessions
+from . import arbre, depot, documents_notes, fiches, langues, lecteur, livrables, logbook_files, resultat, sessions
 from .vault import Conflit, ErreurOrch, Invalide, NonTrouve
 
 log = logging.getLogger(__name__)
@@ -383,7 +383,7 @@ def _traces(moteur, t, retires: set[str]) -> list[dict]:
     except OSError:
         return []
     sortie, d = [], None
-    for date, _texte, cible in livrables._traces(texte):
+    for date, _texte, cible in livrables._traces(texte) + livrables._traces(logbook_files.read_log(t.chemin)):
         brut = cible[2:-2] if cible.startswith("[[") else cible
         p = _absolu(brut, str(moteur.vault.racine))
         if not p or cle(p) in retires:

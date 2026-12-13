@@ -24,7 +24,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from . import (buts, identite_agent, rex, subagents, loop_failure, statut_attente, commandes, apprendre, conduct, documents, etiquettes, assistant_absent, attente_muette, etat_main, instrumentation, agents_cc, langues, catalogue, codespace, decisions, depot, echecs, economie, executant, executeurs, fiches, incidents, liens, natif, ordonnancement, pilotage, preferences, resume_projet,
-               demandes, quota, registre, regroupement, reprise, responsabilites, reprise_auto, reseau, retour, routines, session_perdue, sessions, simultanes, tache_unique, temps, transformations, workflow)
+               demandes, quota, registre, regroupement, reprise, responsabilites, reprise_auto, reseau, retour, routines, session_perdue, sessions, simultanes, tache_unique, temps, transformations, workflow, lot)
 from .propagation import MixinPropagation
 from .config import RACINE_DEPOT, Config
 from .harnais import HARNAIS, Harnais
@@ -230,7 +230,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
         return open(dossier / f"{ident}-{now.strftime('%H%M%S')}.jsonl", "a", encoding="utf-8")
 
     async def _tour(self, ident: str, envoi: Envoi) -> None:
-        final, erreur, tour, outils, choix, nom, auto = None, None, None, False, None, "", None
+        final, erreur, tour, outils, choix, nom, auto, debut_lot = None, None, None, False, None, "", None, False
         # Tout le tour est sous `try` : un échec (vault, journal, harnais) devient un tour en
         # échec publié, jamais une boucle morte qui perdrait les messages suivants.
         try:
@@ -245,6 +245,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
             deriver = False
             if not session and not choix and ident in self.a_deriver:
                 session, deriver = self.a_deriver.pop(ident), True
+            debut_lot = lot.starts_batch(t.fm, envoi.texte) and not choix; session, deriver = (None, False) if debut_lot else (session, deriver)  # INV-LOT-1 : lot neuf, session neuve
             self.etats[ident] = "en_cours"; envoi = buts.preceder(self, ident, envoi, t, nom, session, choix)  # INV-BUT-1 : « /goal <but> » d'abord
             self.envois[ident] = envoi
             if envoi.mandat:
@@ -276,7 +277,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
                 env = {**self.env_mcp(ident), "ORCH_TACHE": ident, "ORCH_SAUTS": str(envoi.sauts), **identite_agent.environnement(self.config.donnees, ident, envoi.sauts),
                        "ORCH_URL": f"http://127.0.0.1:{self.config.port}"}
                 brut = commandes.native(nom, envoi.texte)  # INV-COMMANDES-2 : « /goal … » part seul, sans rien devant, sinon le harnais ne la reconnaît pas
-                texte = envoi.texte if brut else executant.amorcer(self, ident, pilotage.amorcer(self, ident, envoi.texte), neuve=not session)  # INV-PILOTAGE-2, INV-EXECUTANT-2
+                texte = envoi.texte if brut else executant.amorcer(self, ident, pilotage.amorcer(self, ident, envoi.texte), neuve=not session); texte = lot.primer(self, envoi, texte) if debut_lot and not brut else texte  # INV-PILOTAGE-2, INV-EXECUTANT-2, INV-LOT-1
                 if deriver and not brut:
                     # La conversation dérivée hérite de la consigne de sa mère (figée par le
                     # harnais) : on lui dit qu'elle a changé de tâche (essai réel du 12/11).
@@ -331,14 +332,13 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
             return  # INV-RESEAU-1 : gelé jusqu'au retour du réseau
         if not choix and self.quota.basculer(ident, envoi, erreur, nom, bool(tour and tour.arrete), auto.modele if auto else ""): return  # INV-QUOTA-1
         if erreur and not choix and not (tour and tour.arrete) and (self.relancer_boucle(ident, envoi, nom) or self.reprise_auto.api_passagere(ident, envoi, erreur, nom)): return  # INV-COMPACT-2, INV-REPRISE-1
-        if self.roles.reprendre(self, ident, envoi, choix, final, erreur, outils,
-                                bool(tour and tour.arrete)):
+        if self.roles.reprendre(self, ident, envoi, choix, final, erreur, outils, bool(tour and tour.arrete)):
             return  # INV-MOTEUR-2 : le même message repart sur le moteur de la tâche
         try:
             await self._conclure_tour(ident, tour, final, erreur, envoi)  # INV-CONTROLE-1, INV-COMPACT-1
         except Exception as e:  # INV-EXEC-6 : une conclusion en échec ne tue pas la boucle
             self._loop_failure(ident, e)
-        self._reveil_fin(ident, envoi, erreur, nom, (tour.arret or "humain") if tour and tour.arrete else "")
+        lot.receipt(self, ident, not erreur) if debut_lot and not (tour and tour.arrete) else None; self._reveil_fin(ident, envoi, erreur, nom, (tour.arret or "humain") if tour and tour.arrete else "")
 
     def _conclure(self, ident: str, tour: Tour | None, final, erreur, sauts: int = 0,
                   de: str = "") -> None:

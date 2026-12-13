@@ -17,7 +17,7 @@ import datetime as dt
 import logging
 import re
 
-from . import arbre, fiches, langues, lignes, rangement
+from . import arbre, fiches, langues, lignes, logbook_files, rangement
 from .vault import Invalide, NonTrouve, aujourdhui, nettoyer_lien
 
 log = logging.getLogger(__name__)
@@ -184,7 +184,7 @@ def ligne_livree(vault, ident: str, ligne: dict) -> None:
 
 def _deja_demandee(vault, u: str, titre: str, desc: str) -> int | None:
     """Rang de la ligne encore ouverte qui porte déjà cette demande à l'identique (titre et description)."""
-    texte = fiches.lire(vault.tache(u).chemin)
+    texte = logbook_files.read_with_log(vault.tache(u).chemin)  # demandes au journal
     if desc and not re.search(rf" — {re.escape(fiches._une_ligne(f'{titre} : {desc}'))}\r?$", texte, re.M):
         return None
     return next((i for i, x in enumerate(fiches.lire_lignes(texte)) if not x["fait"] and x["texte"] == titre), None)

@@ -58,7 +58,10 @@ def test_aller_sous_taches_rattachees_conversation_liens_et_titre_gardes(client,
     assert t.fm["nature"] == "pilotage" and t.fm["pilote"] == rel
     assert pilotage.trouver(vault, rel) == "mere"  # la conversation du projet est celle de la tâche
     assert tete_hors(fiches.lire(t.chemin)) == tete_hors(avant)  # octet pour octet hors clés touchées
-    assert fiches.lire(t.chemin).endswith("# Mère\r\n\r\nLa description de la mère.\r\n")
+    # Le bloc N1 s'intercale entre le H1 et la description (ontologie v3, format unique).
+    corps_mere = fiches.lire(t.chemin)
+    assert f"# Mère\r\n\r\n{fiches.SYNTHESIS_START}\r\n" in corps_mere
+    assert corps_mere.endswith(f"{fiches.SYNTHESIS_END}\r\n\r\nLa description de la mère.\r\n")
     ctx = fiches.lire(racine / rel / "contexte.md")
     assert "nom: Mère" in ctx and "La description de la mère." in ctx and "Issu de la tâche [[mere]]" in ctx
     projet = trouver(client.get("/api/arbre?toutes=1").json()["noeuds"], rel)

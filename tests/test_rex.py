@@ -5,6 +5,7 @@ import asyncio
 
 from conftest import FauxHarnais, ecrire, tache_md
 from goldenbrain import rex
+from goldenbrain import logbook_files
 from goldenbrain.config import ConfigRole
 from goldenbrain.harnais import Evenement, Message
 from goldenbrain.moteur import Moteur
@@ -48,7 +49,7 @@ def test_validation_humaine_declenche_un_rex_et_le_consigne(racine, config, vaul
     m = lancer(config, vault, faux, lambda m: m.vault.poser_statut("t", "fait", humain=True))
     assert len(faux.lances) == 1 and faux.lances[0]["env"]["ORCH_PERSONA"] == "rex"
     assert m.rex.faits["t"]["issue"] == "fait"
-    texte = vault.tache("t").chemin.read_text(encoding="utf-8")
+    texte = logbook_files.read_with_log(vault.tache("t").chemin)
     assert "REX : deux détours sur les chemins" in texte and "SKILL.md" in texte
     assert vault.tache("t").statut == "fait"  # le REX ne pose aucun statut
 

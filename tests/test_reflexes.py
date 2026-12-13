@@ -106,7 +106,9 @@ def test_tracer_ecrit_une_ligne_avec_liens(client, racine, tmp_path):
     assert client.post("/api/taches/mere/traces", json=corps, headers=H).status_code == 200
     texte = (racine / "Projets" / "C1-Alpha" / "taches" / "mere.md").read_text(encoding="utf-8")
     assert texte.startswith("---\ntype: tache\nstatut: a-faire\n")  # frontmatter intact (INV-VAULT-1)
-    assert "## Traces\n- " in texte and "[[Projets/C1-Alpha/compte-rendu]]" in texte and "hors.pdf`" in texte
+    assert 'journal: "[[Projets/C1-Alpha/journal/mere]]"' in texte  # clé du journal posée dans la fiche
+    journal = (racine / "Projets" / "C1-Alpha" / "journal" / "mere.md").read_text(encoding="utf-8")
+    assert "## Traces\n- " in journal and "[[Projets/C1-Alpha/compte-rendu]]" in journal and "hors.pdf`" in journal
 
 
 def test_cli_tracer_envoie_des_chemins_absolus(monkeypatch, capsys):

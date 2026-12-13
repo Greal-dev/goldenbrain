@@ -56,7 +56,8 @@ def test_but_ecrit_a_la_creation_et_edite_sans_reformater_le_frontmatter(client,
     assert r.status_code == 200 and r.json()["frontmatter"]["but"] == BUT
     texte = fiches.lire(p)
     assert texte.startswith("---\n# note de l'utilisateur\ntype: tache\nstatut: a-faire\nclé_inconnue:   garder  \ntags: [a, b]\n")
-    assert f'but: "{BUT}"\n' in texte and texte.endswith("---\n\n# Ma tâche\n\nCorps.\n")
+    hors_bloc = fiches.write_synthesis(texte, [])  # le bloc N1 est géré : hors bloc, octets intacts
+    assert f'but: "{BUT}"\n' in texte and hors_bloc.endswith("---\n\n# Ma tâche\n\nCorps.\n")
     assert client.post("/api/taches/perso/but", headers=H, json={"but": ""}).json()["frontmatter"].get("but") is None
     assert "but:" not in fiches.lire(p)
     assert client.post("/api/taches/perso/but", headers=H, json={"but": "x" * 301}).status_code == 400

@@ -8,6 +8,7 @@ import pytest
 
 from conftest import FauxHarnais, ecrire, tache_md
 from goldenbrain import repetitions
+from goldenbrain import logbook_files
 from goldenbrain.config import ConfigRole
 from goldenbrain.harnais import Evenement, Message
 from goldenbrain.moteur import Moteur
@@ -110,7 +111,7 @@ def test_acceptation_ecrit_le_skill_et_trace(racine, config, vault, maison):
     p = m.trancher(proposees(m)[0]["n"], True)
     skill = maison / ".claude" / "skills" / "rapport-ventes" / "SKILL.md"
     assert p["etat"] == "acceptee" and "1. Exporter le tableau." in skill.read_text(encoding="utf-8")
-    assert "Skill « rapport-ventes » créé" in vault.tache(p["tache"]).chemin.read_text(encoding="utf-8")
+    assert "Skill « rapport-ventes » créé" in logbook_files.read_with_log(vault.tache(p["tache"]).chemin)
 
 
 def test_redaction_ecartee_memorisee(racine, config, vault, maison):

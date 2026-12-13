@@ -2,7 +2,7 @@
 
 import pytest
 
-from goldenbrain import fiches, liens
+from goldenbrain import fiches, liens, niveaux
 from goldenbrain.vault import Conflit, Invalide, NonTrouve
 from conftest import ecrire, tache_md
 from test_moteur import executer, finir, moteur
@@ -22,7 +22,7 @@ def test_lien_cree_retire_et_alimente_par_calcule(vault):
                                  "controle_par": [], "controle_de": []}
     assert "alimente" not in vault.tache("x").fm  # « alimenté par » n'est jamais écrit
     liens.delier(vault, "mere", "alimente", "x")
-    assert "alimente" not in fiches.lire(vault.tache("mere").chemin)  # clé retirée si vide
+    assert "alimente" not in fiches.frontmatter(fiches.lire(vault.tache("mere").chemin))  # clé retirée si vide
     with pytest.raises(NonTrouve):
         liens.delier(vault, "mere", "alimente", "x")
 
@@ -61,7 +61,8 @@ def test_fichier_restitue_octet_pour_octet_crlf(vault, racine):
     assert "voir_aussi: [mere]\r\n---\r\n" in apres
     liens.delier(vault, "brut", "voir_aussi", "mere")
     jour = vault.tache("brut").fm["updated"]
-    assert p.read_bytes().decode() == texte.replace("2020-01-01", jour)
+    # Le bloc N1 est géré par le code (retiré ici) ; le reste doit rester octet pour octet.
+    assert niveaux.remove(p.read_bytes().decode()) == texte.replace("2020-01-01", jour)
 
 
 def test_lecture_tolerante_et_reecriture_sur_une_ligne(vault, racine):

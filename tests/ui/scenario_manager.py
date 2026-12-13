@@ -103,3 +103,21 @@ def test_volet_manager_plein_ecran_sur_telephone(navigateur, serveur, tmp_path):
         assert not erreurs
     finally:
         ctx.close()
+
+
+def test_message_parti_avant_l_ouverture_du_direct_s_affiche(page, serveur):
+    """INV-MANAGER-1 : un message envoyé avant que le flux d'événements soit ouvert n'est annoncé à personne ; le fil se relit à l'ouverture."""
+    retenus = []
+    page.route("**/api/evenements", lambda r: retenus.append(r))  # le flux tarde à s'ouvrir, comme sous charge
+    page.goto(page.url_serveur + "/")
+    page.wait_for_selector("#arbre .ligne", state="attached")
+    page.locator("#onglet-manager").click()
+    saisie = page.locator("#mgr-saisie")
+    saisie.fill("Message parti avant le direct")
+    with page.expect_response(lambda r: r.url.endswith("/api/manager/message") and r.ok):
+        saisie.press("Enter")
+    expect(saisie).to_have_value("")
+    assert retenus, "le flux n'a pas été demandé : le scénario ne prouve rien"
+    for r in retenus:
+        r.continue_()
+    expect(page.locator("#volet-manager .msg.user").last).to_contain_text("Message parti avant le direct")

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from . import depot, fiches, langues
+from . import depot, fiches, langues, logbook_files
 from .vault import Conflit, Invalide, NonTrouve, Tache, Vault, nettoyer_lien
 
 TYPES = ("alimente", "prerequis", "voir_aussi", "relais", "controle_par")
@@ -218,7 +218,7 @@ def debloquer(vault: Vault, ident: str) -> None:
     ligne = langues.t("serveur.liens.debloque", titre=taches[ident].titre)
     for k in prerequis(taches)[1].get(ident, []):
         t = taches[k]
-        if t.statut in ouverts and not attente.get(k, {}).get("attend") and ligne not in fiches.lire(t.chemin):
+        if t.statut in ouverts and not attente.get(k, {}).get("attend") and ligne not in logbook_files.read_with_log(t.chemin):
             vault.consigner(k, "Traces", f"- {dt.datetime.now():%Y-%m-%d %H:%M} — {ligne}")
 
 

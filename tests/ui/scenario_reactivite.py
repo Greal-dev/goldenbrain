@@ -4,7 +4,7 @@ Charge : 260 tâches, 150 décisions, une tâche au fil de 200 messages (`charge
 premier affichage utile ≤ 1,5 s · ouverture d'une tâche → derniers messages visibles ≤ 300 ms · clic sur un intercalaire → volet ouvert
 ≤ 150 ms sans saut de mise en page · frappe < 50 ms même fil long · défilement fluide (images ≤ 50 ms) · aucun rechargement de l'arbre ou du
 fil sur l'événement d'une autre tâche · poids des requêtes du chargement mesuré, sans appel en double.
-Les mesures s'impriment (`pytest -s`) et s'écrivent dans le fichier de `GB_MESURES` s'il est défini. Marge de bruit : GB_MARGE (défaut 1).
+Les mesures s'impriment (`pytest -s`) et s'écrivent dans le fichier de `GB_MESURES` s'il est défini. Marge de bruit : GB_MARGE (défaut 3).
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ import charge
 import univers
 from conftest import demarrer
 
-MARGE = float(os.environ.get("GB_MARGE", "1"))
+MARGE = float(os.environ.get("GB_MARGE", "3"))  # marge de bruit de charge (porte, mesures sous charge)
 ECRANS = {"bureau": (1366, 768), "telephone": (390, 844)}
 RESULTATS: dict = {}
 

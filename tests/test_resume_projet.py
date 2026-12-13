@@ -5,7 +5,7 @@ from argparse import Namespace
 
 from fastapi.testclient import TestClient
 
-from goldenbrain import api, cli_reflexes, resume_projet
+from goldenbrain import api, cli_reflexes, logbook_files, resume_projet, subagents
 from goldenbrain.moteur import Moteur
 from conftest import ecrire, tache_md
 
@@ -43,6 +43,22 @@ def test_composer_reste_sous_3_ko_meme_avec_beaucoup_de_taches(vault, racine):
     assert corps.count("\n") < 40
 
 
+def test_composer_montre_chaque_statut_meme_quand_un_seul_deborde(vault, racine):
+    for i in range(60):
+        ecrire(racine, f"{ALPHA}/taches/t{i:03d}.md", tache_md(statut="a-faire", titre=f"Attente {i}"))
+    ecrire(racine, f"{ALPHA}/taches/encours.md", tache_md(statut="en-cours", titre="En route"))
+    corps = resume_projet.composer(vault, ALPHA, "2026-12-10 09:00")
+    assert "- en-cours (1) : [[encours]] En route" in corps  # « a-faire », premier trié, n'évince plus les autres
+    bloc = corps.split("<!-- orchestrateur:synthese -->\n")[1].split("<!-- orchestrateur:synthese-fin -->")[0]
+    assert len(bloc.strip().split("\n")) <= resume_projet.MAX_LINES  # INV-RESUME-3
+
+
+def test_parts_egales_puis_reste_aux_statuts_fournis():
+    assert resume_projet._shares({"a": 50, "b": 1, "c": 3}, 8) == {"a": 4, "b": 1, "c": 3}
+    assert resume_projet._shares({"a": 5, "b": 5}, 1) == {"a": 1, "b": 0}
+    assert resume_projet._shares({}, 8) == {}
+
+
 def test_regenerer_n_ecrit_que_le_resume_et_laisse_les_fiches_a_l_octet(vault, racine):
     avant = (racine / ALPHA / "taches" / "mere.md").read_bytes()
     chemin = resume_projet.regenerer(vault, "mere")
@@ -70,6 +86,20 @@ def test_resume_tache_donne_l_etat_exact_et_les_dernieres_traces(vault, racine):
     r = resume_projet.resume_tache(vault, "mere")
     assert r["id"] == "mere" and r["titre"] == "Mère" and r["statut"] == "a-faire"
     assert [t["texte"] for t in r["traces"]] == [f"étape {i}" for i in range(3, 8)]  # cinq dernières
+
+
+def test_traces_du_journal_vues_avec_celles_de_la_fiche(vault, racine):
+    """INV-NIVEAUX-1 : une tâche d'avant le journal garde des traces dans son corps ; les suivantes vont au journal."""
+    fiche = racine / ALPHA / "taches" / "mere.md"
+    fiche.write_text(fiche.read_text("utf-8") + "\n## Traces\n- 2026-12-01 10:00 — ancienne\n", encoding="utf-8")
+    vault.consigner("mere", "Traces", "- 2026-12-12 10:00 — Décision : garder le journal")
+    assert "Décision : garder le journal" not in fiche.read_text("utf-8")
+    assert [t["texte"] for t in resume_projet.resume_tache(vault, "mere")["traces"]] == [
+        "ancienne", "Décision : garder le journal"]
+    assert "[[mere]] — Décision : garder le journal" in resume_projet.composer(vault, ALPHA, "2026-12-12 11:00")
+    assert logbook_files.trace_lines(fiche) == [
+        "- 2026-12-01 10:00 — ancienne", "- 2026-12-12 10:00 — Décision : garder le journal"]
+    assert subagents.traces_of(vault, "mere") == 2
 
 
 def test_route_trace_regenere_le_resume(config, vault, racine, faux):

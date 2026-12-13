@@ -1,6 +1,6 @@
 # Guide de GoldenBrain
 
-Mis à jour le 2026-12-11.
+Mis à jour le 2026-12-12.
 
 GoldenBrain est un poste de pilotage : vous confiez des tâches à des agents IA (Claude Code, Codex, OpenCode, Copilot, Antigravity), chacune rangée à sa place dans votre vault (un dossier de notes Markdown). GoldenBrain organise et supervise ; l'agent travaille dans sa propre conversation, que vous pouvez reprendre à tout moment.
 
@@ -486,7 +486,7 @@ Le vault est votre **second cerveau** : des notes ordinaires (fichiers Markdown)
 | `conteneurs` | conteneurs où ranger une tâche |
 | `rapprochement ["<titre>"]` | tâches proches d'un titre ; sans titre, créations évitées |
 | `resume <id>` | état exact d'une tâche : titre, statut, situation, reste, prochain pas, dernières traces (lecture seule ; le résumé du projet est `_RESUME.md`) |
-| `tracer <id> "<texte>" [--document <chemin>]…` | consigner dans la fiche (section « Traces ») ce qui a été fait et les documents créés ou modifiés ; un document du vault devient un lien |
+| `tracer <id> "<texte>" [--document <chemin>]…` | consigner dans le journal de la tâche (section « Traces » du fichier `journal/<tâche>.md`, lié depuis la fiche) ce qui a été fait et les documents créés ou modifiés ; un document du vault devient un lien |
 | `reflexes [etat\|apercu\|installer\|retirer] [--harnais <id>] [--dossier <projet>] [--langue fr] [--accord]` | réflexes GoldenBrain dans les consignes de l'assistant : état, aperçu (diff) ; écrit seulement avec `--accord`, après l'avoir montré à l'utilisateur |
 | `documents <id>` | documents liés d'une tâche ou d'un conteneur : nature, chemin, date (lecture seule) ; l'agent en reçoit aussi la liste (15 au plus) en tête de chaque tour |
 | `hygiene [nettoyer [--inactif-h N]]` | mémoire et disque des agents (dossier temporaire du système, échange, tâches les plus lourdes, programmes restés ouverts) ; `nettoyer` déplace vers la corbeille, récupérable, ce qui dort dans le dossier temporaire et vide les dossiers jetables des tâches finies (admis à un agent ; « Fermer » un programme reste humain) |
@@ -521,6 +521,7 @@ Le vault est votre **second cerveau** : des notes ordinaires (fichiers Markdown)
 | `fiche` | fiche et statut proposé d'une exécution regroupée |
 | `natif <fichier>` | relais de l'interface native (lancé par GoldenBrain, pas à la main) |
 | `poste etat` | voir qui tient le poste |
+| `attentes [--depuis AAAA-MM-JJ]` | temps passé en file par cause (prérequis, poste, réseau, créneau) et les tâches qui retiennent le plus les autres ; lit le journal de mesure, ne change rien à l'ordre |
 
 `python orch.py <commande> -h` donne les options de chacune.
 

@@ -11,7 +11,7 @@ Invariants portés : INV-SUBAGENT-1 (sous-agents du développement : consigne, t
 
 from __future__ import annotations
 
-from . import langues, rangement
+from . import langues, logbook_files, rangement
 from .vault import NonTrouve
 
 DEV = "developpement"  # nature de tâche visée (rangement.nature_de)
@@ -42,7 +42,8 @@ def traces(page: str) -> int:
 
 def traces_of(vault, ident: str) -> int:
     try:
-        return traces(vault.tache(ident).chemin.read_text(encoding="utf-8"))
+        path = vault.tache(ident).chemin
+        return traces(path.read_text(encoding="utf-8")) + traces(logbook_files.read_log(path))  # INV-NIVEAUX-1
     except (NonTrouve, OSError):
         return 0
 

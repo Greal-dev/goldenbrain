@@ -104,3 +104,10 @@ def test_la_consigne_de_tout_agent_porte_la_regle_meme_sans_gabarit_a_jour(confi
     assert langues.t("serveur.fin_de_tour.consigne").split("{orch}")[0] in consigne
     for mot in ("Bloqué", "Terminé", "Validé", "en_cours", "machine", "?"):
         assert mot in langues.t("serveur.fin_de_tour.consigne", "fr")
+
+def test_la_consigne_rappelle_les_verifications_de_fin_dans_les_quatre_langues(config, vault, faux):
+    # INV-FINTOUR-1 : contrôle, branche et livrable rappelés avant `terminee`, dans les quatre dictionnaires.
+    jouer(config, vault, faux, fiche("terminee"))
+    assert "livrable <id>" in faux.lances[0]["consigne"]
+    for lg in ("fr", "en", "de", "es"):
+        assert "{orch} livrable" in langues.t("serveur.fin_de_tour.consigne", lg)
