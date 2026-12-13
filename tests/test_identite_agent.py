@@ -62,7 +62,7 @@ def test_chaque_motif_reserve_vise_une_route_reelle(client):
     ("PUT", "/api/telegram"), ("POST", "/api/redemarrer"), ("PUT", "/api/interface"), ("PUT", "/api/maj-auto"),
     ("POST", "/api/manager/message"), ("POST", "/api/sujets/x/deplacer"), ("POST", "/api/validation-auto/reglage"),
     ("POST", "/api/taches/mere/valider"), ("POST", "/api/propositions/1/accepter"),
-    ("POST", "/api/installation/etapes/x"),
+    ("POST", "/api/installation/etapes/x"), ("PUT", "/api/conduct"), ("POST", "/api/taches/mere/agent"),
 ])
 def test_geste_reserve_refuse_a_un_agent(client, config, methode, chemin):
     for entetes in (agent(config), {**H, "X-Orch-Tache": "mere"}):

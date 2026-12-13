@@ -4,17 +4,17 @@ Rôle : lire et écrire `[telegram]` (section seule de `config.toml`), protéger
 le connecteur après un réglage ; reconnaître la discussion de l'utilisateur et l'ancien webhook ; relayer `orch creer --envoi`, `orch rattacher` et `orch telegram`.
 Frontières : aucune logique Telegram ici (`telegram.py`) ; aucun secret dans une réponse ni un journal.
 Invariants portés : INV-TELEGRAM-1, INV-TELEGRAM-2, INV-INSTALL-1 (terminal du jeton : commande exacte), INV-INTERFACE-2 (la persistance ne touche que
-la section réglée).
+la section réglée), INV-IDENTITE-1 (question et fichier d'un agent partent de la tâche de sa clé), INV-TELEGRAM-6.
 """
 
 from __future__ import annotations
 
 import json
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
-from . import coffre, langues, telegram_jeton
+from . import coffre, identite_agent, langues, telegram_jeton
 from .api_interface import remplacer_section
 from . import telegram_connexion
 from .telegram import Connecteur, ErreurTelegram, dans_un_fil
@@ -135,16 +135,18 @@ def routes(config, moteur, connecteur: Connecteur) -> APIRouter:
             raise Conflit(langues.t("serveur.api_telegram.conflit", detail=e)) from None
 
     @r.post("/question")
-    async def question(c: CorpsQuestion):
+    async def question(c: CorpsQuestion, request: Request):
+        task = identite_agent.auteur(request, c.tache)  # INV-IDENTITE-1 : la réponse revient à l'appelant
         try:
-            return await connecteur.question(c.tache, c.texte, c.boutons, c.choix, c.geste, c.vise)
+            return await connecteur.question(task, c.texte, c.boutons, c.choix, c.geste, c.vise)
         except ErreurTelegram as e:
             raise Conflit(langues.t("serveur.api_telegram.conflit", detail=e)) from None
 
     @r.post("/fichier")
-    async def upload_route(c: UploadBody):
+    async def upload_route(c: UploadBody, request: Request):
+        task = moteur.vault.tache(identite_agent.auteur(request, c.tache)).id  # INV-IDENTITE-1 ; inconnue : 404
         try:
-            return await send_upload(connecteur, c.tache, c.path, c.caption)
+            return await send_upload(connecteur, task, c.path, c.caption)
         except ErreurTelegram as e:
             raise Conflit(langues.t("serveur.api_telegram.conflit", detail=e)) from None
 

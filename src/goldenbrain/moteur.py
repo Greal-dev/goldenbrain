@@ -392,7 +392,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
         self.publier("tour_fin", **fin, **({"erreur": erreur} if erreur else {}))
         self.publier("arbre")
         if not erreur and fiche is not None:
-            pilotage.remonter(self, ident, fiche); tache_unique.livree(self, ident, fiche, terminee); self.task_requests.conclude(ident, final, fiche)  # INV-PILOTAGE-3 : une ligne, aucun tour ; INV-UNIQUE-1 : entrée au journal ; INV-DEMANDE-3
+            pilotage.remonter(self, ident, fiche); tache_unique.livree(self, ident, fiche, terminee); self.task_requests.conclude(ident, final, fiche, sauts)  # INV-PILOTAGE-3 : une ligne, aucun tour ; INV-UNIQUE-1 : entrée au journal ; INV-DEMANDE-3
             if self.config.liens.propagation and self.config.interface.actif("liens"):
                 self._propager(ident, fiche, sauts + 1, de)
         if gate_verdict == "retry": self.subagent_gate.redo(self, ident)  # INV-SUBAGENT-1 : une relance, puis blocage

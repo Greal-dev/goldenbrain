@@ -46,6 +46,7 @@ function basculer(ouvrir) {
 }
 
 function dessinerCadre() {
+  if ($('#mgr-saisie')) return; // INV-MANAGER-1 : un second redessin pendant la lecture du fil effacerait le texte en cours de frappe
   const zone = h('textarea', { id: 'mgr-saisie', rows: '2', placeholder: t('manager.saisie'), 'aria-label': t('manager.saisie') });
   zone.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); envoyer(zone); } });
   remplacer(el, poignee(),

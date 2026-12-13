@@ -44,7 +44,7 @@ _RESERVES = tuple((methodes, re.compile(chemin)) for methodes, chemin in (
     (("POST",), r"/api/(redemarrer|mise-a-jour)"),
     (_ECRITURES, r"/api/maj-auto(/.*)?"),
     (_ECRITURES, r"/api/installation(/.*)?"),
-    (("PUT",), r"/api/(interface|prudence|dossier-travail)"),
+    (("PUT",), r"/api/(interface|prudence|dossier-travail|conduct)"),
     (("POST",), r"/api/manager/message"),
     (("POST",), r"/api/sujets(/synthese|/[^/]+/(message|deplacer|geste))?"),  # tableau des sujets : la parole de l’utilisateur au Manager
     (("POST",), r"/api/validation-auto/reglage"),
@@ -54,7 +54,7 @@ _RESERVES = tuple((methodes, re.compile(chemin)) for methodes, chemin in (
     (("POST",), r"/api/validation-auto/rouvrir"),
     # Gestes d'écran dont le message part sans expéditeur, ou qui reviennent sur une conversation.
     (("POST",), r"/api/pilotage"),
-    (("POST",), r"/api/taches/[^/]+/(deriver|modifier)"),
+    (("POST",), r"/api/taches/[^/]+/(deriver|modifier|agent)"),
     (_ECRITURES, r"/api/equipe/[^/]+"),
     (_ECRITURES, r"/api/accueil/.+"),
     # Ce qui s'exécutera sans nouveau geste ; adapter la chaîne d'une tâche (`ajuster`) reste aux agents.

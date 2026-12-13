@@ -82,6 +82,35 @@ def test_volet_manager_message_geste_confirme_et_memoire(page, serveur, tmp_path
     assert not page.erreurs
 
 
+def test_texte_tape_pendant_le_chargement_du_fil_est_garde(page, serveur):
+    """INV-MANAGER-1 : choisir le palier Chat redessine l'écran deux fois (au clic, puis à la réponse du serveur) ; si le fil
+    se charge encore, la zone de saisie n'est pas refaite (texte effacé, message jamais parti)."""
+    fils, choix = [], []
+    page.goto(page.url_serveur + "/")
+    page.wait_for_selector("#arbre .ligne", state="attached")
+    page.route("**/api/manager", lambda r: fils.append(r))  # le fil tarde, comme sous charge
+    page.route("**/api/interface", lambda r: choix.append(r) if r.request.method == "PUT" else r.continue_())
+    try:
+        page.reload()
+        page.wait_for_selector("#arbre .ligne", state="attached")
+        page.locator('#selecteur-palier [data-palier="chat"]').click()
+        saisie = page.locator("#mgr-saisie")
+        saisie.fill("Message tapé trop tôt")
+        assert fils and choix, "ni le fil ni le choix du palier n'ont été retenus : le scénario ne prouve rien"
+        with page.expect_response(lambda r: r.url.endswith("/api/interface") and r.request.method == "PUT"):
+            choix[0].continue_()
+        page.wait_for_timeout(300)  # le second redessin suit la réponse
+        expect(saisie).to_have_value("Message tapé trop tôt")
+        page.unroute("**/api/manager")
+        for r in fils:
+            r.continue_()
+        saisie.press("Enter")
+        expect(page.locator("#volet-manager .msg.user").last).to_contain_text("Message tapé trop tôt")
+    finally:
+        page.unroute("**/api/interface")
+        page.request.put(page.url_serveur + "/api/interface", headers=H, data={"mode": "avance", "palier": "complet"})
+
+
 def test_volet_manager_plein_ecran_sur_telephone(navigateur, serveur, tmp_path):
     ctx = navigateur.new_context(viewport={"width": 412, "height": 839}, is_mobile=True, has_touch=True)
     page = ctx.new_page()
