@@ -66,6 +66,15 @@ def test_liste_la_plus_ancienne_d_abord_et_seulement_les_ouvertes(moteur):
     assert [u["id"] for u in urgence.liste(moteur.vault)] == ["a", "b"]
 
 
+def test_liste_porte_statut_et_etat_d_execution(moteur):
+    urgence.marquer(moteur.vault, "a", maintenant=lambda: dt.datetime(2026, 2, 1))
+    (u,) = urgence.liste(moteur.vault, moteur.etat_de)
+    assert u["statut"] == moteur.vault.index()[0]["a"].statut
+    assert u["statut8"] and u["etat_execution"] == moteur.etat_de("a")
+    (brut,) = urgence.liste(moteur.vault)
+    assert brut["etat_execution"] == "inactif"
+
+
 def test_route_marquer_detacher_publie_et_alimente_l_etat(client, moteur):
     q = moteur.abonner()
     assert client.get("/api/etat").json()["urgentes"] == []

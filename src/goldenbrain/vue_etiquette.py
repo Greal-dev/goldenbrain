@@ -18,18 +18,18 @@ from contextlib import suppress
 from . import etiquettes, recent, routines
 from .vault import aujourdhui
 
-FERMEES_JOURS = 30
-MAX_LIGNES = 40
-MAX_RESULTAT = 1500
+CLOSED_DAYS = 30
+MAX_LINES = 40
+MAX_RESULT = 1500
 
 
-def premiere_phrase(texte: str) -> str:
-    texte = " ".join(str(texte or "").split())
-    m = re.search(r"[.!?…](?:\s|$)", texte)
-    return texte[:m.end()].strip() if m else texte
+def premiere_phrase(text: str) -> str:
+    text = " ".join(str(text or "").split())
+    m = re.search(r"[.!?…](?:\s|$)", text)
+    return text[:m.end()].strip() if m else text
 
 
-def _jour(v) -> dt.date | None:
+def _day(v) -> dt.date | None:
     if isinstance(v, dt.datetime):
         return v.date()
     if isinstance(v, dt.date):
@@ -40,47 +40,47 @@ def _jour(v) -> dt.date | None:
         return None
 
 
-def _recent(moteur, terminees: bool = False) -> dict:
+def _recent(engine, finished: bool = False) -> dict:
     """Vue « Récent » (INV-RECENT-2) : liste plate sans routine, du dernier message humain le plus récent au plus ancien."""
-    vault = moteur.vault
+    vault = engine.vault
     parents = vault._parents(vault.index()[0])
-    lignes = [{"id": x["id"], "titre": x["tache"].titre, "statut": x["tache"].statut, "etat": x["etat"], "ouverte": x["ouverte"],
+    lines = [{"id": x["id"], "titre": x["tache"].titre, "statut": x["tache"].statut, "etat": x["etat"], "ouverte": x["ouverte"],
                "fil": vault.fil_ariane(x["id"], parents)[-3:], "dernier": x["quand"].isoformat(timespec="seconds"),
                "autres": [m for m in etiquettes.de(x["tache"].fm) if m != recent.MOT], "routine": None}
-              for x in recent.selection(moteur, terminees=terminees)]
-    return {"mot": recent.MOT, "consigne": moteur.etiquettes.consigne(recent.MOT), "taches": lignes[:recent.MAX_LIGNES]}
+              for x in recent.selection(engine, terminees=finished)]
+    return {"mot": recent.MOT, "consigne": engine.etiquettes.consigne(recent.MOT), "taches": lines[:recent.MAX_LIGNES]}
 
 
-def assembler(moteur, mot: str, terminees: bool = False) -> dict:
-    mot = etiquettes.normaliser(mot)
-    if mot == recent.MOT:
-        return _recent(moteur, terminees)
-    vault = moteur.vault
+def assembler(engine, word: str, finished: bool = False) -> dict:
+    word = etiquettes.normaliser(word)
+    if word == recent.MOT:
+        return _recent(engine, finished)
+    vault = engine.vault
     taches = vault.index()[0]
     parents = vault._parents(taches)
-    limite = aujourdhui() - dt.timedelta(days=FERMEES_JOURS)
-    lignes, actif = [], {}
+    limit = aujourdhui() - dt.timedelta(days=CLOSED_DAYS)
+    lines, mtime_by_id = [], {}
     for ident, t in taches.items():
-        if t.pilotage or mot not in etiquettes.de(t.fm):
+        if t.pilotage or word not in etiquettes.de(t.fm):
             continue
-        jour = _jour(t.fm.get("updated"))
-        ouverte = vault.ouverte(t)
-        if not ouverte and not (jour and jour >= limite):
+        day = _day(t.fm.get("updated"))
+        is_open = vault.ouverte(t)
+        if not is_open and not (day and day >= limit):
             continue
-        resultat = t.fiche.get("resultat") or t.fiche.get("fait") or ""
-        ligne = {"id": ident, "titre": t.titre, "statut": t.statut, "ouverte": ouverte,
+        result = t.fiche.get("resultat") or t.fiche.get("fait") or ""
+        line = {"id": ident, "titre": t.titre, "statut": t.statut, "ouverte": is_open,
                  "fil": vault.fil_ariane(ident, parents)[-3:],
-                 "resultat": " ".join(str(resultat).split())[:MAX_RESULTAT],
-                 "phrase": premiere_phrase(resultat), "maj": jour.isoformat() if jour else None,
-                 "autres": [m for m in etiquettes.de(t.fm) if m != mot], "routine": None}
+                 "resultat": " ".join(str(result).split())[:MAX_RESULT],
+                 "phrase": premiere_phrase(result), "maj": day.isoformat() if day else None,
+                 "autres": [m for m in etiquettes.de(t.fm) if m != word], "routine": None}
         if routines.est_routine(t):
-            p = moteur.routines.public(ident, t)
-            ligne["routine"] = {"programme": p["programme"], "en_pause": p["etat"] == routines.EN_PAUSE,
+            p = engine.routines.public(ident, t)
+            line["routine"] = {"programme": p["programme"], "en_pause": p["etat"] == routines.EN_PAUSE,
                                 "prochaine": p["prochaine"], "derniere": p["derniere"], "erreur": p["erreur"],
-                                "en_cours": moteur.etat_de(ident) in routines.OCCUPEE}
-        lignes.append(ligne)
+                                "en_cours": engine.etat_de(ident) in routines.OCCUPEE}
+        lines.append(line)
         with suppress(OSError):
-            actif[ident] = t.chemin.stat().st_mtime  # dernière activité : départage les tâches du même jour
-    lignes.sort(key=lambda x: (x["routine"] is None, not x["ouverte"],
-                               -(_jour(x["maj"]) or dt.date.min).toordinal(), -actif.get(x["id"], 0), x["titre"].casefold()))
-    return {"mot": mot, "consigne": moteur.etiquettes.consigne(mot), "taches": lignes[:MAX_LIGNES]}
+            mtime_by_id[ident] = t.chemin.stat().st_mtime  # dernière activité : départage les tâches du même jour
+    lines.sort(key=lambda x: (x["routine"] is None, not x["ouverte"],
+                               -(_day(x["maj"]) or dt.date.min).toordinal(), -mtime_by_id.get(x["id"], 0), x["titre"].casefold()))
+    return {"mot": word, "consigne": engine.etiquettes.consigne(word), "taches": lines[:MAX_LINES]}

@@ -49,6 +49,9 @@ export const pastille = (s) => pastilleCle(groupeStatut(s));
 // INV-RECENT-2 : état lisible d'une tâche de la vue « Récent » (calculé par le serveur), pastille et libellé en langage courant.
 const ETATS = { terminee: ['termine', 'statut.fait'], attend: ['bloque', 'recent.etat_attend'], en_cours: ['en-cours', 'statut.en_cours'], bloquee: ['en-attente', 'statut.retour'], a_faire: ['a-faire', 'statut.a_faire'] };
 export const libelleEtat = (e) => t((ETATS[e] || ETATS.a_faire)[1]);
+// Statut (pastille et libellé, clé huit) et état d'exécution : partagés par les épingles (travail.js) et le bandeau (urgences.js).
+export const etatTexte = (n) => ({ en_cours: t('travail.au_travail'), en_file: t('encours.en_file'), en_pause: t('encours.en_pause') })[n.etat_execution] || t('travail.inactif');
+export const statutEtat = (n) => [pastilleCle(cleHuit(n)), h('span', { class: 'tr-statut-libelle' }, libelleStatut(cleHuit(n))), h('span', { class: 'co-meta' }, etatTexte(n))];
 export const pastilleEtat = (e) => h('span', { class: `pastille st-${(ETATS[e] || ETATS.a_faire)[0]}`, title: libelleEtat(e), role: 'img', 'aria-label': libelleEtat(e) });
 
 export function depuis(iso) {

@@ -22,6 +22,11 @@ def test_creation_sans_409_puis_suggestion_facultative_rangee_a_la_demande(page,
     page.wait_for_selector("[data-id=banniere-action]")
     assert page.locator("[data-geste]").count() == 0  # pas de dialogue de rangement
     assert page.request.get(f"{api}/taches/{ident}").json()["parent"] is None  # là où l'utilisateur l'a demandée
+    # L'agent lancé à la création rend la tâche indéplaçable (INV-VERROU-1) : le geste ne s'essaie qu'une fois son tour fini.
+    for _ in range(80):
+        if page.request.get(f"{api}/taches/{ident}").json()["etat_execution"] not in ("en_cours", "en_file"):
+            break
+        page.wait_for_timeout(100)
     with page.expect_response(lambda r: r.url.endswith(f"/api/taches/{ident}/ranger")) as rg:
         page.click("[data-id=banniere-action]")
     assert rg.value.status == 200

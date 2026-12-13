@@ -294,6 +294,8 @@ family = "rapide"
 [engines_by_role.archiviste]         # “Tidy up with the archivist” (Notes view): calls for judgement
 family = "sonnet"
 # Without a section: `rex` (REX and on-the-spot lessons) and `skill` (drafting a proposed skill) go to the opus family.
+# `consultation` (a blocked agent asks its parent task, or the Manager, before bothering you; see the guide) goes to
+# the sonnet family without a section; a task opts out with `consultation: non` in its frontmatter.
 
 # “Learn” mode (Settings): the agent explains what it is doing in simple terms and closes with “What you can
 # take away”. A task can force it (`apprendre: oui`) or switch it off (`apprendre: non`) in its frontmatter.

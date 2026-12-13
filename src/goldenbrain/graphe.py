@@ -72,13 +72,13 @@ class Graphe:
 
     def _rel(self, p: Path) -> str | None:
         try:
-            return Path(p).resolve().relative_to(self.index.racine).as_posix()
+            return Path(p).resolve().relative_to(self.index.root).as_posix()
         except (OSError, ValueError):
             return None
 
     def _construire(self, idx) -> Donnees:
         taches, conts = idx
-        notes = self.index.pour_graphe()
+        notes = self.index.for_graph()
         par_chemin = {n[0]: n for n in notes}
         tache_de = {r: t for t in taches.values() if (r := self._rel(t.chemin))}
         ids_conts = sorted(conts, key=len, reverse=True)  # préfixe le plus long d'abord

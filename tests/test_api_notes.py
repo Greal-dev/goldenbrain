@@ -171,7 +171,7 @@ def test_dossier_cache_playwright_invisible_partout(client, racine):
     ecrire(racine, ".playwright-mcp/capture.png", "png")
     ecrire(racine, "Notes/.cache/x.md", "# x\n")
     ecrire(racine, "Notes/.brouillon.md", "# brouillon\n")
-    client.app.state.index_notes.rafraichir()
+    client.app.state.index_notes.refresh()
     d = client.get("/api/vault/dossier").json()
     assert ".playwright-mcp" not in [x["nom"] for x in d["dossiers"]]
     n = client.get("/api/vault/dossier?chemin=Notes").json()
@@ -199,15 +199,15 @@ def test_listage_n_attend_pas_un_rafraichissement_de_l_index(client):
     while index._en_fond and time.monotonic() < echeance:
         time.sleep(0.01)
     bloque, sorti = threading.Event(), threading.Event()
-    balayer = index._balayer
+    balayer = index._sweep
 
     def lent():
         bloque.wait(30)
         sorti.set()
         return balayer()
 
-    index._balayer = lent
-    index.balaye = time.monotonic() - 3600  # périmé
+    index._sweep = lent
+    index.swept_at = time.monotonic() - 3600  # périmé
     debut = time.perf_counter()
     d = client.get("/api/vault/dossier").json()
     assert time.perf_counter() - debut < 1 and not sorti.is_set()
@@ -250,7 +250,7 @@ def test_renommage_wikilinks_par_nom_homonyme_intact(client, racine):
     ecrire(racine, "Ailleurs/c.md", "[[b]] vise l'homonyme voisin\n")
     ecrire(racine, "Notes/x.md", "[[b]] [[b|alias]] [[b#ancre]] ![[b]] [[B.md]] [[Notes/b]]\n"
                                  "`[[b]]` [[bis]]\n")
-    client.app.state.index_notes.rafraichir()
+    client.app.state.index_notes.refresh()
     r = deplacer(client, "Notes/b.md", "Notes/beta.md")
     assert r.status_code == 200, r.text
     assert (racine / "Notes/x.md").read_text("utf-8") == (
@@ -263,7 +263,7 @@ def test_renommage_wikilinks_par_nom_homonyme_intact(client, racine):
 def test_liens_relatifs_sortants_et_entrants_recalcules(client, racine):
     ecrire(racine, "Notes/Sous/r.md", "[[../b]] [l](../Accueil.md) [[./Fille#H|f]]\n")
     ecrire(racine, "Notes/in.md", "[[./Sous/r]] et [v](Sous/r.md)\n")
-    client.app.state.index_notes.rafraichir()
+    client.app.state.index_notes.refresh()
     r = deplacer(client, "Notes/Sous/r.md", "Notes/r.md")
     assert r.status_code == 200, r.text
     assert (racine / "Notes/r.md").read_text("utf-8") == \
@@ -275,7 +275,7 @@ def test_echec_en_cours_de_deplacement_restaure_l_etat_initial(client, racine, m
     ecrire(racine, "Notes/Sous/r.md", "[[../b]]\n")
     ecrire(racine, "Notes/in.md", "[[Notes/Sous/r]] [[Notes/Sous/r|x]]\n")
     ecrire(racine, "Notes/in2.md", "[[Notes/Sous/r]]\n")
-    client.app.state.index_notes.rafraichir()
+    client.app.state.index_notes.refresh()
     avant = photo(racine)
     vrai, n = fiches.ecrire_atomique, []
 

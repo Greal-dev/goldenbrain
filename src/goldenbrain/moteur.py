@@ -91,7 +91,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
         self.registre = registre if registre is not None else HARNAIS
         self.files: dict[str, deque[Envoi]] = defaultdict(deque)
         self.etats: dict[str, str] = {}; self.tours: dict[str, Tour] = {}; self.boucles: dict[str, asyncio.Task] = {}
-        self.a_deriver: dict[str, str] = {}; self.relance_fiche, self.attente_muette = RelanceFiche(), attente_muette.AttenteMuette(self)  # INV-EXEC-12, INV-MAIN-2
+        self.a_deriver: dict[str, str] = {}; self.delivered_links: dict[str, frozenset] = {}; self.relance_fiche, self.attente_muette = RelanceFiche(), attente_muette.AttenteMuette(self)  # INV-EXEC-12, INV-MAIN-2
         self.subagent_gate = subagents.Gate()  # INV-SUBAGENT-1 : sous-agents du développement sans trace
         self.envois: dict[str, Envoi] = {}  # message du tour en cours (conversation en direct)
         self.en_file_depuis: dict[str, str] = {}; self.abonnes: set[asyncio.Queue] = set()  # INV-VERROU-1 : « depuis » avant tout tour
@@ -153,7 +153,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
                   mandat: bool = False, source: str = "", role: str = "", humain: bool = False,
                   direct: bool = False) -> str:  # direct : jamais acheminé vers la mère (reprise d'office)
         statut_attente.exiger_prenable(self, ident, humain)  # INV-EXECUTANT-1 : rien ne part sur une tâche « Moi » ; INV-STATUT-2 : ni sur « En attente »
-        if humain: self.retenus.discard(ident); self.attente_muette.remettre(ident)  # INV-MAIN-2 ; INV-EXEC-11 : un message humain débloque la file retenue
+        if humain: self.retenus.discard(ident); self.attente_muette.remettre(ident, human=True)  # INV-MAIN-2 ; INV-CONSULT-1 ; INV-EXEC-11 : un message humain débloque la file retenue
         harnais = harnais if self.config.interface.actif("moteurs") else None  # INV-INTERFACE-1
         if not texte or not texte.strip():
             raise Invalide(langues.t("serveur.moteur.message_vide"))
@@ -394,7 +394,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
         if not erreur and fiche is not None:
             pilotage.remonter(self, ident, fiche); tache_unique.livree(self, ident, fiche, terminee); self.task_requests.conclude(ident, final, fiche, sauts)  # INV-PILOTAGE-3 : une ligne, aucun tour ; INV-UNIQUE-1 : entrée au journal ; INV-DEMANDE-3
             if self.config.liens.propagation and self.config.interface.actif("liens"):
-                self._propager(ident, fiche, sauts + 1, de)
+                self._propagate(ident, fiche, sauts + 1, de, finished=statut == "fait")
         if gate_verdict == "retry": self.subagent_gate.redo(self, ident)  # INV-SUBAGENT-1 : une relance, puis blocage
         elif verdict == "relancer": redemander(self, ident)  # INV-EXEC-12 : une seule relance
         elif not (erreur or fiche_absente or (tour and tour.arrete)) and fiche: self.attente_muette.juger(ident, statut, fiche)  # INV-MAIN-2

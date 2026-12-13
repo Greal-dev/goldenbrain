@@ -345,6 +345,7 @@ class MixinCompactage:
             await self._controler(ident, final, erreur, tour)  # INV-CONTROLE-1
             v = self._verdicts_tour.get(ident)  # lu avant `_conclure`, qui le consomme
             refus = bool(v and v["verdict"] != "reussi")
+            self.attente_muette.note_refusal(ident, refus)  # INV-FIN-REFUS-1 : avant le jugement de la fin
             self._conclure(ident, tour, final, erreur, envoi.sauts, envoi.de or envoi.source)
         finally:
             self.noter_mesure(ident, envoi, tour, erreur, refus)

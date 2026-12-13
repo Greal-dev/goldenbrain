@@ -275,7 +275,7 @@ class ConfigTelegram:
     transcription_fichier: str = ""  # vide = <donnees>/etat/transcription.cle (DPAPI)
 
 
-ROLES = ("tache", "conseil", "persona", "jardinage", "mandat", "fiche", "tri", "notes", "rex", "skill", "archiviste")
+ROLES = ("tache", "conseil", "persona", "jardinage", "mandat", "fiche", "tri", "notes", "rex", "skill", "archiviste", "consultation")
 # Ordre des moteurs par famille de modèle : Antigravity d'abord, Claude Code ensuite.
 CREDITS_DEFAUT = {f: ["agy", "claude"] for f in FAMILLES_MODELE}
 

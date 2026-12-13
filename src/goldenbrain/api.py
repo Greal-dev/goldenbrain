@@ -233,7 +233,7 @@ def creer_app(config: Config, moteur: Moteur | None = None) -> FastAPI:
     @app.get("/api/etat")
     async def etat():
         return {**api_vigie.enrichir_etat(moteur.vigie, moteur.etat_global()),  # INV-VIGIE-1
-                "decisions": decisions.compter(moteur), "recent": recent.compter(moteur), "urgentes": urgence.liste(vault),
+                "decisions": decisions.compter(moteur), "recent": recent.compter(moteur), "urgentes": urgence.liste(vault, moteur.etat_de),
                 "version": await app.state.version.etat()}
 
     @app.post("/api/conseil")

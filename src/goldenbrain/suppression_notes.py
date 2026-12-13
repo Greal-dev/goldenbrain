@@ -44,13 +44,13 @@ def _stored_path(rel: str) -> str:
 def preview(index, vault, rel: str, p: Path) -> dict:
     """Ce que le geste fera : chemin d'archive et notes qui citent celle-ci (liens qui deviendront morts)."""
     _check(vault, rel, p)
-    return {"chemin": rel, "archive": _stored_path(rel), "cites_par": sorted(index.citant(rel) - {rel})}
+    return {"chemin": rel, "archive": _stored_path(rel), "cites_par": sorted(index.citing(rel) - {rel})}
 
 
 def delete(index, vault, rel: str, p: Path, log_dir: Path) -> dict:
     """Range la note sous `Archives/supprimes/<date>/` (jamais d'écrasement) et la trace au journal."""
     _check(vault, rel, p)
-    citants = sorted(index.citant(rel) - {rel})
+    citants = sorted(index.citing(rel) - {rel})
     target = _stored_path(rel)
     q = vault.racine / target
     with notes._ECRITURE:  # même verrou que les écritures et déplacements de notes

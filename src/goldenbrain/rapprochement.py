@@ -151,12 +151,12 @@ def notes_proches(index, titre: str, description: str = "", *, exclure=(), limit
     tous = mt | set(sorted(mots(description) - mt)[:15])
     exclus = set(exclure)
     trouvees = []
-    for rel, e in index.entrees():
-        if rel in exclus or not (communs := mt & mots(e.entete)):
+    for rel, e in index.entries():
+        if rel in exclus or not (communs := mt & mots(e.header)):
             continue
-        score = 0.7 * len(communs) / len(mt) + 0.3 * sum(m in e.texte for m in tous) / len(tous)
+        score = 0.7 * len(communs) / len(mt) + 0.3 * sum(m in e.text for m in tous) / len(tous)
         if score >= AFFICHE:
-            trouvees.append({"chemin": rel, "titre": e.titre or rel.rsplit("/", 1)[-1][:-3], "score": round(score, 2)})
+            trouvees.append({"chemin": rel, "titre": e.title or rel.rsplit("/", 1)[-1][:-3], "score": round(score, 2)})
     trouvees.sort(key=lambda n: (-n["score"], n["chemin"]))
     return trouvees[:max(1, limite)]
 

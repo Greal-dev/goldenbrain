@@ -8,9 +8,11 @@ est muet : GoldenBrain renvoie à l'IA « conclus : terminé ou demande précise
 Frontières : aucun harnais lancé ici (le renvoi passe par `Moteur.soumettre`) ; jamais pour une tâche tenue
 par l'humain, de pilotage ou permanente ; jamais pour un tour arrêté, en échec ou sans fiche (autres gardes :
 INV-EXEC-1, INV-EXEC-8, INV-EXEC-12). Un geste humain (`soumettre(humain=True)`) remet le compteur à zéro.
+Une demande précise est d'abord soumise à `consultation` (parent, à défaut Manager) avant d'atteindre l'utilisateur.
 Invariants portés : INV-MAIN-2 (une fin de tour sans conclusion est renvoyée, au plus MAX_RENVOIS fois,
 sans boucle), INV-MAIN-3 (renvois épuisés = demande humaine nommée, jamais un silence), INV-FINTOUR-1
-(Bloqué = une question précise ; Terminé = fini, à valider ; attente machine = En cours nommée).
+(Bloqué = une question précise ; Terminé = fini, à valider ; attente machine = En cours nommée),
+INV-CONSULT-1.
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ from .vault import ErreurOrch
 
 log = logging.getLogger(__name__)
 MAX_RENVOIS = 2
+MAX_END_REFUSALS = 2  # INV-FIN-REFUS-1 : fins de tour refusées par le contrôle, de suite, avant de rendre la tâche
 MESSAGE = ("[GoldenBrain — conclus] Ton dernier tour ne conclut pas : la tâche n'est ni terminée, ni en attente "
            "d'une question précise, ni en attente d'une chose nommée. Ne refais pas le travail. Rends seulement un "
            "bloc <fiche> final : statut terminee si ton travail est fait (l'utilisateur le valide) ; statut "
@@ -53,6 +56,7 @@ class AttenteMuette:
         self.m = moteur
         self.chemin = moteur.config.donnees / "etat" / "attente.json"
         self.etat: dict[str, dict] = self._lire()
+        self.refusals: dict[str, int] = {}  # fins consécutives refusées par le contrôle (en mémoire)
 
     def _lire(self) -> dict:
         try:
@@ -75,10 +79,20 @@ class AttenteMuette:
     def epuise(self, ident: str) -> bool:
         return bool(self.etat.get(ident, {}).get("epuise"))
 
-    def remettre(self, ident: str) -> None:
-        """Un geste humain ou une conclusion valable repart de zéro."""
+    def remettre(self, ident: str, human: bool = False) -> None:
+        """Un geste humain ou une conclusion valable repart de zéro ; le geste humain remet aussi la consultation (INV-CONSULT-1)."""
+        self.refusals.pop(ident, None)
         if self.etat.pop(ident, None) is not None:
             self._ecrire()
+        if human and (c := getattr(self.m, "consultation", None)):
+            c.remettre(ident)
+
+    def note_refusal(self, ident: str, refused: bool) -> None:
+        """INV-FIN-REFUS-1 : compte les fins de tour consécutives refusées par le contrôle (une fin acceptée remet à zéro)."""
+        if refused:
+            self.refusals[ident] = self.refusals.get(ident, 0) + 1
+        else:
+            self.refusals.pop(ident, None)
 
     def conclusion(self, statut: str, fiche: dict, t) -> bool:
         """Vrai si le tour s'est conclu : terminé, demande précise, ou attente nommée."""
@@ -101,8 +115,16 @@ class AttenteMuette:
             return None
         if t.pilotage or str(t.fm.get("nature") or "") in ("permanente", "recurrente") or str(t.fm.get("executant") or "") == "humain":
             return None
+        n = self.refusals.get(ident, 0)
+        if n >= MAX_END_REFUSALS:
+            # INV-FIN-REFUS-1 : la fin refusée revient une troisième fois ; la tâche reste au statut retour,
+            # sans renvoi : la cause est dans `controle:`, c'est à l'utilisateur de trancher.
+            return "rendue"
         if self.conclusion(statut, fiche, t):
-            self.remettre(ident)
+            if statut == self.m.vault.retour and (c := getattr(self.m, "consultation", None)):
+                c.trigger(ident, t, fiche)  # INV-CONSULT-1 : le parent (ou le Manager) avant l'utilisateur
+            if not n:
+                self.remettre(ident)
             return None
         rec = self.etat.setdefault(ident, {"renvois": 0, "epuise": False})
         if rec["renvois"] >= MAX_RENVOIS:

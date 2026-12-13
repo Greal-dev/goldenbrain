@@ -90,7 +90,7 @@ def test_renvoi_apres_silence_et_demande_de_fiche_ne_prennent_pas_en_attente(con
 def test_propagation_n_atteint_pas_en_attente(config, vault, faux):
     async def scenario():
         m = preparer(config, vault, faux)
-        m._propager("source", {"fait": "x", "situation": "y"}, 0)
+        m._propagate("source", {"fait": "x", "situation": "y"}, 0)
         assert not m.files["attend"] and m.files["echec"]  # témoin : la tâche Bloquée reçoit
         await asyncio.gather(*m.boucles.values(), return_exceptions=True)
     asyncio.run(scenario())

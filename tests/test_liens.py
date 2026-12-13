@@ -2,9 +2,9 @@
 
 import pytest
 
-from goldenbrain import fiches, liens, niveaux
+from goldenbrain import fiches, liens, livrables, niveaux
 from goldenbrain.vault import Conflit, Invalide, NonTrouve
-from conftest import ecrire, tache_md
+from conftest import RENDU, ecrire, scenario_ok, tache_md
 from test_moteur import executer, finir, moteur
 
 
@@ -113,7 +113,13 @@ def test_deplacement_ne_touche_pas_aux_liens(vault):
 
 
 # --- INV-LIEN-1 ----------------------------------------------------------------------------
-def propager(config, vault, faux, depart="mere"):
+RENDU_FINI = RENDU.replace("statut: en_attente", "statut: terminee")
+
+
+def propager(config, vault, faux, depart="mere", rendu=RENDU_FINI):
+    if rendu is not None:  # None : le test pose son propre scénario
+        faux.scenario = scenario_ok(rendu=rendu)
+
     async def scenario():
         m = moteur(config, vault, faux)
         m.soumettre(depart, "avance")
@@ -133,11 +139,32 @@ def test_propagation_apres_tour_reussi_vers_taches_ouvertes(config, vault, faux)
     assert faux.lances[1]["env"]["ORCH_SAUTS"] == "1"
 
 
+def test_un_tour_sans_livraison_ne_reveille_pas_la_tache_alimentee(config, vault, faux):
+    # Constat du 13/12 : des tours « en attente » sans livraison réveillaient l'intégration (98 fois).
+    vault.modifier("mere", {"alimente": ["x"]})
+    assert [t for t, _ in propager(config, vault, faux, rendu=RENDU)] == ["mere"]
+
+
+def test_livrable_nouveau_reveille_une_fois_la_tache_alimentee(config, vault, faux):
+    vault.modifier("mere", {"alimente": ["x"]})
+    livrables.declarer(vault, "mere", "https://exemple.org/livre")
+    faux.scenario = scenario_ok(rendu=RENDU)
+
+    async def scenario():
+        m = moteur(config, vault, faux)
+        m.soumettre("mere", "premier")
+        await finir(m)
+        m.soumettre("mere", "second")  # même livrable : pas de nouveau réveil
+        await finir(m)
+    executer(scenario())
+    assert [x["env"]["ORCH_TACHE"] for x in faux.lances].count("x") == 1
+
+
 def test_pas_de_propagation_apres_echec(config, vault, faux):
     from goldenbrain.harnais import Evenement
     faux.scenario = [Evenement("erreur", texte="boum")]
     vault.modifier("mere", {"alimente": ["x"]})
-    assert [t for t, _ in propager(config, vault, faux)] == ["mere"]
+    assert [t for t, _ in propager(config, vault, faux, rendu=None)] == ["mere"]
 
 
 def test_propagation_desactivable(config, vault, faux):

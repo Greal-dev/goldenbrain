@@ -2,7 +2,7 @@
 // Frontières : l'épinglage est un réglage de l'appareil (localStorage : identifiants, rien du vault) ; la liste se lit dans l'instantané
 //        (compagnon.js) ; la conversation par GET /taches/{id}/conversation, l'envoi par POST /taches/{id}/messages (routes existantes,
 //        garde d'appareil INV-DISTANT-6/7) : aucune route nouvelle, aucun geste de statut ni de structure.
-import { h, remplacer, pastilleCle, cleHuit, libelleStatut } from './dom.js';
+import { h, remplacer, statutEtat } from './dom.js';
 import { api, post } from './api.js';
 import { S, ouvrirVue, on } from './store.js';
 import { epingles, estEpingle, basculerEpingle } from './epingles.js';
@@ -14,9 +14,6 @@ const enc = encodeURIComponent;
 
 let coque = null, ouvertId = null, bandeau = null, minuterie = 0, version = 0, envoi = false, majEntete = null;
 
-// Statut (pastille et libellé, clé huit comme partout) et état d'exécution : deux mots sobres, sans rouge ajouté.
-const etatTexte = (n) => ({ en_cours: t('travail.au_travail'), en_file: t('encours.en_file'), en_pause: t('encours.en_pause') })[n.etat_execution] || t('travail.inactif');
-const statutEtat = (n) => [pastilleCle(cleHuit(n)), h('span', { class: 'tr-statut-libelle' }, libelleStatut(cleHuit(n))), h('span', { class: 'co-meta' }, etatTexte(n))];
 // L'instantané ne liste pas les tâches finies : une épingle absente de l'arbre se lit par sa fiche (route de tâche).
 const noeud = async (id, arbre) => {
   const n = arbre.find((x) => x.type === 'tache' && x.id === id);

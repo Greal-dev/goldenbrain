@@ -13,11 +13,11 @@ from __future__ import annotations
 from .cli_erreurs import ErreurCli
 
 COMMANDES = ("sujet",)
-COLONNES = ("a_faire", "en_cours", "attente", "fait")
+COLUMNS = ("a_faire", "en_cours", "attente", "fait")
 
 
-def ajouter(sous) -> None:
-    s = sous.add_parser("sujet", help="Manager : cartes du tableau (lister, couverture, proposer, lier, delier, deplacer, "
+def ajouter(subparsers) -> None:
+    s = subparsers.add_parser("sujet", help="Manager : cartes du tableau (lister, couverture, proposer, lier, delier, deplacer, "
                                       "repondre, preciser, renommer, fusionner, ecarter)")
     g = s.add_subparsers(dest="geste", required=True)
     g.add_parser("lister", help="cartes du tableau : colonne, origine, liens, avancement, dernier échange")
@@ -33,11 +33,11 @@ def ajouter(sous) -> None:
     de.add_argument("cible")
     dp = g.add_parser("deplacer", help="placer la carte dans une colonne")
     dp.add_argument("id")
-    dp.add_argument("colonne", choices=COLONNES)
+    dp.add_argument("colonne", choices=COLUMNS)
     rp = g.add_parser("repondre", help="répondre sur la carte (paraît aussi au fil du Manager et sur Telegram)")
     rp.add_argument("id")
     rp.add_argument("texte")
-    rp.add_argument("--colonne", choices=COLONNES, default=None, help="et placer la carte dans cette colonne")
+    rp.add_argument("--colonne", choices=COLUMNS, default=None, help="et placer la carte dans cette colonne")
     pr = g.add_parser("preciser", help="demander une précision : la carte passe dans « Attend votre réponse »")
     pr.add_argument("id")
     pr.add_argument("question")
@@ -51,48 +51,48 @@ def ajouter(sous) -> None:
     ec.add_argument("id")
 
 
-def _ligne(c: dict) -> list[str]:
+def _line(c: dict) -> list[str]:
     av = c["avancement"]
     liens = ", ".join(x["id"] for x in c["liens"]) or "aucun lien"
-    origine = " (proposé)" if c.get("origine") == "manager" else ""
-    tete = (f"- {c['id']} [{c['colonne']}]{origine} {c['titre']} — {liens}"
+    origin = " (proposé)" if c.get("origine") == "manager" else ""
+    head = (f"- {c['id']} [{c['colonne']}]{origin} {c['titre']} — {liens}"
             + (f" ({av['faites']}/{av['total']} faites)" if av["total"] else ""))
     if c["demande"]:
-        tete += f" — déplacement demandé : {c['demande']}"
-    dernier = c["echanges"][-1] if c["echanges"] else None
-    return [tete] + ([f"    {dernier['de']} : {dernier['texte'][:160]}"] if dernier else [])
+        head += f" — déplacement demandé : {c['demande']}"
+    last = c["echanges"][-1] if c["echanges"] else None
+    return [head] + ([f"    {last['de']} : {last['texte'][:160]}"] if last else [])
 
 
-def executer(a, appeler, quoter, source: str = "") -> list[str]:
+def executer(a, call, quoter, source: str = "") -> list[str]:
     if a.geste == "lister":
-        cartes = appeler("GET", "/sujets")["sujets"]
-        return [x for c in cartes for x in _ligne(c)] or ["aucun sujet au tableau"]
+        cards = call("GET", "/sujets")["sujets"]
+        return [x for c in cards for x in _line(c)] or ["aucun sujet au tableau"]
     if a.geste == "couverture":
-        reste = appeler("GET", "/sujets/couverture")["taches"]
-        return ([f"- {x['id']} — {x['titre']} ({x['projet']} ; {x['statut']})" for x in reste]
+        rest = call("GET", "/sujets/couverture")["taches"]
+        return ([f"- {x['id']} — {x['titre']} ({x['projet']} ; {x['statut']})" for x in rest]
                 or ["toutes les tâches ouvertes sont couvertes par un sujet"])
     if not source:
         raise ErreurCli("ORCH_TACHE absent : orch sujet est un geste du Manager")
     if a.geste == "proposer":
-        c = appeler("POST", "/sujets/proposer", {"titre": a.titre, "liens": a.lier})
+        c = call("POST", "/sujets/proposer", {"titre": a.titre, "liens": a.lier})
         return [f"{c['id']} proposé ({c['colonne']}) : liens {', '.join(x['id'] for x in c['liens']) or 'aucun'}"]
     base = f"/sujets/{quoter(a.id)}"
     if a.geste in ("lier", "delier"):
-        for cible in (a.cibles if a.geste == "lier" else [a.cible]):
-            c = appeler("POST", f"{base}/lier", {"cible": cible, "retirer": a.geste == "delier"})
+        for target in (a.cibles if a.geste == "lier" else [a.cible]):
+            c = call("POST", f"{base}/lier", {"cible": target, "retirer": a.geste == "delier"})
         return [f"{c['id']} : liens {', '.join(x['id'] for x in c['liens']) or 'aucun'}"]
     if a.geste == "deplacer":
-        c = appeler("POST", f"{base}/colonne", {"colonne": a.colonne})
+        c = call("POST", f"{base}/colonne", {"colonne": a.colonne})
         return [f"{c['id']} placé dans {c['colonne']}"]
     if a.geste == "renommer":
-        c = appeler("POST", f"{base}/renommer", {"titre": a.titre})
+        c = call("POST", f"{base}/renommer", {"titre": a.titre})
         return [f"{c['id']} renommé : {c['titre']}"]
     if a.geste == "fusionner":
-        c = appeler("POST", f"{base}/fusionner", {"avec": a.absorbee})
+        c = call("POST", f"{base}/fusionner", {"avec": a.absorbee})
         return [f"{a.absorbee} fusionné dans {c['id']} : liens {', '.join(x['id'] for x in c['liens']) or 'aucun'}"]
     if a.geste == "ecarter":
-        c = appeler("POST", f"{base}/ecarter", {})
+        c = call("POST", f"{base}/ecarter", {})
         return [f"{c['id']} écarté : il ne sera pas reproposé"]
-    texte, colonne = (a.question, "attente") if a.geste == "preciser" else (a.texte, a.colonne)
-    c = appeler("POST", f"{base}/reponse", {"texte": texte, "colonne": colonne})
+    text, column = (a.question, "attente") if a.geste == "preciser" else (a.texte, a.colonne)
+    c = call("POST", f"{base}/reponse", {"texte": text, "colonne": column})
     return [f"{c['id']} : réponse posée sur la carte ({c['colonne']}) ; l'utilisateur la voit aussi au fil du Manager"]

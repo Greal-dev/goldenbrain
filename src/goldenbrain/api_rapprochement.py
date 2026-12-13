@@ -152,14 +152,14 @@ def _rel(vault, t) -> str:
 
 
 def _citees(index, rel: str, texte: str) -> set[str]:
-    return {index.resoudre(c, rel) for c in notes.cibles(texte)} - {None}
+    return {index.resolve(c, rel) for c in notes.cibles(texte)} - {None}
 
 
 def _notes(index, vault, titre: str, description: str, exclure=()) -> list[dict]:
     """Notes proches, hors fichiers de tâche (une tâche se suggère comme tâche, avec son type de lien)."""
     if index is None:
         return []
-    index.assurer()  # balayage incrémental : une note écrite à l'instant est déjà candidate
+    index.ensure()  # balayage incrémental : une note écrite à l'instant est déjà candidate
     index_t = vault.index()[0]  # INV-UNIQUE-2 : une fiche archivée n'est pas suggérée comme note
     taches = {_rel(vault, t) for t in (*index_t.values(), *getattr(index_t, "archivees", {}).values())}
     return rapprochement.notes_proches(index, titre, description, exclure=taches | set(exclure))
@@ -176,7 +176,7 @@ def non_liees(vault, index, ident: str) -> dict:
     cands = [c for c in rapprochement.proches(vault, t.titre, desc, t.conteneur, exclure=deja) if c["ouverte"]]
     if index is None:
         return {"taches": cands, "notes": []}
-    index.assurer()  # avant de résoudre les notes citées
+    index.ensure()  # avant de résoudre les notes citées
     return {"taches": cands, "notes": _notes(index, vault, t.titre, desc, _citees(index, _rel(vault, t), texte))}
 
 
@@ -192,8 +192,8 @@ def routes(moteur, index=None, tache=None) -> APIRouter:
         rel_t = _rel(vault, t)
         nom = c.cible.strip().removeprefix("[[").removesuffix("]]").partition("|")[0].strip()
         if index is not None and nom:
-            await asyncio.to_thread(index.assurer)
-        rel = index.resoudre(nom, rel_t) if index is not None and nom else None
+            await asyncio.to_thread(index.ensure)
+        rel = index.resolve(nom, rel_t) if index is not None and nom else None
         if not rel or not rel.endswith(".md"):
             raise NonTrouve(langues.t("serveur.liens.note_inconnue", cible=c.cible))
         if rel == rel_t or rel in _citees(index, rel_t, fiches.lire(t.chemin)):

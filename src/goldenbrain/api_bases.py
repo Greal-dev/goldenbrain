@@ -47,7 +47,7 @@ def routes(config: Config, routeur_notes) -> APIRouter:
 
     def dossier_sur(dossier: str):
         # INV-NOTE-1, INV-BASES-1 : `..`, absolu, lien symbolique sortant → 404 avant toute lecture.
-        rel, d = notes.chemin_sur(index.racine, dossier, motifs, vide_ok=True)
+        rel, d = notes.chemin_sur(index.root, dossier, motifs, vide_ok=True)
         if not d.is_dir():
             raise NonTrouve(langues.t("serveur.api_notes.dossier_introuvable", chemin=dossier))
         return rel, d
@@ -63,12 +63,12 @@ def routes(config: Config, routeur_notes) -> APIRouter:
         return bases.table(d, rel, motifs, liste, tri, groupe)
 
     def cellule(c: CorpsCellule) -> dict:
-        index.assurer()
-        rel, p = notes.chemin_sur(index.racine, c.chemin, motifs)
+        index.ensure()
+        rel, p = notes.chemin_sur(index.root, c.chemin, motifs)
         return bases_ecriture.ecrire_cellule(index, vault, rel, p, c.propriete, c.valeur, c.mtime_ns)
 
     def ligne(c: CorpsLigne) -> dict:
-        index.assurer()
+        index.ensure()
         rel, d = dossier_sur(c.dossier)
         return bases_ecriture.creer_ligne(index, vault, rel, d, c.nom, c.proprietes)
 

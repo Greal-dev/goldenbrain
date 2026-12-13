@@ -17,22 +17,22 @@ from .cli_erreurs import ErreurCli
 
 COMMANDES = ("reflexes", "tracer", "resume")
 HARNAIS = ("claude", "codex", "opencode", "agy", "copilot")  # = reflexes.CIBLES, sans l'importer à chaque appel
-ETATS = {"absent": "absent", "a_jour": "à jour", "ancien": "ancienne version", "retouche": "retouché à la main"}
+STATES = {"absent": "absent", "a_jour": "à jour", "ancien": "ancienne version", "retouche": "retouché à la main"}
 
 
-def ajouter(sous) -> None:
-    rf = sous.add_parser("reflexes", help="réflexes GoldenBrain dans les consignes de l'agent : état, aperçu, "
+def ajouter(subparsers) -> None:
+    rf = subparsers.add_parser("reflexes", help="réflexes GoldenBrain dans les consignes de l'agent : état, aperçu, "
                                           "installer ou retirer (avec --accord de l'utilisateur)")
     rf.add_argument("action", nargs="?", default="etat", choices=("etat", "apercu", "installer", "retirer"))
     rf.add_argument("--harnais", choices=HARNAIS)
     rf.add_argument("--dossier", help="consignes d'un projet (ce dossier) plutôt que les consignes globales")
     rf.add_argument("--langue", default="fr", choices=("fr", "en", "de", "es"), help="langue de l'utilisateur : fr, en, de, es")
     rf.add_argument("--accord", action="store_true", help="l'utilisateur a vu l'aperçu et accepté")
-    tr = sous.add_parser("tracer", help="consigner dans la fiche d'une tâche ce qui a été fait et ses documents")
+    tr = subparsers.add_parser("tracer", help="consigner dans la fiche d'une tâche ce qui a été fait et ses documents")
     tr.add_argument("id")
     tr.add_argument("texte", help="ce qui a été fait, ou le résultat")
     tr.add_argument("--document", action="append", default=[], help="fichier créé ou modifié (répétable)")
-    rs = sous.add_parser("resume", help="état d'une tâche : situation, reste, registre et dernières traces")
+    rs = subparsers.add_parser("resume", help="état d'une tâche : situation, reste, registre et dernières traces")
     rs.add_argument("id")
 
 
@@ -43,21 +43,21 @@ def _reflexes(a) -> list[str]:
         for x in reflexes.releve(a.langue, None, a.dossier):
             v = f" v{x['version']}" if x["version"] else ""
             sortie.append(f"- {x['id']} ({x['libelle']}){'' if x['present'] else ' — non installé'} : "
-                          f"{ETATS[x['etat']]}{v} — {x['fichier']}")
+                          f"{STATES[x['etat']]}{v} — {x['fichier']}")
         sortie.append("aperçu : orch reflexes apercu --harnais <id> ; écrire : orch reflexes installer "
                       "--harnais <id> --accord (après l'accord de l'utilisateur)")
         return sortie
     if not a.harnais:
         raise ErreurCli(f"--harnais attendu : {', '.join(HARNAIS)}")  # B11 : code 1
-    chemin = reflexes.fichier(a.harnais, a.dossier)
+    path = reflexes.fichier(a.harnais, a.dossier)
     action = "retirer" if a.action == "retirer" else "installer"
     if a.action == "apercu" or not a.accord:
-        diff = reflexes.apercu(chemin, action, a.langue)
-        entete = [] if a.action == "apercu" else [
+        diff = reflexes.apercu(path, action, a.langue)
+        header = [] if a.action == "apercu" else [
             "rien n'est écrit sans --accord : montre ce changement à ton utilisateur ; s'il accepte, relance avec --accord"]
-        return entete + [diff or f"aucun changement : {chemin}"]
-    change = reflexes.appliquer(chemin, action, a.langue)
-    return [f"{chemin} : {('bloc retiré' if action == 'retirer' else 'bloc posé') if change else 'déjà à jour'}"]
+        return header + [diff or f"aucun changement : {path}"]
+    change = reflexes.appliquer(path, action, a.langue)
+    return [f"{path} : {('bloc retiré' if action == 'retirer' else 'bloc posé') if change else 'déjà à jour'}"]
 
 
 def _resume(r: dict) -> list[str]:
@@ -70,12 +70,12 @@ def _resume(r: dict) -> list[str]:
     return sortie
 
 
-def executer(a, appeler, quoter, source: str = "") -> list[str]:
+def executer(a, call, quoter, source: str = "") -> list[str]:
     if a.commande == "reflexes":
         return _reflexes(a)
     if a.commande == "resume":
-        return _resume(appeler("GET", f"/taches/{quoter(a.id)}/resume"))
+        return _resume(call("GET", f"/taches/{quoter(a.id)}/resume"))
     docs = [os.path.abspath(d) for d in a.document]  # le serveur ne connaît pas le dossier courant de l'agent
-    r = appeler("POST", f"/taches/{quoter(a.id)}/traces", {"texte": a.texte, "documents": docs})
+    r = call("POST", f"/taches/{quoter(a.id)}/traces", {"texte": a.texte, "documents": docs})
     return [f"tracé dans {r.get('id', a.id)} ({len(docs)} document(s))"]
 

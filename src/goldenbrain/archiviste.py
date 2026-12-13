@@ -110,7 +110,7 @@ def cles_valides(brut, fm: dict) -> dict:
 def note_existante(index, cible, depuis: str, motifs: list[str]) -> str | None:
     """Chemin d'une note existante du vault (résolue comme un wikilink), autre que `depuis` ; sinon None."""
     c = _txt(cible).removeprefix("[[").removesuffix("]]").partition("|")[0]
-    r = index.resoudre(c, depuis) if c else None
+    r = index.resolve(c, depuis) if c else None
     return r if r and r.lower().endswith(".md") and r != depuis and not notes.exclu(r, motifs) else None
 
 
@@ -138,7 +138,7 @@ def _notes(liste, cle: str, index, chemin: str, motifs: list[str], deja: set) ->
 
 def verifier(d: dict, note: dict, index, vault, racine: Path, motifs: list[str]) -> dict:
     chemin, contenu = note["chemin"], note["contenu"]
-    deja = {r for c in notes.cibles(contenu) if (r := index.resoudre(c, chemin))}
+    deja = {r for c in notes.cibles(contenu) if (r := index.resolve(c, chemin))}
     cles = cles_valides(d.get("frontmatter"), note.get("frontmatter") or {})
     liens = _notes(d.get("liens"), "cible", index, chemin, motifs, deja)
     lien = f"[[{chemin.removesuffix('.md')}]]"
@@ -180,7 +180,7 @@ async def discuter(moteur, index, motifs: list[str], declarees: list[str], note:
     chemin, contenu = note["chemin"], note["contenu"]
     if len(contenu) > TAILLE_MAX:
         raise Invalide(langues.t("serveur.notes_chat.note_trop_longue", n=len(contenu), max=TAILLE_MAX))
-    racine = index.racine
+    racine = index.root
     dossiers, texte_regles = await asyncio.to_thread(
         lambda: (arborescence(racine, motifs), regles(racine, motifs, declarees)))
     tours = _historique(historique) + [("utilisateur", str(message or "").strip()[:TOUR_MAX]
@@ -209,7 +209,7 @@ def rediger(note: dict, index, motifs: list[str], cles: dict, liens: list) -> st
     chemin, contenu = note["chemin"], note["contenu"]
     cles = cles_valides(cles, note.get("frontmatter") or {})
     texte = fiches.modifier_cles(contenu, cles, libres=True) if cles else contenu
-    deja = {r for c in notes.cibles(contenu) if (r := index.resoudre(c, chemin))}
+    deja = {r for c in notes.cibles(contenu) if (r := index.resolve(c, chemin))}
     ajout = [r for c in (liens if isinstance(liens, list) else [])[:LISTE_MAX]
              if (r := note_existante(index, c, chemin, motifs)) and r not in deja and not deja.add(r)]
     if ajout:

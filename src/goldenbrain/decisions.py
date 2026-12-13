@@ -143,6 +143,8 @@ def lignes(moteur) -> list[dict]:
             continue  # INV-DECISIONS-3 : reportée, elle revient d'elle-même à sa date
         if genre in ("reponse", "validation") and _repondue(moteur, k):
             continue  # INV-DECISIONS-2 : l'agent reprend ; seule une nouvelle entrée la fera revenir
+        if genre == "reponse" and (c := getattr(moteur, "consultation", None)) and c.in_progress(k):
+            continue  # INV-CONSULT-1 : le parent est consulté d'abord ; la demande n'arrive qu'après
         if genre:
             prises.add(k)
             sortie.append(_ligne_tache(moteur, k, t, genre, parents))
@@ -221,6 +223,8 @@ def rassembler(moteur) -> dict:
             lg["question"], lg["source"] = question_de(t)
             if lg["genre"] == "reponse" and not lg["question"]:
                 lg["question"], lg["source"] = _depuis_journaux(moteur, lg["tache"]), "agent"
+            if lg["genre"] == "reponse" and lg["question"] and (c := getattr(moteur, "consultation", None)):
+                lg["question"] = c.eclaircir(lg["tache"], lg["question"])  # INV-CONSULT-3
         elif lg["genre"] == "validation":
             lg["resultat"] = _court(t.fiche.get("resultat"))
             lg["essai"] = _court(t.fiche.get("essai"))

@@ -16,18 +16,18 @@ from __future__ import annotations
 import re
 
 # Nom, programme ou adresse qui désigne une source de contenu que des tiers peuvent écrire (INV-CONN-5).
-EXTERNE = re.compile(
+EXTERNAL = re.compile(
     r"mail|imap|smtp|slack|discord|teams|telegram|whatsapp|signal|sms|messag|chat|web|fetch|brows|navig|"
     r"playwright|puppeteer|chrom|http|rss|news|linkedin|twitter|search|scrap|crawl", re.I)
 
 
-def evaluer(profils: list[dict], prive: bool) -> dict:
+def evaluer(profiles: list[dict], private_mode: bool) -> dict:
     """Verdict du choix : `profils` vient de `connecteurs.profils`, `prive` vaut vrai si la prudence est « libre ».
 
     `gardee` : chaque moyen d'agir vers l'extérieur est couvert par la demande d'accord (le texte de l'alerte
     change ; la confirmation reste exigée dans les deux cas).
     """
-    externes = [p["nom"] for p in profils if EXTERNE.search(p["texte"])]
-    sortants = [p for p in profils if p["ecriture"]]
-    return {"alerte": bool(prive and externes and sortants), "prive": prive, "externe": externes,
-            "sortant": [p["nom"] for p in sortants], "gardee": all(p["garde"] for p in sortants)}
+    external = [p["nom"] for p in profiles if EXTERNAL.search(p["texte"])]
+    outgoing = [p for p in profiles if p["ecriture"]]
+    return {"alerte": bool(private_mode and external and outgoing), "prive": private_mode, "externe": external,
+            "sortant": [p["nom"] for p in outgoing], "gardee": all(p["garde"] for p in outgoing)}

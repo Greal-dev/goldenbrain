@@ -23,7 +23,7 @@ def profil(nom, texte="", ecriture=False, garde=True) -> dict:
 # --- le calcul ---------------------------------------------------------------------------------
 
 def test_les_trois_conditions_declenchent_l_alerte():
-    v = combinaison.evaluer([profil("boite-mail"), profil("agenda", ecriture=True)], prive=True)
+    v = combinaison.evaluer([profil("boite-mail"), profil("agenda", ecriture=True)], private_mode=True)
     assert v["alerte"] and v["externe"] == ["boite-mail"] and v["sortant"] == ["agenda"] and v["gardee"]
 
 

@@ -1,7 +1,11 @@
-# Lot 1 du renommage des identifiants en anglais (palier 4b) : feuilles sans route, fan-in 0, classe A.
-# Format : `module | ancien | nouveau` (module relatif à src/goldenbrain). Relu à la main ; appliqué au lot 1,
+# Lot 1 du renommage des identifiants en anglais (palier 4b) : modules sans route, classe A ; repris ailleurs
+# seulement par import de module, sauf `index_notes.py` et `propagation.py`, dont les instances circulent (directives `@`).
+# Format : `module | ancien | nouveau` (module relatif à src/goldenbrain) ; `module | @fichier | récepteurs` : dans ce
+# fichier, ces expressions portent une instance du module (`renommeur.py recepteurs` liste les candidats). Relu à la main ; appliqué au lot 1,
 # pas au lot 0 (INV-IDENT-1). Les champs de config_hygiene (`*_j`, `*_h`) sont des clés TOML : classe C, écartés.
 # Les chaînes ne sont jamais modifiées (clés de dictionnaires, statuts, marqueurs) : `renommeur.py plan` les signale.
+# Écartés : `COMMANDES`, `ajouter`, `executer` des modules `cli_*`. C'est un contrat que `cli.py` appelle en boucle sur
+# dix modules : il se renomme d'un bloc, dans le lot qui prend `cli.py`.
 index_notes.py | Entree | Entry
 index_notes.py | TAILLE_INDEXEE | INDEXED_SIZE
 index_notes.py | TERMES | TERMS
@@ -71,15 +75,12 @@ conseil.py | sous | subtasks
 conseil.py | texte | text
 conseil.py | valeur | value
 cli_sujets.py | COLONNES | COLUMNS
-cli_sujets.py | COMMANDES | COMMANDS
 cli_sujets.py | _ligne | _line
-cli_sujets.py | ajouter | add
 cli_sujets.py | appeler | call
 cli_sujets.py | cartes | cards
 cli_sujets.py | cible | target
 cli_sujets.py | colonne | column
 cli_sujets.py | dernier | last
-cli_sujets.py | executer | run
 cli_sujets.py | origine | origin
 cli_sujets.py | reste | rest
 cli_sujets.py | sous | subparsers
@@ -114,19 +115,13 @@ harnais/suivi.py | fini | finished
 harnais/suivi.py | nom | name
 harnais/suivi.py | ouverts | opened
 harnais/suivi.py | texte | text
-cli_reflexes.py | COMMANDES | COMMANDS
 cli_reflexes.py | ETATS | STATES
-cli_reflexes.py | ajouter | add
 cli_reflexes.py | appeler | call
 cli_reflexes.py | chemin | path
 cli_reflexes.py | entete | header
-cli_reflexes.py | executer | run
 cli_reflexes.py | sous | subparsers
-cli_hygiene.py | COMMANDES | COMMANDS
 cli_hygiene.py | LIGNES_MAX | LINES_MAX
-cli_hygiene.py | ajouter | add
 cli_hygiene.py | appeler | call
-cli_hygiene.py | executer | run
 cli_hygiene.py | orphelins | orphans
 cli_hygiene.py | sous | subparsers
 propagation.py | _propager | _propagate
@@ -141,3 +136,16 @@ connecteurs_combinaison.py | externes | external
 connecteurs_combinaison.py | prive | private_mode
 connecteurs_combinaison.py | profils | profiles
 connecteurs_combinaison.py | sortants | outgoing
+index_notes.py | @src/goldenbrain/api_arbre.py | index_notes
+index_notes.py | @src/goldenbrain/api_bases.py | index
+index_notes.py | @src/goldenbrain/api_notes.py | index
+index_notes.py | @src/goldenbrain/api_rapprochement.py | index
+index_notes.py | @src/goldenbrain/archiviste.py | index
+index_notes.py | @src/goldenbrain/graphe.py | self.index
+index_notes.py | @src/goldenbrain/notes.py | index
+index_notes.py | @src/goldenbrain/rapprochement.py | index, e
+index_notes.py | @src/goldenbrain/suppression_notes.py | index
+index_notes.py | @tests/test_api_notes.py | index, client.app.state.index_notes
+index_notes.py | @tests/test_notes.py | idx, i, exclusif
+propagation.py | @src/goldenbrain/moteur.py | self
+propagation.py | @tests/test_statut_attente.py | m

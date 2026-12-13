@@ -251,7 +251,12 @@ def _lire(m, t: Tache, ctx: Contexte, profond: bool) -> dict | None:
             return _etat("ia", "integration", langues.t("serveur.main.integration"))
         if (w := workflow.de(m)) and (n := w.a_regarder(t.id)):  # INV-WORKFLOW-3 : plafond de refus atteint
             return _etat("humain", "controle", langues.t("serveur.main.controle_plafond", n=n), "renvoyer")
+        cons = getattr(m, "consultation", None)
+        if cons and (qui := cons.in_progress(t.id)):  # INV-CONSULT-1 : l'utilisateur n'est pas dérangé pendant la consultation
+            return _etat("file", "consultation", langues.t("serveur.main.file_consultation", qui=qui))
         q = _question(m, t, profond)
+        if q and cons:
+            q = cons.eclaircir(t.id, q)  # INV-CONSULT-3 : ce que le parent a déjà éclairci
         if q and not epuise:
             return _etat("humain", "repondre", q, "repondre")
         if epuise:

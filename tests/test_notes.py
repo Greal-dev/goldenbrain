@@ -30,7 +30,7 @@ def vn(tmp_path: Path) -> Path:
 @pytest.fixture
 def idx(vn: Path) -> IndexNotes:
     i = IndexNotes(vn, ["Prive"], ttl_s=0)
-    i.rafraichir()
+    i.refresh()
     return i
 
 
@@ -64,7 +64,7 @@ def test_jonction_sortante_refusee_et_invisible(vn, tmp_path):
     with pytest.raises(NonTrouve):
         notes.chemin_sur(vn.resolve(), "lien/fuite.md", [])
     i = IndexNotes(vn, [], 0)
-    i.rafraichir()
+    i.refresh()
     assert not any(r.startswith("lien/") for r in i.notes)
 
 
@@ -95,7 +95,7 @@ def test_extraction_des_liens():
 
 
 def test_resolution_ordre_obsidian(idx):
-    r = idx.resoudre
+    r = idx.resolve
     assert r("Projets/Alpha/Plan", "Accueil.md") == "Projets/Alpha/Plan.md"        # exact
     assert r("projets/alpha/plan.md", None) == "Projets/Alpha/Plan.md"             # casse
     assert r("../Plan", "Projets/Alpha/Notes/Idee.md") == "Projets/Alpha/Plan.md"  # relatif
@@ -119,22 +119,22 @@ def test_entrants(idx):
 
 def test_index_incremental_un_seul_fichier_relu(vn, idx):
     avant = idx.relus
-    idx.rafraichir()
+    idx.refresh()
     assert idx.relus == avant
     ecrire(vn, "Projets/Beta/Plan.md", "# Plan Beta modifié\n")
-    idx.rafraichir()
+    idx.refresh()
     assert idx.relus == avant + 1
     (vn / "Accueil.md").unlink()
-    idx.rafraichir()
+    idx.refresh()
     assert "Accueil.md" not in idx.notes and idx.entrants("Projets/Alpha/Plan.md")[0]["chemin"] \
         == "Projets/Alpha/Notes/Idee.md"
 
 
 def test_ttl_evite_le_balayage(vn):
     i = IndexNotes(vn, [], ttl_s=60)
-    i.assurer()
+    i.ensure()
     ecrire(vn, "Nouvelle.md", "# Nouvelle\n")
-    i.assurer()
+    i.ensure()
     assert "Nouvelle.md" not in i.notes
     i.maj("Nouvelle.md")
     assert "Nouvelle.md" in i.notes
@@ -144,19 +144,19 @@ def test_recherche_accents_mots_expression_ponderation(vn):
     ecrire(vn, "Echeance.md", "# Échéance\nrien\n")
     ecrire(vn, "Corps.md", "# Autre\nl'échéance du bail approche\n\nune ECHEANCE encore\n")
     i = IndexNotes(vn, [], 0)
-    i.rafraichir()
-    res = i.chercher("echeance")
+    i.refresh()
+    res = i.search("echeance")
     assert [r["chemin"] for r in res] == ["Echeance.md", "Corps.md"]  # titre > corps
     assert res[1]["extraits"] == [{"ligne": 2, "texte": "l'échéance du bail approche"},
                                   {"ligne": 4, "texte": "une ECHEANCE encore"}]
-    assert [r["chemin"] for r in i.chercher("échéance bail")] == ["Corps.md"]
-    assert i.chercher('"bail approche"')[0]["chemin"] == "Corps.md"
-    assert i.chercher('"approche bail"') == []
-    assert [r["chemin"] for r in i.chercher("plan", dossier="Projets/Alpha")] == \
+    assert [r["chemin"] for r in i.search("échéance bail")] == ["Corps.md"]
+    assert i.search('"bail approche"')[0]["chemin"] == "Corps.md"
+    assert i.search('"approche bail"') == []
+    assert [r["chemin"] for r in i.search("plan", dossier="Projets/Alpha")] == \
         ["Projets/Alpha/Plan.md", "Projets/Alpha/Notes/Idee.md"]
     exclusif = IndexNotes(vn, ["Prive"], 0)
-    exclusif.rafraichir()
-    assert exclusif.chercher("secret") == [] and i.chercher("secret")
+    exclusif.refresh()
+    assert exclusif.search("secret") == [] and i.search("secret")
     assert normaliser("Éé") == "ee"
 
 

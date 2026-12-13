@@ -285,3 +285,20 @@ def test_git_en_erreur_lance_la_porte(config, vault, faux, depot_ancien, monkeyp
     monkeypatch.setattr(controle, "_git", lambda *a, **k: None)
     m = tour(config, vault, faux)
     assert m.controle_vue("mere")["verdict"] is not None
+
+
+def test_fin_refusee_deux_fois_rend_la_tache_sans_nouveau_renvoi(racine, config, vault, faux, depot_git):
+    # Constat du 13/12 : une fin « terminée » refusée revenait sans fin, le compteur de renvois étant remis à zéro.
+    declarer(racine, depot_git)
+    m = Moteur(config, vault, {"faux": faux})
+
+    faux.scenario = scenario_ok(rendu=rendu())  # le contrôle refuse à chaque fin
+
+    async def scenario():
+        m.soumettre("mere", "go")
+        while any(not b.done() for b in m.boucles.values()):
+            await asyncio.gather(*m.boucles.values(), return_exceptions=True)
+    asyncio.run(scenario())
+    assert len(faux.lances) == 2  # la fin refusée, un renvoi, puis la deuxième fin refusée rend la tâche
+    assert vault.tache("mere").statut == "retour-humain" and not m.attente_muette.epuise("mere")
+    assert m.attente_muette.refusals["mere"] == 2

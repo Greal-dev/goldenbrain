@@ -88,16 +88,16 @@ def routes(config: Config, vault: Vault, publier, verrou) -> APIRouter:
     graphe = Graphe(index, vault, config.vault.contexte)
 
     def sur(chemin: str, vide_ok: bool = False):
-        return notes.chemin_sur(index.racine, chemin, motifs, vide_ok)
+        return notes.chemin_sur(index.root, chemin, motifs, vide_ok)
 
     def dossier(chemin: str) -> dict:
-        index.assurer_sans_attendre()  # compteurs de l'index : jamais de balayage à la demande
+        index.ensure_without_waiting()  # compteurs de l'index : jamais de balayage à la demande
         rel, d = sur(chemin, vide_ok=True)
         if not d.is_dir():
             raise NonTrouve(langues.t("serveur.api_notes.dossier_introuvable", chemin=chemin))
-        compte = index.compter()
+        compte = index.count()
         segs = rel.split("/") if rel else []
-        parents = [{"nom": index.racine.name, "chemin": ""}] if rel else []
+        parents = [{"nom": index.root.name, "chemin": ""}] if rel else []
         parents += [{"nom": s, "chemin": "/".join(segs[:i + 1])} for i, s in enumerate(segs[:-1])]
         dossiers, refs, fichiers = [], [], []
         try:
@@ -128,23 +128,23 @@ def routes(config: Config, vault: Vault, publier, verrou) -> APIRouter:
                 "fichiers": sorted(fichiers, key=lambda x: x["nom"].casefold())}
 
     def lire(chemin: str) -> dict:
-        index.assurer()
+        index.ensure()
         rel, p = sur(chemin)
         notes.est_note(rel)
         return notes.note(index, vault, rel, p)
 
     def ecrire(c: CorpsNoteEcrire) -> dict:
-        index.assurer()
+        index.ensure()
         rel, p = sur(c.chemin)
         return notes.ecrire(index, vault, rel, p, c.contenu, c.mtime_ns)
 
     def creer(c: CorpsNoteCreer) -> dict:
-        index.assurer()
+        index.ensure()
         rel, d = sur(c.dossier, vide_ok=True)
         return notes.creer(index, vault, rel, d, c.nom, c.contenu, c.creer_dossier)
 
     def deplacer(c: CorpsNoteDeplacer) -> tuple[str, dict, int, bool]:
-        index.assurer()
+        index.ensure()
         rel, p = sur(c.chemin)
         try:
             vers, q = sur(c.vers)
@@ -156,16 +156,16 @@ def routes(config: Config, vault: Vault, publier, verrou) -> APIRouter:
         return rel, n, nb, tache
 
     def chercher(q: str, limite: int, dans: str) -> list[dict]:
-        index.assurer()
+        index.ensure()
         rel = sur(dans, vide_ok=True)[0] if dans else ""
-        return index.chercher(q, min(max(limite, 1), 100), rel)
+        return index.search(q, min(max(limite, 1), 100), rel)
 
     def resoudre_(lien: str, depuis: str) -> dict:
-        index.assurer()
+        index.ensure()
         source = sur(depuis)[0] if depuis else None
         brut = lien.strip().removeprefix("!").removeprefix("[[").removesuffix("]]")
         cible = brut.partition("|")[0].rstrip("\\").partition("#")[0]
-        return {"chemin": index.resoudre(cible, source)}
+        return {"chemin": index.resolve(cible, source)}
 
     def fichier(chemin: str):
         rel, p = sur(chemin)
@@ -296,12 +296,12 @@ def routes(config: Config, vault: Vault, publier, verrou) -> APIRouter:
         return await asyncio.to_thread(fichier, chemin)
 
     def mentions_(chemin: str) -> list[dict]:
-        index.assurer()
+        index.ensure()
         rel, _ = sur(chemin)
         return index.mentions(rel)
 
     def graphe_(centre: str, profondeur: int, filtres: dict, limite: int) -> dict:
-        index.assurer()
+        index.ensure()
         if centre:
             return graphe.local(centre, profondeur, limite)
         return graphe.global_(limite=limite, **filtres)
@@ -320,9 +320,9 @@ def routes(config: Config, vault: Vault, publier, verrou) -> APIRouter:
 
     @r.get("/graphe/facettes")
     async def get_facettes():
-        return await asyncio.to_thread(lambda: (index.assurer(), graphe.facettes())[1])
+        return await asyncio.to_thread(lambda: (index.ensure(), graphe.facettes())[1])
 
-    index.demarrer()
+    index.start()
     r.index = index
     # INV-BASES-2 : la cellule d'une base suit les règles de l'éditeur (demi-verrou, publication).
     r.vault, r.demi_verrou, r.publier_note = vault, demi_verrou, publier_note

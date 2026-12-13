@@ -112,3 +112,23 @@ def test_tache_close_par_un_autre_ecran_quitte_le_bandeau(page, serveur):
     expect(page.locator("#urgences .urgence")).to_have_count(1)
     expect(page.locator("#urgences [data-tache=urg-y]")).to_be_visible()
     assert not page.erreurs, page.erreurs
+
+
+def test_bandeau_affiche_statut_et_etat_sans_grandir(page, serveur):
+    """Chaque urgente porte sa pastille, son libellé de statut et son état ; la ligne reste à 28 px (1366×690 comme téléphone)."""
+    projet(serveur, NOM, {"urg-s1": ("Statut un", _marque(1)), "urg-s2": ("Statut deux", _marque(2))})
+    _ouvrir(page)
+    ligne_s = page.locator("#urgences [data-tache=urg-s1]")
+    expect(ligne_s.locator(".tr-statut .pastille")).to_have_count(1)
+    expect(ligne_s.locator(".tr-statut-libelle")).not_to_be_empty()
+    expect(ligne_s.locator(".tr-statut .co-meta")).not_to_be_empty()
+    assert ligne_s.bounding_box()["height"] <= 30, ligne_s.bounding_box()
+    assert page.locator("#urgences").bounding_box()["height"] <= 2 * 30 + 2
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.reload()
+    page.wait_for_selector("#urgences .urgence")
+    ligne_s = page.locator("#urgences [data-tache=urg-s1]")
+    boite, zone = ligne_s.bounding_box(), page.locator("#urgences").bounding_box()
+    assert boite["height"] <= 30 and boite["x"] + boite["width"] <= 390 + 1, boite
+    assert zone["height"] <= 2 * 30 + 2, zone
+    assert not page.erreurs, page.erreurs

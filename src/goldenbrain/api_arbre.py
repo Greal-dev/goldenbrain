@@ -121,7 +121,7 @@ def routes(config, moteur, aligneur, index_notes) -> APIRouter:
         async with moteur.exclusif(dossiers, fichiers):
             res = await asyncio.to_thread(aligneur.appliquer, jeton, point_git)
         moteur.publier("arbre")
-        index_notes.perimer()  # la recherche suit les dossiers déplacés sans délai
+        index_notes.expire()  # la recherche suit les dossiers déplacés sans délai
         if config.alignement.apres:
             lancer_apres(config.alignement.apres, vault.racine)
         # Index périmé par l'alignement : sa reconstruction lit le disque, hors de la boucle.

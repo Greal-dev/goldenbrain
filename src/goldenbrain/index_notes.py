@@ -23,23 +23,23 @@ from pathlib import Path
 from . import fiches
 from .notes import cibles, cle_nom, exclu, iso, liens_bruts, meta_rapide, nom_de, resoudre
 
-TAILLE_INDEXEE = 2_000_000  # au-delà, seul le début d'une note est indexé (mémoire bornée)
+INDEXED_SIZE = 2_000_000  # au-delà, seul le début d'une note est indexé (mémoire bornée)
 COMBINANTS = re.compile("[\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f]")
-TERMES = re.compile(r'"([^"]+)"|(\S+)')
+TERMS = re.compile(r'"([^"]+)"|(\S+)')
 # Tags du frontmatter, lus sur le texte normalisé (minuscules, sans accents) : liste en ligne ou bloc.
 TAGS = re.compile(r"^tags:[ \t]*(?:\[([^\]\n]*)\]|\n((?:[ \t]*- [^\n]*\n)+))", re.M)
 MENTION_MIN = 4  # un titre plus court (« IA », « Note ») se trouverait partout
 
 
-def normaliser(texte: str) -> str:
+def normaliser(text: str) -> str:
     """Sans casse ni accents ; garde les sauts de ligne (numéros de ligne des extraits)."""
-    return COMBINANTS.sub("", unicodedata.normalize("NFKD", texte.casefold()))
+    return COMBINANTS.sub("", unicodedata.normalize("NFKD", text.casefold()))
 
 
-def _tags(texte: str) -> tuple[str, ...]:
-    tete = texte.removeprefix(fiches.BOM)
-    fin = tete.find("\n---", 3) if tete.startswith("---") else -1
-    if fin < 0 or not (m := TAGS.search(tete, 0, fin + 1)):
+def _tags(text: str) -> tuple[str, ...]:
+    head = text.removeprefix(fiches.BOM)
+    fin = head.find("\n---", 3) if head.startswith("---") else -1
+    if fin < 0 or not (m := TAGS.search(head, 0, fin + 1)):
         return ()
     if m.group(1) is not None:
         brut = m.group(1).split(",")
@@ -49,110 +49,110 @@ def _tags(texte: str) -> tuple[str, ...]:
 
 
 @dataclass(slots=True)
-class Entree:
-    cle: tuple[int, int]          # (mtime_ns, taille)
-    titre: str
+class Entry:
+    key: tuple[int, int]          # (mtime_ns, taille)
+    title: str
     type: str
-    entete: str                   # titre et nom normalisés
-    texte: str                    # contenu normalisé
+    header: str                   # titre et nom normalisés
+    text: str                    # contenu normalisé
     liens: tuple[str, ...]        # cibles des liens sortants
 
 
 class IndexNotes:
-    def __init__(self, racine: Path, motifs: list[str], ttl_s: float = 5):
-        self.racine = Path(racine).resolve()
+    def __init__(self, root: Path, motifs: list[str], ttl_s: float = 5):
+        self.root = Path(root).resolve()
         self.motifs = list(motifs)
         self.ttl_s = ttl_s
-        self.notes: dict[str, Entree] = {}
-        self.autres: dict[str, int] = {}            # fichiers non-md : chemin -> taille
-        self.chemins: dict[str, str] = {}           # minuscules -> chemin (notes et fichiers)
-        self.par_nom: dict[str, set[str]] = {}      # cle_nom -> chemins
-        self.cites: dict[str, set[str]] = {}        # cle_nom d'une cible -> notes qui la citent
+        self.notes: dict[str, Entry] = {}
+        self.others: dict[str, int] = {}            # fichiers non-md : chemin -> taille
+        self.paths: dict[str, str] = {}           # minuscules -> chemin (notes et fichiers)
+        self.by_name: dict[str, set[str]] = {}      # cle_nom -> chemins
+        self.cited: dict[str, set[str]] = {}        # cle_nom d'une cible -> notes qui la citent
         self.relus = 0                              # notes relues depuis le disque (mesure)
         self.generation = 0                         # INV-GRAPHE-1 : avance à chaque changement
-        self.balaye: float | None = None
+        self.swept_at: float | None = None
         # Ordre de prise : `_balayage` puis `_verrou`. Le balayage disque se fait hors de
         # `_verrou` : un listage n'attend jamais un rafraîchissement, seulement la construction.
-        self._verrou = threading.RLock()
-        self._balayage = threading.Lock()
+        self._lock = threading.RLock()
+        self._sweep_lock = threading.Lock()
         self._en_fond = False
 
     # --- tenue de l'index -------------------------------------------------------------------
-    def _perime(self) -> bool:
-        return self.balaye is None or time.monotonic() - self.balaye >= self.ttl_s
+    def _stale(self) -> bool:
+        return self.swept_at is None or time.monotonic() - self.swept_at >= self.ttl_s
 
-    def perimer(self) -> None:
+    def expire(self) -> None:
         """Après un déplacement de dossiers : le prochain accès rebalaye (incrémental)."""
-        self.balaye = None
+        self.swept_at = None
 
-    def assurer(self) -> None:
+    def ensure(self) -> None:
         """Balayage incrémental si l'index n'existe pas ou date de plus de `ttl_s`."""
-        if self._perime():
-            self.rafraichir(si_perime=True)
+        if self._stale():
+            self.refresh(if_stale=True)
 
-    def demarrer(self) -> None:
+    def start(self) -> None:
         """Construction initiale en fond, dès le démarrage du serveur."""
         self._en_fond = True
         threading.Thread(target=self._fond, daemon=True, name="index-notes").start()
 
-    def assurer_sans_attendre(self) -> None:
+    def ensure_without_waiting(self) -> None:
         """N'attend que la construction initiale ; un index périmé se rafraîchit en fond."""
-        if self.balaye is None:
-            self.rafraichir(si_perime=True)
-        elif self._perime() and not self._en_fond:
+        if self.swept_at is None:
+            self.refresh(if_stale=True)
+        elif self._stale() and not self._en_fond:
             self._en_fond = True
             threading.Thread(target=self._fond, daemon=True, name="index-notes").start()
 
     def _fond(self) -> None:
         try:
-            self.rafraichir(si_perime=True)
+            self.refresh(if_stale=True)
         finally:
             self._en_fond = False
 
-    def rafraichir(self, si_perime: bool = False) -> None:
-        with self._balayage:
-            if si_perime and not self._perime():
+    def refresh(self, if_stale: bool = False) -> None:
+        with self._sweep_lock:
+            if if_stale and not self._stale():
                 return  # un autre fil vient de le faire pendant l'attente
-            notes, autres = self._balayer()
-            with self._verrou:
+            notes, others = self._sweep()
+            with self._lock:
                 for rel in [r for r in self.notes if r not in notes]:
-                    self._retirer(rel)
-                for rel in [r for r in self.autres if r not in autres]:
-                    self._retirer_fichier(rel)
-                for rel, taille in autres.items():
-                    if rel not in self.autres:
-                        self._inscrire(rel)
-                    self.autres[rel] = taille
-                changes = [r for r, cle in notes.items()
-                           if (e := self.notes.get(r)) is None or e.cle != cle]
+                    self._remove(rel)
+                for rel in [r for r in self.others if r not in others]:
+                    self._remove_file(rel)
+                for rel, size in others.items():
+                    if rel not in self.others:
+                        self._register(rel)
+                    self.others[rel] = size
+                changes = [r for r, key in notes.items()
+                           if (e := self.notes.get(r)) is None or e.key != key]
             # Lectures en parallèle : l'antivirus inspecte chaque ouverture (≈ 7 ms à froid).
             with ThreadPoolExecutor(16) as pool:
-                for rel, lu in zip(changes, pool.map(self._charger, changes)):
-                    with self._verrou:
-                        self._indexer(rel, lu)
-            self.balaye = time.monotonic()
+                for rel, read in zip(changes, pool.map(self._charger, changes)):
+                    with self._lock:
+                        self._index_note(rel, read)
+            self.swept_at = time.monotonic()
 
     def maj(self, rel: str) -> None:
         """Après une écriture de GoldenBrain : l'index suit tout de suite, sans balayage."""
-        if self.balaye is None:
-            self.rafraichir(si_perime=True)
+        if self.swept_at is None:
+            self.refresh(if_stale=True)
             return
-        lu = self._charger(rel) if (self.racine / rel).is_file() else None
-        with self._verrou:
-            if lu is not None or rel in self.notes:
-                self._indexer(rel, lu)
+        read = self._charger(rel) if (self.root / rel).is_file() else None
+        with self._lock:
+            if read is not None or rel in self.notes:
+                self._index_note(rel, read)
 
-    def _balayer(self) -> tuple[dict[str, tuple[int, int]], dict[str, int]]:
-        notes, autres = {}, {}
-        pile = [(self.racine, "")]
+    def _sweep(self) -> tuple[dict[str, tuple[int, int]], dict[str, int]]:
+        notes, others = {}, {}
+        pile = [(self.root, "")]
         while pile:
-            dossier, prefixe = pile.pop()
+            dossier, prefix = pile.pop()
             try:
-                entrees = list(os.scandir(dossier))
+                entries = list(os.scandir(dossier))
             except OSError:
                 continue
-            for e in entrees:
-                rel = prefixe + e.name
+            for e in entries:
+                rel = prefix + e.name
                 # INV-NOTE-1 : jamais de lien symbolique ni de jonction suivi, ni de dossier exclu.
                 if e.is_symlink() or e.is_junction() or exclu(rel, self.motifs):
                     continue
@@ -163,185 +163,185 @@ class IndexNotes:
                     if e.name.lower().endswith(".md"):
                         notes[rel] = (st.st_mtime_ns, st.st_size)
                     else:
-                        autres[rel] = st.st_size
-        return notes, autres
+                        others[rel] = st.st_size
+        return notes, others
 
-    def _inscrire(self, rel: str) -> None:
-        self.chemins[rel.lower()] = rel
-        self.par_nom.setdefault(cle_nom(rel), set()).add(rel)
+    def _register(self, rel: str) -> None:
+        self.paths[rel.lower()] = rel
+        self.by_name.setdefault(cle_nom(rel), set()).add(rel)
 
-    def _retirer_fichier(self, rel: str) -> None:
-        self.autres.pop(rel, None)
-        self.chemins.pop(rel.lower(), None)
-        self.par_nom.get(cle_nom(rel), set()).discard(rel)
+    def _remove_file(self, rel: str) -> None:
+        self.others.pop(rel, None)
+        self.paths.pop(rel.lower(), None)
+        self.by_name.get(cle_nom(rel), set()).discard(rel)
 
-    def _retirer(self, rel: str) -> None:
+    def _remove(self, rel: str) -> None:
         self.generation += 1
         e = self.notes.pop(rel, None)
-        self.chemins.pop(rel.lower(), None)
-        self.par_nom.get(cle_nom(rel), set()).discard(rel)
-        for cible in e.liens if e else ():
-            self.cites.get(cle_nom(cible), set()).discard(rel)
+        self.paths.pop(rel.lower(), None)
+        self.by_name.get(cle_nom(rel), set()).discard(rel)
+        for target in e.liens if e else ():
+            self.cited.get(cle_nom(target), set()).discard(rel)
 
     def _charger(self, rel: str) -> tuple[os.stat_result, str] | None:
-        p = self.racine / rel
+        p = self.root / rel
         try:
-            return p.stat(), fiches.lire(p)[:TAILLE_INDEXEE]
+            return p.stat(), fiches.lire(p)[:INDEXED_SIZE]
         except OSError:
             return None
 
-    def _indexer(self, rel: str, lu: tuple[os.stat_result, str] | None) -> None:
-        if lu is None:
-            self._retirer(rel)
+    def _index_note(self, rel: str, read: tuple[os.stat_result, str] | None) -> None:
+        if read is None:
+            self._remove(rel)
             return
-        st, texte = lu
+        st, text = read
         self.relus += 1
-        self._retirer(rel)
-        nom = nom_de(rel)
-        titre, type_ = meta_rapide(texte, nom)
-        liens = tuple(cibles(texte))
-        self.notes[rel] = Entree((st.st_mtime_ns, st.st_size), titre, type_,
-                                 normaliser(f"{titre}\n{nom}"), normaliser(texte), liens)
-        self._inscrire(rel)
-        for cible in liens:
-            if cible:
-                self.cites.setdefault(cle_nom(cible), set()).add(rel)
+        self._remove(rel)
+        name = nom_de(rel)
+        title, type_ = meta_rapide(text, name)
+        liens = tuple(cibles(text))
+        self.notes[rel] = Entry((st.st_mtime_ns, st.st_size), title, type_,
+                                 normaliser(f"{title}\n{name}"), normaliser(text), liens)
+        self._register(rel)
+        for target in liens:
+            if target:
+                self.cited.setdefault(cle_nom(target), set()).add(rel)
 
     # --- lecture ----------------------------------------------------------------------------
-    def resoudre(self, cible: str, depuis: str | None) -> str | None:
-        with self._verrou:
-            return resoudre(cible, depuis, self.chemins, self.par_nom)
+    def resolve(self, target: str, since: str | None) -> str | None:
+        with self._lock:
+            return resoudre(target, since, self.paths, self.by_name)
 
-    def _vers(self, cible: str, depuis: str) -> str | None:
-        return resoudre(cible, depuis, self.chemins, self.par_nom)
+    def _resolve_link(self, target: str, since: str) -> str | None:
+        return resoudre(target, since, self.paths, self.by_name)
 
-    def _extrait(self, src: str, rel: str) -> str:
+    def _excerpt(self, src: str, rel: str) -> str:
         """Ligne du lien dans la source, relue à la demande (l'index ne garde que les cibles)."""
         try:
-            texte = fiches.lire(self.racine / src)
+            text = fiches.lire(self.root / src)
         except OSError:
             return ""
-        return next((x[6] for x in liens_bruts(texte) if self._vers(x[2], src) == rel), "")
+        return next((x[6] for x in liens_bruts(text) if self._resolve_link(x[2], src) == rel), "")
 
-    def entrees(self) -> list[tuple[str, Entree]]:
+    def entries(self) -> list[tuple[str, Entry]]:
         """Instantané (chemin, entrée) : le rapprochement des notes se calcule hors du verrou."""
-        with self._verrou:
+        with self._lock:
             return list(self.notes.items())
 
-    def citant(self, rel: str) -> set[str]:
+    def citing(self, rel: str) -> set[str]:
         """Notes dont un lien porte le nom de `rel` (candidates à un renommage)."""
-        with self._verrou:
-            return set(self.cites.get(cle_nom(rel), ()))
+        with self._lock:
+            return set(self.cited.get(cle_nom(rel), ()))
 
     def ref(self, rel: str) -> dict | None:
         e = self.notes.get(rel)
         if e is None:
             return None
-        return {"chemin": rel, "nom": nom_de(rel), "titre": e.titre, "type": e.type,
-                "maj": iso(e.cle[0])}
+        return {"chemin": rel, "nom": nom_de(rel), "titre": e.title, "type": e.type,
+                "maj": iso(e.key[0])}
 
     def entrants(self, rel: str) -> list[dict]:
-        with self._verrou:
+        with self._lock:
             sortie = []
-            for src in sorted(self.cites.get(cle_nom(rel), ())):
+            for src in sorted(self.cited.get(cle_nom(rel), ())):
                 if src == rel:
                     continue
                 e = self.notes[src]
-                if any(cle_nom(c) == cle_nom(rel) and self._vers(c, src) == rel for c in e.liens):
-                    sortie.append({"chemin": src, "titre": e.titre, "extrait": self._extrait(src, rel)})
+                if any(cle_nom(c) == cle_nom(rel) and self._resolve_link(c, src) == rel for c in e.liens):
+                    sortie.append({"chemin": src, "titre": e.title, "extrait": self._excerpt(src, rel)})
             return sortie
 
-    def mentions(self, rel: str, limite: int = 30) -> list[dict]:
+    def mentions(self, rel: str, limit: int = 30) -> list[dict]:
         """INV-NOTE-4 : notes qui écrivent le titre de `rel` (mot entier, sans casse ni accents)
         sans le lier ; jamais la note elle-même ni une note qui la lie déjà."""
-        with self._verrou:
+        with self._lock:
             e = self.notes.get(rel)
             if e is None:
                 return []
-            termes = {normaliser(e.titre).strip()}
+            terms = {normaliser(e.title).strip()}
             if nom_de(rel) != "contexte":  # « contexte » est le nom de toutes les fiches de projet
-                termes.add(normaliser(nom_de(rel)).strip())
-            termes = {t for t in termes if len(t) >= MENTION_MIN}
-            motifs = [re.compile(r"(?<!\w)" + re.escape(t) + r"(?!\w)") for t in termes]
-            liees = {s for s in self.cites.get(cle_nom(rel), ())
-                     if any(self._vers(c, s) == rel for c in self.notes[s].liens)}
-            trouves = []
+                terms.add(normaliser(nom_de(rel)).strip())
+            terms = {t for t in terms if len(t) >= MENTION_MIN}
+            motifs = [re.compile(r"(?<!\w)" + re.escape(t) + r"(?!\w)") for t in terms]
+            linked = {s for s in self.cited.get(cle_nom(rel), ())
+                     if any(self._resolve_link(c, s) == rel for c in self.notes[s].liens)}
+            found = []
             for src, s in self.notes.items():
-                if src == rel or src in liees or not any(t in s.texte for t in termes):
+                if src == rel or src in linked or not any(t in s.text for t in terms):
                     continue
-                if m := next((m for p in motifs if (m := p.search(s.texte))), None):
-                    trouves.append((src, s.titre, s.texte.count("\n", 0, m.start()) + 1))
-        trouves.sort()
+                if m := next((m for p in motifs if (m := p.search(s.text))), None):
+                    found.append((src, s.title, s.text.count("\n", 0, m.start()) + 1))
+        found.sort()
         sortie = []
-        for src, titre, n in trouves[:limite]:
+        for src, title, n in found[:limit]:
             try:  # texte d'origine relu pour l'affichage seulement
-                brut = fiches.lire(self.racine / src).removeprefix(fiches.BOM).split("\n")
+                brut = fiches.lire(self.root / src).removeprefix(fiches.BOM).split("\n")
             except OSError:
                 continue
-            sortie.append({"chemin": src, "titre": titre,
+            sortie.append({"chemin": src, "titre": title,
                            "extrait": brut[n - 1].strip()[:200] if n <= len(brut) else ""})
         return sortie
 
-    def pour_graphe(self) -> list[tuple[str, str, str, int, tuple[str, ...], tuple[str, ...]]]:
+    def for_graph(self) -> list[tuple[str, str, str, int, tuple[str, ...], tuple[str, ...]]]:
         """(chemin, titre, type, mtime_ns, tags, cibles de notes résolues) de chaque note."""
-        with self._verrou:
+        with self._lock:
             sortie = []
             for rel, e in self.notes.items():
-                cibles_ = {c for x in e.liens if x and (c := self._vers(x, rel)) and c in self.notes
+                targets = {c for x in e.liens if x and (c := self._resolve_link(x, rel)) and c in self.notes
                            and c != rel}
-                sortie.append((rel, e.titre, e.type, e.cle[0], _tags(e.texte), tuple(sorted(cibles_))))
+                sortie.append((rel, e.title, e.type, e.key[0], _tags(e.text), tuple(sorted(targets))))
             return sortie
 
-    def compter(self) -> dict[str, int]:
+    def count(self) -> dict[str, int]:
         """Nombre de notes par dossier, récursif (clé "" = tout le vault)."""
-        with self._verrou:
-            compte: dict[str, int] = {}
+        with self._lock:
+            counts: dict[str, int] = {}
             for rel in self.notes:
                 parts = rel.split("/")[:-1]
                 for i in range(len(parts) + 1):
                     k = "/".join(parts[:i])
-                    compte[k] = compte.get(k, 0) + 1
-            return compte
+                    counts[k] = counts.get(k, 0) + 1
+            return counts
 
-    def chercher(self, q: str, limite: int = 30, dossier: str = "") -> list[dict]:
-        termes = [normaliser(a or b).strip() for a, b in TERMES.findall(q)]
-        termes = [t for t in termes if t]
-        if not termes:
+    def search(self, q: str, limit: int = 30, dossier: str = "") -> list[dict]:
+        terms = [normaliser(a or b).strip() for a, b in TERMS.findall(q)]
+        terms = [t for t in terms if t]
+        if not terms:
             return []
-        prefixe = dossier + "/" if dossier else ""
-        trouves = []
-        with self._verrou:
+        prefix = dossier + "/" if dossier else ""
+        found = []
+        with self._lock:
             for rel, e in self.notes.items():
-                if not rel.startswith(prefixe):
+                if not rel.startswith(prefix):
                     continue
-                chemin = normaliser(rel)
+                path = normaliser(rel)
                 score = 0
-                for t in termes:
-                    corps = min(e.texte.count(t), 5)
-                    poids = 10 * (t in e.entete) + 3 * (t in chemin) + corps
-                    if not poids:
+                for t in terms:
+                    corps = min(e.text.count(t), 5)
+                    weight = 10 * (t in e.header) + 3 * (t in path) + corps
+                    if not weight:
                         break
-                    score += poids
+                    score += weight
                 else:
-                    trouves.append((-score, rel, e))
-        trouves.sort(key=lambda x: (x[0], x[1]))
-        return [{"chemin": rel, "titre": e.titre, "extraits": self._extraits(rel, e, termes),
-                 "score": -s} for s, rel, e in trouves[:limite]]
+                    found.append((-score, rel, e))
+        found.sort(key=lambda x: (x[0], x[1]))
+        return [{"chemin": rel, "titre": e.title, "extraits": self._excerpts(rel, e, terms),
+                 "score": -s} for s, rel, e in found[:limit]]
 
-    def _extraits(self, rel: str, e: Entree, termes: list[str]) -> list[dict]:
-        lignes: list[int] = []
-        for t in termes:
+    def _excerpts(self, rel: str, e: Entry, terms: list[str]) -> list[dict]:
+        lines: list[int] = []
+        for t in terms:
             debut = 0
-            while len(lignes) < 3 and (i := e.texte.find(t, debut)) >= 0:
-                n = e.texte.count("\n", 0, i) + 1
-                if n not in lignes:
-                    lignes.append(n)
-                debut = e.texte.find("\n", i) + 1 or len(e.texte)
-        if not lignes:
+            while len(lines) < 3 and (i := e.text.find(t, debut)) >= 0:
+                n = e.text.count("\n", 0, i) + 1
+                if n not in lines:
+                    lines.append(n)
+                debut = e.text.find("\n", i) + 1 or len(e.text)
+        if not lines:
             return []
         try:  # le texte d'origine (accents, casse) est relu pour l'affichage seulement
-            brut = fiches.lire(self.racine / rel).removeprefix(fiches.BOM).split("\n")
+            brut = fiches.lire(self.root / rel).removeprefix(fiches.BOM).split("\n")
         except OSError:
             return []
         return [{"ligne": n, "texte": brut[n - 1].strip()[:200]}
-                for n in sorted(lignes) if n <= len(brut)]
+                for n in sorted(lines) if n <= len(brut)]

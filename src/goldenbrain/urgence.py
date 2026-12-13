@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from . import fiches
+from . import fiches, statuts
 
 CLE = "urgent"
 
@@ -38,8 +38,11 @@ def detacher(vault, ident: str) -> None:
     _poser(vault, ident, None)
 
 
-def liste(vault) -> list[dict]:
-    """Urgentes encore ouvertes, la plus ancienne d'abord ; une tâche close ou supprimée n'y figure plus (INV-URGENT-1)."""
+def liste(vault, state_of=None) -> list[dict]:
+    """Urgentes encore ouvertes, la plus ancienne d'abord ; une tâche close ou supprimée n'y figure plus (INV-URGENT-1).
+    Chaque ligne porte le statut montré (`statut8`) et l'état d'exécution (`etat_execution`, lu du moteur) : le bandeau les affiche."""
     ouvertes = vault.cfg.statuts_ouverts
-    urgentes = sorted((marquee(t), t.id, t.titre) for t in vault.index()[0].values() if marquee(t) and t.statut in ouvertes)
-    return [{"id": i, "titre": titre, "depuis": depuis} for depuis, i, titre in urgentes]
+    urgentes = sorted((marquee(t), t.id, t) for t in vault.index()[0].values() if marquee(t) and t.statut in ouvertes)
+    return [{"id": i, "titre": t.titre, "depuis": depuis, "statut": t.statut,
+             "statut8": statuts.affiche(t.statut, t.fm, vault.retour),
+             "etat_execution": state_of(i) if state_of else "inactif"} for depuis, i, t in urgentes]

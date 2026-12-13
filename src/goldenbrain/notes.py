@@ -251,7 +251,7 @@ def note(index, vault, rel: str, p: Path) -> dict:
     contenu, _, _ = vers_client(texte)
     nom = nom_de(rel)
     titre, type_ = meta_rapide(texte, nom)
-    liens = [{"brut": x["brut"], "cible": x["cible"], "chemin": index.resoudre(x["cible"], rel),
+    liens = [{"brut": x["brut"], "cible": x["cible"], "chemin": index.resolve(x["cible"], rel),
               "alias": x["alias"], "ancre": x["ancre"], "incorpore": x["incorpore"]}
              for x in extraire(texte)]
     cible = vault.racine / rel
@@ -388,7 +388,7 @@ def deplacer(index, vault, rel: str, p: Path, vers: str, q: Path, creer_dossier:
             textes[r.fichier] = (octets, nouveau)
         if nom_de(rel) != nom_de(vers):
             # Mêmes exclusions que les chemins (lot 5) : Archives, .obsidian, `vault.exclure`.
-            for src in sorted((index.citant(rel) | {rel}) & set(existants[1])):
+            for src in sorted((index.citing(rel) | {rel}) & set(existants[1])):
                 if src not in textes:
                     try:
                         octets = (racine / src).read_bytes()
@@ -397,7 +397,7 @@ def deplacer(index, vault, rel: str, p: Path, vers: str, q: Path, creer_dossier:
                         continue
                 octets, texte = textes[src]
                 textes[src] = (octets, _renommer_wikilinks(texte, src, rel, nom_de(vers),
-                                                           index.resoudre))
+                                                           index.resolve))
         ecrits = [(f, o, x) for f, (o, x) in textes.items() if x != o.decode("utf-8")]
         # INV-ALIGN-2 : un tour sur une tâche dont le fichier est réécrit bloque, nommément.
         par_chemin = {t.chemin: t for t in vault.index()[0].values()}
