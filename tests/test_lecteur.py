@@ -6,7 +6,7 @@ import sys
 import pytest
 from fastapi.testclient import TestClient
 
-from goldenbrain import api, config_cles, lecteur, resultat
+from goldenbrain import api, config_cles, lecteur, livrables, resultat
 from goldenbrain.config import Config
 from goldenbrain.config_distant import ConfigDistant, ConfigExecuteurs
 from goldenbrain.config_lecteur import ConfigLecteur
@@ -202,3 +202,62 @@ def test_distant_lit_le_vault_jamais_l_application(config, vault, faux, racine, 
     for chemin in ("ouvrir", "dossier"):
         assert tel.post(f"/api/lecteur/{chemin}", json={"chemin": "Projets/C1-Alpha/notes/n.md"}, headers=H).status_code == 403
     assert tel.put("/api/lecteur/reglages", json={"dossiers": [str(tmp_path)]}, headers=H).status_code == 403
+
+
+# --- livrables déclarés : le disque n'est interrogé qu'une fois --------------------------------------------------
+def _declare(client, path):
+    r = client.post("/api/taches/chantier/livrables", json={"cible": str(path), "type": "fichier"}, headers=H)
+    assert r.status_code == 201, r.text
+    lecteur.vider_cache()
+
+
+def test_les_livrables_declares_ne_sont_pas_relus_a_chaque_releve(client, moteur, tmp_path, monkeypatch):
+    """Un livrable rangé sur un disque réseau : un accès au premier relevé, aucun aux suivants."""
+    f = tmp_path / "reseau" / "livre.txt"
+    f.parent.mkdir()
+    f.write_text("fait", encoding="utf-8")
+    _declare(client, f)
+    seen, lstat, stat = [], os.lstat, os.stat
+
+    def spy(real):
+        def call(p, *a, **k):
+            if str(p).startswith(str(f.parent)):
+                seen.append(str(p))
+            return real(p, *a, **k)
+        return call
+    monkeypatch.setattr(os, "lstat", spy(lstat))
+    monkeypatch.setattr(os, "stat", spy(stat))
+    assert f in lecteur._racines(moteur, False)[1] and seen
+    seen.clear()
+    lecteur._cache.clear()  # relevé périmé (30 s)
+    assert f in lecteur._racines(moteur, False)[1] and not seen
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="lien symbolique : droits Windows")
+def test_livrable_declare_par_un_lien_se_lit_aussi_par_son_chemin_reel(client, tmp_path):
+    """L'interface reprend le chemin réel rendu par `info` pour demander les pages suivantes."""
+    f, link = tmp_path / "reel.txt", tmp_path / "lien.txt"
+    f.write_text("fait", encoding="utf-8")
+    os.symlink(f, link)
+    _declare(client, link)
+    real = client.get("/api/lecteur/info", params={"chemin": str(link)}).json()["chemin"]
+    assert real == str(f)
+    assert client.get("/api/lecteur/page", params={"chemin": real}).json()["texte"] == "fait"
+
+
+def test_declarer_un_fichier_ignore_du_vault_ne_l_ouvre_pas(client, moteur, racine):
+    ecrire(racine, "Projets/C1-Alpha/.git/config.txt", "jeton")
+    t = racine / "Projets/C1-Alpha/taches/chantier.md"
+    t.write_text(t.read_text(encoding="utf-8") + f"\n## Traces\n- 2026-12-12 — lu — `{racine}/Projets/C1-Alpha/.git/config.txt`\n", encoding="utf-8")
+    lecteur.vider_cache()
+    r = client.get("/api/lecteur/page", params={"chemin": "Projets/C1-Alpha/.git/config.txt"})
+    assert r.status_code == 403 and "jeton" not in r.text
+
+
+def test_declared_files_lit_les_trois_sources_sans_toucher_au_disque(moteur, racine, monkeypatch):
+    t = racine / "Projets/C1-Alpha/taches/chantier.md"
+    livrables.declarer(moteur.vault, "chantier", "/reseau/a.txt", type_="fichier")
+    t.write_text(t.read_text(encoding="utf-8") + "\n## Traces\n- 2026-12-12 — rendu — `/reseau/b.txt`, [[Note]], `/reseau/../c.txt`, `relatif/d.txt`\n", encoding="utf-8")
+    moteur.vault.index()
+    monkeypatch.setattr(os, "lstat", lambda p, *a, **k: pytest.fail(f"disque interrogé : {p}"))
+    assert livrables.declared_files(moteur.vault, "chantier") == {os.path.normpath("/reseau/a.txt"), os.path.normpath("/reseau/b.txt")}

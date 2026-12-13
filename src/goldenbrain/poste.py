@@ -69,12 +69,14 @@ def porte_vivante() -> bool:
 class Poste:
     """Réservation unique, persistée dans `<donnees>/etat/poste.json` (une entrée ou aucune)."""
 
-    FILE_TTL_S = 15.0  # un attendant qui ne redemande plus (CLI tuée, tour fini) quitte la file
+    FILE_TTL_S = 15.0  # un attendant qui ne redemande plus (CLI tuée) ne retient plus personne
+    QUEUE_GRACE_S = 300.0  # INV-POSTE-1 : revenu avant ce délai, il retrouve son rang ; au-delà, il est oublié
     ABANDON_S = 1200.0  # INV-POSTE-1 : sans porte vivante ni redemande depuis 20 min, la réservation tombe
 
     def __init__(self, fichier, delai_s: float, horloge=time.time, vivant=None):
         self.fichier, self.delai_s, self.horloge, self.vivant = fichier, delai_s, horloge, vivant
         self._file: list[dict] = []  # INV-POSTE-1 : {tache, motif, depuis, vu}, premier arrivé en tête
+        self._awake = 0.0  # dernier réveil du serveur après un silence (voir `demander`)
         brut = lire_liste(fichier)  # `lire_liste` tolère un fichier absent ou illisible
         self._res: dict | None = brut[0] if brut and isinstance(brut[0], dict) else None
 
@@ -95,24 +97,28 @@ class Poste:
         return dict(self._res) if self._res else None
 
     def _purger(self) -> None:
-        """Retire de la file les attendants muets et le titulaire lui-même."""
+        """Retire de la file les attendants partis pour de bon et le titulaire lui-même."""
         t = self.horloge()
         tit = (self._res or {}).get("tache")
-        self._file = [e for e in self._file if t - e["vu"] <= self.FILE_TTL_S and e["tache"] != tit]
+        self._file = [e for e in self._file if t - e["vu"] <= self.QUEUE_GRACE_S and e["tache"] != tit]
+
+    def _live(self) -> list[dict]:
+        """Attendants qui comptent, dans l'ordre d'arrivée. Un muet est sauté, pas effacé : il garde son rang."""
+        self._purger()
+        t = self.horloge()
+        return [e for e in self._file if t - max(e["vu"], self._awake) <= self.FILE_TTL_S]
 
     def rang(self, tache: str) -> int | None:
         """Rang (1 = le prochain) de la tâche dans la file ; None si elle n'attend pas."""
         self.actuelle()
-        self._purger()
-        return next((i + 1 for i, e in enumerate(self._file) if e["tache"] == tache), None)
+        return next((i + 1 for i, e in enumerate(self._live()) if e["tache"] == tache), None)
 
     def file(self) -> list[dict]:
         self.actuelle()
-        self._purger()
-        return [{"tache": e["tache"], "motif": e["motif"], "depuis": e["depuis"]} for e in self._file]
+        return [{"tache": e["tache"], "motif": e["motif"], "depuis": e["depuis"]} for e in self._live()]
 
     def retirer(self, tache: str) -> bool:
-        """Sort la tâche de la file (renonce, ou son tour est fini)."""
+        """Sort la tâche de la file (elle renonce)."""
         avant = len(self._file)
         self._file = [e for e in self._file if e["tache"] != tache]
         return len(self._file) != avant
@@ -125,8 +131,11 @@ class Poste:
         """Prend le poste s'il est libre et si la tâche est la première en file ; sinon l'inscrit
         (ou rafraîchit son inscription) et rend None."""
         r = self.actuelle()
-        self._purger()
-        tete = self._file[0]["tache"] if self._file else None
+        if not (live := self._live()) and self._file:
+            # Tous muets à la fois : c'est le serveur qui se taisait (figé 20 à 50 s, vécu 12/12). Chacun a de
+            # nouveau `FILE_TTL_S` pour redemander, sinon le premier revenu passerait devant toute la file.
+            self._awake, live = self.horloge(), self._file
+        tete = live[0]["tache"] if live else None
         if (r and r["tache"] != tache) or (not r and tete not in (None, tache)):
             if (e := next((x for x in self._file if x["tache"] == tache), None)):
                 e["vu"] = self.horloge()
@@ -161,7 +170,8 @@ class Poste:
 
     def rendre(self, ident: str) -> bool:
         """Fin de tour : rend d'office la réservation si `ident` en est le titulaire."""
-        self.retirer(ident)  # un tour fini n'attend plus rien
+        # INV-POSTE-1 : le rang en file n'est pas touché. Une porte détachée survit au tour et redemande
+        # toutes les 2 s ; un attendant mort, lui, cesse de compter après `FILE_TTL_S`.
         return bool((r := self.actuelle()) and r["tache"] == ident and self.liberer(ident))
 
     def bloque(self, ident: str, fm: dict) -> dict | None:

@@ -1,6 +1,7 @@
 """Erreurs de la commande `orch`, isolées pour que les sous-modules `cli_*` les lèvent sans importer `cli`.
 
 Rôle : `ErreurCli` = refus lisible, affiché sur la sortie d'erreur, code de retour 1 ;
+`ServerUnreachable` = le serveur n'a pas répondu (arrêté ou figé), à distinguer d'un refus ;
 `ParseurFr` = argparse aux messages en français (INV-LANGUE-1), avec le conseil des guillemets.
 Frontières : aucune ; stdlib seule.
 Invariants portés : INV-LANGUE-1.
@@ -18,6 +19,10 @@ _TRADUCTIONS = (("the following arguments are required", "arguments obligatoires
 
 
 class ErreurCli(Exception):
+    pass
+
+
+class ServerUnreachable(ErreurCli):
     pass
 
 

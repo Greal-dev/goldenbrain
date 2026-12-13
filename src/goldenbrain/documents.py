@@ -8,11 +8,12 @@ Frontières : registre dans `<donnees>/etat/documents/<empreinte>.json` (un fich
 une détection à chaque lecture d'un agent réécrirait la fiche pendant que l'utilisateur l'édite, et le registre
 survit à la suppression de la tâche) ; ne crée, ne modifie, ne déplace ni n'efface jamais un document du disque ;
 n'ouvre un fichier que par `resultat.ouvrir_systeme`, et seulement s'il figure au relevé.
-Invariants portés : INV-DOCS-1.
+Invariants portés : INV-DOCS-1, INV-DISQUE-1.
 """
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import fnmatch
 import hashlib
@@ -37,6 +38,7 @@ BUDGET_RATTRAPAGE_S, OCTETS_RATTRAPAGE = 2.0, 20_000_000  # INV-DOCS-1 : relectu
 LECTURE = {"Read": "file_path", "NotebookRead": "notebook_path"}
 ECRITURE = {"Write": "file_path", "Edit": "file_path", "MultiEdit": "file_path", "NotebookEdit": "notebook_path"}
 FIXES = {"node_modules", "__pycache__", "venv"}  # en plus de tout dossier caché (.git, .claude, .venv…)
+off_loop = asyncio.to_thread  # accès disque d'un tour hors de la boucle : un disque réseau muet ne fige pas le serveur (INV-DISQUE-1)
 _etat: dict[str, dict] = {}  # par tâche : {"tour", "depot", "dernier"} — remis à zéro à chaque tour
 
 

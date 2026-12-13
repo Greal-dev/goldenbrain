@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from conftest import PORT, ecrire, tache_md
 from goldenbrain import api, cli
+from goldenbrain.cli_erreurs import ServerUnreachable
 from goldenbrain.moteur import Moteur
 from goldenbrain.poste import Poste
 from goldenbrain.vault import Conflit
@@ -291,6 +292,47 @@ def test_attendant_muet_quitte_la_file_et_le_suivant_passe(poste):
     assert poste.demander("c")["tache"] == "c"
 
 
+@pytest.mark.parametrize("silence", [23, 37, 52])
+def test_serveur_fige_l_ordre_de_la_file_ne_bouge_pas(poste, silence):
+    # Vécu 12/12 : après 23 s puis 37 s de silence, le premier revenu effaçait les autres (rang 1 → 7).
+    poste.reserver("a")
+    for t in "bcd":
+        poste.demander(t)
+    poste.h.t += silence
+    poste.liberer("a")
+    assert poste.demander("d") is None  # poste libre, mais b et c sont devant : ils n'ont pas pu parler
+    poste.h.t += 2
+    assert poste.demander("c") is None
+    assert [e["tache"] for e in poste.file()] == ["b", "c", "d"]
+    assert poste.demander("b")["tache"] == "b"
+
+
+def test_attendant_revenu_avant_cinq_minutes_retrouve_son_rang(poste):
+    poste.reserver("a")
+    poste.demander("b")
+    for _ in range(40):  # b se tait 80 s, c redemande toutes les 2 s
+        poste.h.t += 2
+        poste.demander("c")
+    assert poste.rang("b") is None and poste.rang("c") == 1
+    poste.demander("b")
+    assert [poste.rang("b"), poste.rang("c")] == [1, 2]
+
+
+def test_attendant_mort_ne_retient_personne_puis_est_oublie(poste):
+    poste.reserver("a")
+    poste.demander("b")
+    poste.liberer("a")
+    poste.h.t += 60
+    assert poste.demander("c") is None  # b a pu être empêché par un silence du serveur : 15 s pour revenir
+    for _ in range(8):
+        poste.h.t += 2
+        obtenu = poste.demander("c")
+    assert obtenu["tache"] == "c"
+    poste.h.t += poste.QUEUE_GRACE_S
+    poste.demander("d")
+    assert poste.demander("b") is None and [poste.rang("d"), poste.rang("b")] == [1, 2]  # oublié : dernier arrivé
+
+
 def test_expiration_du_titulaire_donne_le_poste_au_suivant(poste):
     poste.reserver("a")
     poste.demander("b")
@@ -298,12 +340,36 @@ def test_expiration_du_titulaire_donne_le_poste_au_suivant(poste):
     assert poste.actuelle() is None and poste.demander("b")["tache"] == "b"
 
 
-def test_fin_de_tour_ou_annulation_sort_de_la_file(poste):
+def test_annulation_sort_de_la_file(poste):
+    poste.reserver("a")
+    poste.demander("c")
+    assert poste.retirer("c") is True and poste.retirer("c") is False
+
+
+def test_fin_de_tour_garde_le_rang_d_une_porte_detachee_qui_redemande(poste):
+    # Vécu 12/12 : la porte détachée d'intégration passait du rang 3 au rang 7 à chaque fin de tour.
     poste.reserver("a")
     poste.demander("b")
     poste.demander("c")
-    assert poste.rendre("b") is False and poste.rang("b") is None
-    assert poste.retirer("c") is True and poste.retirer("c") is False
+    assert poste.rendre("b") is False
+    poste.h.t += 2
+    assert poste.demander("b") is None and poste.demander("c") is None
+    assert [poste.rang("b"), poste.rang("c")] == [1, 2]
+
+
+def test_fin_de_tour_sans_attendant_vivant_sort_de_la_file_au_delai(poste):
+    poste.reserver("a")
+    poste.demander("b")
+    poste.rendre("b")
+    poste.h.t += poste.FILE_TTL_S + 1  # plus personne ne redemande : le rang se perd, sans geste
+    assert poste.rang("b") is None
+
+
+def test_fin_de_tour_du_titulaire_rend_le_poste_au_suivant(poste):
+    poste.reserver("a")
+    poste.demander("b")
+    assert poste.rendre("a") is True
+    assert poste.demander("b")["tache"] == "b"
 
 
 def test_routes_file_attendre_annuler(config, vault, faux):
@@ -330,6 +396,32 @@ def test_cli_poste_attend_son_tour_puis_obtient_le_poste(monkeypatch, capsys):
     cap = capsys.readouterr()
     assert "en attente du poste (rang 2), tenu par t0" in cap.err and "(rang 1)" in cap.err
     assert "poste réservé" in cap.out
+
+
+def test_cli_poste_en_file_survit_a_un_serveur_qui_ne_repond_pas(monkeypatch, capsys):
+    reponses = iter([{"poste": None, "rang": 1, "titulaire": {"tache": "t0"}},
+                     ServerUnreachable("muet"), ServerUnreachable("muet"), {"poste": {"tache": "t1"}}])
+
+    def faux_appel(m, c, corps=None):
+        if isinstance(r := next(reponses), Exception):
+            raise r
+        return r
+
+    monkeypatch.setattr(cli, "appeler", faux_appel)
+    monkeypatch.setattr(cli.time, "sleep", lambda s: None)
+    monkeypatch.setenv("ORCH_TACHE", "t1")
+    assert cli.main(["poste", "reserver", "porte"]) == 0
+    assert "poste réservé" in capsys.readouterr().out
+
+
+def test_cli_poste_serveur_arrete_echoue_aussitot(monkeypatch, capsys):
+    def faux_appel(m, c, corps=None):
+        raise ServerUnreachable("injoignable")
+
+    monkeypatch.setattr(cli, "appeler", faux_appel)
+    monkeypatch.setenv("ORCH_TACHE", "t1")
+    assert cli.main(["poste", "reserver", "porte"]) == 1
+    assert "injoignable" in capsys.readouterr().err
 
 
 def test_cli_poste_delai_depasse_quitte_la_file(monkeypatch, capsys):

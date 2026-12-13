@@ -30,10 +30,14 @@ def session_absente(erreur: str | None) -> bool:
 
 
 async def avec_repli(lancer: Callable[..., AsyncIterator[Evenement]], neuf: Callable[[], str],
-                     session: str | None, deriver: bool, **kw) -> AsyncIterator[Evenement]:
+                     session: str | None, deriver: bool, *, stopped: Callable[[], bool] = lambda: False,
+                     **kw) -> AsyncIterator[Evenement]:
     """Flux de `lancer` ; si la reprise échoue pour session inconnue AVANT toute sortie utile, un
     événement `session_perdue` (journalisé, la fiche est nettoyée) puis un seul second lancement
-    sans session, sur le texte `neuf()` (premier message d'une conversation neuve)."""
+    sans session, sur le texte `neuf()` (premier message d'une conversation neuve). `stopped` : arrêt demandé
+    pendant la préparation du tour, quand aucun processus n'existe encore ; rien n'est alors lancé."""
+    if stopped():
+        return
     if not session:
         async for ev in lancer(session=None, deriver=deriver, **kw):
             yield ev
@@ -55,6 +59,8 @@ async def avec_repli(lancer: Callable[..., AsyncIterator[Evenement]], neuf: Call
             return
     yield Evenement("session_perdue", session=session,
                     texte=f"session {session} inconnue du harnais : repli en conversation neuve")
+    if stopped():
+        return
     kw["message"] = neuf()
     async for ev in lancer(session=None, deriver=False, **kw):
         yield ev

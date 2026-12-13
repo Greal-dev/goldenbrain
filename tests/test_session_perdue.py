@@ -125,3 +125,19 @@ def test_claude_lit_la_cause_dans_errors(tmp_path):
 
     erreurs = [e for e in asyncio.run(tout()) if e.type == "erreur"]
     assert erreurs and session_perdue.session_absente(erreurs[0].texte)
+
+
+@pytest.mark.parametrize("session, launches", [(None, 0), ("s", 1)])
+def test_arret_demande_avant_le_lancement_ou_avant_le_repli(session, launches):
+    """INV-EXEC-1 : arrêt demandé pendant la préparation (rien ne part) ou pendant la reprise refusée (pas de repli)."""
+    calls = []
+
+    async def lancer(*, session, deriver, **kw):
+        calls.append(session)
+        yield Evenement("erreur", texte=ABSENTE)
+
+    async def run():
+        return [e async for e in session_perdue.avec_repli(
+            lancer, lambda: "x", session, False, stopped=lambda: len(calls) >= launches, message="m")]
+    asyncio.run(run())
+    assert len(calls) == launches

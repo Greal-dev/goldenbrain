@@ -10,11 +10,13 @@ from pathlib import Path
 import pytest
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from goldenbrain import documents
 from goldenbrain.config import Config, ConfigMoteur, ConfigVault
 from goldenbrain.harnais import Evenement, Message
 from goldenbrain.vault import Vault
 
 PORT = 8399
+OFF_LOOP = documents.off_loop  # valeur de production, remise par les essais qui portent sur elle
 
 
 def pytest_configure(config) -> None:
@@ -187,3 +189,12 @@ def fuseau(nom: str) -> ZoneInfo:
         return ZoneInfo(nom)
     except ZoneInfoNotFoundError:
         pytest.skip(f"base IANA absente : fuseau {nom} introuvable")
+
+
+@pytest.fixture(autouse=True)
+def _disk_access_on_loop(monkeypatch):
+    """Un tour lit ses documents sur la boucle : les essais qui attendent 20 ms le lancement ne dépendent pas de la
+    charge du poste. `test_documents.py` remet la valeur de production et prouve que la boucle reste libre."""
+    async def inline(f, /, *a, **k):
+        return f(*a, **k)
+    monkeypatch.setattr(documents, "off_loop", inline)

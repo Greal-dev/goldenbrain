@@ -284,12 +284,12 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
                     texte = (f"[Conversation dérivée. Tu travailles désormais sur la tâche "
                              f"« {t.titre} » (id {ident}, fichier {t.chemin}). Ta fiche finale "
                              f"porte sur cette tâche, plus sur la précédente.]\n\n{texte}")
-                consigne = self._consigne(ident)
+                consigne = await documents.off_loop(self._consigne, ident)  # les documents liés se lisent hors de la boucle
                 neuf = lambda: texte if brut else sessions.premier_message(texte, consigne, tour.harnais, self.sessions, t, nom, self.registre, self.config.harnais)  # noqa: E731
                 if not session:
                     texte = neuf()
                 try:
-                    flux = session_perdue.avec_repli(tour.harnais.lancer, neuf, session, deriver,
+                    flux = session_perdue.avec_repli(tour.harnais.lancer, neuf, session, deriver, stopped=lambda: tour.arrete,
                                                      message=texte, consigne=consigne, env=env, modele=modele)
                     async with aclosing(flux), \
                             asyncio.timeout(self.config.moteur.duree_max_s or None):
@@ -304,12 +304,12 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
                             if ev.type == "session_perdue":  # INV-SESSION-1
                                 connue = None; self.vault.modifier(ident, {"session": None})
                             elif ev.type == "texte":
-                                tour.dernier = ev.texte[-300:]; documents.observer_texte(self, ident, ev.texte)  # INV-DOCS-1
-                                self.publier("tour_texte", tache=ident,
-                                             texte=fiches.sans_rendu(ev.texte))
+                                tour.dernier = ev.texte[-300:]
+                                self.publier("tour_texte", tache=ident, texte=fiches.sans_rendu(ev.texte))
+                                await documents.off_loop(documents.observer_texte, self, ident, ev.texte)  # un disque réseau ne fige jamais la boucle
                             elif ev.type == "outil":
-                                outils = True; documents.observer(self, ident, ev.brut, tour)  # INV-DOCS-1 : point unique de détection
-                                self.publier("tour_outil", tache=ident, texte=ev.texte)
+                                outils = True; self.publier("tour_outil", tache=ident, texte=ev.texte)
+                                await documents.off_loop(documents.observer, self, ident, ev.brut, tour)  # INV-DOCS-1 : point unique de détection
                             elif ev.type == "suivi" and ev.suivi: subagents.note(tour, ev.suivi); self.publier("suivi", tache=ident, **ev.suivi)  # INV-TRAVAUX-1 ; INV-SUBAGENT-1
                             elif ev.type == "fin":
                                 final = ev.texte or tour.dernier

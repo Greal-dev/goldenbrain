@@ -2,6 +2,7 @@
 manuel, agrégat d'un projet avec filtre par tâche, archives, suppression d'une tâche, document introuvable, 403."""
 
 import asyncio
+import threading
 
 import pytest
 from fastapi.testclient import TestClient
@@ -10,7 +11,7 @@ from goldenbrain import api, api_appareils, documents, resultat
 from goldenbrain.config import ConfigDocuments
 from goldenbrain.harnais import Evenement
 from goldenbrain.moteur import Moteur
-from conftest import RENDU, ecrire, tache_md
+from conftest import OFF_LOOP, RENDU, ecrire, tache_md
 
 BASE = "http://127.0.0.1:8399"
 H = {"X-Orchestrateur": "1"}
@@ -220,3 +221,58 @@ def test_fichier_cite_dans_un_message_entre_au_registre(moteur, faux, racine, ex
     jouer(moteur, faux, [Evenement("texte", texte=texte)])  # pas de doublon
     docs = documents.releve(moteur, "mere")["documents"]
     assert sorted((d["nom"], d["nature"]) for d in docs) == [("etat.pdf", "cite"), ("rapport.docx", "cite")]
+
+
+# --- le disque ne fige jamais le serveur -----------------------------------------------------------------------
+@pytest.mark.parametrize("module, name, step", [
+    (documents, "releve", "start"), (documents.lecteur, "resoudre", "text"), (documents, "_gestes", "tool")])
+def test_un_disque_lent_ne_fige_pas_la_boucle(moteur, faux, racine, monkeypatch, module, name, step):
+    """Disque réseau muet (silences de 15 à 53 s constatés) : l'accès attend un feu vert que seule la boucle donne."""
+    ecrire(racine, f"{ALPHA}/etat.pdf", "x")
+    monkeypatch.setattr(documents, "off_loop", OFF_LOOP)
+    entered, released, served, real = threading.Event(), threading.Event(), [], getattr(module, name)
+
+    def slow(*a, **k):
+        entered.set()
+        served.append(released.wait(2))
+        return real(*a, **k)
+    monkeypatch.setattr(module, name, slow)
+    faux.scenario = [Evenement("session", session="s-1"),
+                     *([Evenement("texte", texte=f"- {ALPHA}/etat.pdf")] if step == "text" else []),
+                     *([claude(("Write", {"file_path": str(racine / ALPHA / "etat.pdf")}))] if step == "tool" else []),
+                     Evenement("fin", session="s-1", texte=RENDU)]
+
+    async def turn():
+        moteur.soumettre("mere", "travaille")
+        while any(not b.done() for b in moteur.boucles.values()):
+            if entered.is_set():
+                released.set()
+            await asyncio.sleep(0.005)
+    asyncio.run(turn())
+    assert served and all(served)
+    monkeypatch.undo()
+    if step != "start":
+        assert [d["nom"] for d in documents.releve(moteur, "mere")["documents"]] == ["etat.pdf"]
+
+
+def test_arret_pendant_la_preparation_ne_lance_rien(moteur, faux, monkeypatch):
+    """INV-EXEC-1 : l'arrêt demandé avant que le processus existe vaut aussi ; le harnais n'est pas lancé ensuite."""
+    monkeypatch.setattr(documents, "off_loop", OFF_LOOP)
+    entered, released = threading.Event(), threading.Event()
+
+    def slow(*_a):
+        entered.set()
+        released.wait(5)
+        return ""
+    monkeypatch.setattr(documents, "consigne", slow)
+
+    async def turn():
+        moteur.soumettre("mere", "travaille")
+        while not entered.is_set():
+            await asyncio.sleep(0.005)
+        await moteur.arreter("mere")
+        released.set()
+        while any(not b.done() for b in moteur.boucles.values()):
+            await asyncio.sleep(0.005)
+    asyncio.run(turn())
+    assert faux.lances == [] and moteur.etat_de("mere") == "interrompu"

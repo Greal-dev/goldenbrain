@@ -35,6 +35,10 @@ def _une_ligne(brut) -> str:
     return " ".join(str(brut or "").split())
 
 
+def _malformed(v: str) -> bool:
+    return not v or len(v) > LONGUEUR or "\x00" in v or "·" in v or "<!--" in v or "-->" in v
+
+
 def _url_valide(v: str) -> bool:
     u = urlsplit(v)
     return u.scheme in ("http", "https") and bool(u.hostname)
@@ -54,7 +58,7 @@ def normaliser(vault, brut, type_force: str = "") -> str:
     """Cible telle que stockée : `[[note]]`, chemin absolu, adresse, ou `publie:|branche:|commit:` + valeur.
     INV-LIVRABLES-1 : chemin sans `..` ni octet nul, adresse http(s) seule, longueur bornée."""
     v = _une_ligne(brut)
-    if not v or len(v) > LONGUEUR or "\x00" in v or "·" in v or "<!--" in v or "-->" in v:
+    if _malformed(v):
         raise Invalide(langues.t("serveur.livrables.cible_invalide"))
     if type_force and type_force not in TYPES:
         raise Invalide(langues.t("serveur.livrables.type_inconnu", type=type_force))
@@ -277,6 +281,16 @@ def propres(moteur, ident: str, distant: bool) -> dict:
     for it in out:
         it["index"] = declares.get(it["cle"])  # retirable à la main seulement s'il est déclaré
     return {"id": ident, "titre": t.titre, "livrables": out, "attendus": attendus}
+
+
+def declared_files(vault, ident: str) -> set[str]:
+    """Chemins absolus cités comme livrables par une tâche (mêmes trois sources que `propres`), SANS interroger le
+    disque : sous un montage réseau, chaque test d'existence peut coûter des secondes."""
+    text, tasks = fiches.lire(vault.tache(ident).chemin), vault.index()[0]
+    targets = [x["lien"] for x in fiches.lire_lignes(text, "livrables")] + [target for _, _, target in _traces(text)]
+    targets += [_cible_de_ligne(vault, tasks, x["lien"]) for x in fiches.lire_lignes(text)]
+    paths = [os.path.expanduser(v) for v in map(_une_ligne, targets) if not _malformed(v)]
+    return {os.path.normpath(p) for p in paths if os.path.isabs(p) and ".." not in Path(p.replace("\\", "/")).parts}
 
 
 def _taches_de(vault, ident: str) -> list[str]:

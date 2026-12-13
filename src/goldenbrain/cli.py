@@ -28,7 +28,7 @@ import urllib.request
 
 from . import cli_attentes, cli_chaines, cli_demandes, cli_documents, cli_etiquettes, cli_hygiene, cli_liens, cli_lignes, cli_reflexes, cli_sujets, cli_upload, cli_workflow
 from .cli_divers import _agents_cc, _m365, natif  # noqa: F401  (réexportés : `orch natif`, `m365`, `agents-cc`)
-from .cli_erreurs import ErreurCli, ParseurFr
+from .cli_erreurs import ErreurCli, ParseurFr, ServerUnreachable
 
 
 def appeler(methode: str, chemin: str, corps: dict | None = None):
@@ -53,7 +53,7 @@ def appeler(methode: str, chemin: str, corps: dict | None = None):
         raise ErreurCli(f"erreur {e.code} : {detail}" + rendre_proches(corps)) from None
     except (urllib.error.URLError, ValueError, OSError) as e:  # B10 : une piste, jamais un traceback
         raison = getattr(e, "reason", e)
-        raise ErreurCli(f"orchestrateur injoignable ({base}) : {raison}. Lancez-le (./lancer.sh ; lancer.cmd sous "
+        raise ServerUnreachable(f"orchestrateur injoignable ({base}) : {raison}. Lancez-le (./lancer.sh ; lancer.cmd sous "
                         "Windows) ou vérifiez ORCH_URL (adresse complète, ex. http://127.0.0.1:8300).") from None
 
 
@@ -119,28 +119,28 @@ def rendre_recherche(resultats: list[dict]) -> list[str]:
     return lignes
 
 
-PAS_POSTE_S = 2.0  # redemande : garde la place dans la file (elle expire en 15 s sans demande)
+PAS_POSTE_S = 2.0  # redemande : garde la place dans la file (INV-POSTE-1)
 
 
 def _attendre_poste(source: str, motif: str, attente_min: float) -> list[str]:
     """INV-POSTE-1 : demande le poste et attend son tour (file, premier arrivé) jusqu'à
     `attente_min` minutes ; passé ce délai (0 : aussitôt), quitte la file et échoue (code 1)."""
-    limite = time.monotonic() + attente_min * 60
-    dernier = None
+    limite, dernier = time.monotonic() + attente_min * 60, None
     while True:
-        r = appeler("POST", "/poste/reserver", {"tache": source, "motif": motif, "attendre": True})
+        try:
+            r = appeler("POST", "/poste/reserver", {"tache": source, "motif": motif, "attendre": True})
+        except ServerUnreachable:  # serveur figé : déjà en file, la place est gardée ; on redemande
+            if dernier is None or time.monotonic() >= limite: raise
+            time.sleep(PAS_POSTE_S); continue
         if r["poste"]:
-            return ["poste réservé ; rendu d'office à la fin de ton tour (ou `orch poste liberer`) ; "
-                    "expire à défaut dans le délai réglé"]
+            return ["poste réservé ; rendu d'office à la fin de ton tour (ou `orch poste liberer`) ; expire à défaut dans le délai réglé"]
         if time.monotonic() >= limite:
             appeler("POST", "/poste/annuler", {"tache": source})
-            raise ErreurCli(f"poste toujours pris après {attente_min:g} min (rang {r['rang']}) ; "
-                            "réessaie plus tard ou allonge `--attente`")
+            raise ErreurCli(f"poste toujours pris après {attente_min:g} min (rang {r['rang']}) ; réessaie plus tard ou allonge `--attente`")
         if r["rang"] != dernier:
             dernier = r["rang"]
             qui = (r.get("titulaire") or {}).get("tache")
-            print(f"en attente du poste (rang {dernier})" + (f", tenu par {qui}" if qui else ""),
-                  file=sys.stderr, flush=True)
+            print(f"en attente du poste (rang {dernier})" + (f", tenu par {qui}" if qui else ""), file=sys.stderr, flush=True)
         time.sleep(PAS_POSTE_S)
 
 

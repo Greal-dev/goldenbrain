@@ -41,6 +41,7 @@ PAGE = 256 * 1024          # octets par page de texte : « charger la suite » r
 BRUT_MAX = 64 * 1024 * 1024
 DELAI_RACINES = 30.0       # s : durée de validité du relevé des racines
 _cache: dict[str, tuple[float, tuple[list[Path], set[Path]]]] = {}
+_real: dict[str, Path] = {}  # livrable déclaré → chemin réel, cherché une seule fois (INV-DISQUE-1)
 
 
 class HorsRacines(ErreurOrch):
@@ -84,11 +85,14 @@ def _racines(moteur, distant: bool) -> tuple[list[Path], set[Path]]:
         if not distant and (d := depot.dossier_de_travail(vault, ident)[0]) and (r := Path(d).resolve()) not in dossiers:
             dossiers.append(r)
         try:
-            for x in livrables.propres(moteur, ident, False)["livrables"]:
-                if x["type"] == "fichier":
-                    fichiers.add(Path(x["cible"]).resolve())
-        except ErreurOrch:
+            declared = livrables.declared_files(vault, ident)
+        except (ErreurOrch, OSError):  # tâche retirée ou déplacée pendant le relevé
             continue
+        for path in declared:
+            if (real := _real.get(path)) is None:
+                real = _real[path] = Path(os.path.realpath(path))
+            if not real.is_relative_to(dossiers[0]):  # dans le vault, la règle du vault s'applique seule
+                fichiers.add(real)
     _cache[cle] = (time.monotonic(), (dossiers, fichiers))
     return dossiers, fichiers
 
@@ -236,4 +240,4 @@ def afficher_dossier(moteur, chemin: str) -> dict:
 
 
 def vider_cache() -> None:
-    _cache.clear()  # après un changement de réglage ou en test
+    _cache.clear(); _real.clear()  # après un changement de réglage ou en test
