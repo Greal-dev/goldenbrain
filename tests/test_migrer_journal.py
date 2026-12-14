@@ -7,7 +7,7 @@ migration idempotente, original archivé octet pour octet avant toute modificati
 import importlib.util
 from pathlib import Path
 
-from goldenbrain import fiches
+from goldenbrain import fiches, logbook
 
 _SPEC = importlib.util.spec_from_file_location(
     "migrer_journal", Path(__file__).resolve().parents[1] / "scripts" / "migrer_journal.py"
@@ -93,6 +93,44 @@ def test_retour_arriere_recolle_les_demandes_dans_le_corps(tmp_path):
     assert "## Traces\n- 2026-12-03 10:00 — Trace un" in texte
     assert "journal:" not in fiches.lire(tache)
     assert not (racine / "Projets/C6/journal/2026-12-01-compte.md").exists()
+
+
+def _split_history(tmp_path: Path) -> tuple[Path, Path, Path]:
+    """Tâche migrée où un code antérieur au journal a réécrit une demande et une trace dans le corps."""
+    racine = _vault(tmp_path)
+    tache = racine / "Projets/C6/taches/2026-12-01-compte.md"
+    migrer.migrer_tache(racine, tache, "essai", appliquer=True)
+    texte = fiches.ajouter_a_section(fiches.lire(tache), "Demandes", "- 2026-12-12 — Tardive")
+    tache.write_text(fiches.ajouter_a_section(texte, "Traces", "- 2026-12-12 09:00 — Trace deux"), encoding="utf-8")
+    return racine, tache, racine / "Projets/C6/journal/2026-12-01-compte.md"
+
+
+def test_retour_arriere_sans_seconde_section_quand_le_corps_a_repris_des_lignes(tmp_path):
+    racine, tache, _ = _split_history(tmp_path)
+    migrer.retour_tache(racine, tache, appliquer=True)
+    texte = tache.read_text(encoding="utf-8")
+    assert texte.count("## Traces") == 1 and texte.count("## Demandes") == 1
+    # un lecteur s'arrête à la première section : toutes les lignes doivent s'y trouver
+    traces = logbook.section_lines(texte, "Traces")
+    assert sorted(traces) == ["- 2026-12-03 10:00 — Trace un", "- 2026-12-12 09:00 — Trace deux"]
+    assert len(logbook.section_lines(texte, "Demandes")) == 3
+
+
+def test_reliquat_du_corps_verse_au_journal_existant(tmp_path):
+    racine, tache, journal = _split_history(tmp_path)
+    avant, journal_avant = fiches.lire(tache), fiches.lire(journal)
+    assert migrer.migrer_tache(racine, tache, "complement", appliquer=False).startswith("à compléter")
+    assert (fiches.lire(tache), fiches.lire(journal)) == (avant, journal_avant)  # dry-run
+    assert migrer.migrer_tache(racine, tache, "complement", appliquer=True).startswith("complétée")
+    archives = racine / "Archives/complement/Projets/C6"
+    assert fiches.lire(archives / "taches/2026-12-01-compte.md") == avant
+    assert fiches.lire(archives / "journal/2026-12-01-compte.md") == journal_avant
+    apres = fiches.lire(journal)
+    assert logbook.section_lines(apres, "Traces")[-1] == "- 2026-12-12 09:00 — Trace deux"
+    assert logbook.section_lines(apres, "Demandes")[-1] == "- 2026-12-12 — Tardive"
+    assert apres.count("type: journal-tache") == 1 and "Archives/essai/" in apres  # en-tête d'origine gardé
+    texte = fiches.lire(tache)
+    assert "## Traces" not in texte and "## Demandes" not in texte and "Corps libre à garder." in texte
 
 
 def test_archives_ignorees_par_le_balayage(tmp_path):

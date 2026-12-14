@@ -184,7 +184,7 @@ class Natifs:
         from .moteur import NATURES_SANS_FIN, Envoi  # import tardif : cycle
         m = self.m
         o = self.ouverts.pop(ident, None) or {"avant": 0}
-        coupe = False
+        coupe, fiche, held = False, None, None
         try:
             t = m.vault.tache(ident)
             nom = str(t.fm.get("harnais") or m.config.moteur.harnais_defaut)
@@ -207,6 +207,8 @@ class Natifs:
                         statut = m.vault.statut_declare(decl)
                         if statut == "fait" and str(t.fm.get("nature") or "") in NATURES_SANS_FIN:
                             statut = "en-cours"  # INV-EXEC-7
+                        if held := m.attente_muette.held_back(ident, rendu):
+                            statut = "en-cours"  # INV-CASES-1
                         m.vault.poser_statut(ident, statut)
                     m.vault.modifier(ident, {}, fiche)
         except (NonTrouve, KeyError, OSError) as e:
@@ -215,6 +217,8 @@ class Natifs:
             m.files[ident].appendleft(Envoi(REPRISE))
         m.publier("natif_fin", tache=ident, reprise=coupe)
         m.publier("arbre")
+        if held:
+            m.attente_muette.juger(ident, "en-cours", fiche, held)  # INV-CASES-1 : même renvoi qu'en arrière-plan
         if m.files.get(ident):
             m.etats[ident] = "en_file"
             boucle = m.boucles.get(ident)

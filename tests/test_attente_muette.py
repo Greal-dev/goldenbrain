@@ -9,9 +9,9 @@ from goldenbrain import api, etat_main
 from goldenbrain.moteur import Moteur
 from conftest import RENDU, ecrire, scenario_ok, tache_md
 
-EN_COURS = "<fiche>\nstatut: en_cours\nfait: un morceau\nreste: la suite\nprochain_pas:\n</fiche>"
-TERMINE = "<fiche>\nstatut: terminee\nfait: tout\nresultat: livré\nprochain_pas:\n</fiche>"
-QUESTION = "<fiche>\nstatut: en_attente\nfait: x\nprochain_pas: Choisis A ou B ?\n</fiche>"
+EN_COURS = "<fiche>\nstatut: en_cours\nfait: un morceau\nreste: la suite\nprochain_pas:\nsous_taches:\n- [x] étape\n</fiche>"
+TERMINE = "<fiche>\nstatut: terminee\nfait: tout\nresultat: livré\nprochain_pas:\nsous_taches:\n- [x] étape\n</fiche>"
+QUESTION = "<fiche>\nstatut: en_attente\nfait: x\nprochain_pas: Choisis A ou B ?\nsous_taches:\n- [x] étape\n</fiche>"
 
 
 @pytest.fixture
@@ -156,7 +156,7 @@ def test_geste_confier_refuse_a_un_agent(client):
 
 
 DETACHEE = ("<fiche>\nstatut: en_cours\nfait: porte lancée\nsituation: la porte tourne en unité systemd gb-porte-x\n"
-            "reste: avancer mvp\nprochain_pas: l'unité détachée écrira `orch dire mere \"[suite de porte] …\"` et réveillera cette tâche\n</fiche>")
+            "reste: avancer mvp\nprochain_pas: l'unité détachée écrira `orch dire mere \"[suite de porte] …\"` et réveillera cette tâche\nsous_taches:\n- [x] étape\n</fiche>")
 
 
 def test_attente_detachee_nommee_n_est_jamais_renvoyee_et_se_lit_en_file(config, vault, faux):

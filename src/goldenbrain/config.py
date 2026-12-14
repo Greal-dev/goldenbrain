@@ -21,7 +21,7 @@ from .config_commandes import ConfigCommandes; from .config_kanban import Config
 from .consigne_tri import TRI
 from .config_recents import ConfigRecents
 from .config_economie import FAMILLES_MODELE, POSITIONS, ConfigEconomie  # noqa: F401  (réexport)
-from .etoile import ConfigEtoile
+from .etoile import ConfigEtoile; from .usage import ConfigUsage
 from .prudence import ConfigPrudence
 
 RACINE_DEPOT = Path(__file__).resolve().parents[2]
@@ -275,7 +275,7 @@ class ConfigTelegram:
     transcription_fichier: str = ""  # vide = <donnees>/etat/transcription.cle (DPAPI)
 
 
-ROLES = ("tache", "conseil", "persona", "jardinage", "mandat", "fiche", "tri", "notes", "rex", "skill", "archiviste", "consultation")
+ROLES = ("tache", "conseil", "persona", "jardinage", "mandat", "fiche", "tri", "notes", "rex", "skill", "archiviste", "consultation", "consultant")
 # Ordre des moteurs par famille de modèle : Antigravity d'abord, Claude Code ensuite.
 CREDITS_DEFAUT = {f: ["agy", "claude"] for f in FAMILLES_MODELE}
 
@@ -388,7 +388,7 @@ class Config:
     transformations: ConfigTransformations = field(default_factory=ConfigTransformations)
     mise_a_jour: ConfigMiseAJour = field(default_factory=ConfigMiseAJour)
     interface: ConfigInterface = field(default_factory=ConfigInterface)
-    etoile: ConfigEtoile = field(default_factory=ConfigEtoile)
+    etoile: ConfigEtoile = field(default_factory=ConfigEtoile); usage: ConfigUsage = field(default_factory=ConfigUsage)  # INV-USAGE-1
     simultanes: ConfigSimultanes = field(default_factory=ConfigSimultanes)
     vigie: ConfigVigie = field(default_factory=ConfigVigie)
     reprise: ConfigReprise = field(default_factory=ConfigReprise)  # INV-REPRISE-3
@@ -480,7 +480,7 @@ def charger(chemin: Path | str | None = None) -> Config:
         transformations=ConfigTransformations(**brut.get("transformations", {})),
         mise_a_jour=ConfigMiseAJour(**brut.get("mise_a_jour", {})),
         interface=ConfigInterface(**brut.get("interface", {})),
-        etoile=ConfigEtoile(**brut.get("etoile", {})),
+        etoile=ConfigEtoile(**brut.get("etoile", {})), usage=ConfigUsage(**brut.get("usage", {})),
         simultanes=ConfigSimultanes(**brut.get("simultanes", {})),
         vigie=ConfigVigie(**brut.get("vigie", {})), reprise=ConfigReprise(**brut.get("reprise", {})), workflow=ConfigWorkflow(**brut.get("workflow", {})),
         reseau=ConfigReseau(**brut.get("reseau", {})),

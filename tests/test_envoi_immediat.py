@@ -195,3 +195,39 @@ def test_arret_demande_efface_au_depart_du_tour_suivant(config, vault, faux):
     m = asyncio.run(scenario())
     assert [i["cause"] for i in m.incidents.liste if i["tache"] == "mere"] == ["arret"]  # tracé dans la vue Incidents
     assert m.incidents.dernier("mere") is None  # mais plus dans le bandeau ni l'en-tête
+
+
+def test_message_d_agent_renvoye_livre_une_seule_fois(client, monkeypatch):
+    # INV-DIRE-1 : le client a renvoyé le même message (délai > 30 s) ; la tâche ne le reçoit qu'une fois
+    appels = []
+    original = Moteur.soumettre
+    monkeypatch.setattr(Moteur, "soumettre", lambda self, *a, **k: appels.append(a[1]) or original(self, *a, **k))
+    corps = {"texte": "bonjour", "de": "autre"}
+    entetes = {**H, "X-Orch-Tache": "autre"}
+    assert client.post("/api/taches/mere/messages", headers=entetes, json=corps).status_code == 202
+    assert client.post("/api/taches/mere/messages", headers=entetes, json=corps).status_code == 202
+    assert appels == ["bonjour"]
+
+
+def test_messages_d_agent_differents_livres_chacun(client, monkeypatch):
+    appels = []
+    original = Moteur.soumettre
+    monkeypatch.setattr(Moteur, "soumettre", lambda self, *a, **k: appels.append(a[1]) or original(self, *a, **k))
+    entetes = {**H, "X-Orch-Tache": "autre"}
+    client.post("/api/taches/mere/messages", headers=entetes, json={"texte": "bonjour", "de": "autre"})
+    client.post("/api/taches/mere/messages", headers=entetes, json={"texte": "au revoir", "de": "autre"})
+    assert appels == ["bonjour", "au revoir"]
+
+
+def test_doublon_expire_apres_la_fenetre(client, monkeypatch):
+    appels = []
+    original = Moteur.soumettre
+    monkeypatch.setattr(Moteur, "soumettre", lambda self, *a, **k: appels.append(a[1]) or original(self, *a, **k))
+    temps = [1000.0]
+    monkeypatch.setattr(envoi_immediat.time, "monotonic", lambda: temps[0])
+    entetes = {**H, "X-Orch-Tache": "autre"}
+    corps = {"texte": "bonjour", "de": "autre"}
+    client.post("/api/taches/mere/messages", headers=entetes, json=corps)
+    temps[0] += envoi_immediat.DUPLICATE_WINDOW_S + 1
+    client.post("/api/taches/mere/messages", headers=entetes, json=corps)
+    assert appels == ["bonjour", "bonjour"]

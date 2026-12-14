@@ -1,7 +1,7 @@
 """Incidents : pourquoi un tour a échoué ou s'est arrêté, ce que GoldenBrain a fait, quel geste reste.
 
 Rôle : classer le motif brut d'un échec en cause lisible (quota, réseau, harnais non installé ou
-introuvable, non connecté, durée maximale, arrêt manuel, redémarrage, autre), tenir les 200 derniers incidents dans
+introuvable, non connecté, durée maximale, arrêt manuel, fiche répétée, redémarrage, autre), tenir les 200 derniers incidents dans
 `etat/incidents.json`, les exposer (bandeau de la tâche, vue Incidents).
 Frontières : n'agit sur rien ; les appelants (fin de tour, réseau, bascule, revues) disent ce
 qu'ils ont fait. Aucune écriture vault.
@@ -24,6 +24,7 @@ MAX = 200
 # (cause, motif reconnu) : le premier qui correspond l'emporte ; libellé et geste : `_textes`.
 CAUSES = (
     ("arret", re.compile(r"tour interrompu|arr[êe]t manuel", re.I)),
+    ("repetition", re.compile(r"m[êe]me fiche r[ée]p[ée]t[ée]e", re.I)),  # INV-BUT-4
     ("redemarrage", re.compile(r"red[ée]marrage du serveur", re.I)),
     ("quota", echecs.QUOTA),
     ("absent", echecs.INTROUVABLE),
@@ -40,6 +41,8 @@ def _textes(cause: str, h: str) -> tuple[str, str]:
     match cause:
         case "arret":
             return t("serveur.incidents.arret"), t("serveur.incidents.arret_geste")
+        case "repetition":
+            return t("serveur.incidents.repetition"), t("serveur.incidents.repetition_geste")
         case "redemarrage":
             return t("serveur.incidents.redemarrage"), t("serveur.incidents.redemarrage_geste")
         case "quota":

@@ -9,6 +9,7 @@ import { voirDossier } from './arbre-notes.js';
 import { editer, enEdition, signalerChangement, enregistrementRecent } from './note-edition.js';
 import { nouvelleNote, deplacerNote, deplacerDisponible, neuves, supprimerNote } from './note-gestes.js';
 import { reduire } from './transfo.js';
+import { regrouper } from './regroupement.js';
 import { creerChat } from './notes_chat.js';
 import { t } from './langues.js';
 
@@ -48,6 +49,11 @@ async function surSupprimerNote() {
   if (await supprimerNote(note)) voirDossier(dossierDe(note.chemin));
 }
 
+async function surRegrouper() {
+  const cree = await regrouper(dossierDe(note.chemin), note.chemin);
+  if (cree) voirDossier(dossierDe(note.chemin));
+}
+
 // INV-VALID-2 : le réglage de validation du projet est l'accord écrit de l'utilisateur, tracé dans le contexte.
 // Chargé à la demande : budget de requêtes du premier affichage.
 function reglageValidation() {
@@ -69,6 +75,7 @@ function barreLecture() {
     estContexte() ? b(t('note_vue.reduire'), surReduire, { titre: t('note_vue.reduire_titre') }) : null,
     estContexte() ? b(t('cascade.supprimer'), surSupprimer, { cls: 'danger', titre: t('cascade.supprimer_titre') }) : null,
     !estContexte() && !note.tache ? b(t('note_vue.supprimer'), surSupprimerNote, { cls: 'danger', titre: t('note_vue.supprimer_titre') }) : null,
+    !estContexte() && !note.tache ? b(t('note_vue.regrouper'), surRegrouper, { titre: t('note_vue.regrouper_titre') }) : null,
     estContexte() ? reglageValidation() : null,
     b(t('note_vue.graphe'), () => ouvrirGraphe(note.chemin), { titre: t('note_vue.graphe_titre') }),
     note.tache ? b(t('note_vue.ouvrir_tache'), () => ouvrir(note.tache), { cls: 'primaire', titre: t('note_vue.ouvrir_tache_titre') }) : null,

@@ -327,3 +327,9 @@ def test_fichier_pdf_incorporable_par_l_interface_seulement(client):
     autre = client.get("/api/vault/dossier")
     assert autre.headers["x-frame-options"] == "DENY"
     assert "frame-ancestors 'none'" in autre.headers["content-security-policy"]
+
+
+def test_memory_gain_read_only(client):
+    r = client.get("/api/vault/memoire")
+    assert r.status_code == 200
+    assert set(r.json()) == {"deletions", "merges", "removed", "created", "net"}

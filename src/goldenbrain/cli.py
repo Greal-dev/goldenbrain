@@ -6,8 +6,7 @@ sollicitation d'un persona de l'équipe, feu vert lié à une version, création
 exigée ; `--lancer`, `--envoi` pour l'agent de tri Telegram), `rattacher` et `telegram` (envois
 Telegram), arrêt et relance d'une tâche (chat de projet, INV-PILOTAGE-1) ; `console` délègue à
 `console.py` ; `m365` délègue à `m365.py` (INV-M365-1) ; `telegram-jeton` à `telegram_jeton.py` (saisie sans écho, INV-TELEGRAM-2), `messagerie-mdp` à `mail_mdp.py` (INV-MAIL-1) ; `natif <fichier>`, relais de l'interface native lancé dans l'onglet du terminal
-(INV-NATIF-1) ; `executeur` délègue à `executeur.py` (INV-DISTANT-1), `executeur installer` à `installation.py` (INV-INSTALL-1) ; `jeton-executeur` crée
-ou révoque le jeton d'un exécuteur, depuis le poste du chef.
+(INV-NATIF-1) ; `executeur` délègue à `executeur.py` (INV-DISTANT-1), `executeur installer` à `installation.py` (INV-INSTALL-1) ; `jeton-executeur` crée ou révoque le jeton d'un exécuteur, depuis le poste du chef.
 Frontières : stdlib seule (hors `console`, `m365`, `executeur`, `installation`, importés tard) ; n'importe ni le moteur ni le vault ; sortie texte, code de retour non nul en cas d'erreur.
 Invariants portés : INV-MSG-1 (transmet `ORCH_SAUTS` + 1), INV-EXEC-5 (ne fait que proposer), `reflexes` et `tracer` : `cli_reflexes.py`,
 INV-EQUIPE-1 (un tour de persona, marqué `ORCH_PERSONA`, ne sollicite pas l'équipe),
@@ -26,7 +25,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import cli_attentes, cli_chaines, cli_demandes, cli_documents, cli_etiquettes, cli_hygiene, cli_liens, cli_lignes, cli_reflexes, cli_sujets, cli_upload, cli_workflow
+from . import cli_arbre, cli_attentes, cli_chaines, cli_demandes, cli_documents, cli_etiquettes, cli_hygiene, cli_liens, cli_lignes, cli_reflexes, cli_sujets, cli_upload, cli_workflow, usage_cli
 from .cli_divers import _agents_cc, _m365, natif  # noqa: F401  (réexportés : `orch natif`, `m365`, `agents-cc`)
 from .cli_erreurs import ErreurCli, ParseurFr, ServerUnreachable
 
@@ -204,7 +203,8 @@ def main(argv: list[str] | None = None) -> int:
     p = ParseurFr(prog="orch", description="Pilotage des tâches de l'orchestrateur.")
     sous = p.add_subparsers(dest="commande", required=True)
     sous.add_parser("guide", help="guide d'utilisation (docs/GUIDE.md) : à lire d'abord")  # INV-GUIDE-1
-    sous.add_parser("arbre", help="arbre des tâches ouvertes")
+    u = sous.add_parser("usage", help="journal d'usage local : résumé, ou purge avec --purger"); u.add_argument("--depuis", dest="since", type=int, default=30); u.add_argument("--format", choices=("md", "json"), default="md"); u.add_argument("--purger", dest="purge", type=int, default=None); u.add_argument("--config", help="config.toml à utiliser (par défaut : celui du dépôt)")  # INV-USAGE-3
+    sous.add_parser("arbre", help="arbre des tâches ouvertes (aperçu de 8 Ko)").add_argument("--tout", action="store_true", help="liste complète, sans coupe")
     ac = sous.add_parser("agents-cc", help="agents de Claude Code regroupés et rattachement proposé (lecture seule)")
     ac.add_argument("--relever", action="store_true", help="relire le dossier de Claude Code maintenant")
     sous.add_parser("natif", help="relais de l'interface native (lancé par GoldenBrain)").add_argument("fichier")
@@ -310,7 +310,7 @@ def main(argv: list[str] | None = None) -> int:
         fv.error(f"{a.geste} attend un texte (objet ou motif)")
     if a.commande == "feu-vert" and a.geste == "demander" and not a.a:
         fv.error("demander attend --a <tâche du contrôleur>")
-    if a.commande == "natif": return natif(a.fichier)  # noqa: E701
+    if a.commande in ("natif", "usage"): return natif(a.fichier) if a.commande == "natif" else usage_cli.command(a)  # noqa: E701
     if a.commande == "guide":  # lu sur place : utile serveur arrêté ou sur un exécuteur distant
         from pathlib import Path
         print((Path(__file__).resolve().parents[2] / "docs" / "GUIDE.md").read_text(encoding="utf-8"))
@@ -350,7 +350,7 @@ def main(argv: list[str] | None = None) -> int:
             sortie = m.executer(a, appeler, _q, source)
         elif a.commande in cli_attentes.COMMANDS: sortie = cli_attentes.run(a, appeler)  # INV-ATTENTE-1
         elif a.commande == "arbre":
-            sortie = rendre_arbre(appeler("GET", "/arbre")["noeuds"]) or ["(aucune tâche ouverte)"]
+            sortie = cli_arbre.bound_lines(rendre_arbre(appeler("GET", "/arbre")["noeuds"]) or ["(aucune tâche ouverte)"], a.tout)
             if source:  # INV-ETIQUETTE-3 : à la suite de l'arbre, ce que partage la tâche courante
                 try:
                     sortie += cli_etiquettes.rendre(appeler("GET", f"/taches/{_q(source)}"))

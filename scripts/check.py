@@ -209,12 +209,17 @@ def controles() -> list[str]:
 
 def main() -> int:
     erreurs = controles()
+    # flush=True : la sortie part vers le journal sans attendre la fin de pytest (13 min) ; un contrôle rouge
+    # rend la porte rouge d'avance, donc pytest n'est pas lancé (diagnostic en secondes, pas en fin de suite).
     for e in erreurs:
-        print(f"CONTRÔLE : {e}")
+        print(f"CONTRÔLE : {e}", flush=True)
+    if erreurs:
+        print("GATE : rouge (contrôles en échec, pytest non lancé)", flush=True)
+        return 1
     tests = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"],
                            cwd=RACINE).returncode
-    ok = not erreurs and tests == 0
-    print("GATE : vert" if ok else "GATE : rouge")
+    ok = tests == 0
+    print("GATE : vert" if ok else "GATE : rouge", flush=True)
     return 0 if ok else 1
 
 

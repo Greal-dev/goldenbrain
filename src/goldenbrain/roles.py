@@ -29,7 +29,7 @@ QUOTA = echecs.QUOTA  # INV-QUOTA-1 : une seule reconnaissance du quota (« usag
 PANNE_S = 600  # un harnais en erreur de quota est évité d'emblée pendant ce délai
 ASSISTANTS = tuple(r for r in ROLES if r != "tache")
 # Rôle sans section dans `config.toml` : réglage par défaut (INV-EXECUTANT-3 : outil de rédaction économique).
-DEFAUTS = {"notes": ConfigRole(famille="rapide"), "archiviste": ConfigRole(famille="sonnet"), "rex": ConfigRole(famille="opus"), "skill": ConfigRole(famille="opus"),
+DEFAUTS = {"notes": ConfigRole(famille="rapide"), "archiviste": ConfigRole(famille="sonnet"), "rex": ConfigRole(famille="opus"), "skill": ConfigRole(famille="opus"), "consultant": ConfigRole(famille="opus"),
           "consultation": ConfigRole(famille="sonnet")}  # INV-CONSULT-1 : parent consulté avant l'utilisateur
 
 

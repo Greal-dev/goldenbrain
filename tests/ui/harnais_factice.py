@@ -6,7 +6,8 @@ qui contient « [lent N] » fait durer le tour N secondes (ou jusqu'à son arrê
 commande `orch` (chat de projet, INV-PILOTAGE-1) ; « [journaux] » ouvre une session sans transcript lisible
 (la conversation se relit aux journaux, comme Codex : « Modifier », INV-RETOUR-1) ; « [bavard] » écrit 64 Ko sur la sortie d'erreur
 du serveur (journal abondant, voir `scenario_porte.py`) ; « [aides] » lance deux sous-agents (un fini), une liste
-d'étapes et une écriture, avec un processus inerte à mettre en pause (écran « En cours », INV-TRAVAUX-1).
+d'étapes et une écriture, avec un processus inerte à mettre en pause (écran « En cours », INV-TRAVAUX-1) ;
+« [mots N] » rend un rapport d'environ N mots, même quand on lui demande de condenser (INV-CONSULTING-1).
 Démonstration (captures, vidéo) : si `GB_DEMO` nomme un fichier JSON `{message: scène}`, un message qui y figure
 joue sa scène (texte, sous-agents, durée, fin) dans la langue de la démonstration, sans directive visible.
 Frontières : aucune E/S vault ; seul processus : `orch creer`, comme un agent. Hors de `src/` : n'entre pas dans le produit.
@@ -115,6 +116,9 @@ class HarnaisFactice:
             return
         if m := re.search(r"<texte>\n(.*?)\n</texte>", message, re.S):  # bouton « IA » des notes
             yield Evenement("fin", texte=f"<proposition>## Points clés\n- synthèse de : {m[1]}</proposition>")
+            return
+        if m := re.search(r"\[mots (\d+)\]", message):  # consultant sourd à la limite : la condensation relit la directive
+            yield Evenement("fin", texte=f"## État\n\n{m[0]} " + "Constat du dossier factice. " * (int(m[1]) // 4))
             return
         if (p := getattr(self, "_proc", None)) and p.returncode is None:  # [aides] : fin du tour
             p.kill()

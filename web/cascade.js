@@ -8,18 +8,17 @@ import { h, remplacer, libelleStatut, nomLisible, majCourt, depuis, cleHuit, ORD
 import { STATUTS_COURTS, statutsActifs, passeStatut, basculerStatut, effacerStatuts, comptesStatut } from './filtres.js';
 import { barreLot, caseLigne, caseTout, majLot, basculerSel } from './lot.js';
 import { deroulant } from './deroulant.js';
-import { S, on, emit, ouvrir, ouvrirVue, ouvrirNote, parcourir, chemin, fixerToutes, cleNoeud as cle } from './store.js';
+import { S, on, emit, erreur, ouvrir, ouvrirVue, ouvrirNote, parcourir, chemin, fixerToutes, cleNoeud as cle } from './store.js';
 import { cheminContexte } from './ponts.js';
 import { majBascule, ajouterEnfant, gestesEnfant } from './arbre.js';
 import { brancher, actionsLigne } from './glisser.js';
-import { reduire } from './transfo.js';
 import { rendreChangeable } from './statut.js';
 import { celluleEcheance, cellulePriorite, comparer } from './temps.js';
 import { repereIA, compteIA, surOccupees } from './verrou.js';
 import { pastilleMoi } from './executant.js';
 import { boutonConversation, boutonTerminal, majConversation } from './pilotage.js';
 import { majReglageConteneur } from './execution.js';
-import { ouvrirAccueil } from './accueil.js';
+import { charger } from './paresseux.js';
 
 const CLE = 'orch.cascade.replis';
 let replis = (() => { try { return JSON.parse(localStorage.getItem(CLE) || '{}'); } catch { return {}; } })(); // {cle: true} = replié
@@ -140,7 +139,7 @@ function entete(c, racines) {
   ref.noteBtn.onclick = cont?.type === 'conteneur' ? () => ouvrirNote(cheminContexte(cont.id)) : null;
   remplacer(ref.ajout, gestesEnfant(cont).map((g) => h('button', { class: 'btn petit', type: 'button', 'data-ajout': g, onclick: () => ajouterEnfant(cont, g, true) }, t(`cascade.ajout_${g}`))));
   ref.reduireBtn.hidden = cont?.type !== 'conteneur';
-  ref.reduireBtn.onclick = cont?.type === 'conteneur' ? () => reduire(cont) : null;
+  ref.reduireBtn.onclick = cont?.type === 'conteneur' ? () => charger('transfo').then((m) => m.reduire(cont), (e) => erreur(e.message)) : null;
   ref.enTacheBtn.hidden = !(cont?.type === 'conteneur' && cont.vide); // INV-CONVERSION-1 : projet sans enfant seulement
   ref.enTacheBtn.onclick = cont?.vide ? () => import('./conversion.js').then((m) => m.enTache(cont)) : null;
   ref.supprimerBtn.hidden = cont?.type !== 'conteneur'; // INV-SUPPR-1 : en-tête de la vue, jamais dans les lignes de l'arbre
@@ -153,6 +152,8 @@ function entete(c, racines) {
       { url: `/conteneurs/${encodeURIComponent(cont.id)}/renommer`, classe: 'casc-titre d-titre-editable', aide: 'renommer.aide_projet', champ: 'renommer.champ_projet' })); });
   }
   majConversation(ref.chatBtn, ref.chat, cont, ref.natifBtn);
+  // INV-CONSULTING-1 : mission du consultant sur le projet affiché, module chargé au premier projet ouvert
+  if (cont?.type === 'conteneur' || ref.consulting.firstChild) import('./consulting.js').then((m) => m.updateConsulting(ref.consulting, ref.report, cont?.type === 'conteneur' ? cont : null));
   majReglageConteneur(ref.execution, cont); // INV-REGROUPE-1
   // INV-VALID-2 ; module chargé au premier projet ouvert : budget de requêtes du premier affichage
   if (cont?.type === 'conteneur') import('./validation.js').then((m) => m.majValidationConteneur(ref.validation, cont));
@@ -211,7 +212,7 @@ function videGuide() {
     h('span', {}, t('cascade.vide_texte')),
     h('div', { class: 'vide-actions' },
       h('button', { class: 'btn primaire', type: 'button', 'data-id': 'vide-creer', onclick: clic('#btn-nouvelle') }, t('cascade.vide_creer')),
-      h('button', { class: 'btn', type: 'button', 'data-id': 'vide-importer', onclick: () => ouvrirAccueil() }, t('cascade.vide_importer'))),
+      h('button', { class: 'btn', type: 'button', 'data-id': 'vide-importer', onclick: () => charger('accueil').then((m) => m.ouvrirAccueil(), (e) => erreur(e.message)) }, t('cascade.vide_importer'))),
     h('small', {}, t('cascade.vide_vault')));
 }
 
@@ -356,15 +357,17 @@ function construire() {
   ref.chat = h('div', { class: 'casc-chat', hidden: true });
   ref.chatBtn = boutonConversation(ref.chat);
   ref.natifBtn = boutonTerminal();
+  ref.consulting = h('span', { class: 'casc-consulting' });
+  ref.report = h('section', { class: 'consulting-report', 'data-id': 'consulting-report', 'aria-label': t('consulting.ouvrir'), hidden: true });
   ref.execution = h('span', { class: 'casc-execution' });
   ref.validation = h('span', { class: 'casc-validation' });
   ref.depot = h('span', { class: 'casc-depot' });
   ref.developpement = h('span', { class: 'casc-developpement' });
-  const outils = h('div', { class: 'casc-outils' }, ref.ajout, ref.chatBtn, ref.natifBtn, ref.execution, ref.validation, ref.depot, ref.developpement, ref.noteBtn, ref.reduireBtn, ref.enTacheBtn, ref.supprimerBtn,
+  const outils = h('div', { class: 'casc-outils' }, ref.ajout, ref.chatBtn, ref.natifBtn, ref.consulting, ref.execution, ref.validation, ref.depot, ref.developpement, ref.noteBtn, ref.reduireBtn, ref.enTacheBtn, ref.supprimerBtn,
     h('button', { class: 'btn petit', type: 'button', onclick: () => toutBasculer(true) }, t('cascade.replier')),
     h('button', { class: 'btn petit', type: 'button', onclick: () => toutBasculer(false) }, t('cascade.deplier')), bascule);
   coque = h('div', { class: 'casc' },
-    h('div', { class: 'casc-tete' }, ref.fil, h('div', { class: 'casc-l1' }, ref.titre, ref.total, ref.chips, outils), ref.chat),
+    h('div', { class: 'casc-tete' }, ref.fil, h('div', { class: 'casc-l1' }, ref.titre, ref.total, ref.chips, outils), ref.chat, ref.report),
     ref.live, ref.defile);
   sigTours = null;
 }

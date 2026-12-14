@@ -19,7 +19,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
-from . import archiviste, langues, notes, notes_chat, suppression_notes
+from . import archiviste, footprint, langues, merge_notes, notes, notes_chat, suppression_notes
 from .api_suppression import human_only
 from .config import Config
 from .graphe import PLAFOND, Graphe
@@ -78,6 +78,15 @@ class CorpsNoteDeplacer(BaseModel):
 class NoteDeleteBody(BaseModel):
     chemin: str
     forcer: bool = False  # INV-VERROU-1
+
+
+class RegroupingBody(BaseModel):
+    paths: list[str]
+    title: str
+
+
+class RegroupingIdBody(BaseModel):
+    id: str
 
 
 def routes(config: Config, vault: Vault, publier, verrou) -> APIRouter:
@@ -255,6 +264,39 @@ def routes(config: Config, vault: Vault, publier, verrou) -> APIRouter:
         vault._index = None
         publier("arbre")
         return n
+
+    # Regroupement de notes en un document (merge_notes) : brouillon hors vault, puis validation ou annulation.
+    # INV-REGRDOC-1 : rien n'est rangé ni réécrit avant `valider` ; un agent n'y accède pas (INV-SUPPR-1).
+    brouillons = config.donnees / "regroupements"
+
+    @r.post("/note/regroupement/brouillon")
+    async def regrouping_draft(c: RegroupingBody, request: Request):
+        human_only(request)
+        index.ensure()
+        pairs = [sur(x) for x in c.paths]
+        return await asyncio.to_thread(merge_notes.draft, index, vault, pairs, c.title, brouillons,
+                                       lambda i: verrou.occupation(i) is not None)
+
+    @r.post("/note/regroupement/valider")
+    async def regrouping_validate(c: RegroupingIdBody, request: Request):
+        human_only(request)
+        index.ensure()
+        n = await asyncio.to_thread(merge_notes.validate, index, vault, c.id, brouillons,
+                                    lambda i: verrou.occupation(i) is not None, config.donnees / "journal")
+        vault._index = None
+        publier("arbre")
+        return n
+
+    @r.post("/note/regroupement/annuler")
+    async def regrouping_cancel(c: RegroupingIdBody, request: Request):
+        human_only(request)
+        await asyncio.to_thread(merge_notes.cancel, c.id, brouillons)
+        return {"annule": c.id}
+
+    # Indicateur de gain (footprint, INV-FOOTPRINT-1) : lecture seule des journaux, relue sur le disque.
+    @r.get("/memoire")
+    async def get_memory() -> dict:
+        return await asyncio.to_thread(footprint.gain, vault.racine, config.donnees / "journal")
 
     @r.post("/note/ia")
     async def note_ia(c: CorpsNoteIA, request: Request):

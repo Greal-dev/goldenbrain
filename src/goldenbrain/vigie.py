@@ -6,10 +6,10 @@ consécutives. Une veille marque « silencieux » un tour muet depuis `[vigie] s
 diagnostique (`diagnostic`, hors de la boucle asyncio) et publie l'alerte (SSE `vigie`). Dit aussi
 pourquoi un tour en file n'a pas démarré.
 Frontières : aucune écriture vault ; aucun arrêt de sa propre initiative (gestes humains :
-arrêter un descendant du tour, attendre) ; lit l'état du moteur et des créneaux sans le modifier.
+arrêter un descendant du tour, attendre), hors tour gelé (`frozen_turns`, INV-VIGIE-3) ; lit l'état du moteur et des créneaux sans le modifier.
 Tient aussi le suivi du tour (sous-agents lancés, avancement, fichiers modifiés) lu dans les
 événements `suivi` et `tour_outil` (tableau « En cours »).
-Invariants portés : INV-VIGIE-1 (détection seule ; un arrêt n'atteint qu'un descendant du tour),
+Invariants portés : INV-VIGIE-1 (détection seule ; un arrêt n'atteint qu'un descendant du tour), INV-VIGIE-3 (tour gelé relancé),
 INV-VIGIE-2 (raison d'attente d'un tour en file), INV-TRAVAUX-1 (suivi lu dans le flux, borné),
 INV-HYGIENE-2 (la veille porte aussi l'hygiène mémoire, sans second planificateur), INV-FENETRES-1 (elle démarre
 et arrête le fil de la garde des fenêtres), INV-SUPERVISION-3 (et l'échéance du rapport du manager).
@@ -24,7 +24,7 @@ import re
 import time
 from dataclasses import dataclass, field
 
-from . import diagnostic, echecs, fenetres, hygiene, langues, poste_ram, reprise_figees, veille, workflow
+from . import diagnostic, echecs, fenetres, frozen_turns, hygiene, langues, poste_ram, reprise_figees, veille, veille_arbre, workflow
 from .propositions import maintenant
 from .simultanes import GO, pid_de
 from .vault import Conflit, Invalide
@@ -162,7 +162,7 @@ class Vigie:
                  arret=diagnostic.arreter):
         self.m, self.horloge, self.sonde, self.arret = moteur, horloge, sonde, arret
         self.signes: dict[str, Signe] = {}
-        self._taches: list[asyncio.Task] = []; self.figees = reprise_figees.RepriseFigees(moteur); self.workflow = workflow.Workflow(moteur); self.hygiene = hygiene.Hygiene(moteur); self.fenetres = fenetres.Fenetres(moteur)  # INV-REPRISE-3, INV-WORKFLOW-2, INV-HYGIENE-2, INV-FENETRES-1
+        self._taches: list[asyncio.Task] = []; self.figees = reprise_figees.RepriseFigees(moteur); self.workflow = workflow.Workflow(moteur); self.hygiene = hygiene.Hygiene(moteur); self.fenetres = fenetres.Fenetres(moteur); self.frozen = frozen_turns.FrozenTurns(self)  # INV-VIGIE-3, INV-REPRISE-3, INV-WORKFLOW-2, INV-HYGIENE-2, INV-FENETRES-1
         self.veille = veille.Veille(moteur)  # INV-VEILLE-1
 
     @property
@@ -173,7 +173,8 @@ class Vigie:
     def demarrer(self) -> None:
         q = self.m.abonner()
         boucle = asyncio.get_running_loop()
-        self._taches = [boucle.create_task(self._ecouter(q)), boucle.create_task(self._veiller())]
+        self._taches = [boucle.create_task(self._ecouter(q)), boucle.create_task(self._veiller()),
+                        boucle.create_task(veille_arbre.watch(self.m))]  # INV-REACTIVITE-1 : vault changé hors de GoldenBrain
         self.hygiene.demarrer()  # INV-HYGIENE-1 : dossier temporaire par tâche dès le premier tour
         self.fenetres.demarrer()  # INV-FENETRES-1 : fil léger, arrêté avec le serveur
         self.veille.demarrer()  # INV-VEILLE-1 : verrou d’inactivité tenu seulement pendant un tour
@@ -301,7 +302,7 @@ class Vigie:
                 log.exception("veille de la vigie")
 
     async def veiller_une_fois(self) -> None:
-        """INV-VIGIE-1 : silence constaté -> diagnostic et alerte publiés ; rien n'est arrêté."""
+        """INV-VIGIE-1 : silence constaté -> diagnostic et alerte publiés ; rien n'est arrêté, hors gel (INV-VIGIE-3)."""
         for ident in list(self.m.tours):
             if (s := self._signe(ident)) is None:
                 continue
@@ -313,6 +314,7 @@ class Vigie:
                 self.m.publier("vigie", tache=ident)
         for ident in [i for i in self.signes if i not in self.m.tours]:
             self.signes.pop(ident, None)
+        await self.frozen.examine()  # INV-VIGIE-3 : tour sans aucun signal depuis freeze_s, arrêté puis repris
         await self.figees.examiner_si_du()  # INV-REPRISE-3 : même veille, pas de second planificateur
         self.workflow.reconcilier()  # INV-WORKFLOW-2 : rattrapage sur la même veille
         await self.hygiene.examiner_si_du()  # INV-HYGIENE-2 : purge, garde /tmp, orphelins, au plus toutes les 10 min

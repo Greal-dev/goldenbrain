@@ -420,6 +420,11 @@ def analyser_rendu(texte: str) -> dict | None:
     return fiche
 
 
+def open_boxes(fiche: dict | None) -> list[str]:
+    """INV-CASES-1 : textes des cases encore vides d'une fiche rendue (ses `sous_taches`, pas les lignes)."""
+    return [s["texte"] for s in (fiche or {}).get("sous_taches") or [] if not s["fait"]]
+
+
 def sans_rendu(texte: str) -> str:
     """Retire les blocs `<fiche>`, `<decoupage>` et `<registre>` d'un message : ils sont lus par le
     moteur et affichés ailleurs (carte Fiche, tickets créés, Notes — INV-REGISTRE-1)."""

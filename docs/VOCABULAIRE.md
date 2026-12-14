@@ -20,6 +20,7 @@ Mis à jour le 2026-11-23. Tout texte montré à l'utilisateur (dictionnaires `w
 | prompt, consigne système | consigne | instructions | Anweisungen | instrucciones |
 | session (de harnais) | conversation | conversation | Unterhaltung | conversación |
 | contexte, compaction | mémoire de la conversation, résumé de la conversation | conversation memory, conversation summary | Gesprächsgedächtnis, Gesprächszusammenfassung | memoria de la conversación, resumen de la conversación |
+| regrouper en un document (notes) | fusionner des notes en un seul document (≠ regroupement de tâches, ≠ compactage) | merge notes into one document | mehrere Notizen zu einem Dokument zusammenführen | fusionar notas en un documento |
 | jetons, tokens | volume de texte | amount of text | Textmenge | cantidad de texto |
 | quota | crédit d'utilisation | usage allowance | Nutzungskontingent | crédito de uso |
 | effort (de modèle) | niveau de réflexion | thinking level | Denktiefe | nivel de reflexión |

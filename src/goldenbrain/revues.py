@@ -328,9 +328,9 @@ class Revues:
                                                               "session": _moteur.session_valide(ev.session)}
                                         self._sauver()
                                     if ev.type == "texte" and tour:
-                                        tour.dernier = ev.texte[-300:]
+                                        tour.rendered.note(ev.texte)
                                     elif ev.type == "fin":
-                                        final = ev.texte or (tour.dernier if tour else "")
+                                        final = ev.texte or (tour.rendered.text if tour else "")
                                     elif ev.type == "erreur":
                                         erreur = ev.texte or "erreur du harnais"
                         finally:

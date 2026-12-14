@@ -1,20 +1,22 @@
-// Rôle : alignement des dossiers sur l'arbre — pastille du bandeau, panneau des écarts (cases à cocher), appel du plan.
-// Frontières : API GET /alignement (au chargement et après chaque geste d'arbre) ; le plan et l'application sont dans alignement-plan.js.
-import { t, tn } from './langues.js';
-import { h, $, remplacer } from './dom.js';
-import { on } from './store.js';
+// Rôle : alignement des dossiers sur l'arbre — pastille du bandeau, lecture des écarts, sélection.
+// Frontières : API GET /alignement (au chargement et après chaque geste d'arbre) ; le panneau est dans alignment-panel.js,
+// le plan et l'application dans alignement-plan.js, chargés au premier geste (INV-REACTIVITE-1).
+import { tn } from './langues.js';
+import { $ } from './dom.js';
+import { on, erreur } from './store.js';
 import { ouvert } from './interface.js';
 import { api } from './api.js';
-import { voirPlan } from './alignement-plan.js';
+import { charger } from './paresseux.js';
 import { deroulant } from './deroulant.js';
 
-let ecarts = [], choisis = new Set(), minuteur = 0, indisponible = false, der = null, corps = null;
+const choisis = new Set();
+let ecarts = [], minuteur = 0, indisponible = false, der = null;
 
 export async function rafraichirEcarts() {
   if (!ouvert('alignement')) { ecarts = []; dessiner(); return ecarts; } // INV-INTERFACE-1 : la route répondrait 409
   if (indisponible) return ecarts;
   try { ecarts = await api('/alignement'); } catch (e) { if (e.statut === 404 || e.statut === 501) indisponible = true; ecarts = []; }
-  choisis = new Set([...choisis].filter((c) => ecarts.some((e) => e.conteneur === c && !e.conflit)));
+  for (const c of [...choisis]) if (!ecarts.some((e) => e.conteneur === c && !e.conflit)) choisis.delete(c);
   dessiner();
   return ecarts;
 }
@@ -27,26 +29,9 @@ function dessiner() {
   der?.redessiner();
 }
 
-function panneau() {
-  const libres = ecarts.filter((e) => !e.conflit);
-  const tout = h('input', { type: 'checkbox', 'aria-label': t('alignement.tout_cocher'), disabled: libres.length ? null : true,
-    checked: libres.length && libres.every((e) => choisis.has(e.conteneur)) ? true : null,
-    onchange: (ev) => { choisis = new Set(ev.target.checked ? libres.map((e) => e.conteneur) : []); panneau(); } });
-  const ligne = (e) => h('li', { class: `al-ecart${e.conflit ? ' en-conflit' : ''}` },
-    h('label', { class: 'case' }, h('input', { type: 'checkbox', disabled: e.conflit ? true : null, checked: choisis.has(e.conteneur) ? true : null,
-      onchange: (ev) => { if (ev.target.checked) choisis.add(e.conteneur); else choisis.delete(e.conteneur); panneau(); } }), h('b', null, e.titre)),
-    h('div', { class: 'al-chemins' }, h('code', null, e.de), ' → ', h('code', null, e.vers)),
-    e.conflit ? h('div', { class: 'al-conflit' }, t('alignement.conflit', { motif: e.conflit })) : null);
-  remplacer(corps,
-    h('p', { class: 'dlg-texte' }, t('alignement.explication')),
-    h('label', { class: 'case al-tout' }, tout, t('alignement.tout_cocher_texte')),
-    h('ul', { class: 'al-liste' }, ecarts.map(ligne)),
-    h('div', { class: 'dlg-actions' },
-      h('button', { type: 'button', class: 'btn primaire', disabled: choisis.size ? null : true,
-        onclick: () => { der.fermer(); voirPlan([...choisis]); } }, t('alignement.voir_plan', { n: choisis.size }))));
-}
 export function initAlignement() {
-  der = deroulant({ bouton: $('#btn-align'), panneau: $('#panneau-align'), remplir: (c) => { corps = c; panneau(); } }); // INV-DEROULANT-1
+  der = deroulant({ bouton: $('#btn-align'), panneau: $('#panneau-align'), // INV-DEROULANT-1
+    remplir: (c) => charger('alignment-panel').then((m) => m.fillAlignment(c, ecarts, choisis, () => der.fermer())).catch((e) => erreur(e.message)) });
   // Après chaque geste d'arbre (ou changement signalé par le serveur) ; regroupé pour ne pas multiplier les appels.
   let premiere = true; // INV-FROID-1 : la première lecture suit l'arbre sans attendre (600 ms de regroupement la repoussaient en fin de chargement)
   on('arbre', () => { clearTimeout(minuteur); minuteur = setTimeout(rafraichirEcarts, premiere ? 50 : 600); premiere = false; });

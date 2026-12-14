@@ -128,7 +128,8 @@ class MixinOrdonnancement:
                          "attend": [p["titre"] for p in self.attente_prerequis(ident)],
                          "depuis": self.en_file_depuis.get(ident, "")})
         file.sort(key=lambda f: (f["rang"] is None, f["rang"] or 0, f["depuis"]))
-        return {"en_file": sum(len(f) for f in self.files.values()), "file": file}
+        taches = self.vault.index()[0]  # INV-EXEC-11 : la file d'une tâche disparue n'attend plus rien
+        return {"en_file": sum(len(f) for i, f in self.files.items() if i in taches), "file": file}
 
     def rang_file(self, ident: str) -> dict | None:
         if (r := self._sem.rangs().get(ident)) is None:

@@ -81,10 +81,13 @@ interval_s = 15
 # Stalled tasks (INV-REPRISE-3): an AI task left “in progress” with no agent, interrupted without resumption
 # or in error is sent back to the AI alone, with the reason, delay_min minutes after its last activity,
 # at most max_per_day times in 24 h; beyond that, “Automatic restart given up: needs a look”.
+# Frozen turn (INV-VIGIE-3): a running turn with no signal at all for freeze_s seconds (0 = never;
+# 600 to 86400) is stopped and sent back to the AI, at most once per task in 24 h.
 [resume]
 auto = true
 max_per_day = 3
 delay_min = 10
+freeze_s = 3600
 
 # Agent memory hygiene (INV-HYGIENE-1..5): each turn writes its disposable files to <data>/tmp/<task>/
 # (TMPDIR, on disk), emptied delay_h hours after the task concludes or after idle_h hours without activity.
@@ -293,7 +296,8 @@ family = "rapide"
 family = "rapide"
 [engines_by_role.archiviste]         # “Tidy up with the archivist” (Notes view): calls for judgement
 family = "sonnet"
-# Without a section: `rex` (REX and on-the-spot lessons) and `skill` (drafting a proposed skill) go to the opus family.
+# Without a section: `rex` (REX and on-the-spot lessons), `skill` (drafting a proposed skill) and `consultant`
+# (project report of the MBB consultant) go to the opus family.
 # `consultation` (a blocked agent asks its parent task, or the Manager, before bothering you; see the guide) goes to
 # the sonnet family without a section; a task opts out with `consultation: non` in its frontmatter.
 
@@ -365,6 +369,11 @@ sous_taches:
 [links]
 # When a task moves forward, notify the ones it feeds.
 propagation = true
+
+[usage]
+# Local journal of how the app is used (gestures, screens, API calls). Never leaves the machine (INV-USAGE-1).
+# "desactive" (default) writes nothing; "gestes" keeps gestures only; "gestes_contenu" adds the text an interaction provides.
+mode = "desactive"
 
 [cc_agents]
 # Survey (read-only) of the agents in Claude Code's list: agents with no task appear in

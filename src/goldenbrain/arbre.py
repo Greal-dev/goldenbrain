@@ -215,6 +215,7 @@ def rendre(vault, toutes: bool, etat) -> list[dict]:
                 "genre": rangement.nature_de(t),  # INV-NATURE-1 : repère et filtre de l'arbre
                 "etiquettes": _etiquettes(t.fm),  # INV-ETIQUETTE-1 : puces de l'arbre, filtre
                 "lignes": [sum(x["fait"] for x in t.fiche["lignes"]), len(t.fiche["lignes"])],  # INV-LIGNES-1
+                "boxes": [sum(x["fait"] for x in t.fiche["sous_taches"]), len(t.fiche["sous_taches"])],  # INV-CASES-1
                 "harnais": str(t.fm.get("harnais") or ""),
                 "modele": str(t.fm.get("modele") or ""), "a_valider": vault.a_valider(t),
                 "executant": executant.de(t),  # INV-EXECUTANT-1 : pastille et filtre « Moi / IA »

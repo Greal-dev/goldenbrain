@@ -155,6 +155,7 @@ def titre_valide(titre: str) -> str:
     return titre
 
 
+KEEP_FACTOR, KEEP_MAX_S = 8, 20  # INV-REACTIVITE-1 : au plus ~1/9 du temps passé à relire, jamais plus de 20 s de retard
 ARCHIVES = "archives"  # INV-UNIQUE-2 : `<conteneur>/archives/taches/` garde les fiches mutualisées
 
 
@@ -176,6 +177,7 @@ class Vault:
         self.racine = Path(cfg.racine).resolve()
         self._cache: dict[Path, tuple] = {}
         self._index: tuple | None = None
+        self._keep_s, self._filles = 0.0, None  # garde de l'index courant ; (tâches, {mère: [filles]}), suit l'index
         self._rels: dict[Path, str] = {}
         self.apres_statut = None  # INV-REX-1 : écouteur (ident, ancien, nouveau, humain) posé par `rex.Rex`
         self._structure: tuple | None = None  # (index, arbre.Structure) : suit l'index
@@ -211,11 +213,14 @@ class Vault:
 
     def index(self) -> tuple[dict[str, Tache], dict[str, Conteneur]]:
         # Un tour appelle l'index plusieurs fois de suite (0,35 s pièce sur ~250 fichiers,
-        # mesuré le 12/11) : on le garde `index_ttl_s` secondes ; toute écriture le périme.
-        if self._index and time.monotonic() - self._index[0] < self.cfg.index_ttl_s:
+        # mesuré le 12/11) : on le garde `index_ttl_s` secondes, davantage si relire coûte plus (INV-REACTIVITE-1) ; toute écriture le périme.
+        if self._index and time.monotonic() - self._index[0] < self._keep_s:
             return self._index[1]
+        debut = time.monotonic()
         resultat = self._index_frais()
-        self._index = (time.monotonic(), resultat)
+        fin, ttl = time.monotonic(), self.cfg.index_ttl_s
+        self._keep_s = max(ttl, min(KEEP_MAX_S, KEEP_FACTOR * (fin - debut))) if ttl > 0 else 0
+        self._index = (fin, resultat)
         return resultat
 
     def _index_frais(self) -> tuple[dict[str, Tache], dict[str, Conteneur]]:
@@ -241,7 +246,7 @@ class Vault:
         ids_conteneurs = {t.conteneur for t in taches.values()} | {self.cfg.arrivee}
         for prefixe in filter(None, prefixes):
             for d in self.racine.glob(prefixe):
-                if ((d / "taches").is_dir() and d.name != ARCHIVES or (d / self.cfg.contexte).is_file()) \
+                if (os.path.isdir(f"{d}/taches") and d.name != ARCHIVES or os.path.isfile(f"{d}/{self.cfg.contexte}")) \
                         and (rel := self._rel_sur(d)) is not None and not self._exclu(rel):
                     ids_conteneurs.add(rel)
         conteneurs = {c: self._conteneur(c, taches) for c in sorted(ids_conteneurs)}
@@ -293,8 +298,11 @@ class Vault:
                 for t in taches.values()}
 
     def enfants(self, ident: str) -> list[str]:
-        parents = self._parents(self.index()[0])
-        return [k for k, p in parents.items() if p == ident]
+        if (taches := self.index()[0]) is not (self._filles or (None,))[0]:
+            self._filles = (taches, {})
+            for k, p in self._parents(taches).items():
+                self._filles[1].setdefault(p, []).append(k)
+        return list(self._filles[1].get(ident, ()))
 
     def descendance(self, ident: str) -> list[str]:
         parents = self._parents(self.index()[0])

@@ -4,10 +4,10 @@
 import { h } from './dom.js';
 import { S, on, parcourir } from './store.js';
 import { brancherOccupee } from './api.js';
-import { formulaire } from './dialogue.js';
+import { onDemand } from './paresseux.js';
 import { t, tn, LOCALE } from './langues.js';
 
-const heure = (iso) => (iso ? new Date(iso).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) : '');
+export const heure = (iso) => (iso ? new Date(iso).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) : '');
 const occupees = () => S.etat.occupees || {};
 
 // Pastille animée sur une tâche qu'un agent travaille ; infobulle « moteur · depuis HH:MM ».
@@ -33,9 +33,5 @@ export function surOccupees(f) {
   on('etat', () => { const s = JSON.stringify(occupees()); if (s !== sig) { sig = s; f(); } });
 }
 
-brancherOccupee(async (o) => (await formulaire({
-  titre: o.terminal ? t('verrou.terminal') : t('verrou.agent'),
-  texte: o.terminal ? (o.depuis ? t('verrou.texte_terminal_depuis', { titre: o.titre, heure: heure(o.depuis) }) : t('verrou.texte_terminal', { titre: o.titre }))
-    : (o.depuis ? t('verrou.texte_agent_depuis', { titre: o.titre, heure: heure(o.depuis) }) : t('verrou.texte_agent', { titre: o.titre })),
-  valider: t('verrou.continuer'), annuler: t('verrou.non'), focus: 'annuler',
-})) !== null);
+// INV-REACTIVITE-1 : la confirmation arrive au premier refus.
+brancherOccupee(onDemand('busy-dialog', 'confirmBusy'));

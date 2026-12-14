@@ -21,7 +21,7 @@ from . import echecs, etape, langues, reprise, statut_attente
 log = logging.getLogger(__name__)
 MAX_REPRISES = 3
 DELAIS_API_S = (30.0, 120.0, 300.0)  # attente avant la 1re, 2e, 3e reprise après une erreur d'API
-CAUSES_AUTO = ("ram", "serveur")  # causes d'arrêt qui ne sont pas un geste humain
+CAUSES_AUTO = ("ram", "serveur", "gel")  # causes d'arrêt qui ne sont pas un geste humain (gel : INV-VIGIE-3)
 
 
 class RepriseAuto:

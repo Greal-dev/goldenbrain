@@ -136,6 +136,27 @@ def test_fermeture_apres_reponse_finale_met_la_fiche_a_jour_sans_reprise(
     assert faux_natif.lances == []
 
 
+@pytest.mark.parametrize("boxes,reason", [("- [x] lire\n- [ ] écrire", "- [ ] écrire"), ("", "aucune case")])
+def test_fermeture_sur_une_fin_avec_case_vide_ou_sans_case_est_renvoyee(config, vault, faux_natif, onglet, boxes, reason):
+    """INV-CASES-1 : même règle au terminal qu'en arrière-plan."""
+    vault.modifier("mere", {"session": "s-1", "harnais": "faux", "statut": "en-cours"})
+    ouverte = f"Fini.\n<fiche>\nstatut: terminee\nfait: x\nsous_taches:\n{boxes}\n</fiche>"
+    faux_natif.scenario = scenario_ok(rendu=ouverte.replace(boxes, "- [x] écrire") if boxes else
+                                      ouverte.replace("sous_taches:\n", "sous_taches:\n- [x] écrire"))
+
+    async def scenario():
+        onglet["ferme"] = asyncio.Event()
+        m = Moteur(config, vault, {"faux": faux_natif})
+        m.natif.ouvrir("mere")
+        faux_natif.echange = [Message("utilisateur", "fais-le"), Message("assistant", ouverte)]
+        onglet["ferme"].set()
+        await _finir(m)
+
+    asyncio.run(scenario())
+    assert len(faux_natif.lances) == 1 and reason in faux_natif.lances[0]["message"]
+    assert vault.tache("mere").statut == "fait"
+
+
 def test_ouverture_refusee_pendant_un_tour_deux_fois_ou_sans_session_hors_claude(
         config, vault, faux, faux_natif, onglet):
     async def scenario():

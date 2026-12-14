@@ -15,7 +15,7 @@ import os
 import re
 from pathlib import Path
 
-from . import fiches, notes
+from . import documents_web, fiches, notes
 
 NOMS_PILOTAGE = {"claude.md", "agents.md", "gemini.md", "memory.md", "skill.md"}  # registre explicite (INV-DOCS-1), testé
 DOSSIERS_PILOTAGE = {"skills", "rules", "memory"}  # où qu'ils soient
@@ -98,3 +98,19 @@ def cites(moteur, t, retires: set[str], regle) -> list[dict]:
         sortie.append({"chemin": p, "nature": "cite",
                        "date": dt.datetime.fromtimestamp(os.path.getmtime(p)).strftime("%Y-%m-%d %H:%M")})
     return sortie
+
+
+def liens(t, retires: set[str]) -> list[dict]:
+    """Liens web des espaces de travail cités par le bloc géré de la fiche `t` (nature « cite », date = dernière
+    modification de la fiche). Même périmètre que `cites` : Fait, Résultat et livrables."""
+    try:
+        texte = fiches.lire(t.chemin)
+        date = dt.datetime.fromtimestamp(os.path.getmtime(t.chemin)).strftime("%Y-%m-%d %H:%M")
+    except OSError:
+        return []
+    fiche = fiches.lire_fiche(texte)
+    morceaux = [fiche["fait"], fiche["resultat"]]
+    if bornes := fiches.bornes_livrables(texte):
+        morceaux.append(texte[bornes[0]:bornes[1]])
+    return [{"chemin": u, "nature": "cite", "date": date}
+            for u in documents_web.extract("\n".join(morceaux)) if u not in retires]

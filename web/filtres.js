@@ -5,10 +5,10 @@
 import { libelleMain, infoMain } from './main.js';
 import { t, tn, LOCALE } from './langues.js';
 import { h, $, remplacer, pourMoi, cleHuit, ORDRE_STATUTS, libelleStatut } from './dom.js';
-import { S, on, emit, cleNoeud, parcourir } from './store.js';
+import { S, on, emit, erreur, cleNoeud, parcourir } from './store.js';
 import { rangPriorite, libellePriorite, ecartJours } from './temps.js';
-import { NATURES, libelleNature } from './lignes.js';
-import { badgeRoutine, libelleRoutine } from './routines.js';
+import { charger } from './paresseux.js';
+import { badgeRoutine, libelleRoutine } from './routine-badge.js';
 import { deroulant } from './deroulant.js';
 
 const CLE = 'orch.filtres';
@@ -22,6 +22,7 @@ if (deLien !== null) F.statuts = deLien.split(',').filter(Boolean);
 const ANCIENS = { fait: 'termine', cloture: 'valide', abandonne: 'annule', 'a-moi': 'en-attente', 'a-valider': 'termine', 'confier-agent': 'a-faire' };
 F.statuts = [...new Set(F.statuts.map((k) => ANCIENS[k] || k))];
 S.filtreAMoi = !!F.amoi;
+export const filterState = () => F; // lu à chaque dessin : une remise à zéro remplace l'objet
 function sauver() {
   F.amoi = S.filtreAMoi;
   localStorage.setItem(CLE, JSON.stringify(F));
@@ -37,10 +38,6 @@ export const cleStatut = (n) => cleHuit(n);
 export const libelleCourt = (n) => n.routine ? libelleRoutine(n) : STATUTS_COURTS.find(([k]) => k === cleStatut(n))?.[1] || n.statut || '—';
 // Pastille de l'arbre : l'état réel de la tâche en clair ; « à qui la main » (INV-MAIN-1) ne reste qu'en infobulle, l'exécutant (IA / Moi) se lit dans la fiche (INV-EXECUTANT-1).
 export const badgeStatut = (n) => n.routine ? badgeRoutine(n) : h('span', { class: `badge-st bs-${cleStatut(n)}`, 'data-statut': cleStatut(n), ...(n.main ? { title: `${libelleMain(n.main)} — ${infoMain(n.main)}` } : {}) }, libelleCourt(n));
-
-const ECHEANCES = [['', t('filtres.toutes')], ['retard', t('filtres.en_retard')], ['semaine', t('filtres.cette_semaine')]];
-const GROUPES = [['', t('filtres.g_arbre')], ['statut', t('filtres.g_statut')], ['priorite', t('filtres.g_priorite')], ['projet', t('filtres.g_projet')], ['echeance', t('filtres.g_echeance')], ['etiquette', t('filtres.g_etiquette')]];
-const TRIS = [['arbre', t('filtres.tri_arbre')], ['priorite', t('filtres.tri_priorite')]];
 
 const semaine = (n) => { if (!n.echeance) return false; const e = ecartJours(n.echeance); return e >= 0 && e <= 7; };
 const filtresActifs = () => F.statuts.length + ['priorite', 'echeance', 'portee', 'harnais', 'executant', 'nature', 'etiquette'].filter((k) => F[k]).length + (F.ia ? 1 : 0) + (F.routines ? 1 : 0) + (F.attend ? 1 : 0) + (S.filtreAMoi ? 1 : 0);
@@ -127,56 +124,17 @@ export function appliquer(arbre) {
   return F.groupe ? grouper(a) : a;
 }
 
-function liste(id, libelle, options, val, quand) {
-  const sel = h('select', { id, onchange: () => quand(sel.value) }, options.map(([k, l]) => h('option', { value: k, ...(k === val ? { selected: '' } : {}) }, l)));
-  return h('label', { class: 'f-champ', for: id }, h('span', null, libelle), sel);
-}
-function coche(id, libelle, val, quand) {
-  const c = h('input', { type: 'checkbox', id, ...(val ? { checked: '' } : {}), onchange: () => quand(c.checked) });
-  return h('label', { class: 'f-coche', for: id }, c, h('span', null, libelle));
-}
 export function razFiltres() { F = { ...VIDE }; S.filtreAMoi = false; sauver(); emit('filtre'); }
-const changer = (patch) => { Object.assign(F, patch); sauver(); emit('filtre'); };
+export const changer = (patch) => { Object.assign(F, patch); sauver(); emit('filtre'); };
 
 let dernier = 0, der = null;
 // INV-DEROULANT-1 : « Filtres et regroupement (n) » est une pastille ; le panneau flotte au-dessus de l'arbre, sans le pousser.
+// INV-REACTIVITE-1 : son contenu (filter-panel.js) arrive juste après l'arbre.
 function monter(zone) {
   const bouton = h('button', { type: 'button', class: 'f-pastille', id: 'btn-filtres' });
   const panneau = h('div', { class: 'panneau f-panneau', id: 'panneau-filtres', hidden: true });
   remplacer(zone, bouton, panneau);
-  der = deroulant({ bouton, panneau, titre: t('filtres.titre'), remplir: contenu });
-}
-function contenu(corps) {
-  const foc = corps.contains(document.activeElement) ? document.activeElement : null;
-  const reperer = foc && (foc.id ? `#${foc.id}` : foc.dataset.statut ? `[data-statut="${foc.dataset.statut}"]` : null);
-  const portees = [['', t('filtres.toutes')]];
-  for (const x of parcourir(S.arbre)) if (x.type === 'casquette' || x.type === 'conteneur') portees.push([cleNoeud(x), x.titre]);
-  const harnais = ['', ...new Set([...parcourir(S.arbre)].filter((x) => x.type === 'tache' && x.harnais).map((x) => x.harnais))].map((k) => [k, k || t('filtres.tous')]);
-  const etiqs = ['', ...new Set([...parcourir(S.arbre)].flatMap((x) => (x.type === 'tache' ? x.etiquettes || [] : [])))].sort().map((k) => [k, k ? `#${k}` : t('filtres.toutes')]);
-  const comptes = comptesStatut(S.arbre);
-  remplacer(corps,
-    h('div', { class: 'f-statuts', role: 'group', 'aria-label': t('filtres.statut') }, STATUTS_COURTS.map(([k, l]) => h('button', {
-      type: 'button', class: `f-st bs-${k}`, 'aria-pressed': String(F.statuts.includes(k)), 'data-statut': k,
-      onclick: () => basculerStatut(k),
-    }, l, ' ', h('span', { class: 'n' }, comptes[k] || 0)))),
-    F.statuts.length ? h('button', { type: 'button', class: 'btn-discret', id: 'f-st-raz', onclick: effacerStatuts }, t('filtres.effacer_statuts')) : null,
-    h('div', { class: 'f-grille' },
-      liste('f-priorite', t('filtres.priorite'), [['', t('filtres.toutes')], ['haute', t('filtres.haute')], ['moyenne', t('filtres.moyenne')], ['basse', t('filtres.basse')], ['aucune', t('filtres.sans_priorite')]], F.priorite, (v) => changer({ priorite: v })),
-      liste('f-echeance', t('filtres.echeance'), ECHEANCES, F.echeance, (v) => changer({ echeance: v })),
-      liste('f-portee', t('filtres.portee'), portees, F.portee, (v) => changer({ portee: v })),
-      liste('f-harnais', t('filtres.assistant'), harnais, F.harnais, (v) => changer({ harnais: v })),
-      liste('f-executant', t('filtres.executant'), [['', t('filtres.toutes')], ['humain', t('filtres.par_moi')], ['ia', t('filtres.par_ia')]], F.executant, (v) => changer({ executant: v })),
-      liste('f-nature', t('lignes.nature'), [['', t('filtres.toutes')], ...NATURES.map((g) => [g, libelleNature(g)])], F.nature, (v) => changer({ nature: v })),
-      ...(etiqs.length > 1 || F.etiquette ? [liste('f-etiquette', t('filtres.etiquette'), etiqs, F.etiquette, (v) => changer({ etiquette: v }))] : []),
-      liste('f-groupe', t('filtres.grouper'), GROUPES, F.groupe, (v) => changer({ groupe: v })),
-      liste('f-tri', t('filtres.trier'), TRIS, F.tri, (v) => changer({ tri: v }))),
-    h('div', { class: 'f-pied' },
-      coche('f-ia', t('filtres.ia_travail'), F.ia, (v) => changer({ ia: v })),
-      coche('f-attend', t('filtres.attend'), F.attend, (v) => changer({ attend: v })),
-      coche('f-routines', t('filtres.routines'), F.routines, (v) => changer({ routines: v })),
-      coche('f-amoi', t('filtres.a_moi'), S.filtreAMoi, (v) => { S.filtreAMoi = v; sauver(); emit('filtre'); }),
-      h('button', { type: 'button', class: 'btn petit', id: 'f-raz', onclick: razFiltres }, t('filtres.raz'))));
-  if (reperer) corps.querySelector(reperer)?.focus();
+  der = deroulant({ bouton, panneau, titre: t('filtres.titre'), remplir: (corps) => charger('filter-panel').then((m) => m.fillFilters(corps)).catch((e) => erreur(e.message)) });
 }
 export function dessinerBarre() {
   const zone = $('#filtres');

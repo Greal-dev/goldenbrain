@@ -79,8 +79,7 @@ def test_panneau_des_propositions(navigateur, srv):
     expect(p.locator("#n-props")).to_have_text("6")
     p.click("#btn-props")
     p.mouse.move(1, 1)  # la barre peut se replier après le clic : une autre pastille glisserait sous le curseur et prendrait le panneau
-    expect(p.locator("#panneau-props")).to_be_visible()
-    p.wait_for_timeout(300)
+    expect(p.locator("#panneau-props .props")).to_be_visible(timeout=2000)  # cliqué dès le démarrage : le contenu arrive avec son module (INV-REACTIVITE-1)
     replie = hauteur(p, "#panneau-props .props")
     cliche(p, "panneau-replie")
     p.evaluate("() => document.querySelectorAll('#panneau-props details.prop-groupe').forEach((d) => { d.open = true })")
@@ -92,6 +91,20 @@ def test_panneau_des_propositions(navigateur, srv):
         expect(g).to_contain_text("Propositions de")
         g.locator(".prop").first.locator("[data-refuser]").click()
         expect(p.locator("#n-props")).to_have_text("5")
+    assert not p.erreurs, p.erreurs
+    c.close()
+
+
+def test_panel_opens_already_filled(navigateur, srv):
+    """Page chargée, sans aucun geste : le contenu des panneaux est déjà là, le clic l'affiche à l'image suivante (il arrivait après l'ouverture)."""
+    c, p = ctx(navigateur)
+    p.goto(srv.url + "/")
+    p.wait_for_function("""() => ['propositions', 'garnir', 'preview-panels', 'incident-panel', 'alignment-panel', 'filter-panel'].every(
+        (m) => performance.getEntriesByType('resource').some((r) => r.name.endsWith(`/${m}.js`)))""", timeout=20000)
+    p.wait_for_timeout(500)
+    filled = p.evaluate("""() => new Promise((done) => { document.querySelector('#btn-props').click();
+        requestAnimationFrame(() => done(!!document.querySelector('#panneau-props .props'))); })""")
+    assert filled, "panneau ouvert vide"
     assert not p.erreurs, p.erreurs
     c.close()
 

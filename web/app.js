@@ -13,7 +13,6 @@ import { dessinerCascade, etatCascade, initCascade } from './cascade.js';
 import { chargerInterface, ouvert, simple, palier, initBarre } from './interface.js';
 import { evtNote as evtNoteArbre, actualiser as actualiserNotes } from './arbre-notes.js';
 import { initAlignement, rafraichirEcarts } from './alignement.js';
-import { evtTransfo } from './transfo.js';
 import { initTelephone } from './telephone.js';
 import { initDiscussion } from './discussion.js';
 import { initBandeaux } from './bandeaux.js';
@@ -28,6 +27,8 @@ function initPalette() {
 }
 
 const droit = () => $('#volet-droit');
+// Le découpage n'a de suite que si transfo.js a lancé la promotion : il est alors déjà chargé, sinon l'événement est étranger.
+const evtTransfo = (e) => { if (e.decoupage != null) charger('transfo').then((m) => m.evtTransfo(e), () => {}); };
 // INV-REACTIVITE-1 : ces modules ne sont pas chargés au premier affichage ; tant qu'ils ne sont pas prêts, leurs événements n'ont rien à mettre à jour.
 const rafraichir = sur('detail', 'rafraichir'), evtDetail = sur('detail', 'evtDetail'), tacheOuverte = () => pret('detail')?.tacheOuverte() ?? null;
 const rechargerManager = sur('manager', 'rechargerManager'), evtManager = sur('manager', 'evtManager'), evtTourManager = sur('manager', 'evtTourManager');
@@ -66,8 +67,8 @@ function planifier(tache = null, arbreSeul = false) {
     if (ouverte && ouverte === tacheOuverte() && signe(ouverte) !== avant) rafraichir();
   }, 300);
 }
-setInterval(chargerArbre, 60000); // la pastille « intégration en retard » apparaît et disparaît sans geste (INV-INTEG-1)
-function toutRecharger() { chargerArbre(); chargerEtat(); chargerProps(); rafraichir(); }
+setInterval(chargerArbre, 300000); // repli : les gestes arrivent par l'événement « arbre » ; la pastille « intégration en retard » (temporelle, INV-INTEG-1) se met à jour au plus toutes les 5 min
+function toutRecharger() { chargerArbre(); chargerEtat(); chargerProps(); rafraichir(); emit('consulting'); }
 
 function dernierLigne(texte, type) {
   const l = String(texte || '').split('\n').filter((x) => x.trim()).at(-1) || '';
@@ -111,6 +112,7 @@ function surEvenement(e) {
     case 'proposition': chargerProps(); chargerEtat(); break;
     case 'poste': chargerEtat(); planifier(); break;
     case 'documents': emit('documents', e); break; // INV-DOCS-1 : onglet « Documents liés » relu
+    case 'consulting': emit('consulting', e); break; // INV-CONSULTING-1 : rapport du consultant parti ou rendu
     case 'suivi': etatBientot(); break; // INV-TRAVAUX-1 : sous-agent ou avancement
     case 'vigie': chargerEtat(); break; // INV-VIGIE-1 : silence, diagnostic ou exploration
     case 'reseau': chargerEtat(); planifier(); break;
@@ -248,12 +250,14 @@ function depuisUrl() {
 // Services de fond et fiche de tâche : chargés juste après le premier affichage, jamais avant (INV-REACTIVITE-1). Un échec se signale, sans bloquer le reste.
 function differes() {
   const sûr = (p) => p.catch((e) => erreur(e.message));
+  for (const nom of ['propositions', 'preview-panels', 'incident-panel', 'alignment-panel', 'filter-panel']) sûr(charger(nom)); // un déroulant s'ouvre déjà rempli
   sûr(detailPret());
   sûr(charger('lecteur', (m) => m.initLecteur()));
   sûr(charger('version', (m) => m.initVersion()));
   sûr(charger('maj-auto', (m) => m.initMajAuto()));
   sûr(charger('maj', (m) => m.initMaj()));
   sûr(charger('etoile', (m) => m.initEtoile()));
+  sûr(charger('usage', (m) => m.initUsage()));
   sûr(charger('economie', (m) => m.initEconomie()));
   sûr(managerPret());
   sûr(charger('volet_largeur', (m) => m.initLargeurVolet()));

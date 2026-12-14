@@ -287,12 +287,22 @@ def test_git_en_erreur_lance_la_porte(config, vault, faux, depot_ancien, monkeyp
     assert m.controle_vue("mere")["verdict"] is not None
 
 
+def test_case_vide_renvoyee_sans_lancer_le_controle(racine, config, vault, faux, depot_git):
+    """INV-CASES-1 : une fin qui sera renvoyée ne coûte pas une épreuve."""
+    (depot_git / "ok.txt").write_text("ok", encoding="utf-8")
+    declarer(racine, depot_git)
+    m = tour(config, vault, faux, rendu(extra="sous_taches:\n- [x] lire\n- [ ] écrire\n"))
+    assert vault.tache("mere").statut == "retour-humain"
+    assert m.controle_vue("mere")["verdict"] is None
+
+
 def test_fin_refusee_deux_fois_rend_la_tache_sans_nouveau_renvoi(racine, config, vault, faux, depot_git):
     # Constat du 13/12 : une fin « terminée » refusée revenait sans fin, le compteur de renvois étant remis à zéro.
     declarer(racine, depot_git)
     m = Moteur(config, vault, {"faux": faux})
 
-    faux.scenario = scenario_ok(rendu=rendu())  # le contrôle refuse à chaque fin
+    # INV-CASES-1 : sans case, la fin serait d'abord renvoyée sans contrôle ; une case cochée isole le refus.
+    faux.scenario = scenario_ok(rendu=rendu(extra="sous_taches:\n- [x] livrer\n"))  # le contrôle refuse à chaque fin
 
     async def scenario():
         m.soumettre("mere", "go")

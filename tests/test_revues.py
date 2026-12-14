@@ -13,7 +13,7 @@ from goldenbrain.revues import analyser_avis
 from conftest import ecrire, tache_md
 from test_moteur import executer, moteur, vider
 
-FICHE = "<fiche>\nstatut: {statut}\nfait: livré\nsituation: prête\nreste: rien\nprochain_pas: -\n</fiche>"
+FICHE = "<fiche>\nstatut: {statut}\nfait: livré\nsituation: prête\nreste: rien\nprochain_pas: -\nsous_taches:\n- [x] livrer\n</fiche>"
 OK = "Rien à redire.\n<avis>\nverdict: ok\npoints:\n</avis>"
 RESERVES = "Voir.\n<avis>\nverdict: reserves\npoints:\n- manque le test\n- nom flou\n</avis>"
 

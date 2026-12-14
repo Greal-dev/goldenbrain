@@ -1,0 +1,16 @@
+# Lot des identifiants créés par les liens web des documents liés (INV-IDENT-1) : nommés en anglais dès l'origine.
+# Format : `module | ancien | nouveau` (module relatif à src/goldenbrain). Relu à la main.
+documents.py | _admis | _admitted
+documents.py | _cible | _target
+documents_web.py | BRUIT_EXTENSIONS | NOISE_EXTENSIONS
+documents_web.py | BRUIT_SEGMENTS | NOISE_SEGMENTS
+documents_web.py | HOTES | HOSTS
+documents_web.py | _AVEC_ID | _WITH_ID
+documents_web.py | _parametres | _parameters
+documents_web.py | chemin | path
+documents_web.py | extraire | extract
+documents_web.py | hote | host
+documents_web.py | morceau | piece
+documents_web.py | requete | request
+documents_web.py | texte | text
+documents_web.py | titre | title

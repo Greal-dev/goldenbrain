@@ -58,6 +58,7 @@ def test_statut_a_valider_meme_libelle_partout(navigateur, srv):
     p.click("#btn-avalider")  # INV-DEROULANT-1 : l'aperçu déroule, « Filtrer l'arbre » pose le filtre
     p.click("#panneau-avalider [data-tout-voir]")
     badge = p.inner_text('.badge-st[data-statut="termine"]').strip()  # la pastille dit l'état réel ; la main (INV-MAIN-1) n'est qu'en infobulle
+    p.wait_for_selector("select[aria-label]", state="attached")  # la fiche arrive après l'arbre
     sel = p.eval_on_selector('select[aria-label]', "e => e.options[e.selectedIndex].text")
     assert badge and badge.lower() == sel.strip().lower(), f"sélecteur « {sel} », pastille « {badge} »"
     p.ctx.close()

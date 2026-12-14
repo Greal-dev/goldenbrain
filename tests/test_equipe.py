@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from goldenbrain import api, cli, fiches
 from goldenbrain import config as cfg_mod
-from goldenbrain.equipe import CONDUITE, Equipe, normaliser_persona, s_applique
+from goldenbrain.equipe import CONDUITE, CONSULTANT, Equipe, normaliser_persona, s_applique
 from goldenbrain.moteur import Moteur
 from goldenbrain.vault import Invalide
 from conftest import ecrire, tache_md
@@ -45,7 +45,7 @@ def test_amorce_ecriture_lecture_retrait(tmp_path):
     e.amorcer()
     exemples = e.lister()
     assert {"relecteur", "revue-code", "rssi"} <= {x["id"] for x in exemples}
-    assert not any(x["actif"] for x in exemples)
+    assert [x["id"] for x in exemples if x["actif"]] == ["consultant-mbb"]  # INV-CONSULTING-1 : à la demande seulement
     assert e.lire("rssi")["declenchement"] == "toujours"
     assert e.lire("revue-code")["mots"] == ["code", "script", "dev"]
     assert all(3 <= len(x[k].splitlines()) <= 5 for x in exemples if x["id"] in ("relecteur", "revue-code", "rssi")
@@ -74,7 +74,7 @@ def test_fichier_illisible_ignore(tmp_path, caplog):
 
 def test_dossier_d_equipe_amorce_au_demarrage(config, vault, faux):
     Moteur(config, vault, {"faux": faux})
-    assert len(list((config.donnees / "equipe").glob("*.md"))) == 3 + len(CONDUITE)  # INV-CONDUCT-1
+    assert len(list((config.donnees / "equipe").glob("*.md"))) == 3 + len(CONDUITE) + len(CONSULTANT)  # INV-CONDUCT-1
 
 
 @pytest.fixture
@@ -86,7 +86,7 @@ def client(config, vault, faux):
 
 
 def test_routes_equipe(client, config):
-    assert len(client.get("/api/equipe").json()) == 3 + len(CONDUITE)
+    assert len(client.get("/api/equipe").json()) == 3 + len(CONDUITE) + len(CONSULTANT)
     corps = {"nom": "RSSI", "actif": True, "declenchement": "toujours", "focus": "secrets"}
     r = client.put("/api/equipe/rssi", headers=H, json=corps)
     assert r.status_code == 200 and r.json()["actif"] is True
@@ -125,7 +125,7 @@ def test_valider_renvoyer_liberer(client, racine, faux):
 
 
 def test_solliciter_route(client, faux):
-    multi(faux, {"": evs("s-1", rendu("en_attente").replace("</fiche>", "prochain_pas: Choisis A ou B ?\n</fiche>")), "rssi": evs("p-1", OK)})
+    multi(faux, {"": evs("s-1", rendu("en_attente").replace("prochain_pas: -", "prochain_pas: Choisis A ou B ?")), "rssi": evs("p-1", OK)})
     client.put("/api/equipe/rssi", headers=H, json={"nom": "RSSI", "focus": "f"})
     r = client.post("/api/taches/mere/solliciter", headers=H, json={"persona": "rssi"})
     assert r.status_code == 202

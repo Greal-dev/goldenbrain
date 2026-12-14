@@ -5,7 +5,9 @@
 import { t } from './langues.js';
 import { h } from './dom.js';
 import { post } from './api.js';
-import { formulaire } from './dialogue.js';
+import { onDemand } from './paresseux.js';
+// INV-REACTIVITE-1 : dialogue.js arrive au premier dialogue ; formulaire() rend déjà une promesse, l'appelant ne voit que le délai.
+const formulaire = onDemand('dialogue', 'formulaire');
 import { erreur, emit } from './store.js';
 
 export const libelleMain = (m) => (m ? m.libelle || t(`main.${m.cle}`) : ''); // le serveur donne un libellé propre à « terminé pour l'instant », au groupe, à « à faire par vous »

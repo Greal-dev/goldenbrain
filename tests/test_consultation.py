@@ -14,15 +14,15 @@ from goldenbrain.config import ConfigRole
 from goldenbrain.harnais import Evenement
 from goldenbrain.moteur import Moteur
 
-QUESTION = "<fiche>\nstatut: en_attente\nfait: x\nprochain_pas: Quel nom donner au fichier de sortie : a) rapport.md b) synthese.md ?\n</fiche>"
-TERMINE = "<fiche>\nstatut: terminee\nfait: tout\nresultat: livré\nprochain_pas:\n</fiche>"
+QUESTION = "<fiche>\nstatut: en_attente\nfait: x\nprochain_pas: Quel nom donner au fichier de sortie : a) rapport.md b) synthese.md ?\nsous_taches:\n- [x] étape\n</fiche>"
+TERMINE = "<fiche>\nstatut: terminee\nfait: tout\nresultat: livré\nprochain_pas:\nsous_taches:\n- [x] étape\n</fiche>"
 REPOND = "<consultation>\ndecision: repond\nreponse: Utilise synthese.md, c'est le nom du livrable.\neclaircissement:\n</consultation>"
 REMONTE = ("<consultation>\ndecision: remonte\nreponse:\neclaircissement: Le but du projet privilégie le format court ;"
            " le nom reste ton choix.\n</consultation>")
 
 
 def bloc_question(texte: str) -> str:
-    return f"<fiche>\nstatut: en_attente\nfait: x\nprochain_pas: {texte}\n</fiche>"
+    return f"<fiche>\nstatut: en_attente\nfait: x\nprochain_pas: {texte}\nsous_taches:\n- [x] étape\n</fiche>"
 
 
 def faux_harnais(consult=REPOND, taches=(QUESTION,), sonde=None, erreur=None):

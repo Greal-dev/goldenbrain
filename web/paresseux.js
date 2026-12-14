@@ -17,3 +17,6 @@ export const pret = (nom) => prets.get(nom) ?? null;
 export const sur = (nom, fonction) => (...a) => prets.get(nom)?.[fonction](...a);
 /** Comme `sur`, mais charge le module s'il manque : pour un événement rare dont le module peut déjà vivre (importé par un écran) sans être passé par `charger`. */
 export const surCharge = (nom, fonction) => (...a) => { charger(nom).then((m) => m[fonction](...a), () => {}); };
+/** Fonction asynchrone d'un module, chargé au premier appel : l'appelant reçoit la promesse de la fonction elle-même (échec de chargement compris),
+ * seul le premier geste attend le module. Réservé aux fonctions déjà asynchrones : une fonction synchrone changerait de contrat. */
+export const onDemand = (name, fn) => (...args) => charger(name).then((m) => m[fn](...args));

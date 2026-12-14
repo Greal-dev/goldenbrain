@@ -3,6 +3,8 @@
 Rôle : pour chaque tâche qui porte encore les sections `## Demandes` et `## Traces` dans son corps,
 archiver l'original, créer `<projet>/journal/<tâche>.md` (demandes compactées, doublons retirés),
 retirer ces sections du corps et poser la clé `journal:` de la fiche. Dry-run par défaut.
+Une tâche déjà migrée dont le corps a repris des lignes (code antérieur au journal) est complétée :
+ces lignes rejoignent le journal existant, archivé lui aussi.
 Frontières : ne touche qu'aux tâches (`taches/*.md`) et à `Archives/` ; ne migre rien d'autre (lignes,
 notes et livrables restent dans le corps). Ne lit pas les journaux pour une lecture d'ensemble.
 Ordre de sécurité : archive (copie octet pour octet) → journal → tâche ; la tâche est réécrite en
@@ -75,13 +77,12 @@ def migrer_tache(racine: Path, tache: Path, dossier_archive: str, appliquer: boo
     if not _a_des_sections(texte):
         return f"ignorée (sans section à migrer) : {nom}"
     journal = logbook.log_path(tache)
-    if journal.exists():
-        return f"ignorée (journal déjà présent, tâche non touchée) : {nom}"
+    journal_avant = fiches.lire(journal) if journal.exists() else None
     archive = racine / ARCHIVES / dossier_archive / tache.relative_to(racine)
     origine = _rel(racine, archive)
     nb_demandes = len(logbook.section_lines(texte, "Demandes"))
     nb_traces = len(logbook.section_lines(texte, "Traces"))
-    texte_journal = logbook.new_log(
+    texte_journal = journal_avant or logbook.new_log(
         _titre(texte, tache.stem), tache.stem, datetime.date.today(), origin=origine
     )
     for section in logbook.SECTIONS:
@@ -96,15 +97,20 @@ def migrer_tache(racine: Path, tache: Path, dossier_archive: str, appliquer: boo
         f"{journal.relative_to(racine).as_posix()}"
     )
     if not appliquer:
-        return "à migrer, " + bilan
-    if archive.exists():
-        raise FileExistsError(f"archive déjà présente, rien écrit : {archive}")
-    archive.parent.mkdir(parents=True, exist_ok=True)
-    fiches.ecrire_atomique(archive, texte)  # copie octet pour octet avant toute modification
+        return ("à migrer, " if journal_avant is None else "à compléter, ") + bilan
+    originaux = {archive: texte}
+    if journal_avant is not None:
+        originaux[racine / ARCHIVES / dossier_archive / journal.relative_to(racine)] = journal_avant
+    for copie in originaux:
+        if copie.exists():
+            raise FileExistsError(f"archive déjà présente, rien écrit : {copie}")
+    for copie, original in originaux.items():  # copie octet pour octet avant toute modification
+        copie.parent.mkdir(parents=True, exist_ok=True)
+        fiches.ecrire_atomique(copie, original)
     journal.parent.mkdir(parents=True, exist_ok=True)
     fiches.ecrire_atomique(journal, texte_journal)
     niveaux.write_task(tache, texte_tache)
-    return "migrée, " + bilan
+    return ("migrée, " if journal_avant is None else "complétée, ") + bilan
 
 
 def retour_tache(racine: Path, tache: Path, appliquer: bool) -> str:
@@ -113,18 +119,15 @@ def retour_tache(racine: Path, tache: Path, appliquer: bool) -> str:
     journal = logbook.log_path(tache)
     if not journal.exists():
         return f"ignorée (pas de journal) : {nom}"
-    sections = []
-    texte_journal = fiches.lire(journal)
-    for section in logbook.SECTIONS:
-        lignes = logbook.section_lines(texte_journal, section)
-        if lignes:
-            sections.append(f"## {section}\n" + "\n".join(lignes) + "\n")
-    texte = fiches.lire(tache)
     if not appliquer:
         return f"à recoller : {nom}"
-    cle_vide = fiches.modifier_cles(texte, {logbook.KEY: None})
-    corps = cle_vide.rstrip("\n") + "\n\n" + "\n".join(sections)
-    niveaux.write_task(tache, corps)
+    texte_journal = fiches.lire(journal)
+    texte = fiches.modifier_cles(fiches.lire(tache), {logbook.KEY: None})
+    for section in logbook.SECTIONS:
+        for ligne in logbook.section_lines(texte_journal, section):
+            # dans la section que le corps porterait déjà : les lecteurs s'arrêtent à la première
+            texte = fiches.ajouter_a_section(texte, section, ligne)
+    niveaux.write_task(tache, texte)
     journal.unlink()
     return f"recollée : {nom}"
 

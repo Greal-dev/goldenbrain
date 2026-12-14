@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import AsyncIterator
 
 from . import Evenement, Message, distant as _distant, garde_mcp, mcp_tour, suivi as _suivi
-from .processus import SESSION_PROPRE, arreter_arbre, environnement
+from .processus import SESSION_PROPRE, arreter_arbre, ready_stdin, environnement
 
 
 _VERROU = threading.Lock()
@@ -125,6 +125,7 @@ class HarnaisClaude:
         self.compactage: tuple[float, int] | None = None  # posé par le moteur (INV-COMPACT-1)
         # Exécution dans un codespace (INV-CODESPACE-1) : posé par le moteur, jamais par config.toml.
         self.distant: dict | None = conf.get("distant")
+        self.excluded_rules: list[str] = conf.get("excluded_rules") or []  # INV-REGLES-1, posé par le moteur
         # INV-RETOUR-1 : posé par le moteur après « Modifier » ; reprise de la session à ce point.
         self.reprendre_a = ""
 
@@ -146,6 +147,8 @@ class HarnaisClaude:
                 argv += ["--mcp-config", str(self.mcp_fichier)]
         if self.garde_reglages:  # INV-CONN-3 : le hook de la liste blanche, valable même sous --dangerously-skip-permissions
             argv += ["--settings", str(self.garde_reglages)]
+        elif self.excluded_rules:  # un seul --settings : avec la garde, le réglage est dans son fichier
+            argv += ["--settings", json.dumps({"claudeMdExcludes": self.excluded_rules})]
         if consigne:
             argv += ["--append-system-prompt", consigne]
         if modele:
@@ -212,7 +215,9 @@ class HarnaisClaude:
         matcheurs = [{"matcher": f"mcp__{s}__.*",
                       "hooks": [{"type": "command", "command": commande, "timeout": garde_mcp.DELAI_ACCORD + 60}]}
                      for s in self.mcp_garde.get("serveurs", [])]
-        self.garde_reglages = mcp_tour.ecrire_json(self.mcp_dossier, "reglages", {"hooks": {"PreToolUse": matcheurs}})
+        excluded = {"claudeMdExcludes": self.excluded_rules} if self.excluded_rules else {}
+        self.garde_reglages = mcp_tour.ecrire_json(self.mcp_dossier, "reglages",
+                                                   {"hooks": {"PreToolUse": matcheurs}, **excluded})
         return [liste, self.garde_reglages]
 
     async def _tour(self, message: str, *, session: str | None, deriver: bool,
@@ -221,18 +226,15 @@ class HarnaisClaude:
         env = {**env, **self._env_compactage()}  # INV-COMPACT-1 (transmis aussi au codespace)
         argv = await _distant.envelopper(self._argv(session, deriver, consigne, modele),
                                          self.distant, env)
-        self._proc = proc = await asyncio.create_subprocess_exec(
-            *argv, cwd=self._dossier_session(session),
-            env=environnement(env), limit=LIMITE_LIGNE,
-            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE, **SESSION_PROPRE)
+        # Prompt par stdin : un argument casserait sur les citations de la ligne de commande Windows.
+        with ready_stdin(message) as stdin:  # INV-EXEC-13
+            self._proc = proc = await asyncio.create_subprocess_exec(
+                *argv, cwd=self._dossier_session(session),
+                env=environnement(env), limit=LIMITE_LIGNE,
+                stdin=stdin, stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE, **SESSION_PROPRE)
         erreurs = asyncio.create_task(proc.stderr.read())
         try:
-            # Prompt par stdin : un argument casserait sur les citations de la ligne de commande
-            # Windows.
-            proc.stdin.write(message.encode("utf-8"))
-            await proc.stdin.drain()
-            proc.stdin.close()
             vue, conclu, contexte = "", False, None
             # INV-COMPACT-1 : socle = premier contexte d'une séance neuve ou premier après un compactage.
             socle, a_mesurer = None, not session

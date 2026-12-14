@@ -1,7 +1,7 @@
 // Rôle : onglet « Documents liés » — panneau d'une tâche (à côté des Notes) et déroulant d'un projet, d'une opération ou d'une
 // casquette (en-tête de la vue en cascade) : documents créés, modifiés ou consultés par l'agent, ou liés à la main, agrégés par
 // tâche d'origine avec un filtre, du plus récent au plus ancien.
-// Frontières : API HTTP seule (GET /documents ; POST /documents/ouvrir|lier|retirer, poste seulement) ; le serveur décide de ce
+// Frontières : API HTTP seule (GET /documents ; POST /documents/ouvrir|lier|retirer|classer, poste seulement) ; le serveur décide de ce
 // qu'est un document et n'ouvre que ce qui figure au relevé ; une note du vault s'ouvre dans GoldenBrain.
 // Invariant : INV-DOCS-1 (« Retirer » ne défait que le lien, après confirmation ; aucun fichier n'est jamais supprimé).
 import { h, remplacer } from './dom.js';
@@ -23,6 +23,7 @@ function surEvenement() {
 }
 
 // Lecteur intégré d'abord (INV-LECTEUR-1) ; format illisible ou chemin refusé : la route des documents liés (application du poste).
+// Un lien web (`x.web`) ne se lit pas dans le lecteur : il s'ouvre dans le navigateur du poste (INV-DOCS-1).
 async function ouvrirDoc(de, x) {
   const poste = async () => {
     try {
@@ -30,7 +31,7 @@ async function ouvrirDoc(de, x) {
       if (r.note) ouvrirNote(r.note); else erreur(r.message, 'info');
     } catch (e) { erreur(e.message); }
   };
-  if (!(await ouvrirFichier(x.chemin, false, poste))) await poste();
+  if (x.web || !(await ouvrirFichier(x.chemin, false, poste))) await poste();
 }
 
 async function retirer(x, apres) {
@@ -41,10 +42,16 @@ async function retirer(x, apres) {
   apres();
 }
 
+// Promeut ou rétrograde un document entre « Documents importants » et « Autres » (le choix persiste côté serveur).
+async function classer(x, choix, apres) {
+  try { await post('/documents/classer', { tache: x.tache, chemin: x.chemin, section: choix }); } catch (e) { erreur(e.message); }
+  apres();
+}
+
 async function lier(tache, chemins, apres) {
   if (!chemins.length) {
     const r = await formulaire({ titre: t('documents.lier_titre'), texte: t('documents.lier_texte'), valider: t('documents.lier'),
-      champs: [{ nom: 'chemin', label: t('documents.chemin'), requis: true, aide: t('documents.chemin_aide') }] });
+      champs: [{ nom: 'chemin', label: t('documents.chemin'), requis: true, aide: t('documents.lien_aide') }] });
     if (!r) return;
     chemins = [r.chemin.trim()];
   }
@@ -54,14 +61,30 @@ async function lier(tache, chemins, apres) {
   apres();
 }
 
+// Section repliable : « importants » ouverte par défaut, « autres » fermée ; l'état ouvert/fermé se garde dans le navigateur.
+const CLE_SECTION = 'gb.docs.';
+function section(de, classe, liste, agrege, apres) {
+  let ouvert = classe === 'importants';
+  try { const m = localStorage.getItem(CLE_SECTION + classe); if (m !== null) ouvert = m === '1'; } catch { /* stockage indisponible */ }
+  return h('details', { class: 'docs-section', 'data-id': `docs-${classe}`, open: ouvert, ontoggle: (e) => {
+    try { localStorage.setItem(CLE_SECTION + classe, e.currentTarget.open ? '1' : '0'); } catch { /* stockage indisponible */ }
+  } },
+  h('summary', null, t(classe === 'importants' ? 'documents.importants' : 'documents.autres', { n: liste.length })),
+  liste.length ? h('ul', { class: 'docs-liste' }, liste.map((x) => ligne(de, x, agrege, apres))) : null);
+}
+
 function ligne(de, x, agrege, apres) {
   const perdu = x.existe === false; // disparu du disque : barré, jamais retiré d'office
   return h('li', { class: `doc${perdu ? ' introuvable' : ''}`, 'data-tache': x.tache },
-    h('button', { class: 'doc-nom', type: 'button', title: x.chemin, 'data-id': 'doc-ouvrir', disabled: perdu ? true : null, onclick: () => ouvrirDoc(de, x) },
+    h('button', { class: 'doc-nom', type: 'button', title: x.web ? `${t('documents.lien')} : ${x.chemin}` : x.chemin, 'data-id': 'doc-ouvrir', disabled: perdu ? true : null, onclick: () => ouvrirDoc(de, x) },
       perdu ? h('s', null, x.nom) : x.nom),
     perdu ? h('span', { class: 'doc-perdu', 'data-id': 'doc-introuvable' }, t('documents.introuvable')) : null,
-    h('span', { class: 'doc-meta' }, [t(NATURES[x.nature] || 'documents.modifie'), x.date, agrege ? x.titre : ''].filter(Boolean).join(' · ')),
+    h('span', { class: 'doc-meta' }, [t(NATURES[x.nature] || 'documents.modifie'), x.web ? x.domaine : '', x.date, agrege ? x.titre : ''].filter(Boolean).join(' · ')),
     x.supprimee ? h('span', { class: 'tag doc-supprimee' }, t('documents.tache_supprimee'))
+      : h('button', { class: 'btn petit doc-classer', type: 'button', 'data-id': 'doc-classer',
+        onclick: () => classer(x, x.classe === 'importants' ? 'autres' : 'importants', apres) },
+      t(x.classe === 'importants' ? 'documents.retrograder' : 'documents.promouvoir')),
+    x.supprimee ? null
       : h('button', { class: 'btn petit doc-retirer', type: 'button', title: t('documents.retirer_lien'), 'aria-label': t('documents.retirer_lien'),
         onclick: () => retirer(x, apres) }, '×'));
 }
@@ -80,9 +103,10 @@ function vue(de, tache, surCompte) {
       `${x.titre}${x.supprimee ? ` — ${t('documents.tache_supprimee')}` : ''} (${x.n})`))) : null;
     const docs = r.documents.filter((x) => !filtre || x.tache === filtre);
     const agrege = r.taches.some((x) => x.id !== de);
+    const importants = docs.filter((x) => x.classe === 'importants'), autres = docs.filter((x) => x.classe !== 'importants');
     remplacer(el, h('div', { class: 'docs-outils' }, choix,
       tache ? h('button', { class: 'btn petit', type: 'button', 'data-id': 'docs-lier', title: t('documents.lier_aide'), onclick: () => lier(tache, [], v.recharger) }, t('documents.lier')) : null),
-    docs.length ? h('ul', { class: 'docs-liste' }, docs.map((x) => ligne(de, x, agrege, v.recharger)))
+    docs.length ? h('div', { class: 'docs-sections' }, section(de, 'importants', importants, agrege, v.recharger), section(de, 'autres', autres, agrege, v.recharger))
       : h('p', { class: 'vide' }, t(tache ? 'documents.vide_tache' : 'documents.vide')));
   }
   v.recharger = async () => {

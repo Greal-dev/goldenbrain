@@ -5,9 +5,8 @@ Rôle : seul endroit où un harnais est lancé ; traduit ses événements en éc
 Frontières : pas de HTTP ; aucune écriture vault hors des méthodes de `Vault`.
 Invariants portés : INV-EXEC-1 (interruption marquée, reprise unique via `reprise`), INV-EXEC-2 (un tour à la fois par tâche, file ordonnée), INV-EXEC-3 (session écrite au premier
 événement), INV-EXEC-4 (journal brut par tour), INV-EXEC-5 révisé (propositions exécutées sur geste humain seulement ; `fait` écrit sur déclaration de l'agent, jamais `cloture` ni
-`abandonne`), INV-MSG-1 (plafond de sauts), INV-MSG-2 (pas d'accusé de retour vers la source), INV-EXEC-6 (aucune mort silencieuse), INV-EXEC-7 (tâche permanente jamais terminée), INV-
-TRANSFO-1 (un mandat n'est traité qu'à la fin d'un tour réussi ; interrompu, il reste en attente), INV-VERROU-1 (mise en file publiée et datée), INV-CONTROLE-1, INV-ECO-1, INV-COMPACT-1
-(seuil posé, tour mesuré), INV-RETOUR-1, INV-RETOUR-3 (point et reprise avant le tour), INV-REGROUPE-2 (message d'une sous-tâche regroupée acheminé vers sa mère), INV-RESEAU-1, INV-EXECUTANT-1, INV-EXECUTANT-2, INV-UNIQUE-1, INV-DOCS-1, INV-REGISTRE-1, INV-BUT-1.
+`abandonne`), INV-MSG-1 (plafond de sauts), INV-MSG-2 (pas d'accusé de retour vers la source), INV-EXEC-6 (aucune mort silencieuse), INV-EXEC-7 (tâche permanente jamais terminée), INV-TRANSFO-1 (un mandat n'est traité qu'à la fin d'un tour réussi ; interrompu, il reste en attente), INV-VERROU-1 (mise en file publiée et datée), INV-CONTROLE-1, INV-ECO-1, INV-COMPACT-1
+(seuil posé, tour mesuré), INV-RETOUR-1, INV-RETOUR-3 (point et reprise avant le tour), INV-REGROUPE-2 (message d'une sous-tâche regroupée acheminé vers sa mère), INV-RESEAU-1, INV-EXECUTANT-1, INV-EXECUTANT-2, INV-UNIQUE-1, INV-DOCS-1, INV-REGISTRE-1, INV-BUT-1, INV-BUT-4.
 """
 
 from __future__ import annotations
@@ -34,7 +33,7 @@ from .validation_auto import ValidationAuto
 from .controle import NATURES_SANS_FIN, MixinControle  # INV-EXEC-7 : natures sans fin
 from .compactage import MixinCompactage
 from .reveil import MixinReveil
-from .relance_fiche import MOTIF as MOTIF_FICHE, RelanceFiche, redemander
+from .relance_fiche import MOTIF as MOTIF_FICHE, RelanceFiche, Rendered, redemander, report_repeats
 from .verrou import MixinVerrou
 from .roles import Roles
 from .vault import Conflit, ErreurOrch, Invalide, NonTrouve, Vault
@@ -75,7 +74,7 @@ class Tour:
     tache: str
     depuis: str
     harnais: Harnais
-    dernier: str = ""
+    rendered: Rendered = field(default_factory=Rendered)  # INV-EXEC-12, INV-BUT-4 : textes entiers du tour
     arrete: bool = False
     arret: str = ""  # cause de l'arrêt : "humain", "ram", "serveur" (INV-REPRISE-1)
     persona: str = ""  # tour de revue d'un persona (INV-EQUIPE-1), vide pour un tour de tâche
@@ -304,15 +303,16 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
                             if ev.type == "session_perdue":  # INV-SESSION-1
                                 connue = None; self.vault.modifier(ident, {"session": None})
                             elif ev.type == "texte":
-                                tour.dernier = ev.texte[-300:]
+                                stuck = tour.rendered.note(ev.texte)
                                 self.publier("tour_texte", tache=ident, texte=fiches.sans_rendu(ev.texte))
                                 await documents.off_loop(documents.observer_texte, self, ident, ev.texte)  # un disque réseau ne fige jamais la boucle
+                                if stuck: final = tour.rendered.text; break  # INV-BUT-4 : même fiche sans fin, tour clos avec elle
                             elif ev.type == "outil":
-                                outils = True; self.publier("tour_outil", tache=ident, texte=ev.texte)
+                                outils = True; tour.rendered.progress(); self.publier("tour_outil", tache=ident, texte=ev.texte)
                                 await documents.off_loop(documents.observer, self, ident, ev.brut, tour)  # INV-DOCS-1 : point unique de détection
                             elif ev.type == "suivi" and ev.suivi: subagents.note(tour, ev.suivi); self.publier("suivi", tache=ident, **ev.suivi)  # INV-TRAVAUX-1 ; INV-SUBAGENT-1
                             elif ev.type == "fin":
-                                final = ev.texte or tour.dernier
+                                final = ev.texte or tour.rendered.text
                                 self.retenir_mesure(ident, {**(ev.mesure or {}), **instrumentation.echantillon(tour.harnais)})  # INV-COMPACT-1
                                 self.economie.conso.mesurer(nom, ev.brut)  # INV-ECO-2
                             elif ev.type == "erreur":
@@ -338,11 +338,11 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
             await self._conclure_tour(ident, tour, final, erreur, envoi)  # INV-CONTROLE-1, INV-COMPACT-1
         except Exception as e:  # INV-EXEC-6 : une conclusion en échec ne tue pas la boucle
             self._loop_failure(ident, e)
-        lot.receipt(self, ident, not erreur) if debut_lot and not (tour and tour.arrete) else None; self._reveil_fin(ident, envoi, erreur, nom, (tour.arret or "humain") if tour and tour.arrete else "")
+        lot.receipt(self, ident, not erreur) if debut_lot and not (tour and tour.arrete) else None; self._reveil_fin(ident, envoi, erreur, nom, (tour.arret or "humain") if tour and tour.arrete else ""); report_repeats(self, ident, nom, tour)  # INV-BUT-4
 
     def _conclure(self, ident: str, tour: Tour | None, final, erreur, sauts: int = 0,
                   de: str = "") -> None:
-        fiche_absente, fiche, decoupage, verdict, gate_verdict = False, None, None, None, None
+        fiche_absente, fiche, decoupage, verdict, gate_verdict, held = False, None, None, None, None, None
         if tour and tour.arrete:
             # INV-EXEC-1 : interrompu, rendu à l'humain, jamais relancé.
             self.etats[ident] = "interrompu"
@@ -354,9 +354,10 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
             statut, erreur = ("en-cours", None) if gate_verdict == "retry" else ("bloque", subagents.block_reason())
         elif verdict := self.relance_fiche.juger(ident, final):  # INV-EXEC-12 : fiche absente ≠ question
             statut, erreur = ("en-cours", None) if verdict == "relancer" else ("bloque", MOTIF_FICHE)
+        elif held := self.attente_muette.held_back(ident, final): statut = "en-cours"  # INV-CASES-1 : case vide ou aucune case, pas de fin
         else:
             statut = workflow.intercepter(self, ident, self._statut_controle(ident, self.vault.statut_declare(fiches.declaration(final))))  # INV-WORKFLOW-3 : contrôlée, elle attend
-        if not (tour and tour.arrete) and not session_perdue.session_absente(erreur): self.economie.issue(ident, statut, final)  # INV-ECO-1 : escalade
+        if not (tour and tour.arrete) and not held and not session_perdue.session_absente(erreur): self.economie.issue(ident, statut, final)  # INV-ECO-1 : escalade
         terminee, echec, message_echec = False, None, None
         if erreur and not (tour and tour.arrete):
             # INV-EXEC-8 : un tour en échec laisse un message du système (journal) et un repère
@@ -397,7 +398,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
                 self._propagate(ident, fiche, sauts + 1, de, finished=statut == "fait")
         if gate_verdict == "retry": self.subagent_gate.redo(self, ident)  # INV-SUBAGENT-1 : une relance, puis blocage
         elif verdict == "relancer": redemander(self, ident)  # INV-EXEC-12 : une seule relance
-        elif not (erreur or fiche_absente or (tour and tour.arrete)) and fiche: self.attente_muette.juger(ident, statut, fiche)  # INV-MAIN-2
+        elif not (erreur or fiche_absente or (tour and tour.arrete)) and fiche: self.attente_muette.juger(ident, statut, fiche, held)  # INV-MAIN-2
         if terminee and not erreur and (self.config.interface.actif("equipe")  # INV-INTERFACE-1
                                         or self.validation_auto.applique(ident)):  # INV-VALID-2
             self.revues.declencher(ident)
@@ -486,7 +487,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
             if self.vault.ouverte(t) and not t.pilotage:  # INV-PILOTAGE-1
                 compte[t.statut] += 1
         return {"pauses": self.pauses(), "roles": self.roles.public(), "tours": [{"tache": t.tache, "titre": taches[t.tache].titre if t.tache in taches
-                           else t.tache, "depuis": t.depuis, "dernier": t.dernier,
+                           else t.tache, "depuis": t.depuis, "dernier": t.rendered.preview,
                            "persona": t.persona, "pause_ram": self._sem.en_pause(t.tache)} for t in self.tours.values()],
                 **self.file_publique(),  # INV-ORDO-1, INV-ORDO-2 : rang, motif, prérequis attendus
                 "mandats_sans_tour": [i for i in self.mandats.sans_tour()

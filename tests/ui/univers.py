@@ -80,6 +80,11 @@ harnais_defaut = "faux"
 
 [harnais.faux]
 
+# Le harnais factice ne déclare aucun modèle par famille : le rôle du consultant (INV-CONSULTING-1) le nomme.
+[engines_by_role.consultant]
+harness = "faux"
+model = "m"
+
 # Univers hermétique : un clic sur « Automatique » (manager) choisit le premier harnais installé de `[credits]` ;
 # avec l'ordre par défaut, un poste où un vrai assistant est installé lançait ce programme réel au tour suivant
 # et laissait un tour en file sur le serveur de session. Seul le harnais factice est admis ici.

@@ -56,3 +56,10 @@
 .registre-corps .md > :first-child { margin-top: 4px; }
 .registre-precedent { margin-top: 4px; font-size: 12px; color: var(--texte-2); }
 .registre-precedent summary { cursor: pointer; }
+.docs-section > summary { cursor: pointer; margin: .4em 0; font-weight: 600; }
+.docs-section .docs-liste { margin-bottom: .6em; }
+/* INV-CONSULTING-1 : dernier rapport du consultant, sous l'en-tête du projet ; défile seul, sans pousser l'arbre hors de l'écran. */
+.consulting-report { max-height: 45vh; overflow-y: auto; margin: 6px 0; padding: 6px 12px; border: 1px solid var(--bord-fort); border-left: 3px solid var(--accent); border-radius: 4px; background: var(--panneau-2); }
+.consulting-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.consulting-tools small { margin-right: auto; color: var(--texte-2); }
+.consulting-error { color: var(--danger); }

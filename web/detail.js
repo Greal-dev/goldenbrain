@@ -46,6 +46,7 @@ import { boutonDictee } from './dictee.js';
 import { voirResultat } from './resultat.js';
 import { pastilleMain, phraseMain, boutonIA, envoyerIA } from './main.js';
 import { placerEncart } from './encart_etat.js';
+import { boxStrip } from './cases.js';
 
 let racine, id = null, tache = null, instantane = '', colle = true, ficheAbsente = false;
 let direct = false; // un tour de cette tâche est en cours : le dernier tour de la conversation n'a pas encore de réponse finale
@@ -93,11 +94,12 @@ function squelette() {
     title: t('detail.etapes_titre') }, h('span', { class: 'sw', 'aria-hidden': 'true' }), t('detail.etapes'));
   // INV-DETAIL-1 : une seule ligne d'en-tête ; tout le reste vit dans « Détails », replié par défaut, choix mémorisé.
   r.detMeta = h('div', { class: 'd-det-meta' });
+  r.boxes = boxStrip(); // INV-CASES-1 : dans la rangée collée en tête du fil, donc visibles sans « Détails », même en défilant
   r.details = h('div', { class: 'd-details', 'data-id': 'details', id: 'details', hidden: true }, r.detMeta, r.vie, r.fiche, r.lignes, r.liens, r.etiq, r.revues, r.corps);
   r.bascule = h('button', { class: 'btn petit d-bascule', type: 'button', 'data-id': 'details-bascule', title: t('detail.details_titre') }, t('detail.details'));
   r.der = deroulant({ bouton: r.bascule, panneau: r.details, garder: true, epingle: detOuvert, surEpingle: epinglerDetails });
   r.tete = h('div', { class: 'd-tete' }, r.une, r.but, r.encart, r.details);
-  r.defile = h('div', { class: 'd-defile' }, h('div', { class: 'conv-tete' }, (r.convTitre = h('h3', { class: 'conv-titre' }, t('detail.echanges'))), r.etapes), r.conv);
+  r.defile = h('div', { class: 'd-defile' }, h('div', { class: 'conv-tete' }, (r.convTitre = h('h3', { class: 'conv-titre' }, t('detail.echanges'))), r.boxes.button, r.etapes, r.boxes.panel), r.conv);
   r.defile.addEventListener('scroll', () => { colle = r.defile.scrollHeight - r.defile.scrollTop - r.defile.clientHeight < 48; r.bas.hidden = colle; });
   r.bas = h('button', { class: 'btn petit retour-bas', type: 'button', hidden: true, onclick: () => descendre(true) }, t('detail.direct'));
   r.ta = h('textarea', { rows: 2, 'aria-label': t('detail.message_agent'), placeholder: t('detail.message_placeholder') });
@@ -273,14 +275,14 @@ function majVie() {
 const NON_INDIQUE = t('detail.non_indique');
 function dessinerFiche() {
   const f = tache.fiche || {};
-  placerEncart(r.encart, tache);
+  placerEncart(r.encart, tache); r.boxes.draw(tache);
   const champ = (l, v) => h('div', { class: 'f-champ' }, h('dt', null, l), mentions(h('dd', { class: 'md' }), v || '—', tache.id, true));
   const st = f.sous_taches || [];
   remplacer(r.fiche, h('h3', null, t('detail.fiche')),
     ficheAbsente ? h('p', { class: 'note' }, t('detail.fiche_absente')) : '',
     h('dl', { class: 'f-grille' }, champ(t('detail.f_fait'), f.fait), champ(t('detail.f_resultat'), f.resultat || NON_INDIQUE), champ(t('detail.f_essai'), f.essai || NON_INDIQUE), champ(t('detail.f_situation'), f.situation), champ(t('detail.f_reste'), f.reste), champ(t('detail.f_prochain'), f.prochain_pas)),
     f.retenir ? h('div', { class: 'f-retenir', 'data-id': 'fiche-retenir' }, h('h4', null, t('detail.retenir')), h('ul', null, f.retenir.split(/\s*;\s*/).filter(Boolean).map((p) => mentions(h('li'), p, tache.id)))) : '',
-    st.length ? h('div', { class: 'f-st' }, h('h4', null, t('detail.sous_taches')),
+    st.length ? h('div', { class: 'f-st' }, h('h4', null, t('detail.sous_taches'), ` ${st.filter((s) => s.fait).length}/${st.length}`),
       h('ul', null, st.map((s) => h('li', { class: s.fait ? 'fait' : '' },
         h('input', { type: 'checkbox', checked: s.fait ? true : null, disabled: true, 'aria-label': s.fait ? t('detail.faite') : t('detail.a_faire') }),
         mentions(h('span', { class: 'md' }), s.texte, tache.id, true),

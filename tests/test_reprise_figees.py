@@ -15,7 +15,7 @@ from goldenbrain.moteur import Envoi, Moteur
 from goldenbrain.reprise_figees import JOUR_S, RepriseFigees
 from conftest import ecrire, scenario_ok, tache_md
 
-FIN = "<fiche>\nstatut: terminee\nfait: repris\nresultat: livré\nprochain_pas:\n</fiche>"
+FIN = "<fiche>\nstatut: terminee\nfait: repris\nresultat: livré\nprochain_pas:\nsous_taches:\n- [x] étape\n</fiche>"
 CHEMIN = "Projets/C1-Alpha/taches/figee.md"
 
 

@@ -219,6 +219,8 @@ class MixinControle(MixinPoste):
         self._verdicts_tour.pop(ident, None)
         if erreur or final is None or (tour and tour.arrete) or fiches.declaration(final) != "terminee":
             return
+        if self.attente_muette.held_back(ident, final):
+            return  # INV-CASES-1 : la fin sera renvoyée ; pas d'épreuve lourde pour elle
         try:
             t = self.vault.tache(ident)
             if str(t.fm.get("nature") or "") in NATURES_SANS_FIN or not (d := declare(self.vault, ident)):

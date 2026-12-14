@@ -11,16 +11,14 @@ import { brancher, actionsLigne } from './glisser.js';
 import { repereIA, compteIA, surOccupees } from './verrou.js';
 import { rendreChangeable } from './statut.js';
 import { pastilleMoi } from './executant.js';
-import { pastilleNature, compteLignes } from './lignes.js';
-import { pastilleRetard } from './integration.js';
+import { boxCount, pastilleNature, compteLignes, pastilleRetard } from './nature-tags.js';
 import { fixerTerme } from './recherche.js';
 import { appliquer, razFiltres, actif as filtreActif, badgeStatut, libelleCourt, compteur, initFiltres } from './filtres.js';
-import { api, post } from './api.js';
-import { formulaire } from './dialogue.js';
 import { ouvert as fonction } from './interface.js';
-import { nouvelleNote } from './note-gestes.js';
-import { charger as chargerEcran } from './paresseux.js';
-import { composer, sansTaches, ligneNote, demander, chemineVers, noterCourant, dossierCourant, notesActives, actualiser, initNotesArbre } from './arbre-notes.js';
+import { charger as chargerEcran, onDemand } from './paresseux.js';
+// INV-REACTIVITE-1 : création de note et de projet, chemin vers une note arrivent au premier geste ; ces fonctions rendent déjà une promesse.
+const nouvelleNote = onDemand('note-gestes', 'nouvelleNote'), nouveauProjet = onDemand('tree-moves', 'nouveauProjet'), chemineVers = onDemand('note-path', 'chemineVers');
+import { composer, sansTaches, ligneNote, demander, noterCourant, dossierCourant, notesActives, actualiser, initNotesArbre } from './arbre-notes.js';
 
 // Les deux premières étiquettes en puces, le reste en « +n » : arbre et listes.
 function puces(mots, max = 2) {
@@ -149,6 +147,7 @@ function ligne({ n, niveau }) {
   n.type === 'tache' ? repereIA(n.id) : null,
   n.type === 'tache' ? pastilleMoi(n) : null, // INV-EXECUTANT-1
   n.type === 'tache' ? pastilleNature(n) : null, // INV-NATURE-1
+  n.type === 'tache' ? boxCount(n) : null, // INV-CASES-1
   n.type === 'tache' ? compteLignes(n) : null, // INV-LIGNES-1
   compteIA(n),
   S.voir.taches && (enfants || n.type !== 'tache') && n.ouvertes > 0 ? h('span', { class: 'compte', title: t('arbre.ouvertes_titre', { n: n.ouvertes }) }, n.ouvertes) : null,
@@ -173,67 +172,34 @@ function nouvelleTache(n, verrou = false) {
   emit('nouvelle', n.type === 'tache' ? { parent: { id: n.id, titre: nomLisible(n.titre) } } : { conteneur: n.id, ...(verrou && { verrou }) });
 }
 
-// Où naît un projet de casquette : là où vivent déjà ses voisins. Rend le corps `{dans, prefixe?}` de POST /conteneurs.
-// ponytail: dossier le plus fréquent ; sans aucun projet nulle part, le dossier propre de la casquette s'il est un conteneur.
-async function lieuCasquette(n) {
-  const code = n.id.replace(/^casquette:/, '');
-  const conts = await api('/conteneurs');
-  const ids = new Set(conts.map((c) => c.id));
-  const siens = conts.filter((c) => c.casquette === code);
-  const plus = (m) => [...m].sort((x, y) => y[1] - x[1])[0]?.[0];
-  const sous = new Map(), racine = new Map();
-  for (const c of siens) {
-    const s = c.id.split('/');
-    const d = s.slice(0, 2).join('/');
-    if (s.length > 2 && !ids.has(d)) sous.set(d, (sous.get(d) || 0) + 1); // « Casquettes/<dossier non-conteneur>/<projet> »
-    else if (s.length === 2 && !c.id.startsWith('Casquettes/') && s[1].startsWith(`${code}-`) && !ids.has(s[0])) racine.set(s[0], (racine.get(s[0]) || 0) + 1); // « Projets/C5-<projet> »
-  }
-  if (plus(sous)) return { dans: plus(sous) };
-  if (plus(racine)) return { dans: plus(racine), prefixe: code };
-  const propre = siens.find((c) => c.id.split('/').length === 2 && c.id.startsWith('Casquettes/'))?.id;
-  if (!propre) throw new Error(t('arbre.casquette_sans_dossier'));
-  return { dans: propre };
-}
-
-async function nouveauProjet(n) {
-  const v = await formulaire({ titre: t('arbre.projet_titre', { lieu: nomLisible(n.titre) }), valider: t('bandeau.creer'),
-    champs: [{ nom: 'nom', label: t('bandeau.groupe_nom'), requis: true }] });
-  const nom = v?.nom.trim();
-  if (!nom) return;
-  try {
-    const { id } = await post('/conteneurs', { nom, ...(n.type === 'casquette' ? await lieuCasquette(n) : { dans: n.id }) });
-    await montrer(`conteneur:${id}`);
-  } catch (e) {
-    if (e.statut !== 409 || !e.corps?.existant) erreur(e.message);
-    else if (await formulaire({ titre: nom, texte: e.message, valider: t('arbre.ouvrir_existant') })) await montrer(`conteneur:${e.corps.existant}`);
-  }
-}
-
-// INV-ARBRE-4 : le projet neuf (ou l'existant d'un refus) se déplie, se sélectionne et se fait défiler dans l'arbre relu.
-async function montrer(k) {
-  S.arbre = (await api(`/arbre?toutes=${S.toutes ? 1 : 0}`)).noeuds;
-  ouvrirVue('cascade', k);
-}
-
 export function dessiner() {
   const top = cont.scrollTop;
   const actif = cont.contains(document.activeElement) ? document.activeElement.dataset.cle : null;
   const vu = arbreFiltre();
   compteur(compterTaches(vu));
   peres.clear();
-  const rangs = aplatir(vu, 0, []);
+  const enListe = listeActive();
+  const rangs = enListe ? [] : aplatir(vu, 0, []);
   visibles = rangs.filter((r) => !r.pied && r.n.type !== 'attente');
   for (const r of rangs) if (r.n.type === 'attente') demander(r.n.pour); // dossier ouvert pas encore lu : lecture, puis redessin
   if (!visibles.some((v) => cle(v.n) === cleFocus)) {
     cleFocus = (visibles.find((v) => v.n.type === 'tache' && v.n.id === S.selection) || visibles[0])?.n;
     cleFocus = cleFocus ? cle(cleFocus) : null;
   }
-  remplacer(cont, rangs.map((r) => (r.pied ? pied(r.n, r.niveau, cle(r.n) === liste) : ligne(r))));
-  if (!visibles.length) ajouter(cont, h('p', { class: 'vide' }, S.recherche || filtreActif() ? t('arbre.aucun_resultat') : t('arbre.aucune_tache')));
+  const msgVide = S.recherche || filtreActif() ? t('arbre.aucun_resultat') : t('arbre.aucune_tache');
+  if (enListe) {
+    // La présentation Liste se charge à la demande (arbre-liste.js) : le rendu suit l'arrivée du module.
+    remplacer(cont, []);
+    chargerEcran('arbre-liste').then((m) => { if (listeActive()) m.dessinerListe(cont, arbreFiltre(), msgVide); });
+  } else {
+    remplacer(cont, rangs.map((r) => (r.pied ? pied(r.n, r.niveau, cle(r.n) === liste) : ligne(r))));
+    if (!visibles.length) ajouter(cont, h('p', { class: 'vide' }, msgVide));
+  }
   cont.scrollTop = top;
   if (actif) cont.querySelector(`[data-cle="${CSS.escape(actif)}"]`)?.focus({ preventScroll: true });
   $('#arbre-titre').textContent = !S.voir.taches ? t('arbre.titre_notes') : S.filtreAMoi ? t('arbre.titre_a_moi') : S.toutes ? t('arbre.titre_toutes') : t('arbre.titre_ouvertes');
   majVoir();
+  majPresentation();
   $('#chip-filtre').hidden = !S.filtreAMoi;
 }
 
@@ -257,7 +223,7 @@ function basculer(n) {
 }
 // Ouvre, dans l'arbre unique, le chemin qui mène à une note (ou à un dossier) : lectures niveau par niveau, puis surbrillance.
 async function revelerNote({ chemin: cible, dossier = false }) {
-  const r = await chemineVers(dossier ? cible : cible.split('/').slice(0, -1).join('/'));
+  const r = await chemineVers(dossier ? cible : cible.split('/').slice(0, -1).join('/')).catch((e) => erreur(e.message));
   if (!r) return;
   r.cles.forEach((c) => { ouverts[c] = true; });
   if (r.ancre) chemin(S.arbre, (n) => cle(n) === r.ancre)?.forEach((n) => { ouverts[cle(n)] = true; });
@@ -345,6 +311,7 @@ export function initArbre() {
   initOnglets();
   cont = $('#arbre');
   cont.addEventListener('keydown', surTouche);
+  for (const [id, mode] of [['#pres-arbre', 'arbre'], ['#pres-liste', 'liste']]) $(id).addEventListener('click', () => { fixerPresentation(mode); dessiner(); });
   cont.addEventListener('focusin', (e) => {
     const k = e.target.dataset?.cle;
     if (!k || k === cleFocus) return;
@@ -425,6 +392,19 @@ function majVoir() {
   for (const id of ['#voir-notes', '#btn-note-neuve', '#btn-note-actu', '#btn-graphe', '#notes-guide']) { const b = $(id); if (b) b.hidden = !notes; }
   $('#filtres').hidden = !S.voir.taches;
   $('#vue-ouvertes').closest('.bascule').hidden = !S.voir.taches;
+}
+// Arbre / Liste : choix mémorisé dans le navigateur (clé orch.arbre.presentation, comme les filtres).
+const CLE_PRESENTATION = 'orch.arbre.presentation';
+const listeActive = () => localStorage.getItem(CLE_PRESENTATION) === 'liste';
+function fixerPresentation(valeur) {
+  try { localStorage.setItem(CLE_PRESENTATION, valeur); } catch { /* stockage indisponible : le choix vaut pour la séance */ }
+}
+// Arbre / Liste : la liste garde le même arbre filtré (`vu`) ; seul le rendu change. Rôle ARIA suivi : `tree` ou `list`.
+function majPresentation() {
+  const liste = listeActive();
+  $('#pres-arbre').setAttribute('aria-pressed', String(!liste));
+  $('#pres-liste').setAttribute('aria-pressed', String(liste));
+  $('#arbre').setAttribute('role', liste ? 'list' : 'tree');
 }
 export function majBascule() {
   // Bascule partagée : le volet gauche et l'en-tête de la cascade portent les mêmes boutons [data-vue].

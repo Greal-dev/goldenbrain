@@ -6,9 +6,10 @@ Un seul registre, deux usages (décision de la tâche « Agents de conduite », 
 Un persona de conduite n'est jamais un regard (INV-CONDUCT-1) : il est exclu des déclenchements et de la consigne d'équipe.
 
 Rôle : lire, écrire, retirer les personas ; dire si un persona se déclenche sur une tâche ;
-rendre la ligne `{equipe}` de la consigne ; amorcer les exemples inactifs au premier démarrage.
+rendre la ligne `{equipe}` de la consigne ; amorcer l'équipe de départ (exemples, conduite, consultant).
 Frontières : n'écrit que dans le dossier d'équipe ; ne lance aucun tour ; ne touche pas au vault.
-Invariants portés : INV-VAULT-2 (écriture atomique, un retrait déplace sans jamais supprimer), INV-CONDUCT-1.
+Invariants portés : INV-VAULT-2 (écriture atomique, un retrait déplace sans jamais supprimer), INV-CONDUCT-1,
+INV-CONSULTING-1 (le consultant est dans l'équipe de départ).
 """
 
 from __future__ import annotations
@@ -99,6 +100,24 @@ CONDUITE = {
 }
 CONDUCT_MARKER = ".amorce-conduite"
 
+# INV-CONSULTING-1 : le regard que l'utilisateur mobilise sur un projet entier (`consulting.py`). Actif d'emblée :
+# « à la demande », il ne part jamais seul ; son propre marqueur l'apporte aussi à une équipe déjà peuplée.
+CONSULTANT = {
+    "consultant-mbb": {
+        "nom": "Consultant MBB", "declenchement": "a-la-demande", "actif": True,
+        "mandat": "Tu es consultant senior d'un cabinet de conseil en stratégie (McKinsey, BCG, Bain). On te mobilise "
+                  "sur un projet ; tu rends au décideur l'essentiel, conclusion d'abord, dans une langue de dirigeant, "
+                  "sans jargon technique.\n"
+                  "Stratégie : cap, positionnement, cohérence du travail avec le but.\n"
+                  "Marketing : cible, offre, preuve, mise en marché.\n"
+                  "Efficacité opérationnelle : ce qui avance, ce qui stagne, ce qui coûte sans rapporter.",
+        "focus": "Le but du projet est-il énoncé, et le travail en cours y mène-t-il ?\n"
+                 "Parmi les tâches ouvertes, lesquelles créent de la valeur, lesquelles peuvent s'arrêter sans perte ?\n"
+                 "Ce qui attend une décision depuis longtemps, et ce que cette attente coûte.\n"
+                 "La décision unique qui débloquerait le plus."},
+}
+CONSULTANT_MARKER = ".amorce-consultant"
+
 
 def ident_valide(ident: str) -> str:
     if not re.fullmatch(r"[a-z0-9-]+", ident or ""):
@@ -148,20 +167,21 @@ class Equipe:
         self._cache: dict[Path, tuple] = {}
 
     def amorcer(self) -> None:
-        """Premier démarrage : regards INACTIFS si l'équipe est vide ; agents de conduite
-        INACTIFS une seule fois (marqueur), sans rétablir ceux que l'utilisateur a retirés."""
+        """Premier démarrage : regards INACTIFS si l'équipe est vide ; agents de conduite INACTIFS et
+        consultant, chaque lot une seule fois (marqueur), sans rétablir ceux que l'utilisateur a retirés."""
         if not (self.dossier.is_dir() and any(self.dossier.glob("*.md"))):
             for ident, d in EXEMPLES.items():
                 self.ecrire(ident, {**d, "actif": False})
-        marker = self.dossier / CONDUCT_MARKER
-        if marker.exists():
-            return
-        for ident, d in CONDUITE.items():
-            if not ((self.dossier / f"{ident}.md").exists()
-                    or (self.dossier / RETIRES / f"{ident}.md").exists()):
-                self.ecrire(ident, d)
-        self.dossier.mkdir(parents=True, exist_ok=True)
-        marker.touch()
+        for name, batch in ((CONDUCT_MARKER, CONDUITE), (CONSULTANT_MARKER, CONSULTANT)):
+            marker = self.dossier / name
+            if marker.exists():
+                continue
+            for ident, d in batch.items():
+                if not ((self.dossier / f"{ident}.md").exists()
+                        or (self.dossier / RETIRES / f"{ident}.md").exists()):
+                    self.ecrire(ident, d)
+            self.dossier.mkdir(parents=True, exist_ok=True)
+            marker.touch()
 
     def _lire(self, chemin: Path) -> dict | None:
         try:

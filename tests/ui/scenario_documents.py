@@ -88,3 +88,60 @@ def test_note_du_vault_produite_par_la_tache_dans_son_onglet_et_dans_le_projet(p
     bouton.click()
     expect(page.locator(".docs-der [data-id=documents] .doc")).to_have_count(1)
     assert not page.erreurs, page.erreurs
+
+
+def test_lien_sharepoint_de_la_fiche_dans_documents_lies_et_ouvert_au_navigateur(page, serveur):
+    from goldenbrain.fiches import ecrire_fiche, fiche_vide
+    projet(serveur, "C1-Offres", {"dw-a": ("Tâche offre SharePoint", "")})
+    fiche = serveur.vault / "Projets/C1-Offres/taches/dw-a.md"
+    lien = "https://contoso.sharepoint.com/sites/Offre/Documents%20partages/offre-finale.docx"
+    resultat = f"Offre rédigée, à relire : {lien}"
+    fiche.write_text(ecrire_fiche(fiche.read_text("utf-8"), {**fiche_vide(), "resultat": resultat}), encoding="utf-8")
+    appels = []
+
+    def servir(route):
+        appels.append(json.loads(route.request.post_data))
+        route.fulfill(status=200, content_type="application/json", body='{"message": "ouvert"}')
+
+    page.route("**/api/documents/ouvrir", servir)
+    page.set_viewport_size({"width": 1366, "height": 690})
+    page.goto(page.url_serveur + "/#t=dw-a")
+    panneau = page.locator(".volet-t-notes")
+    onglet = panneau.locator("[data-id=onglet-documents]")
+    expect(onglet.locator("[data-id=docs-compte]")).to_have_text("1")
+    onglet.click()
+    documents = panneau.locator(".docs-panneau .doc")
+    expect(documents).to_have_count(1)
+    expect(documents).to_contain_text("contoso.sharepoint.com")  # domaine affiché avec le lien
+    panneau.locator("[data-id=doc-ouvrir]", has_text="offre-finale.docx").click()
+    expect(page.locator("#banniere")).to_contain_text("ouvert")
+    assert len(appels) == 1 and appels[0]["chemin"] == lien  # navigateur du poste, pas le lecteur intégré
+    assert not page.erreurs, page.erreurs
+
+
+def test_documents_importants_et_autres_se_rangent_et_se_replient(page, serveur):
+    from goldenbrain.fiches import ecrire_fiche, fiche_vide
+    projet(serveur, "C1-Revue", {"dc-a": ("Tâche revue", "")})
+    for nom in ("capture.svg", "schema.png", "offre.docx"):
+        univers.ecrire(serveur.vault, f"Projets/C1-Revue/{nom}", "x")
+    fiche = serveur.vault / "Projets/C1-Revue/taches/dc-a.md"
+    lien = "https://contoso.sharepoint.com/sites/Revue/Documents%20partages/revue.docx"
+    resultat = (f"Journal : Projets/C1-Revue/capture.svg ; visuel : Projets/C1-Revue/schema.png ; "
+                f"offre : Projets/C1-Revue/offre.docx ; relecture sur {lien}")
+    fiche.write_text(ecrire_fiche(fiche.read_text("utf-8"), {**fiche_vide(), "resultat": resultat}), encoding="utf-8")
+    page.set_viewport_size({"width": 1366, "height": 690})
+    page.goto(page.url_serveur + "/#t=dc-a")
+    panneau = page.locator(".volet-t-notes")
+    panneau.locator("[data-id=onglet-documents]").click()
+    importants = panneau.locator("[data-id=docs-importants]")
+    autres = panneau.locator("[data-id=docs-autres]")
+    expect(importants).to_have_attribute("open", "")  # ouverte par défaut
+    expect(importants).to_contain_text("offre.docx")
+    expect(importants).to_contain_text("contoso.sharepoint.com")
+    expect(autres.locator("summary")).to_be_visible()  # repliée par défaut : seul son en-tête est visible
+    expect(autres.locator(".doc", has_text="capture.svg")).to_be_hidden()
+    expect(autres.locator(".doc", has_text="schema.png")).to_be_hidden()
+    autres.locator("summary").click()
+    expect(autres.locator(".doc", has_text="capture.svg")).to_be_visible()
+    expect(autres.locator(".doc", has_text="schema.png")).to_be_visible()
+    assert not page.erreurs, page.erreurs

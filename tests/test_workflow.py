@@ -16,7 +16,7 @@ from goldenbrain.vigie import Vigie
 from goldenbrain.workflow import Workflow
 from test_api import BASE, H
 
-FINI = RENDU.replace("<fiche>\n", "<fiche>\nstatut: terminee\nresultat: rapport livré\n")
+FINI = RENDU.replace("<fiche>\n", "<fiche>\nstatut: terminee\nresultat: rapport livré\n").replace("- [ ]", "- [x]")  # INV-CASES-1
 P = "Projets/C1-Alpha/taches"
 
 

@@ -1,0 +1,11 @@
+/* Présentation « Liste » du volet gauche (arbre-liste.js, INV-ARBRE-6) : une ligne par tâche, titre entier, projet en gris. */
+.liste-taches { list-style: none; margin: 0; padding: 0; }
+.liste-tache { border-bottom: 1px solid var(--bord, #e5e5e5); }
+.liste-lien {
+  display: flex; align-items: baseline; gap: 0.4em; width: 100%;
+  padding: 0.45em 0.6em; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer;
+}
+.liste-tache.actif .liste-lien, .liste-lien:hover { background: var(--fond-survol, #f2f2f2); }
+.liste-titre { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.liste-epingle { color: var(--or, #b8860b); }
+.liste-projet { flex: 0 0 auto; color: var(--gris, #888); font-size: 0.85em; }

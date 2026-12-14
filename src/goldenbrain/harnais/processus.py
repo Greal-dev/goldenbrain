@@ -18,6 +18,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import AsyncIterator
 
@@ -109,6 +110,22 @@ async def arreter_arbre(proc: asyncio.subprocess.Process) -> None:
         proc.kill()
 
 
+def ready_stdin(text: str):
+    """INV-EXEC-13 : consigne déjà écrite dans un fichier anonyme, à donner comme entrée standard.
+
+    Un tube ne se remplit qu'au prochain passage de la boucle ; serveur saturé (13 à 26 s relevées le 13/12),
+    Claude n'attend que 3 s, puis part sans consigne et échoue. L'appelant ferme le fichier après le lancement.
+    """
+    file = tempfile.TemporaryFile()
+    try:
+        file.write(text.encode("utf-8"))
+        file.seek(0)
+    except BaseException:
+        file.close()
+        raise
+    return file
+
+
 class Processus:
     """Un processus de tour : prompt par stdin, une ligne JSON (dict) par événement."""
 
@@ -119,16 +136,14 @@ class Processus:
 
     async def lignes(self, argv: list[str], entree: str, dossier: str,
                      env: dict[str, str]) -> AsyncIterator[dict]:
-        self.proc = proc = await asyncio.create_subprocess_exec(
-            *argv, cwd=dossier, env=environnement(env), limit=LIMITE_LIGNE,
-            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE, **SESSION_PROPRE)
+        # Prompt par stdin, jamais en argument : citations de la ligne de commande Windows.
+        with ready_stdin(entree) as stdin:  # INV-EXEC-13
+            self.proc = proc = await asyncio.create_subprocess_exec(
+                *argv, cwd=dossier, env=environnement(env), limit=LIMITE_LIGNE,
+                stdin=stdin, stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE, **SESSION_PROPRE)
         erreurs = asyncio.create_task(proc.stderr.read())
         try:
-            # Prompt par stdin, jamais en argument : citations de la ligne de commande Windows.
-            proc.stdin.write(entree.encode("utf-8"))
-            await proc.stdin.drain()
-            proc.stdin.close()
             async for ligne in proc.stdout:
                 try:
                     brut = json.loads(ligne)

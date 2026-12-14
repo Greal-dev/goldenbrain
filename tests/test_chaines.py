@@ -34,7 +34,7 @@ phases:
 
 Contexte commun de l'essai.
 """
-FINI = RENDU.replace("<fiche>\n", "<fiche>\nstatut: terminee\n")
+FINI = RENDU.replace("<fiche>\n", "<fiche>\nstatut: terminee\n").replace("- [ ]", "- [x]")  # INV-CASES-1
 
 
 def executer(coro):

@@ -19,8 +19,8 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import (api_distant, api_attentes, api_lecteur, api_styles, api_compagnon, api_apprendre, api_conduct, api_accueil, api_lignes, api_livrables, api_documents, modeles, api_appareils, api_arbre, api_codespace, api_executeurs, api_installation, api_retour, api_rex, api_compactage, api_decisions,
-               api_economie, api_etoile, api_executant, api_execution, api_feux, api_interface, api_maj, api_notes, api_pilotage, api_poste,
+from . import (api_distant, api_attentes, api_lecteur, api_styles, api_compagnon, api_apprendre, api_conduct, api_consulting, api_accueil, api_lignes, api_livrables, api_documents, modeles, api_appareils, api_arbre, api_codespace, api_executeurs, api_installation, api_retour, api_rex, api_compactage, api_decisions,
+               api_economie, api_etoile, api_usage, usage, api_executant, api_execution, api_feux, api_interface, api_maj, api_notes, api_pilotage, api_poste,
                api_rapprochement, api_resultat, api_routines, api_simultanes, api_manager, api_telegram, api_temps, api_titre, api_conteneurs_titre,
                api_reflexes, api_travaux, api_validation, api_vigie, api_chaines, api_lots, api_etiquettes, api_demandes, api_bases,api_suppression, api_mail, api_prudence, api_developpement, api_consignes, api_conversion, api_brouillons, api_urgence, urgence, api_commandes, api_dictee, api_workflow, api_sujets, api_connecteurs, connecteurs)
 from .api_temps import CorpsTache
@@ -162,7 +162,7 @@ def creer_app(config: Config, moteur: Moteur | None = None) -> FastAPI:
     app = FastAPI(title="orchestrateur", lifespan=cycle, openapi_url="/openapi.json" if os.environ.get("ORCH_DOCS_API") else None)  # INV-API-1 : ni /docs ni /redoc hors développement
     app.state.moteur, app.state.jardinier, app.state.telegram = moteur, jardinier, connecteur
     app.state.aligneur, app.state.version = aligneur, version.Version()  # INV-VERSION-1 : empreinte au démarrage
-    app.state.appareils = connecteur.appareils = registre = appareils.Appareils(config.donnees)  # INV-DISTANT-6, INV-APPAIRAGE-2
+    app.state.appareils = connecteur.appareils = registre = appareils.Appareils(config.donnees); usage_log = usage.UsageLog(config.donnees, config.usage.mode); app.middleware("http")(usage.measure_api(usage_log))  # INV-DISTANT-6, INV-APPAIRAGE-2 ; INV-USAGE-1
     hotes = {f"{h}:{config.port}" for h in ("127.0.0.1", "localhost", config.executeurs.ecoute,  # INV-DISTANT-1
                                             config.distant.nom_hote if config.executeurs.ecoute else "") if h}
 
@@ -475,14 +475,14 @@ def creer_app(config: Config, moteur: Moteur | None = None) -> FastAPI:
     app.include_router(api_accueil.routes(config, moteur, vault))  # INV-ACCUEIL-1 : poste seulement
     app.include_router(api_installation.routes())  # INV-INSTALL-1 : poste seulement (garde INV-DISTANT-1)
     for rt in (api_validation.routes(moteur), api_developpement.routes(config, moteur)): app.include_router(rt)  # INV-VALID-2, INV-UNIQUE-1
-    for rt in (api_retour.routes(config, moteur, harnais_de), api_rex.routes(moteur), api_decisions.routes(moteur)):  # INV-RETOUR-1, INV-REX-1
+    for rt in (api_retour.routes(config, moteur, harnais_de), api_rex.routes(moteur), api_consulting.routes(moteur), api_decisions.routes(moteur)):  # INV-RETOUR-1, INV-REX-1, INV-CONSULTING-1
         app.include_router(rt)
     app.include_router(routeur_arbre)
     app.state.maj_auto = (routeur_maj := api_maj.routes(config, moteur, app.state.version)).auto  # INV-MAJ-3
     app.include_router(routeur_maj)
     app.include_router(api_poste.routes(moteur, vault))
     app.include_router(api_interface.routes(config, moteur.publier))
-    app.include_router(api_etoile.routes(config))  # INV-ETOILE-1
+    app.include_router(api_etoile.routes(config)); app.include_router(api_usage.routes(usage_log))  # INV-ETOILE-1, INV-USAGE-1
     app.include_router(api_resultat.routes(moteur))  # INV-RESULTAT-1 : poste seulement
     app.include_router(api_pilotage.routes(moteur, config))  # INV-PILOTAGE-1
     app.include_router(api_execution.routes(moteur))  # INV-REGROUPE-1, INV-REGROUPE-2

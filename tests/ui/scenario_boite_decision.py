@@ -115,6 +115,7 @@ def test_details_epingle_sans_boite_le_fil_garde_40_pourcent(page, serveur):
     try:
         details = page.locator("[data-id=details]")
         expect(details).to_be_visible()
+        expect(details.locator("select[aria-label]").first).to_be_attached()  # fiche remplie : avant, la zone n'est qu'un cadre vide
         expect(page.locator("[data-id=boite-decision]")).to_have_count(0)
         fil, vue = page.locator(".d-defile").bounding_box(), page.locator(".detail").bounding_box()
         assert fil["height"] >= 0.4 * vue["height"], (fil, vue)

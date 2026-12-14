@@ -113,7 +113,9 @@ def test_deplacement_ne_touche_pas_aux_liens(vault):
 
 
 # --- INV-LIEN-1 ----------------------------------------------------------------------------
-RENDU_FINI = RENDU.replace("statut: en_attente", "statut: terminee")
+UNCHECKED_END = RENDU.replace("statut: en_attente", "statut: terminee")
+# INV-CASES-1 : une fin n'est acceptée, donc propagée, que si toutes les cases sont cochées.
+RENDU_FINI = UNCHECKED_END.replace("- [ ]", "- [x]")
 
 
 def propager(config, vault, faux, depart="mere", rendu=RENDU_FINI):
@@ -137,6 +139,11 @@ def test_propagation_apres_tour_reussi_vers_taches_ouvertes(config, vault, faux)
     assert msg.startswith("[La tâche « Mère » (mere), qui t'alimente, vient d'avancer. ")
     assert "NON FIABLE" in msg and "\n> Fait : lu le dossier\n> Situation : en bonne voie\n" in msg
     assert faux.lances[1]["env"]["ORCH_SAUTS"] == "1"
+
+
+def test_end_refused_for_unchecked_steps_does_not_wake_the_fed_task(config, vault, faux):
+    vault.modifier("mere", {"alimente": ["x"]})  # INV-CASES-1 x INV-FIN-REFUS-1
+    assert "x" not in [t for t, _ in propager(config, vault, faux, rendu=UNCHECKED_END)]
 
 
 def test_un_tour_sans_livraison_ne_reveille_pas_la_tache_alimentee(config, vault, faux):

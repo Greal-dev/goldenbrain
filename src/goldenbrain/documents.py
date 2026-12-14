@@ -27,7 +27,7 @@ import webbrowser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from . import arbre, depot, documents_notes, fiches, langues, lecteur, livrables, logbook_files, resultat, sessions
+from . import arbre, depot, documents_notes, documents_web, fiches, langues, lecteur, livrables, logbook_files, resultat, sessions
 from .vault import Conflit, ErreurOrch, Invalide, NonTrouve
 
 log = logging.getLogger(__name__)
@@ -37,6 +37,7 @@ MENTION_MAX = 15  # documents cités au début d'un tour ; le reste par `orch do
 BUDGET_RATTRAPAGE_S, OCTETS_RATTRAPAGE = 2.0, 20_000_000  # INV-DOCS-1 : relecture unique, bornée en temps et en taille
 LECTURE = {"Read": "file_path", "NotebookRead": "notebook_path"}
 ECRITURE = {"Write": "file_path", "Edit": "file_path", "MultiEdit": "file_path", "NotebookEdit": "notebook_path"}
+WEB = {"WebFetch": "url", "mcp__navigateur__browser_navigate": "url"}  # pages ouvertes par l'agent (liens web)
 FIXES = {"node_modules", "__pycache__", "venv"}  # en plus de tout dossier caché (.git, .claude, .venv…)
 off_loop = asyncio.to_thread  # accès disque d'un tour hors de la boucle : un disque réseau muet ne fige pas le serveur (INV-DISQUE-1)
 _etat: dict[str, dict] = {}  # par tâche : {"tour", "depot", "dernier"} — remis à zéro à chaque tour
@@ -160,7 +161,7 @@ def _noter(rec: dict, chemin: str, nature: str, date: str, auto: bool) -> bool:
                 return False
             e.update(nature=nature, date=date)
             return True
-    rec["entrees"].append({"chemin": os.path.normpath(chemin), "nature": nature, "date": date})
+    rec["entrees"].append({"chemin": documents_web.stocke(chemin), "nature": nature, "date": date})
     return True
 
 
@@ -193,6 +194,17 @@ def _absolu(chemin, base: str | None) -> str | None:
     return os.path.normpath(p)
 
 
+def _target(brut, base: str | None) -> str | None:
+    """Chemin absolu d'un fichier, ou lien web retenu (`documents_web.normaliser`) ; None sinon."""
+    if documents_web.est_lien(brut):
+        return documents_web.normaliser(brut)
+    return _absolu(brut, base)
+
+
+def _admitted(config, p: str, racine, base: str | None, ecrit: bool) -> bool:
+    return documents_web.est_lien(p) or est_document(config, p, racine, base, ecrit)
+
+
 def _gestes(brut: dict) -> list[tuple[str, str]]:
     """(chemin brut, nature) d'un événement Claude (`tool_use`) ou Codex (`file_change`)."""
     sortie = []
@@ -201,7 +213,9 @@ def _gestes(brut: dict) -> list[tuple[str, str]]:
             if not isinstance(b, dict) or b.get("type") != "tool_use":
                 continue
             nom, entree = b.get("name"), b.get("input") if isinstance(b.get("input"), dict) else {}
-            if nom in LECTURE:
+            if nom in WEB:
+                sortie.append((entree.get(WEB[nom]), "consulte"))  # INV-DOCS-1 : page ouverte par l'agent, filtrée par la règle web
+            elif nom in LECTURE:
                 sortie.append((entree.get(LECTURE[nom]), "consulte"))
             elif nom in ECRITURE:
                 sortie.append((entree.get(ECRITURE[nom]), "ecrit" if nom == "Write" else "modifie"))
@@ -226,8 +240,8 @@ def observer(moteur, ident: str, brut, tour) -> None:
         etat["dernier"] = brut
         retenus = []
         for brut_chemin, nature in _gestes(brut):
-            p = _absolu(brut_chemin, etat["depot"])
-            if p and est_document(moteur.config, p, moteur.vault.racine, etat["depot"], nature != "consulte"):
+            p = _target(brut_chemin, etat["depot"])
+            if p and _admitted(moteur.config, p, moteur.vault.racine, etat["depot"], nature != "consulte"):
                 # Write : l'événement précède l'écriture, donc un fichier encore absent est une création.
                 retenus.append((p, nature if nature != "ecrit" else ("modifie" if os.path.exists(p) else "cree")))
         if retenus:
@@ -247,7 +261,7 @@ def observer_texte(moteur, ident: str, texte: str) -> None:
             return
         racine = Path(moteur.vault.racine)
         bruts = [a or b for a, b in _LIEN_MD.findall(texte)] + [b for b, _ in documents_notes._candidats(texte)]
-        depot_t, retenus = _depot(moteur.vault, ident), []
+        depot_t, retenus = _depot(moteur.vault, ident), [(u, "cite") for u in documents_web.extract(texte)]
         for brut in dict.fromkeys(bruts):
             if not (p := documents_notes._resoudre(racine, brut, False)) or not est_document(moteur.config, p, racine, depot_t):
                 continue
@@ -282,8 +296,8 @@ def _relire(moteur, ident: str, fin: float) -> list[tuple[str, str]] | None:
             except ValueError:
                 continue
             for chemin, nature in _gestes(brut) if isinstance(brut, dict) else []:
-                p = _absolu(chemin, base)
-                if p and est_document(moteur.config, p, moteur.vault.racine, base, nature != "consulte"):
+                p = _target(chemin, base)
+                if p and _admitted(moteur.config, p, moteur.vault.racine, base, nature != "consulte"):
                     retenus.append((p, "cree" if nature == "ecrit" else nature))  # un Write rejoué ne dit pas s'il créait
     return retenus
 
@@ -329,6 +343,11 @@ def tracer(moteur, ident: str, chemins: list[str]) -> None:
 
 def _depuis_saisie(vault, brut: str) -> str:
     v = str(brut or "").strip().splitlines()[0].strip() if str(brut or "").strip() else ""
+    if documents_web.est_lien(v):  # lien web : retenu seulement s'il désigne un espace de travail (règle web)
+        u = documents_web.normaliser(v) if len(v) <= livrables.LONGUEUR else None
+        if not u:
+            raise Invalide(langues.t("serveur.documents.lien_refuse"))
+        return u
     if v.lower().startswith("file://"):
         v = unquote(urlsplit(v).path)
         if os.name == "nt" and v.startswith("/") and v[2:3] == ":":
@@ -356,7 +375,7 @@ def retirer(moteur, ident: str, chemin: str) -> dict:
     if not any(cle(x["chemin"]) == k and x["tache"] == ident for x in releve(moteur, ident, de_tache=True)["documents"]):
         raise NonTrouve(langues.t("serveur.documents.inconnu"))
     rec["entrees"] = [e for e in rec["entrees"] if cle(e["chemin"]) != k]
-    rec["retires"] = [*[x for x in rec["retires"] if cle(x) != k], os.path.normpath(chemin)]
+    rec["retires"] = [*[x for x in rec["retires"] if cle(x) != k], documents_web.stocke(chemin)]
     _ecrire(moteur, rec)
     moteur.publier("documents", tache=ident)
     return releve(moteur, ident)
@@ -385,9 +404,11 @@ def _traces(moteur, t, retires: set[str]) -> list[dict]:
     except OSError:
         return []
     sortie, d = [], None
-    for date, _texte, cible in livrables._traces(texte) + livrables._traces(logbook_files.read_log(t.chemin)):
+    for date, trace, cible in livrables._traces(texte) + livrables._traces(logbook_files.read_log(t.chemin)):
+        sortie += [{"chemin": u, "nature": "cite", "date": date} for u in documents_web.extract(f"{cible} {trace}")
+                   if cle(u) not in retires]  # liens web cités par la trace
         brut = cible[2:-2] if cible.startswith("[[") else cible
-        p = _absolu(brut, str(moteur.vault.racine))
+        p = None if documents_web.est_lien(brut) else _absolu(brut, str(moteur.vault.racine))
         if not p or cle(p) in retires:
             continue
         if d is None:
@@ -399,12 +420,15 @@ def _traces(moteur, t, retires: set[str]) -> list[dict]:
 
 def _servir(moteur, e: dict, ident: str, titre: str, supprimee: bool, distant: bool) -> dict:
     p = e["chemin"]
+    if documents_web.est_lien(p):  # lien web : jamais lu, ouvert par le navigateur du poste
+        return {"chemin": p, "nom": documents_web.title(p), "nature": e["nature"], "date": e["date"], "tache": ident,
+                "titre": titre, "supprimee": supprimee, "existe": None, "note": None, "web": True, "domaine": documents_web.domaine(p)}
     racine = str(moteur.vault.racine)
     dans_vault = _sous(p, racine)
     note = Path(os.path.relpath(p, racine)).as_posix() if dans_vault and p.lower().endswith(".md") else None
     existe = os.path.isfile(p) if dans_vault or not distant else None  # INV-LIVRABLES-1 : rien lu hors vault à distance
     return {"chemin": p, "nom": Path(p).name, "nature": e["nature"], "date": e["date"], "tache": ident, "titre": titre,
-            "supprimee": supprimee, "existe": existe, "note": note}
+            "supprimee": supprimee, "existe": existe, "note": note, "web": False}
 
 
 def _fusion(entrees: list[dict]) -> list[dict]:
@@ -429,7 +453,8 @@ def releve(moteur, de: str, distant: bool = False, de_tache: bool = False) -> di
         retires = {cle(x) for x in rec["retires"]}
         d = _depot(vault, t.id)
         citees = documents_notes.cites(moteur, t, retires, lambda p: est_document(moteur.config, p, vault.racine, d, True))
-        groupes.append((t.id, t.titre, False, _fusion(rec["entrees"] + _traces(moteur, t, retires) + citees)))
+        liens = documents_notes.liens(t, retires)
+        groupes.append((t.id, t.titre, False, _fusion(rec["entrees"] + _traces(moteur, t, retires) + citees + liens)))
     if not de_tache:
         taches = vault.index()[0]
         vivantes = set(taches) | set(getattr(taches, "archivees", {}))
@@ -450,6 +475,12 @@ def ouvrir(moteur, de: str, chemin: str) -> dict:
     trouve = next((x for x in releve(moteur, de)["documents"] if cle(x["chemin"]) == cle(chemin)), None)
     if trouve is None:
         raise NonTrouve(langues.t("serveur.documents.inconnu"))
+    if documents_web.est_lien(trouve["chemin"]):
+        try:
+            resultat.ouvrir_systeme(trouve["chemin"], url=True)  # navigateur du poste ; le lien est celui du relevé
+        except (OSError, webbrowser.Error) as e:
+            raise Conflit(langues.t("serveur.resultat.echec", libelle=trouve["nom"])) from e
+        return {"message": langues.t("serveur.documents.ouvert", nom=trouve["nom"])}
     if not trouve["existe"]:
         raise Conflit(langues.t("serveur.documents.introuvable", chemin=trouve["chemin"]))
     if trouve["note"]:

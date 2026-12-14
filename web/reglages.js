@@ -28,6 +28,7 @@ import { sectionTelegram } from './telegram.js';
 import { boutonAide } from './guide.js';
 import { t, tn } from './langues.js';
 import { sectionEtoile } from './etoile.js';
+import { sectionUsage } from './usage.js';
 import { sectionAccueil, choixLangue } from './accueil.js';
 import { sectionCerveau } from './cerveau.js';
 import { sectionPremiersPas, titreSectionPremiersPas } from './premiers-pas.js';
@@ -78,7 +79,8 @@ const GROUPES = [
       ['mode', t('reglages.niveau'), t('reglages.niveau_aide'), blocMode()],
       ['langue', t('langue.titre'), t('langue.aide'), choixLangue()],
       ['theme', t('reglages.theme'), t('reglages.theme_aide'), blocTheme()],
-      ['etoile', null, null, sectionEtoile()]] },
+      ['etoile', null, null, sectionEtoile()],
+      ['usage', null, null, sectionUsage()]] },
   { id: 'fonctions', titre: t('reglages.fonctions'), aide: t('reglages.fonctions_aide'),
     resume: () => t('reglages.resume_fonctions', { n: FAMILLES.filter(ouvert).length, total: FAMILLES.length }),
     sous: () => [['familles', null, null, h('ul', { class: 'rg-liste' }, FAMILLES.map(interrupteur))],
@@ -130,7 +132,7 @@ const GROUPES = [
 // Sous-section → groupe, pour l'ancre #reglages/<sous-section>.
 const ANCRES = { prudence: 'agents', mode: 'affichage', theme: 'affichage', familles: 'fonctions', lecteur: 'fonctions', simultanes: 'agents', hygiene: 'agents', fenetres: 'agents', economie: 'agents', compactage: 'agents', apprendre: 'agents', conduct: 'agents', reflexes: 'agents', rangement: 'agents',
   moteurs: 'agents', propositions: 'validation', telegram: 'connexions', supervision: 'connexions', profil: 'connexions', messagerie: 'connexions', appareils: 'connexions', executeurs: 'connexions', dictee: 'connexions',
-  installation: 'installation', langue: 'affichage', version: 'installation', etoile: 'affichage', evitable: 'validation', perimetres: 'validation', integration: 'validation',
+  installation: 'installation', langue: 'affichage', version: 'installation', etoile: 'affichage', usage: 'affichage', evitable: 'validation', perimetres: 'validation', integration: 'validation',
   'maj-auto': 'installation', signaler: 'installation', accueil: 'installation', cerveau: 'installation', 'premiers-pas': 'installation' };
 const groupeDe = (cle) => GROUPES.find((g) => g.id === (ANCRES[cle] || cle));
 

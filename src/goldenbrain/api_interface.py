@@ -29,6 +29,7 @@ FERMEES = [
     ("equipe", re.compile(r"^/api/equipe(/|$)"), True),
     ("equipe", re.compile(r"^/api/taches/[^/]+/solliciter$"), True),
     ("equipe", re.compile(r"^/api/conduct(/|$)"), True),  # INV-CONDUCT-1 : fermé avec l'équipe
+    ("equipe", re.compile(r"^/api/consulting(/|$)"), True),  # INV-CONSULTING-1 : idem
     ("equipe", re.compile(r"^/api/taches/[^/]+/agent$"), True),
     ("liens", re.compile(r"^/api/taches/[^/]+/liens(/retirer|/note)?$"), True),
     ("transformations", re.compile(r"^/api/(taches/[^/]+/promouvoir|conteneurs/reduire)$"), True),

@@ -226,6 +226,33 @@ def test_lien_hors_du_vault_ignore_sans_faire_tomber_l_index(vault, racine, tmp_
     assert "fuite" not in taches and "Projets/Lien" not in conteneurs and "mere" in taches
 
 
+def test_index_lent_garde_plus_longtemps_que_sa_relecture(vault, monkeypatch):
+    """INV-REACTIVITE-1 : relire plus lentement que `index_ttl_s` ne fait plus relire sans fin."""
+    horloge, relectures, vrai = [0.0], [], vault._index_frais
+
+    def lent():
+        relectures.append(1)
+        horloge[0] += 2.5
+        return vrai()
+    monkeypatch.setattr(vault, "_index_frais", lent)
+    monkeypatch.setattr("goldenbrain.vault.time.monotonic", lambda: horloge[0])
+    vault.cfg.index_ttl_s = 2
+    vault.index()
+    horloge[0] += 10
+    vault.index()
+    assert len(relectures) == 1
+    horloge[0] += 11  # au-delà du plafond de 20 s : une écriture extérieure finit par se voir
+    vault.index()
+    assert len(relectures) == 2
+
+
+def test_enfants_suivent_l_index(vault, racine):
+    avant = vault.enfants("mere")
+    ecrire(racine, "Projets/C1-Alpha/taches/neuve-fille.md", tache_md(extra="parent: mere\n"))
+    vault._index = None
+    assert sorted(vault.enfants("mere")) == sorted([*avant, "neuve-fille"]) and vault.enfants("inconnue") == []
+
+
 def test_index_garde_en_memoire_puis_perime_par_une_ecriture(vault, racine):
     vault.cfg.index_ttl_s = 60
     avant = vault.index()

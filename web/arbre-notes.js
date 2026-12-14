@@ -38,7 +38,7 @@ export function demander(chemin, force = false) {
 }
 
 // « Casquettes » n'existe pas dans tous les vaults : on lit la racine avant, pour ne jamais provoquer un 404.
-async function demanderCasquettes() {
+export async function demanderCasquettes() {
   const racine = await demander('');
   if (racine.dossiers.some((d) => d.nom === 'Casquettes')) return demander('Casquettes');
   cache.set('Casquettes', VIDE);
@@ -47,7 +47,7 @@ async function demanderCasquettes() {
 
 const codeDe = (n) => String(n.id).replace(/^casquette:/, '');
 // Projets (conteneurs) et dossiers de casquette : ces dossiers sont déjà des nœuds de l'arbre, on ne les redouble pas dans un dossier parent.
-function lieux() {
+export function lieux() {
   const conts = new Set(), casq = new Map(); // casq : clé du nœud casquette → entrée de son dossier « Casquettes/<code>… »
   const noeuds = [...parcourir(S.arbre)];
   for (const n of noeuds) if (n.type === 'conteneur') conts.add(n.id);
@@ -105,25 +105,6 @@ export function ligneNote(n, { niveau, ouvert: o, enfants, focus }) {
     chev,
     h('span', { class: 'ico-note', 'aria-hidden': 'true', title: t('arbre.note_titre') }, '▤'),
     h('span', { class: 'titre', title: `${n.detail || n.titre}\n${n.id}` }, n.titre));
-}
-
-// Charge, un à un, les dossiers qui mènent à `dossier` et rend les clés à déplier (celle du projet ou de la casquette porteuse comprise).
-export async function chemineVers(dossier) {
-  if (!ouvert('notes')) return null;
-  if (S.arbre.some((n) => n.type === 'casquette')) await demanderCasquettes();
-  const { conts, casq, places } = lieux();
-  let ancre = '';
-  for (const p of places) if ((dossier === p || dossier.startsWith(`${p}/`)) && p.length > ancre.length) ancre = p;
-  const cles = [];
-  let cleAncre = null;
-  if (!ancre) cles.push('dossier:');
-  else if (conts.has(ancre)) { cleAncre = `conteneur:${ancre}`; cles.push(cleAncre); }
-  else { cleAncre = [...casq].find(([, f]) => f.chemin === ancre)[0]; cles.push(cleAncre, `dossier:${ancre}`); }
-  const lire = [ancre];
-  let acc = ancre;
-  for (const seg of dossier.slice(ancre.length).split('/').filter(Boolean)) { acc = acc ? `${acc}/${seg}` : seg; cles.push(`dossier:${acc}`); lire.push(acc); }
-  for (const c of lire) await demander(c);
-  return { cles, ancre: cleAncre };
 }
 
 export function voirDossier(chemin) {

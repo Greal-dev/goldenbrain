@@ -127,9 +127,16 @@ class MixinReveil:
             self.incidents.clore(ident)  # INV-INCIDENT-1 : tour abouti, bandeau levé
         if arrete:  # INV-INCIDENT-1 : un arrêt se voit aussi (manuel, ou serveur arrêté)
             motif, action = {"ram": ("mémoire du poste saturée", "serveur.reveil.repris_ram"),
-                             "serveur": ("redémarrage du serveur", "serveur.reveil.repris_demarrage")}.get(
+                             "serveur": ("redémarrage du serveur", "serveur.reveil.repris_demarrage"),
+                             "gel": ("tour gelé sans signal", "serveur.reveil.repris_gel")}.get(  # INV-VIGIE-3
                 arrete if not self.ferme else "serveur", ("tour interrompu", "serveur.reveil.rendu_humain"))
             self.incidents.noter(ident, nom, motif, langues.t(action), envoi.role or "tache")
+        if erreur and not arrete and self._task_gone(ident):  # INV-EXEC-11 : plus de fiche, donc plus de geste pour libérer la file
+            self.files[ident].clear()
+            self.retenus.discard(ident)
+            self._sauver_actifs()
+            self.incidents.noter(ident, nom, erreur, langues.t("serveur.reveil.fiche_disparue"), envoi.role or "tache")
+            return self.annuler_reveil(ident)
         quota = bool(erreur) and echecs.est_quota(erreur)
         # INV-QUOTA-1 : le secours échoue (quel que soit le motif) alors que le moteur de départ attend son quota.
         depart = self.quota.echeance(ident) if erreur and not arrete else None
@@ -170,6 +177,14 @@ class MixinReveil:
         self.publier("pause", tache=ident)
 
     # --- rétention d'une tâche bloquée (INV-EXEC-11) -----------------------------------------
+    def _task_gone(self, ident: str) -> bool:
+        """La fiche a quitté le vault. Un index vide (disque démonté) ne prouve rien : le message reste gardé."""
+        t = self.vault.index()[0].get(ident)
+        if t and not t.chemin.is_file():
+            self.vault._index = None  # index gardé `index_ttl_s` : relu avant de conclure (fiche peut-être déplacée)
+        taches = self.vault.index()[0]
+        return bool(taches) and ident not in taches
+
     def retenir(self, ident: str, envoi) -> None:
         """Échec durable, rien relancé : le message échoué repasse en tête et la file attend un geste
         humain ; sans cela, chaque message arrivé pendant le blocage échouerait à son tour, perdu."""

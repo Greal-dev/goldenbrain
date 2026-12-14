@@ -5,12 +5,22 @@ import { h, remplacer } from './dom.js';
 import { api, post } from './api.js';
 import { ouvrir, erreur } from './store.js';
 import { t } from './langues.js';
+import { charger } from './paresseux.js';
 
 let noeud = null, tache = null;
 
 export function boutonConversation(zone) {
   const b = h('button', { class: 'btn petit', type: 'button', hidden: true, 'data-pilotage': '' }, t('pilotage.conversation'));
-  b.onclick = () => { if (tache) ouvrir(tache); else { zone.hidden = !zone.hidden; if (!zone.hidden) zone.querySelector('textarea')?.focus(); } };
+  b.onclick = () => { if (tache) return ouvrir(tache);
+    zone.hidden = !zone.hidden;
+    if (zone.hidden) return;
+    const cible = noeud; // la saisie arrive au premier clic (INV-REACTIVITE-1), sauf si la vue a changé de projet entre-temps
+    charger('project-message').then((m) => {
+      if (noeud !== cible) return;
+      if (!zone.firstChild) m.fillMessage(zone, cible, (id) => { tache = id; });
+      zone.querySelector('textarea').focus();
+    }).catch((x) => erreur(x.message));
+  };
   return b;
 }
 
@@ -23,29 +33,12 @@ export function boutonTerminal() {
   return b;
 }
 
-function composer(zone, cible) {
-  const ta = h('textarea', { rows: 2, 'aria-label': t('pilotage.message_aria'), placeholder: t('pilotage.message_invite') });
-  const envoyer = async (e) => {
-    e?.preventDefault();
-    const texte = ta.value.trim();
-    if (!texte) return;
-    try {
-      const r = await post('/pilotage', { noeud: cible, texte });
-      tache = r.tache; ta.value = ''; ouvrir(r.tache);
-    } catch (x) { erreur(x.message); }
-  };
-  ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.ctrlKey) envoyer(e); });
-  remplacer(zone, h('form', { class: 'composer', onsubmit: envoyer },
-    h('div', { class: 'c-ligne' }, ta, h('div', { class: 'c-col' }, h('button', { class: 'btn', type: 'submit' }, t('pilotage.envoyer'))))));
-}
-
 export async function majConversation(bouton, zone, cont, terminal) {
   const cible = cont ? cont.id : null;
   bouton.hidden = terminal.hidden = !cible;
   if (cible === noeud) return; // la vue se redessine souvent : on ne recherche qu'au changement de nœud
   noeud = cible; tache = null; zone.hidden = true; remplacer(zone);
   if (!cible) return;
-  composer(zone, cible);
   try {
     const r = await api(`/pilotage?noeud=${encodeURIComponent(cible)}`);
     if (noeud === cible) tache = r.tache;

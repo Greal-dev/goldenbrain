@@ -21,7 +21,7 @@ import time
 from dataclasses import replace
 from functools import cached_property
 
-from . import buts, codespace, connecteurs, depot, economie, instrumentation, langues, prudence, reprise
+from . import buts, codespace, connecteurs, depot, dev_rules, economie, instrumentation, langues, prudence, reprise
 from .harnais import mcp_tour
 from .propositions import maintenant
 
@@ -236,7 +236,7 @@ class MixinCompactage:
         # INV-CONN-1 : `connecteurs:` de la fiche, traduit sans toucher la conf des assistants.
         conf = connecteurs.conf_tour(harnais, conf, t.fm, connecteurs.maison(), getattr(self.config, "donnees", None))
         self._refs_mcp[ident] = dict(conf.get("mcp_secrets") or {})
-        instance = fabrique(conf)
+        instance = fabrique(dev_rules.for_turn(conf, harnais, t))  # INV-REGLES-1
         s = self.seuil_de(t, harnais, modele)
         instance.compactage = (100 * s["seuil"] / s["fenetre"], s["seuil"])
         self._suivi[ident] = {"debut": time.monotonic(), "harnais": harnais, "modele": modele,

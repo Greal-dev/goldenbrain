@@ -1,13 +1,9 @@
-// Rôle : pastille « intégration en retard » d'une tâche terminée (arbre) et section « Intégration » des Réglages.
+// Rôle : section « Intégration » des Réglages, chargée avec eux (INV-REACTIVITE-1) ; la pastille « intégration en retard » est dans nature-tags.js.
 // Frontières : le serveur décide (n.integration_retard, GET/PUT /api/integration) ; ce module ne fait que le montrer. INV-INTEG-1.
 import { h } from './dom.js';
 import { api } from './api.js';
 import { erreur } from './store.js';
 import { t } from './langues.js';
-
-export const pastilleRetard = (n) => n.integration_retard ? h('span', { class: 'pastille-retard', 'data-id': 'integration-retard',
-  title: t('integration.pastille_titre', { branche: n.integration_retard.branche, heures: n.integration_retard.heures }) },
-  t('integration.pastille', { heures: n.integration_retard.heures })) : null;
 
 let zone = null;
 

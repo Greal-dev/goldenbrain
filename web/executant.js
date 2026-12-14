@@ -4,7 +4,9 @@
 // Invariant porté : INV-EXECUTANT-1 (tâche « Moi » : aucun agent n'y travaille ; la conversation est inactive).
 import { h } from './dom.js';
 import { post } from './api.js';
-import { formulaire } from './dialogue.js';
+import { onDemand } from './paresseux.js';
+// INV-REACTIVITE-1 : dialogue.js arrive au premier dialogue ; formulaire() rend déjà une promesse, l'appelant ne voit que le délai.
+const formulaire = onDemand('dialogue', 'formulaire');
 import { t, tn } from './langues.js';
 
 const enc = encodeURIComponent;

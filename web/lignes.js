@@ -1,4 +1,4 @@
-// Rôle : lignes de tâche (carte du détail), nature des tâches (repère, sélecteur), réglage du rangement, dialogue de rangement.
+// Rôle : lignes de tâche (carte du détail), sélecteur de nature, réglage du rangement, dialogue de rangement (repère de l'arbre : nature-tags.js).
 // Frontières : API HTTP uniquement ; ne calcule jamais la nature ni le plafond (le serveur les porte : rangement.py).
 // INV-LIGNES-1 : une ligne est un travail court d'une tâche, pas une tâche. INV-PLAFOND-1 / INV-NATURE-1 : rangement proposé, jamais imposé.
 import { t } from './langues.js';
@@ -7,15 +7,7 @@ import { api, post } from './api.js';
 import { erreur, ouvrir } from './store.js';
 import { formulaire } from './dialogue.js';
 import { mentions } from './md.js';
-
-export const NATURES = ['developpement', 'operation', 'pilotage'];
-export const libelleNature = (g) => (g ? t(`lignes.nature_${g}`) : t('lignes.nature_aucune'));
-
-// Repère de l'arbre : pastille courte par nature, et compteur de lignes cochées.
-export const pastilleNature = (n) => (n.genre
-  ? h('span', { class: `nature nat-${n.genre}`, title: libelleNature(n.genre), 'data-nature': n.genre }, t(`lignes.court_${n.genre}`)) : null);
-export const compteLignes = (n) => (n.lignes?.[1]
-  ? h('span', { class: 'compte-lignes', title: t('lignes.compte_titre', { faites: n.lignes[0], total: n.lignes[1] }) }, `☑ ${n.lignes[0]}/${n.lignes[1]}`) : null);
+import { NATURES, libelleNature } from './nature-tags.js';
 
 // Sélecteur de nature (en-tête du détail) : « automatique » rend la main à la déduction.
 export function selecteurNature(tk, appliquer) {

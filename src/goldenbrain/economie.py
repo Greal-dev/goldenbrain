@@ -69,9 +69,9 @@ def cran(famille: str, pas: int) -> str:
     return FAMILLES_MODELE[min(len(FAMILLES_MODELE) - 1, max(0, i))]
 
 
-def profil(texte: str, a_depot: bool, oracle: bool, defaut: str) -> tuple[str, str]:
-    """Famille utile d'une tâche et son motif, par règles déterministes."""
-    regle = next((x for x in REGLES if x[2].search(texte)), None)
+def profil(texte: str, a_depot: bool, oracle: bool, defaut: str, steering: bool = False) -> tuple[str, str]:
+    """Famille utile d'une tâche et son motif, par règles déterministes. Pilotage : jamais opus (rang 8)."""
+    regle = next((x for x in REGLES if x[2].search(texte) and not (steering and x[0] == "opus")), None)
     if regle:
         famille, motif = regle[0], regle[1]()
     elif a_depot:  # INV-ECO-3 : implémenter est de l'exécution ; opus reste à la conception
@@ -105,6 +105,8 @@ def effort_voulu(fm: dict, texte: str, conf) -> str:
     posé = str(fm.get("effort") or "").strip().lower()
     if posé in EFFORTS:
         return posé
+    if fm.get("genre") == "pilotage":  # rang 8 : la conception ne fait pas monter le pilotage en xhigh
+        return conf.effort_defaut
     return conf.effort_conception if conception(texte) else conf.effort_defaut
 
 
@@ -234,7 +236,7 @@ class Economie:
             ctx = []
         famille, motif = profil(texte, any(fm_c.get("depot") for _, fm_c in ctx) or bool(fm.get("depot")),
                                 any(fm_c.get("controle") for _, fm_c in ctx),
-                                self.config.economie.famille_defaut)
+                                self.config.economie.famille_defaut, fm.get("genre") == "pilotage")
         if self.echecs.get(t.id, 0) >= 2:
             famille, motif = cran(famille, 1), langues.t("serveur.economie.escalade", motif=motif, n=self.echecs[t.id])
         position = self.position(t)
@@ -249,7 +251,9 @@ class Economie:
         if position == "intelligent":
             pas, detail = self.intelligent(harnais)
             motif = f"{motif} ; {detail}"
-        elif pas:
+        if pas == 1 and famille == "sonnet" and fm.get("genre") == "pilotage" and not fm.get("economie"):
+            pas = 0  # rang 8 : seuls la fiche, « Performance max » ou deux échecs montent le pilotage en opus
+        elif pas and position != "intelligent":
             motif = langues.t("serveur.economie.curseur", motif=motif, curseur=libelle(position))
         famille = cran(famille, pas)
         q = getattr(self.m, "quota", None)  # INV-QUOTA-1 : réserve non épuisée du harnais (Claude puis Google chez agy)

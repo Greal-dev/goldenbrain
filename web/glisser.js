@@ -1,45 +1,33 @@
-// Rôle : arbre libre, code partagé par le volet gauche et la cascade — glisser-déposer, « monter d'un niveau »,
-// « Déplacer vers… » au clavier, ligne d'information avec annulation, menu d'un dépôt tâche sur tâche.
+// Rôle : arbre libre, code partagé par le volet gauche et la cascade — glisser-déposer, boutons de ligne, raccourcis, admissibilité d'un geste.
 // Frontières : l'admissibilité d'un geste est calculée sur l'arbre en mémoire (aucun appel serveur au survol) ;
-// seul le dépôt agit : une tâche par POST /arbre/deplacer ou /arbre/monter (la réponse {noeuds} remplace S.arbre) ;
-// un projet ou une opération par le plan de alignement-plan.js (son dossier se déplace, INV-ARBRE-2).
+// seul le dépôt agit, par tree-moves.js (déplacer, monter, « Déplacer vers… », menus), chargé au premier geste.
 // INV-WEB-1 : aucun HTML injecté, tout passe par h().
-import { t, tn } from './langues.js';
-import { h, remplacer } from './dom.js';
-import { S, emit, erreur, cleNoeud as cle, chemin } from './store.js';
+import { h } from './dom.js';
+import { S, emit, erreur, cleNoeud as cle } from './store.js';
 import { ouvert } from './interface.js';
-import { post } from './api.js';
-import { lier } from './liens.js';
-import { rafraichirEcarts } from './alignement.js';
-import { voirPlan } from './alignement-plan.js';
-import { info } from './info.js';
-import { reduire } from './transfo.js';
-import { nouvelleRoutine } from './routines.js';
-import { lancerChaine } from './chaines.js';
-// conversion.js chargé au premier geste seulement : budget de requêtes du premier affichage
-const convertir = (n, g) => import('./conversion.js').then((m) => m.convertir(n, g));
+import { charger, onDemand } from './paresseux.js';
+import { t } from './langues.js';
+// liens, alignement-plan, transfo et chaines : même règle (INV-REACTIVITE-1), chargés au premier geste qui les sert
+const chargerPuis = (nom, f) => charger(nom).then(f).catch((e) => erreur(e.message));
+// INV-REACTIVITE-1 : les gestes (tree-moves.js) arrivent au premier usage ; les gestionnaires de glisser-déposer restent ici, synchrones :
+// dataTransfer et preventDefault n'attendent pas un module, seul l'effet du dépôt part après.
+const moves = (fn) => (...args) => chargerPuis('tree-moves', (m) => m[fn](...args));
+const deplacer = moves('deplacer'), monter = moves('monter'), dialogueVers = moves('dialogueVers'), menuDepot = moves('menuDepot'), menuAjout = moves('menuAjout');
+export const deplacerVers = moves('deplacerVers');
+const nouvelleRoutine = onDemand('routines', 'nouvelleRoutine');
 // Même règle que conversion.js : `vide` est calculé par le serveur (INV-CONVERSION-1).
 const gestesConversion = (n) => (n?.type === 'tache' ? ['en_projet'] : n?.type === 'conteneur' && n.vide ? ['en_tache'] : []);
 // INV-URGENT-1 : « Marquer urgente » au clic droit d'une tâche pas encore urgente (la sortie vit dans le bandeau).
 const gestesUrgence = (n) => (n?.type === 'tache' && !S.etat.urgentes?.some((u) => u.id === n.id) ? ['urgente'] : []);
 import { ajouterEnfant, gestesEnfant } from './arbre.js'; // cycle voulu : appelés au clic seulement, jamais à l'évaluation
 
-const enc = encodeURIComponent;
-const norm = (s) => (s || '').normalize('NFD').replace(/\p{M}/g, '').toLowerCase();
-const TYPE = { casquette: t('glisser.type_casquette'), operation: t('glisser.type_operation'), conteneur: t('glisser.type_projet'), tache: t('glisser.type_tache') };
-
 // Index de l'arbre complet (jamais la copie filtrée d'une vue) : clé -> {n, parent}.
-function indexer() {
+export function indexer() {
   const m = new Map();
   const visiter = (ns, parent) => { for (const n of ns) { m.set(cle(n), { n, parent }); visiter(n.enfants || [], n); } };
   visiter(S.arbre, null);
   return m;
 }
-const filDe = (en, idx) => {
-  const fil = [];
-  for (let p = en.parent; p; p = idx.get(cle(p))?.parent) fil.unshift(p.titre);
-  return fil;
-};
 
 // Tableau des gestes du contrat (lot 4) : une tâche ne se dépose que sur une tâche ou un conteneur ;
 // jamais sur soi-même ni sur un descendant ; déposer là où l'élément est déjà n'a aucun effet.
@@ -50,150 +38,6 @@ export function admis(src, cible, idx) {
   for (let p = idx.get(cle(cible))?.parent; p; p = idx.get(cle(p))?.parent) if (cle(p) === cle(src)) return false;
   if (idx.get(cle(src))?.parent === cible) return false;
   return src.type === 'tache' ? (cible.type === 'tache' || cible.type === 'conteneur') : cible.type !== 'tache';
-}
-
-// --- gestes ---
-const retrouver = (n, idParent) => {
-  const direct = chemin(S.arbre, (x) => x.id === n.id && x.type === n.type)?.at(-1);
-  if (direct) return direct;
-  // Une opération change d'identifiant avec son chemin : on la retrouve sous son nouveau parent.
-  const p = idParent ? chemin(S.arbre, (x) => x.id === idParent)?.at(-1) : null;
-  return p?.enfants?.find((x) => x.type === n.type && x.titre === n.titre) ?? null;
-};
-
-// INV-ARBRE-2 : un projet ou une opération se déplace avec son dossier — plan à blanc affiché, puis application
-// (point de restauration git, tout ou rien). Une tâche garde le geste direct.
-async function geste(o) {
-  if (o.n.type !== 'tache') {
-    voirPlan(null, { corps: o.corps, titre: o.annulation ? t('glisser.remettre', { titre: o.n.titre }) : t('glisser.deplacer_titre', { titre: o.n.titre }),
-      fini: () => { rafraichirEcarts(); apres(o); } });
-    return;
-  }
-  try { S.arbre = (await post(`/arbre/${o.route}?toutes=${S.toutes ? 1 : 0}`, o.corps)).noeuds; } catch (e) { erreur(e.message); return; } // 409 : l'arbre reste intact
-  apres(o);
-}
-
-function apres({ corps, n, origine, nouveauParent, phrase, depuis, annulation }) {
-  const nv = retrouver(n, nouveauParent?.id ?? corps.sous);
-  if (nv) {
-    if (S.portee === cle(n)) S.portee = cle(nv);
-    S.marque = cle(nv);
-    clearTimeout(geste.t); geste.t = setTimeout(() => { S.marque = null; document.querySelectorAll('.ligne.marque, .cl.marque').forEach((x) => x.classList.remove('marque')); }, 4000);
-  }
-  emit('arbre');
-  if (nv) emit('deplace', { cle: cle(nv), depuis });
-  if (annulation || !origine || !nv) { if (annulation) info(t('glisser.revenu', { titre: n.titre })); return; }
-  info(phrase, [{ libelle: t('glisser.annuler'), action: () => deplacer(nv, origine, indexer(), depuis, true) }]);
-}
-
-export function deplacer(n, cible, idx, depuis, annulation = false) {
-  return geste({ route: 'deplacer', corps: { noeud: n.id, sous: cible.id }, n, origine: idx.get(cle(n))?.parent, nouveauParent: cible,
-    phrase: t('glisser.maintenant_sous', { titre: n.titre, cible: cible.titre }), depuis, annulation });
-}
-export function monter(n, idx, depuis) {
-  const origine = idx.get(cle(n))?.parent;
-  return geste({ route: 'monter', corps: { noeud: n.id }, n, origine, nouveauParent: origine ? idx.get(cle(origine))?.parent : null,
-    phrase: t('glisser.remonte', { titre: n.titre }), depuis });
-}
-
-// Dépôt d'une tâche sur une tâche : existant, le geste n'agit pas seul (déplacer ≠ lier).
-async function faireEnfant(idTache, cible) {
-  try { await post(`/taches/${enc(idTache)}/deplacer`, { parent: cible.id }); emit('recharger'); } catch (e) { erreur(e.message); }
-}
-function menuDepot(x, y, source, cible) {
-  const retour = document.activeElement;
-  const fermer = () => { menu.remove(); document.removeEventListener('pointerdown', dehors, true); retour?.focus?.(); };
-  const dehors = (e) => { if (!menu.contains(e.target)) fermer(); };
-  const agir = (f) => async () => { fermer(); await f(); };
-  const lierVers = (type) => async () => { if (await lier(source.id, type, cible.id)) emit('recharger'); };
-  const item = (txt, f) => h('button', { class: 'menu-item', role: 'menuitem', type: 'button', onclick: agir(f) }, txt);
-  const menu = h('div', { class: 'menu-depot', role: 'menu', 'aria-label': t('glisser.deposer', { source: source.titre, cible: cible.titre }),
-    onkeydown: (e) => {
-      const l = [...menu.querySelectorAll('.menu-item')], i = l.indexOf(document.activeElement);
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fermer(); }
-      else if (e.key === 'ArrowDown') { e.preventDefault(); l[(i + 1) % l.length].focus(); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); l[(i - 1 + l.length) % l.length].focus(); }
-      else if (e.key === 'Tab') { e.preventDefault(); l[(i + (e.shiftKey ? -1 : 1) + l.length) % l.length].focus(); }
-    } },
-  h('div', { class: 'menu-tete' }, h('b', null, source.titre), t('glisser.menu_sur'), h('b', null, cible.titre)),
-  item(t('glisser.enfant'), () => faireEnfant(source.id, cible)),
-  ...(ouvert('liens') ? [item(t('glisser.lier_alimente'), lierVers('alimente')), item(t('glisser.lier_prerequis'), lierVers('prerequis')), item(t('glisser.lier_voir_aussi'), lierVers('voir_aussi'))] : []),
-  item(t('glisser.annuler'), async () => {}));
-  document.body.append(menu);
-  menu.style.left = `${Math.max(4, Math.min(x, innerWidth - menu.offsetWidth - 4))}px`;
-  menu.style.top = `${Math.max(4, Math.min(y, innerHeight - menu.offsetHeight - 4))}px`;
-  menu.querySelector('.menu-item').focus();
-  document.addEventListener('pointerdown', dehors, true);
-}
-
-// --- « Déplacer vers… » (clavier) : recherche dans l'arbre en mémoire, cibles admises seulement ---
-function dialogueVers(n, idx, depuis) {
-  const cands = [...idx.values()].filter((e) => admis(n, e.n, idx)).map((e) => {
-    const fil = filDe(e, idx);
-    return { n: e.n, fil: fil.join(' › '), q: norm(`${e.n.titre} ${fil.join(' ')} ${TYPE[e.n.type]}`) };
-  });
-  let vue = [], actif = 0;
-  const champ = h('input', { type: 'text', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'vers-liste', 'aria-autocomplete': 'list',
-    autocomplete: 'off', placeholder: t('glisser.chercher'), 'aria-label': t('glisser.cible_label') });
-  const liste = h('ul', { id: 'vers-liste', class: 'resultats', role: 'listbox', 'aria-label': t('glisser.cibles_label') });
-  const statut = h('p', { class: 'note', 'aria-live': 'polite' });
-  const dlg = h('dialog', { class: 'dlg', 'aria-label': t('glisser.deplacer_label', { titre: n.titre }) });
-  const marquer = () => {
-    [...liste.children].forEach((li, i) => { li.setAttribute('aria-selected', String(i === actif)); li.classList.toggle('actif', i === actif); });
-    if (vue.length) { champ.setAttribute('aria-activedescendant', `vers-${actif}`); liste.children[actif]?.scrollIntoView({ block: 'nearest' }); }
-  };
-  const choisir = (c) => { dlg.close(); deplacer(n, c.n, idx, depuis); };
-  const filtrer = () => {
-    const mots = norm(champ.value).split(/\s+/).filter(Boolean);
-    const tous = cands.filter((c) => mots.every((m) => c.q.includes(m)));
-    vue = tous.slice(0, 40); actif = 0;
-    statut.textContent = tous.length ? tn(tous.length > 40 ? 'glisser.cibles_limite' : 'glisser.cibles', tous.length) : t('glisser.aucune_cible');
-    remplacer(liste, vue.map((c, i) => h('li', { id: `vers-${i}`, role: 'option', 'aria-selected': 'false', onmousedown: (e) => { e.preventDefault(); choisir(c); } },
-      h('span', { class: 'res-titre' }, c.n.titre), h('span', { class: 'badge-type' }, TYPE[c.n.type]), h('span', { class: 'fil-mini' }, c.fil))));
-    marquer();
-  };
-  champ.addEventListener('input', filtrer);
-  champ.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown' && vue.length) { e.preventDefault(); actif = (actif + 1) % vue.length; marquer(); }
-    else if (e.key === 'ArrowUp' && vue.length) { e.preventDefault(); actif = (actif - 1 + vue.length) % vue.length; marquer(); }
-    else if (e.key === 'Enter') { e.preventDefault(); if (vue[actif]) choisir(vue[actif]); }
-  });
-  dlg.append(h('form', { method: 'dialog', class: 'dlg-form' }, h('h3', null, t('glisser.deplacer_vers_titre', { titre: n.titre })),
-    h('div', { class: 'champ' }, champ, liste, statut),
-    h('div', { class: 'dlg-actions' }, h('button', { type: 'button', class: 'btn', onclick: () => dlg.close() }, t('glisser.annuler')))));
-  dlg.addEventListener('close', () => dlg.remove());
-  document.body.append(dlg);
-  filtrer();
-  dlg.showModal();
-  champ.focus();
-}
-
-// Ouvre « Déplacer vers… » pour un élément : nœud de l'arbre, ou nœud minimal d'une tâche absente de l'arbre filtré.
-export const deplacerVers = (n, depuis = null) => dialogueVers(n, indexer(), depuis);
-
-// INV-ARBRE-3 : « ＋ » d'une ligne — crée en enfant de CETTE ligne par le chemin unique `ajouterEnfant` ; un seul geste
-// possible = direct, sinon petit menu sous le bouton (Échap le ferme, le focus revient au bouton).
-// INV-CONVERSION-1 : le même menu porte « Transformer en projet / en tâche » (gestes `en_*`), aussi au clic droit.
-function menuAjout(bouton, n, gestes) {
-  const fermer = () => { menu.remove(); document.removeEventListener('pointerdown', dehors, true); bouton.focus?.(); if (document.activeElement !== bouton) bouton.closest('[data-cle]')?.focus(); }; // bouton masqué hors survol : la ligne reprend le focus
-  const dehors = (e) => { if (!menu.contains(e.target)) fermer(); };
-  const conv = (g) => g.startsWith('en_');
-  const item = (g) => h('button', { class: 'menu-item', role: 'menuitem', type: 'button', 'data-ajout': g,
-    onclick: () => { fermer(); if (g === 'urgente') import('./urgences.js').then((m) => m.marquerUrgente(n.id)); else if (conv(g)) convertir(n, g); else ajouterEnfant(n, g); } }, t(g === 'urgente' ? 'urgence.marquer' : conv(g) ? `conversion.${g}` : `glisser.ajout_${g}`));
-  const menu = h('div', { class: 'menu-depot', role: 'menu', 'aria-label': t('glisser.ajouter', { titre: n.titre }),
-    onkeydown: (e) => {
-      const l = [...menu.querySelectorAll('.menu-item')], i = l.indexOf(document.activeElement);
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fermer(); }
-      else if (e.key === 'ArrowDown') { e.preventDefault(); l[(i + 1) % l.length].focus(); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); l[(i - 1 + l.length) % l.length].focus(); }
-      else if (e.key === 'Tab') { e.preventDefault(); l[(i + (e.shiftKey ? -1 : 1) + l.length) % l.length].focus(); }
-    } }, gestes.map(item));
-  document.body.append(menu);
-  const r = bouton.getBoundingClientRect();
-  menu.style.left = `${Math.max(4, Math.min(r.left, innerWidth - menu.offsetWidth - 4))}px`;
-  menu.style.top = `${Math.max(4, Math.min(r.bottom, innerHeight - menu.offsetHeight - 4))}px`;
-  menu.querySelector('.menu-item').focus();
-  document.addEventListener('pointerdown', dehors, true);
 }
 
 // Boutons de ligne, visibles au survol et au focus (CSS) ; les clics sont captés par `brancher`.
@@ -279,11 +123,11 @@ export function brancher(cont, defile, haut = 0) {
       return;
     }
     if (act === 'routine' && en.n.type === 'conteneur') { nouvelleRoutine(en.n.id); return; }
-    if (act === 'chaine' && en.n.type === 'conteneur') { lancerChaine(en.n.id); return; }
+    if (act === 'chaine' && en.n.type === 'conteneur') { chargerPuis('chaines', (m) => m.lancerChaine(en.n.id)); return; }
     if (en.n.type !== 'tache' && !ouvert('alignement') && act !== 'reduire') return;
     if (act === 'monter' && en.n.montable) monter(en.n, idx, cont);
     else if (act === 'vers' && en.n.deplacable) dialogueVers(en.n, idx, cont);
-    else if (act === 'reduire' && en.n.type === 'conteneur' && ouvert('transformations')) reduire(en.n);
+    else if (act === 'reduire' && en.n.type === 'conteneur' && ouvert('transformations')) chargerPuis('transfo', (m) => m.reduire(en.n));
   };
   // Capture : les boutons et raccourcis passent avant le clic de ligne et la navigation fléchée du module.
   cont.addEventListener('click', (e) => {

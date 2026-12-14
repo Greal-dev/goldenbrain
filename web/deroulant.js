@@ -33,15 +33,18 @@ export function deroulant(o) {
   bouton.setAttribute('aria-expanded', 'false');
   bouton.setAttribute('aria-haspopup', 'true');
   if (panneau.id) bouton.setAttribute('aria-controls', panneau.id);
-  const d = { mode: null, epingle: false, bouton, panneau, ouvrir: () => ouvrir('clic'), fermer: () => fermer(true), ouvert: () => !!d.mode, epingler: (v) => epingler(v), redessiner: () => { if (d.mode) o.remplir?.(corps); } };
+  const d = { mode: null, epingle: false, bouton, panneau, ouvrir: () => ouvrir('clic'), fermer: () => fermer(true), ouvert: () => !!d.mode, epingler: (v) => epingler(v), redessiner: () => { if (d.mode) fill(); } };
+
+  const fill = () => { o.remplir?.(corps)?.then?.(() => { if (d.mode) recaler(); }); }; // contenu arrivé après l'ouverture : recalé
 
   function ouvrir(mode) {
     for (const x of tous) if (x !== d && x.mode && !x.epingle) x.fermer();
+    tous.add(d); // créé avant d'être posé dans la page, il a pu être retiré du registre par le ménage ci-dessous : Échap et le clic ailleurs doivent le fermer
     const deja = !!d.mode;
     d.mode = mode;
     panneau.hidden = false;
     bouton.setAttribute('aria-expanded', 'true');
-    if (!deja) o.remplir?.(corps);
+    if (!deja) fill();
     recaler();
   }
   // Une pastille près du bord droit : le panneau glisse vers la gauche plutôt que de déborder de l'écran.

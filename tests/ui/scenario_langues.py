@@ -27,7 +27,7 @@ from aides_arbre import deplier_tout
 from conftest import demarrer
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-from goldenbrain.equipe import EXEMPLES  # noqa: E402
+from goldenbrain.equipe import CONSULTANT, EXEMPLES  # noqa: E402
 
 RACINE = Path(__file__).resolve().parents[2]
 DICOS = RACINE / "web" / "langues"
@@ -52,7 +52,7 @@ AGENT = ["je lis le dossier", "Travail fait.", "lu le dossier", "en bonne voie",
          "bonjour s-faux", "Bonjour"]
 # Personas d'exemple : données écrites dans le dossier de l'équipe au premier démarrage, contenu de l'utilisateur.
 CONTENUS = [t for _, (n, ts) in PROJETS.items() for t in [n] + [x[0] for x in ts.values()]] + [NOTE[1], NOTE[2], "mockup"] + AGENT \
-    + [x for i, p in EXEMPLES.items() for x in (i, p["nom"], ", ".join(p.get("mots", [])))] \
+    + [x for i, p in {**EXEMPLES, **CONSULTANT}.items() for x in (i, p["nom"], ", ".join(p.get("mots", [])))] \
     + ["{fichier}", "{langue}"] \
     + ["abandon it", "abandoned", "definitivamente"]  # jetons de la commande de dictée (INV-DICTEE-1) ; mots étrangers que le retrait du code cité mutile en français
 
