@@ -12,7 +12,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from . import api_executeurs, langues, lecteur, lecteur_coedition, lecteur_ecriture
+from . import api_executeurs, langues, lecteur, lecteur_coedition, lecteur_ecriture, lecteur_ia
 from .api_appareils import Reserve
 from .api_simultanes import ecrire_cles
 from .config_lecteur import ConfigLecteur
@@ -38,6 +38,12 @@ class CorpsFusion(BaseModel):
     chemin: str = Field(min_length=1, max_length=2000)
     base: str = Field(max_length=lecteur_ecriture.MAX_SIZE)
     local: str = Field(max_length=lecteur_ecriture.MAX_SIZE)
+
+
+class CorpsIA(BaseModel):
+    chemin: str = Field(min_length=1, max_length=2000)
+    action: str = Field(max_length=20)
+    instruction: str = Field(default="", alias="consigne", max_length=2000)
 
 
 class CorpsReglage(BaseModel):
@@ -104,6 +110,13 @@ def routes(config, moteur) -> APIRouter:
             return lecteur_ecriture.write(moteur, c.path, c.content, c.mtime_ns, False)
         except lecteur_ecriture.VersionConflict as e:
             return JSONResponse({"detail": str(e), "courante": e.current}, status_code=409)
+
+    @r.post("/ia")
+    async def proposer_ia(c: CorpsIA, request: Request):
+        # INV-LECTEUR-IA-1 : proposition seulement (rien n'est écrit) ; poste seul, jamais sur ordre d'un agent.
+        geste_humain(request)
+        doc = lecteur_ecriture.load(moteur, c.chemin, False)
+        return await lecteur_ia.proposer(moteur, doc, c.action, c.instruction)
 
     @r.post("/ouvrir")
     def ouvrir(c: CorpsChemin, request: Request):

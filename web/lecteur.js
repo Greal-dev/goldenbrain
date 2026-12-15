@@ -7,6 +7,7 @@ import { h, remplacer } from './dom.js';
 import { api, post, put } from './api.js';
 import { erreur, ouvrirNote } from './store.js';
 import { vueMd } from './md-vue.js';
+import { creerBarreIA } from './lecteur_ia.js';
 import { t } from './langues.js';
 
 const enc = encodeURIComponent;
@@ -95,7 +96,11 @@ async function volet(i) {
       i.application && !i.vault && ['md', 'txt'].includes(i.ext) ? bouton('lecteur.editer', () => editer(i, corps), { 'data-id': 'lecteur-editer' }) : null, // INV-NOTE-2 : hors vault, poste seul
       bPlein,
       h('button', { class: 'btn petit lec-fermer', type: 'button', 'aria-label': t('lecteur.fermer'), title: t('lecteur.fermer'), onclick: fermer }, '×')));
-  dlg.append(tete, corps);
+  // INV-LECTEUR-IA-1 : la barre IA n'existe que pour un .md/.txt hors vault, poste seul (même garde que « Modifier »).
+  const ia = i.application && !i.vault && SUIVI_EXTENSIONS.includes(i.ext)
+    ? creerBarreIA(i, { modifie: () => (suivi?.zone ? suivi.zone.value !== suivi.base : false), ecrire: (contenu, mtime) => ecrireTexte(i, contenu, mtime), erreur })
+    : null;
+  dlg.append(tete, corps, ...(ia ? [ia] : []));
   dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('a.wl')) fermer(); }); // fond ou lien interne : on referme
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); fermer(); }); // Échap
   document.body.append(dlg);
@@ -195,6 +200,18 @@ async function editer(i, corps) {
     } catch (e) { erreur(e.statut === 409 ? t('lecteur.edition_conflit') : e.message); }
   } }, t('lecteur.enregistrer'));
   corps.replaceChildren(h('div', { class: 'lec-edition-corps' }, zone, h('div', { class: 'lec-actions' }, enregistrer)));
+}
+
+// INV-LECTEUR-IA-1 : même écriture que l'éditeur (PUT, mtime_ns) ; la co-édition prend le texte écrit comme nouvelle base.
+async function ecrireTexte(i, contenu, mtime) {
+  const doc = await put('/lecteur/edition', { chemin: i.chemin, contenu, mtime_ns: mtime });
+  if (suivi && suivi.chemin === i.chemin) {
+    const s = suivi;
+    s.base = contenu; s.mtime = String(doc.mtime_ns); s.attente = null;
+    if (s.zone) s.zone.value = contenu;
+    else if (s.recharger) s.recharger(contenu);
+  }
+  return doc;
 }
 
 function cadre(i) {

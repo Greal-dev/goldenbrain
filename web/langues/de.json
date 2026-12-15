@@ -1661,6 +1661,7 @@
  "lecteur.externe": "Externe Ressourcen für diese Datei zulassen",
  "lecteur.fermer": "Schließen",
  "lecteur.garder_mienne": "Meine behalten",
+ "lecteur.ia_local": "Speichern Sie zuerst Ihre laufenden Änderungen, dann fragen Sie die KI.",
  "lecteur.maj_disque": "Von der Festplatte aktualisiert.",
  "lecteur.modifier_notes": "In Notizen bearbeiten",
  "lecteur.ouvrir_application": "In der Anwendung öffnen",

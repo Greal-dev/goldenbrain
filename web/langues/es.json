@@ -1661,6 +1661,7 @@
  "lecteur.externe": "Permitir recursos externos para este archivo",
  "lecteur.fermer": "Cerrar",
  "lecteur.garder_mienne": "Mantener la mía",
+ "lecteur.ia_local": "Guarde primero sus cambios en curso y luego consulte a la IA.",
  "lecteur.maj_disque": "Actualizado desde el disco.",
  "lecteur.modifier_notes": "Editar en Notas",
  "lecteur.ouvrir_application": "Abrir en la aplicación",

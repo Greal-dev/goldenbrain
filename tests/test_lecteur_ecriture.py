@@ -1,5 +1,7 @@
 """Édition des `.md` et `.txt` hors vault : écriture atomique, contrôle de version (INV-NOTE-2), garde-fous du lecteur."""
 
+import sys
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -95,3 +97,55 @@ def test_agent_ne_peut_pas_ecrire_403(client, dossier):
     r = client.put("/api/lecteur/edition", json={"chemin": str(f), "contenu": "b", "mtime_ns": str(f.stat().st_mtime_ns)}, headers=entetes)
     assert r.status_code == 403
     assert f.read_text(encoding="utf-8") == "a\n"
+
+
+def test_sans_suffixe_texte_editable(client, dossier):
+    f = dossier / "Notes - 2nd cerveau & formation"
+    f.write_text("# Notes\n", encoding="utf-8")
+    v = client.get("/api/lecteur/edition", params={"chemin": str(f)})
+    assert v.status_code == 200
+    r = client.put("/api/lecteur/edition", json={"chemin": str(f), "contenu": "# Notes modifiées\n", "mtime_ns": v.json()["mtime_ns"]}, headers=H)
+    assert r.status_code == 200
+    assert f.read_text(encoding="utf-8") == "# Notes modifiées\n"
+
+
+def test_sans_suffixe_binaire_refuse_400(client, dossier):
+    f = dossier / "programme"
+    f.write_bytes(b"\x7fELF\x00\x01\x02")
+    r = client.put("/api/lecteur/edition", json={"chemin": str(f), "contenu": "x", "mtime_ns": str(f.stat().st_mtime_ns)}, headers=H)
+    assert r.status_code == 400
+    assert f.read_bytes() == b"\x7fELF\x00\x01\x02"
+
+
+def test_sans_suffixe_shebang_refuse_400(client, dossier):
+    f = dossier / "outil"
+    f.write_text("#!/bin/sh\necho ok\n", encoding="utf-8")
+    r = client.put("/api/lecteur/edition", json={"chemin": str(f), "contenu": "x", "mtime_ns": str(f.stat().st_mtime_ns)}, headers=H)
+    assert r.status_code == 400
+    assert f.read_text(encoding="utf-8") == "#!/bin/sh\necho ok\n"
+
+
+def test_sans_suffixe_elf_sans_octet_nul_refuse_400(client, dossier):
+    f = dossier / "charge"
+    f.write_bytes(b"\x7fELFxyz\n")
+    r = client.put("/api/lecteur/edition", json={"chemin": str(f), "contenu": "x", "mtime_ns": str(f.stat().st_mtime_ns)}, headers=H)
+    assert r.status_code == 400
+    assert f.read_bytes() == b"\x7fELFxyz\n"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="bit d'exécution sans sens sous Windows")
+def test_sans_suffixe_executable_texte_refuse_400(client, dossier):
+    f = dossier / "lanceur"
+    f.write_text("#!/bin/sh\necho ok\n", encoding="utf-8")
+    f.chmod(0o755)
+    r = client.put("/api/lecteur/edition", json={"chemin": str(f), "contenu": "x", "mtime_ns": str(f.stat().st_mtime_ns)}, headers=H)
+    assert r.status_code == 400
+    assert f.read_text(encoding="utf-8") == "#!/bin/sh\necho ok\n"
+
+
+def test_sans_suffixe_hors_racine_refuse_403(client, dossier, tmp_path):
+    dehors = tmp_path / "sans-suffixe"
+    dehors.write_text("secret\n", encoding="utf-8")
+    r = client.put("/api/lecteur/edition", json={"chemin": str(dehors), "contenu": "x", "mtime_ns": str(dehors.stat().st_mtime_ns)}, headers=H)
+    assert r.status_code == 403
+    assert dehors.read_text(encoding="utf-8") == "secret\n"

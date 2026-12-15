@@ -31,9 +31,28 @@ class VersionConflict(Conflit):
         self.current = current
 
 
+def _program_header(p: Path) -> bool:
+    """Un programme se reconnaît à son en-tête : script (#!) ou binaire ELF (INV-RESULTAT-1). Illisible → refusé."""
+    try:
+        with p.open("rb") as f:
+            header = f.read(4)
+    except OSError:
+        return True
+    return header.startswith(b"#!") or header == b"\x7fELF"
+
+
+def _plain_text_without_suffix(engine, p: Path, remote: bool) -> bool:
+    """Un fichier sans suffixe s'édite s'il est du texte pour le lecteur, hors programme (bit d'exécution, en-tête) ; INV-NOTE-2 s'applique."""
+    i = lecteur.info(engine, str(p), remote)  # même classement que l'affichage : binaire ou hors registre → application
+    if i["mode"] != "lecteur" or i["genre"] != "texte" or i["executable"]:  # bit d'exécution : programme (INV-RESULTAT-1)
+        return False
+    return not _program_header(p)
+
+
 def _target(engine, path: str, remote: bool) -> Path:
     p = lecteur.resoudre(engine, path, remote)  # garde-fous de lecture : 400 / 403 / 404 avant tout le reste
-    if p.suffix.lower().lstrip(".") not in EXTENSIONS:
+    ext = p.suffix.lower().lstrip(".")
+    if ext not in EXTENSIONS and not (not ext and _plain_text_without_suffix(engine, p, remote)):
         raise Invalide(langues.t("serveur.edition.extension", nom=p.name))
     if p.suffix.lower() == ".md" and p.is_relative_to(Path(engine.vault.racine).resolve()):
         raise Invalide(langues.t("serveur.edition.note_du_vault", nom=p.name))

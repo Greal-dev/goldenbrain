@@ -1661,6 +1661,7 @@
  "lecteur.externe": "Allow external resources for this file",
  "lecteur.fermer": "Close",
  "lecteur.garder_mienne": "Keep mine",
+ "lecteur.ia_local": "Save your current edits first, then ask the AI.",
  "lecteur.maj_disque": "Updated from disk.",
  "lecteur.modifier_notes": "Edit in Notes",
  "lecteur.ouvrir_application": "Open in the application",

@@ -1661,6 +1661,7 @@
  "lecteur.externe": "Autoriser les ressources externes pour ce fichier",
  "lecteur.fermer": "Fermer",
  "lecteur.garder_mienne": "Garder la mienne",
+ "lecteur.ia_local": "Enregistrez d'abord vos modifications en cours, puis demandez à l'IA.",
  "lecteur.maj_disque": "Mis à jour depuis le disque.",
  "lecteur.modifier_notes": "Modifier dans Notes",
  "lecteur.ouvrir_application": "Ouvrir dans l'application",
