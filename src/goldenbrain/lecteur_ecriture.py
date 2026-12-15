@@ -59,6 +59,16 @@ def _target(engine, path: str, remote: bool) -> Path:
     return p
 
 
+def editable(engine, path: str, remote: bool) -> bool:
+    """Ce que l'écran propose de modifier et suit en direct est jugé par la garde d'écriture elle-même (INV-NOTE-2) :
+    une liste d'extensions recopiée dans l'interface avait divergé."""
+    try:
+        _target(engine, path, remote)
+    except Invalide:
+        return False
+    return True
+
+
 def _text(p: Path) -> str:
     """Texte UTF-8 strict : un fichier qui n'en est pas (octet nul, codage étranger) n'est ni montré ni réécrit."""
     octets = p.read_bytes()

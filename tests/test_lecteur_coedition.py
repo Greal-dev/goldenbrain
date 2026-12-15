@@ -91,3 +91,12 @@ def test_fusion_modifs_qui_se_touchent_conflit():
     # Lignes voisines : Git les tient pour ambiguës, on ne tranche pas en silence
     r = lecteur_coedition.fusion("a\nb\nc\n", "A\nb\nc\n", "a\nB\nc\n")
     assert r == {"statut": "conflit"}
+
+
+def test_info_editable_suit_la_garde_d_ecriture(client, vault):
+    """INV-NOTE-2 : ce que l'écran propose de modifier est ce que le serveur accepte d'écrire, dans le vault compris."""
+    for nom, texte, attendu in (("carnet", "x\n", True), ("memo.txt", "x\n", True), ("fiche.md", "x\n", False),
+                                ("outil", "#!/bin/sh\n", False), ("page.html", "<p>x</p>", False)):
+        ecrire(vault.racine, "Ressources/essai/" + nom, texte)
+        info = client.get("/api/lecteur/info", params={"chemin": "Ressources/essai/" + nom}).json()
+        assert info["editable"] is attendu, nom

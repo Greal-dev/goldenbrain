@@ -93,11 +93,11 @@ async function volet(i) {
       i.application ? bouton('lecteur.afficher_dossier', async () => { try { erreur((await post('/lecteur/dossier', { chemin: i.chemin })).message, 'info'); } catch (e) { erreur(e.message); } }) : null,
       bouton('lecteur.copier_chemin', async () => { try { await navigator.clipboard.writeText(i.chemin); erreur(t('lecteur.chemin_copie'), 'info'); } catch { erreur(i.chemin, 'info'); } }),
       i.vault && i.genre === 'md' ? bouton('lecteur.modifier_notes', () => { fermer(); ouvrirNote(i.vault); }, { 'data-id': 'lecteur-notes' }) : null, // INV-NOTE-1 : l'édition reste dans Notes
-      i.application && !i.vault && ['md', 'txt'].includes(i.ext) ? bouton('lecteur.editer', () => editer(i, corps), { 'data-id': 'lecteur-editer' }) : null, // INV-NOTE-2 : hors vault, poste seul
+      i.application && i.editable ? bouton('lecteur.editer', () => editer(i, corps), { 'data-id': 'lecteur-editer' }) : null, // INV-NOTE-2 : jugé par le serveur, poste seul
       bPlein,
       h('button', { class: 'btn petit lec-fermer', type: 'button', 'aria-label': t('lecteur.fermer'), title: t('lecteur.fermer'), onclick: fermer }, '×')));
-  // INV-LECTEUR-IA-1 : la barre IA n'existe que pour un .md/.txt hors vault, poste seul (même garde que « Modifier »).
-  const ia = i.application && !i.vault && SUIVI_EXTENSIONS.includes(i.ext)
+  // INV-LECTEUR-IA-1 : même garde que « Modifier ».
+  const ia = i.application && i.editable
     ? creerBarreIA(i, { modifie: () => (suivi?.zone ? suivi.zone.value !== suivi.base : false), ecrire: (contenu, mtime) => ecrireTexte(i, contenu, mtime), erreur })
     : null;
   dlg.append(tete, corps, ...(ia ? [ia] : []));
@@ -110,15 +110,14 @@ async function volet(i) {
   dlg.showModal();
   if (['html', 'image', 'pdf'].includes(i.genre)) corps.append(...cadre(i));
   else {
-    if (SUIVI_EXTENSIONS.includes(i.ext)) demarrerSuivi(i, dlg); // INV-COEDIT-1 : avant la lecture, pour que le texte lu serve de base
+    if (i.editable) demarrerSuivi(i, dlg); // INV-COEDIT-1 : avant la lecture, pour que le texte lu serve de base
     await texte(i, corps);
   }
 }
 
-// --- co-édition (INV-COEDIT-1) : pendant l'ouverture d'un .md ou .txt, le disque est scruté toutes les 3 s. Sans modification
+// --- co-édition (INV-COEDIT-1) : pendant l'ouverture d'un fichier modifiable, le disque est scruté toutes les 3 s. Sans modification
 //     locale, le texte du disque remplace l'affiché (curseur et défilement gardés). Avec modifications locales, la fusion à trois
 //     voies se fait sur le serveur (base = dernière version lue) ; un conflit affiche un bandeau de choix, rien n'est écrasé.
-const SUIVI_EXTENSIONS = ['md', 'txt'];
 const PERIODE_SUIVI = 3000;
 let suivi = null;
 

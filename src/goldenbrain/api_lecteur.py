@@ -72,7 +72,9 @@ def routes(config, moteur) -> APIRouter:
 
     @r.get("/info")
     def lire_info(request: Request, chemin: str):
-        return lecteur.info(moteur, chemin, distante(request))
+        remote = distante(request)
+        i = lecteur.info(moteur, chemin, remote)
+        return i if i["mode"] == "dossier" else {**i, "editable": lecteur_ecriture.editable(moteur, chemin, remote)}
 
     @r.get("/dossier")
     def lire_dossier(request: Request, chemin: str):

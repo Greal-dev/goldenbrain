@@ -80,3 +80,33 @@ def test_lien_markdown_a_chemin_absolu_ouvre_le_lecteur(page, serveur):
       d.className = 'md'; document.body.prepend(d); m.rendreMd(d, t); })""", f"- [lisez.md]({chemin})")
     page.click(f"#essai-abs a[data-fichier='{chemin}']")
     page.wait_for_selector("dialog.lecteur[open] h3:has-text('Bonjour lecteur')")
+
+
+def test_texte_sans_extension_du_vault_se_modifie_et_se_suit(page, serveur):
+    """INV-NOTE-2, INV-COEDIT-1 : un texte sans extension rangé dans le vault propose « Modifier » et la barre IA, et une
+    écriture venue d'ailleurs apparaît sans recharger. Une note .md du vault s'édite dans Notes, un programme nulle part."""
+    _preparer(serveur)
+    univers.ecrire(serveur.vault, "Ressources/lecteur-ui/carnet", "premier jet\n")
+    univers.ecrire(serveur.vault, "Ressources/lecteur-ui/outil", "#!/bin/sh\necho\n")
+    page.goto(page.url_serveur + "/#f=" + quote("Ressources/lecteur-ui/carnet", safe=""))
+    page.wait_for_selector("dialog.lecteur[open] [data-id=lecteur-ia-consigne]")
+    page.click("[data-id=lecteur-editer]")
+    zone = page.locator("[data-id=lecteur-edition]")
+    zone.fill("saisi à l'écran\n")
+    page.click("[data-id=lecteur-enregistrer]")
+    fichier = serveur.vault / "Ressources/lecteur-ui/carnet"
+    for _ in range(50):
+        if fichier.read_text(encoding="utf-8") == "saisi à l'écran\n":
+            break
+        page.wait_for_timeout(100)
+    assert fichier.read_text(encoding="utf-8") == "saisi à l'écran\n"
+    fichier.write_text("saisi à l'écran\najouté par l'assistant\n", encoding="utf-8")
+    page.wait_for_function("() => document.querySelector('[data-id=lecteur-edition]').value.includes('assistant')", timeout=15000)
+    for nom, attendu in (("lisez.md", "h3:has-text('Bonjour lecteur')"), ("outil", "pre.lec-pre")):
+        page.keyboard.press("Escape")
+        page.wait_for_selector("dialog.lecteur", state="detached")
+        page.evaluate("(c) => import('/lecteur.js').then((m) => m.ouvrirFichier(c))", "Ressources/lecteur-ui/" + nom)
+        page.wait_for_selector("dialog.lecteur[open] " + attendu)
+        assert page.locator("[data-id=lecteur-editer]").count() == 0, nom
+        assert page.locator("[data-id=lecteur-ia-consigne]").count() == 0, nom
+    assert not page.erreurs, page.erreurs
