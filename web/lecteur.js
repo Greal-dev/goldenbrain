@@ -4,7 +4,7 @@
 // Frontières : API /lecteur seule ; le serveur décide du mode, des racines autorisées et de l'isolement ; aucun HTML de fichier n'est
 // jamais injecté ici (le Markdown passe par md.js, qui échappe tout ; le HTML vit dans un <iframe sandbox> sans script).
 import { h, remplacer } from './dom.js';
-import { api, post } from './api.js';
+import { api, post, put } from './api.js';
 import { erreur, ouvrirNote } from './store.js';
 import { vueMd } from './md-vue.js';
 import { t } from './langues.js';
@@ -92,6 +92,7 @@ async function volet(i) {
       i.application ? bouton('lecteur.afficher_dossier', async () => { try { erreur((await post('/lecteur/dossier', { chemin: i.chemin })).message, 'info'); } catch (e) { erreur(e.message); } }) : null,
       bouton('lecteur.copier_chemin', async () => { try { await navigator.clipboard.writeText(i.chemin); erreur(t('lecteur.chemin_copie'), 'info'); } catch { erreur(i.chemin, 'info'); } }),
       i.vault && i.genre === 'md' ? bouton('lecteur.modifier_notes', () => { fermer(); ouvrirNote(i.vault); }, { 'data-id': 'lecteur-notes' }) : null, // INV-NOTE-1 : l'édition reste dans Notes
+      i.application && !i.vault && ['md', 'txt'].includes(i.ext) ? bouton('lecteur.editer', () => editer(i, corps), { 'data-id': 'lecteur-editer' }) : null, // INV-NOTE-2 : hors vault, poste seul
       bPlein,
       h('button', { class: 'btn petit lec-fermer', type: 'button', 'aria-label': t('lecteur.fermer'), title: t('lecteur.fermer'), onclick: fermer }, '×')));
   dlg.append(tete, corps);
@@ -103,7 +104,97 @@ async function volet(i) {
   ouvert = dlg;
   dlg.showModal();
   if (['html', 'image', 'pdf'].includes(i.genre)) corps.append(...cadre(i));
-  else await texte(i, corps);
+  else {
+    if (SUIVI_EXTENSIONS.includes(i.ext)) demarrerSuivi(i, dlg); // INV-COEDIT-1 : avant la lecture, pour que le texte lu serve de base
+    await texte(i, corps);
+  }
+}
+
+// --- co-édition (INV-COEDIT-1) : pendant l'ouverture d'un .md ou .txt, le disque est scruté toutes les 3 s. Sans modification
+//     locale, le texte du disque remplace l'affiché (curseur et défilement gardés). Avec modifications locales, la fusion à trois
+//     voies se fait sur le serveur (base = dernière version lue) ; un conflit affiche un bandeau de choix, rien n'est écrasé.
+const SUIVI_EXTENSIONS = ['md', 'txt'];
+const PERIODE_SUIVI = 3000;
+let suivi = null;
+
+async function lireDisque(chemin) {
+  let tout = '', debut = 0, suite = true;
+  while (suite) {
+    const r = await api(`/lecteur/page?chemin=${enc(chemin)}&debut=${debut}`);
+    tout += r.texte; debut = r.fin; suite = r.suite;
+  }
+  return tout;
+}
+
+function demarrerSuivi(i, dlg) {
+  suivi = { chemin: i.chemin, dlg, base: null, mtime: null, attente: null, zone: null, recharger: null, occupe: false };
+  suivi.minuterie = setInterval(() => verifier(suivi), PERIODE_SUIVI);
+}
+
+async function verifier(s) {
+  if (s !== suivi || s.occupe || !s.dlg.isConnected) return;
+  s.occupe = true;
+  try {
+    const v = await api(`/lecteur/version?chemin=${enc(s.chemin)}`);
+    const mtime = String(v.mtime_ns);
+    if (s.base === null || s.mtime === null) { // premier relevé : le texte affiché et son empreinte servent de base
+      if (s.base === null) s.base = await lireDisque(s.chemin);
+      s.mtime = mtime;
+      return;
+    }
+    if (mtime === s.mtime || mtime === s.attente) return;
+    const local = s.zone ? s.zone.value : s.base;
+    if (local === s.base) { // rien de local : on suit le disque
+      const texte = await lireDisque(s.chemin);
+      s.base = texte; s.mtime = mtime;
+      appliquer(s, texte);
+      return;
+    }
+    const r = await post('/lecteur/fusion', { chemin: s.chemin, base: s.base, local });
+    if (r.statut === 'fusion') { s.base = r.courante.contenu; s.mtime = String(r.courante.mtime_ns); appliquer(s, r.texte); }
+    else { s.attente = String(r.courante.mtime_ns); bandeauConflit(s, r.courante); }
+  } catch { /* hors racine, trop grand, réseau : la scrutation reprend au tour suivant */ }
+  finally { s.occupe = false; }
+}
+
+function appliquer(s, texte) {
+  if (s.zone) {
+    const z = s.zone, [a, b, d] = [z.selectionStart, z.selectionEnd, z.scrollTop];
+    z.value = texte;
+    z.setSelectionRange(Math.min(a, texte.length), Math.min(b, texte.length));
+    z.scrollTop = d;
+  } else if (s.recharger) s.recharger(texte);
+  erreur(t('lecteur.maj_disque'), 'info');
+}
+
+function bandeauConflit(s, c) {
+  s.dlg.querySelector('[data-id="lecteur-conflit"]')?.remove();
+  const retirer = () => { bandeau.remove(); };
+  const garder = h('button', { class: 'btn petit', type: 'button', 'data-id': 'lecteur-garder', onclick: () => {
+    s.attente = null; s.base = c.contenu; s.mtime = String(c.mtime_ns); retirer(); } }, t('lecteur.garder_mienne'));
+  const disque = h('button', { class: 'btn petit', type: 'button', 'data-id': 'lecteur-disque', onclick: () => {
+    s.attente = null; s.base = c.contenu; s.mtime = String(c.mtime_ns); if (s.zone) s.zone.value = c.contenu; retirer(); } }, t('lecteur.prendre_disque'));
+  const bandeau = h('div', { class: 'lec-conflit', role: 'alert', 'data-id': 'lecteur-conflit' }, h('span', null, t('lecteur.conflit')), garder, disque);
+  s.dlg.querySelector('.lec-tete').after(bandeau);
+}
+
+// INV-NOTE-2 : le texte saisi n'est jamais écrasé. Un fichier modifié ailleurs refuse l'écriture (409) et garde le texte saisi.
+async function editer(i, corps) {
+  let doc;
+  try { doc = await api(`/lecteur/edition?chemin=${enc(i.chemin)}`); } catch (e) { erreur(e.message); return; }
+  const zone = h('textarea', { class: 'lec-edition', 'data-id': 'lecteur-edition', spellcheck: 'false' });
+  zone.value = doc.contenu;
+  if (suivi && suivi.chemin === i.chemin) { // le texte de l'éditeur devient la base de la co-édition
+    Object.assign(suivi, { zone, base: doc.contenu, mtime: String(doc.mtime_ns), attente: null, recharger: null });
+  }
+  const enregistrer = h('button', { class: 'btn', type: 'button', 'data-id': 'lecteur-enregistrer', onclick: async () => {
+    try {
+      doc = await put('/lecteur/edition', { chemin: i.chemin, contenu: zone.value, mtime_ns: suivi?.mtime ?? doc.mtime_ns });
+      if (suivi) { suivi.base = zone.value; suivi.mtime = String(doc.mtime_ns); }
+      erreur(t('lecteur.edition_enregistree'), 'info');
+    } catch (e) { erreur(e.statut === 409 ? t('lecteur.edition_conflit') : e.message); }
+  } }, t('lecteur.enregistrer'));
+  corps.replaceChildren(h('div', { class: 'lec-edition-corps' }, zone, h('div', { class: 'lec-actions' }, enregistrer)));
 }
 
 function cadre(i) {
@@ -139,12 +230,15 @@ async function texte(i, corps) {
     } catch (e) { erreur(e.message); } finally { occupe = false; }
   }
   await page();
+  if (suivi && suivi.chemin === i.chemin && !suite && suivi.base === null) suivi.base = tout; // texte réellement affiché = base de la fusion
+  if (suivi && suivi.chemin === i.chemin) suivi.recharger = (nouveau) => { tout = nouveau; suite = false; dessiner(); };
 }
 
 export function fermer() {
   if (!ouvert) return;
   const d = ouvert;
   ouvert = null;
+  if (suivi) { clearInterval(suivi.minuterie); suivi = null; }
   if (d.open) d.close();
   d.remove();
   if (location.hash.startsWith('#f=')) history.replaceState(null, '', avant || location.pathname + location.search);

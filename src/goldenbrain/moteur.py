@@ -66,6 +66,7 @@ class Envoi:
     progres: bool = False  # INV-EXEC-1 : le tour repris a produit un événement
     reprises: int = 0  # INV-REPRISE-1 : reprises d'office déjà faites de ce tour (plafond 3)
     pour: str = ""  # sous-tâche portée par ce tour de sa mère (INV-REGROUPE-2)
+    reply_to: str = ""  # discussion Telegram qui attend la réponse (INV-OPS-3)
     t_file: float = field(default_factory=lambda: instrumentation.horloge())  # mesure d'attente (instrumentation.py)
 
 
@@ -150,7 +151,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
     def soumettre(self, ident: str, texte: str, de: str | None = None, sauts: int = 0,
                   harnais: str | None = None, modele: str | None = None,
                   mandat: bool = False, source: str = "", role: str = "", humain: bool = False,
-                  direct: bool = False) -> str:  # direct : jamais acheminé vers la mère (reprise d'office)
+                  direct: bool = False, reply_to: str = "") -> str:  # direct : jamais acheminé vers la mère (reprise d'office)
         statut_attente.exiger_prenable(self, ident, humain)  # INV-EXECUTANT-1 : rien ne part sur une tâche « Moi » ; INV-STATUT-2 : ni sur « En attente »
         if humain: self.retenus.discard(ident); self.attente_muette.remettre(ident, human=True)  # INV-MAIN-2 ; INV-CONSULT-1 ; INV-EXEC-11 : un message humain débloque la file retenue
         harnais = harnais if self.config.interface.actif("moteurs") else None  # INV-INTERFACE-1
@@ -168,7 +169,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
         if de:
             texte = f"[Message de la tâche {de}]\n{texte}"
         self.files[ident].append(Envoi(texte, sauts, de or "", harnais, modele, source, mandat,
-                                  role or ("mandat" if mandat else ""), pour=pour))
+                                  role or ("mandat" if mandat else ""), pour=pour, reply_to=reply_to))
         if self.etat_de(ident) != "en_cours" and ident not in self.retenus:
             self.etats[ident] = "en_file"
         self.en_file_depuis.setdefault(ident, maintenant())
@@ -253,7 +254,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
             self.interrompus.pop(ident, None); self.incidents.clore(ident, ("arret",))  # INV-ENVOI-1 : « Arrêt demandé » levé au départ du tour suivant
             self.attente.pop(ident, None)
             self._sauver_actifs()
-            self.publier("tour_debut", tache=ident)
+            self.publier("tour_debut", tache=ident, reply_to=envoi.reply_to)
             self.publier("arbre")
             self.vault.poser_statut(ident, "en-cours")
             connue = session if not deriver else None
@@ -276,15 +277,14 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
                 env = {**self.env_mcp(ident), "ORCH_TACHE": ident, "ORCH_SAUTS": str(envoi.sauts), **identite_agent.environnement(self.config.donnees, ident, envoi.sauts),
                        "ORCH_URL": f"http://127.0.0.1:{self.config.port}"}
                 brut = commandes.native(nom, envoi.texte)  # INV-COMMANDES-2 : « /goal … » part seul, sans rien devant, sinon le harnais ne la reconnaît pas
-                texte = envoi.texte if brut else executant.amorcer(self, ident, pilotage.amorcer(self, ident, envoi.texte), neuve=not session); texte = lot.primer(self, envoi, texte) if debut_lot and not brut else texte  # INV-PILOTAGE-2, INV-EXECUTANT-2, INV-LOT-1
+                texte = envoi.texte if brut else executant.amorcer(self, ident, pilotage.amorcer(self, ident, envoi.texte, new_session=not session), neuve=not session); texte = lot.primer(self, envoi, texte) if debut_lot and not brut else texte  # INV-PILOTAGE-2, INV-EXECUTANT-2, INV-LOT-1
                 if deriver and not brut:
-                    # La conversation dérivée hérite de la consigne de sa mère (figée par le
-                    # harnais) : on lui dit qu'elle a changé de tâche (essai réel du 12/11).
+                    # La conversation dérivée hérite de la consigne de sa mère (figée par le harnais) : on lui dit qu'elle a changé de tâche (essai réel du 12/11).
                     texte = (f"[Conversation dérivée. Tu travailles désormais sur la tâche "
                              f"« {t.titre} » (id {ident}, fichier {t.chemin}). Ta fiche finale "
                              f"porte sur cette tâche, plus sur la précédente.]\n\n{texte}")
                 consigne = await documents.off_loop(self._consigne, ident)  # les documents liés se lisent hors de la boucle
-                neuf = lambda: texte if brut else sessions.premier_message(texte, consigne, tour.harnais, self.sessions, t, nom, self.registre, self.config.harnais)  # noqa: E731
+                neuf = lambda: texte if brut else sessions.premier_message(pilotage.amorcer(self, ident, texte) if session else texte, consigne, tour.harnais, self.sessions, t, nom, self.registre, self.config.harnais)  # noqa: E731
                 if not session:
                     texte = neuf()
                 try:
@@ -324,7 +324,7 @@ class Moteur(retour.MixinRetour, MixinVerrou, MixinControle, MixinCompactage, Mi
         except Exception as e:  # le serveur survit à tout échec d'un tour
             erreur = f"{type(e).__name__}: {e}"
         finally:
-            self.tours.pop(ident, None)
+            self.tours.pop(ident, None); pilotage.settle(self, ident, not erreur and not choix and not (tour and tour.arrete))  # INV-PILOTAGE-2 : un tour éphémère d'un rôle n'est pas la conversation de la tâche
             if (rec := self.actifs.pop(ident, None)) and tour and tour.arrete:
                 self.interrompus[ident] = rec  # INV-EXEC-1 : « Relancer » le reprendra
             self._sauver_actifs()

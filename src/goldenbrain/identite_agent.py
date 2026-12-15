@@ -60,6 +60,7 @@ _RESERVES = tuple((methodes, re.compile(chemin)) for methodes, chemin in (
     # Ce qui s'exécutera sans nouveau geste ; adapter la chaîne d'une tâche (`ajuster`) reste aux agents.
     (("POST",), r"/api/routines(/[^/]+/(convertir|retirer|modifier|executer))?"),
     (("POST",), r"/api/chaines(/lancer|/[^/]+/retirer)?"),
+    (("POST",), r"/api/ops/install"),  # crée une routine et écrit un réglage (INV-OPS-2)
     (("POST",), r"/api/propositions/[^/]+/(accepter|refuser|annuler)"),
     (("POST",), r"/api/decisions/(valider|fermer)"),
 ))

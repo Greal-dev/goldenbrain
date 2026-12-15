@@ -2,7 +2,7 @@
 
 Rôle : tenir le registre extension → mode (`lecteur` | `application`) et genre d'affichage ; résoudre et valider
 un chemin (racines autorisées, pas de traversée, liens symboliques résolus) ; renseigner un fichier (nom, taille,
-date, mode) ; en lire une page de texte ; fournir le fichier brut avec les en-têtes d'isolement ; l'ouvrir dans
+date, mode) ; en lire une page de texte ; lister un dossier (lecture seule) ; fournir le fichier brut avec les en-têtes d'isolement ; l'ouvrir dans
 l'application par défaut du poste ou montrer son dossier.
 Frontières : lecture seule du disque ; la seule action est `resultat.ouvrir_systeme` ; aucun tour d'agent. Les
 racines sont : le vault, les arbres de travail des tâches, les dossiers ajoutés dans Réglages (`[lecteur]`), et
@@ -156,6 +156,35 @@ def info(moteur, chemin: str, distant: bool = False) -> dict:
             "taille": st.st_size, "date": datetime.fromtimestamp(st.st_mtime).isoformat(timespec="minutes"),
             "ext": ext, "mode": mode, "genre": genre, "executable": _executable(p),
             "application": not distant, "brut": genre in ("html", "image", "pdf") and (ext != "svg" or genre == "html")}
+
+
+# --- listage -----------------------------------------------------------------------------------------------
+
+MAX_ENTRIES = 2000  # au-delà, la liste est coupée et le dit : un dossier immense ne part pas d'un trait
+
+
+def lister(moteur, chemin: str, distant: bool = False) -> dict:
+    """Contenu d'un dossier sous une racine, dossiers d'abord. Lecture seule (scandir). Un lien symbolique ni un dossier
+    ignoré (`resultat.IGNORES`) ne se liste : la cible d'un lien serait servie hors racine (INV-LECTEUR-1). Le registre
+    donne un mode (lecteur ou application) à toute extension : tout fichier régulier est donc listé."""
+    p = resoudre(moteur, chemin, distant, dossier=True)
+    if not p.is_dir():
+        raise Invalide(langues.t("serveur.lecteur.pas_dossier", nom=p.name))
+    entries = []
+    with os.scandir(p) as it:
+        for e in it:
+            if e.name in resultat.IGNORES or e.is_symlink():
+                continue
+            if e.is_dir():
+                entries.append({"nom": e.name, "chemin": e.path, "type": "dossier"})
+            elif e.is_file():
+                ext = ext_de(e.name)
+                mode, genre = mode_de(moteur.config.lecteur, ext)
+                st = e.stat()
+                entries.append({"nom": e.name, "chemin": e.path, "type": "fichier", "ext": ext, "mode": mode, "genre": genre,
+                                "taille": st.st_size, "date": datetime.fromtimestamp(st.st_mtime).isoformat(timespec="minutes")})
+    entries.sort(key=lambda x: (x["type"] != "dossier", x["nom"].casefold()))
+    return {"nom": p.name, "chemin": str(p), "entries": entries[:MAX_ENTRIES], "tronque": len(entries) > MAX_ENTRIES}
 
 
 # --- lecture -----------------------------------------------------------------------------------------------

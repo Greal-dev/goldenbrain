@@ -95,7 +95,7 @@ def routes(config, moteur, connecteur: Connecteur) -> APIRouter:
                 coffre.proteger(c.jeton, connecteur.fichier_jeton())  # INV-TELEGRAM-2
             if config.chemin and maj:
                 remplacer_section(config.chemin, "telegram",
-                                  [(k, _toml(getattr(cfg, k))) for k in CLES], garder=("api", "jeton_fichier"))
+                                  [(k, _toml(getattr(cfg, k))) for k in CLES], garder=("api", "jeton_fichier", "ops_task"))
         except (Invalide, OSError) as e:
             for k, v in ancien.items():
                 setattr(cfg, k, v)

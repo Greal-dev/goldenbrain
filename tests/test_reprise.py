@@ -94,7 +94,7 @@ def _tour_repris_enregistre(config, vault, faux, scenario_faux):
 def test_tour_repris_d_office_sans_rien_produire_porte_la_marque(config, vault, faux):
     rec = _tour_repris_enregistre(config, vault, faux, ["attendre"])
     assert rec == [{"tache": "mere", "texte": faux.lances[0]["message"], "sauts": 0, "de": "",
-                    "source": "", "mandat": False, "role": "", "reprise": True, "reprises": 1}]
+                    "source": "", "mandat": False, "role": "", "reprise": True, "reprises": 1, "reply_to": ""}]
 
 
 def test_tour_repris_qui_a_progresse_redevient_eligible(config, vault, faux):

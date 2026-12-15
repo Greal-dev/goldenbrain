@@ -98,7 +98,7 @@ def preceder(moteur, ident: str, envoi, t, nom: str, session, choix):
         tete.but_pose = True
         return tete
     moteur.files[ident].appendleft(envoi)
-    goal = replace(envoi, texte=f"/goal {b}")
+    goal = replace(envoi, texte=f"/goal {b}", reply_to="")
     goal.but_pose = goal.but_goal = True
     return goal
 

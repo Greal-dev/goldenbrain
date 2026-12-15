@@ -10,7 +10,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from goldenbrain import api, cli, fiches, natif
+from goldenbrain import api, cli, fiches, natif, pilotage
 from goldenbrain.harnais import Message
 from goldenbrain.moteur import Moteur
 from goldenbrain.vault import Conflit
@@ -235,3 +235,25 @@ def test_no_conversation_found_interface_fermee_avant_le_premier_message_retire_
 
     asyncio.run(scenario())
     assert not vault.tache("mere").fm.get("session")
+
+
+def test_pilotage_ouvert_au_terminal_puis_tour_sans_descendance_recopiee(
+        config, vault, faux_natif, onglet):
+    async def scenario():
+        onglet["ferme"] = asyncio.Event()
+        m = Moteur(config, vault, {"faux": faux_natif})
+        ident = pilotage.ouvrir(m, "Projets/C1-Alpha")
+        r = m.natif.ouvrir(ident)
+        faux_natif.scenario = scenario_ok(session=r["session"])
+        onglet["ferme"].set()
+        await _finir(m)
+        m.soumettre(ident, "suite")
+        await _finir(m)
+        return ident
+
+    ident = asyncio.run(scenario())
+    spec = json.loads((config.donnees / f"etat/natif/{ident}.json").read_text("utf-8"))
+    assert "Descendance :" in spec["argv"][4] and "Enfant (id enfant)" in spec["argv"][4]
+    # INV-PILOTAGE-2 : l'argv de la session neuve vaut tour reçu ; le tour suivant n'en recopie rien
+    msg = faux_natif.lances[-1]["message"]
+    assert msg.endswith("suite") and "Descendance :" not in msg and "Enfant (id enfant)" not in msg

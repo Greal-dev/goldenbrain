@@ -41,6 +41,7 @@ export async function api(chemin, { methode = 'GET', corps, signal, confirme = f
   return data;
 }
 export const post = (chemin, corps, signal) => api(chemin, { methode: 'POST', corps, signal });
+export const put = (chemin, corps, signal) => api(chemin, { methode: 'PUT', corps, signal });
 
 // Sonde sans effet de bord pour attendre le retour du serveur : null s'il ne répond pas dans le délai.
 export async function sonder(delaiMs = 2500) {

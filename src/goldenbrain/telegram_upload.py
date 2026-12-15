@@ -1,5 +1,6 @@
 """Envoi d'un fichier (PDF, image) sur Telegram : sendDocument, ou sendPhoto pour une image, en multipart,
-avec légende ; la réponse à ce message est routée vers la tâche. Hors de telegram.py, plein à 500 lignes.
+avec légende ; la réponse à ce message est routée vers la tâche. Un fichier de l'agent ops est marqué `/ops`
+et va à la discussion qui l'a demandé (INV-OPS-3). Hors de telegram.py, plein à 500 lignes.
 Frontières : appelé par api_telegram (POST /telegram/fichier) ; lit l'état et le client du Connecteur.
 INV-TELEGRAM-1 : une seule discussion autorisée ; INV-TELEGRAM-6 : ni secret, ni fichier trop lourd, ni nom brut dans
 l'en-tête ; INV-VAULT-2 : l'état est sauvé par Connecteur._sauver."""
@@ -11,7 +12,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-from . import langues, mail_imap
+from . import langues, mail_imap, telegram_ops
 from .telegram import Connecteur, ErreurTelegram, dans_un_fil, masquer
 from .vault import Invalide
 
@@ -38,7 +39,7 @@ def is_sensitive(config, real: Path) -> bool:
 
 
 async def send_upload(conn: Connecteur, task: str, path: str, caption: str = "") -> str:
-    """Envoie le fichier à la première discussion autorisée ; rend la clé du message envoyé."""
+    """Envoie le fichier à la discussion de la tâche ; rend la clé du message envoyé."""
     if not (conn.cfg.actif and conn.cfg.discussions):
         raise Invalide(langues.t("serveur.telegram.desactive"))
     file_path = Path(path)
@@ -49,14 +50,17 @@ async def send_upload(conn: Connecteur, task: str, path: str, caption: str = "")
         raise Invalide(langues.t("serveur.telegram.fichier_sensible", chemin=path))
     if real.stat().st_size > UPLOAD_MAX:
         raise Invalide(langues.t("serveur.telegram.fichier_lourd", max=UPLOAD_MAX // 1024 ** 2))
+    if telegram_ops.is_ops(conn, task):
+        caption = telegram_ops.mark(caption).strip()  # INV-OPS-3
     if len(caption) > CAPTION_MAX:
         raise Invalide(langues.t("serveur.telegram.legende_longue"))
-    chat = str(conn.cfg.discussions[0])
+    chat = telegram_ops.destination(conn, task)
     method, field = ("sendPhoto", "photo") if file_path.suffix.lower() in PHOTO_SUFFIXES else ("sendDocument", "document")
     fields = {"chat_id": chat, **({"caption": caption} if caption else {})}
     result = await dans_un_fil(_post_upload, conn.client(), method, fields, real, field, file_path.name)
     key = f"{chat}:{result['message_id']}"
     conn.etat["routes"][key] = task
+    telegram_ops.spoken(conn, task)
     conn._sauver()
     return key
 

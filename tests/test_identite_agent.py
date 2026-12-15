@@ -61,6 +61,7 @@ def test_chaque_motif_reserve_vise_une_route_reelle(client):
     ("POST", "/api/executeurs/jetons"), ("DELETE", "/api/executeurs/jetons/x"), ("DELETE", "/api/appareils/x"),
     ("PUT", "/api/telegram"), ("POST", "/api/redemarrer"), ("PUT", "/api/interface"), ("PUT", "/api/maj-auto"),
     ("POST", "/api/manager/message"), ("POST", "/api/sujets/x/deplacer"), ("POST", "/api/validation-auto/reglage"),
+    ("POST", "/api/ops/install"),
     ("POST", "/api/taches/mere/valider"), ("POST", "/api/propositions/1/accepter"),
     ("POST", "/api/installation/etapes/x"), ("PUT", "/api/conduct"), ("POST", "/api/taches/mere/agent"),
 ])

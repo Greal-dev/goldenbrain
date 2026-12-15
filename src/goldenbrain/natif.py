@@ -133,7 +133,7 @@ class Natifs:
                 message = sessions.premier_message(PREMIER.format(titre=t.titre), consigne, h,
                                                    m.sessions, t, nom, m.registre, m.config.harnais)
                 if t.pilotage:  # INV-PILOTAGE-2 : la conversation d'un projet naît avec l'état de sa descendance
-                    message = pilotage.amorcer(m, ident, message)
+                    message = pilotage.amorcer(m, ident, message); pilotage.settle(m, ident, True)  # le message part dans l'argv de la session neuve : reçu à l'ouverture
                 m.vault.modifier(ident, {"session": session, "harnais": nom})
                 neuve = True
             else:

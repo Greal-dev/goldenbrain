@@ -9,10 +9,10 @@ Invariants portés : INV-LECTEUR-1, INV-API-1.
 from __future__ import annotations
 
 from fastapi import APIRouter, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from . import api_executeurs, langues, lecteur
+from . import api_executeurs, langues, lecteur, lecteur_coedition, lecteur_ecriture
 from .api_appareils import Reserve
 from .api_simultanes import ecrire_cles
 from .config_lecteur import ConfigLecteur
@@ -24,6 +24,20 @@ ISOLES = (CHEMIN, "/api/mail/html")  # INV-MAIL-3 : le corps HTML d'un mail gard
 
 class CorpsChemin(BaseModel):
     chemin: str = Field(min_length=1, max_length=2000)
+
+
+class CorpsEdition(BaseModel):
+    # Clés JSON françaises (contrat avec l'interface), noms de champs en anglais (INV-IDENT-1).
+    path: str = Field(alias="chemin", min_length=1, max_length=2000)
+    content: str = Field(alias="contenu", max_length=lecteur_ecriture.MAX_SIZE)
+    mtime_ns: str = Field(min_length=1, max_length=40)  # chaîne : un entier nanoseconde dépasse la précision JS
+
+
+class CorpsFusion(BaseModel):
+    # Le texte de base (dernière version lue) et le texte local ; le disque est relu par le serveur.
+    chemin: str = Field(min_length=1, max_length=2000)
+    base: str = Field(max_length=lecteur_ecriture.MAX_SIZE)
+    local: str = Field(max_length=lecteur_ecriture.MAX_SIZE)
 
 
 class CorpsReglage(BaseModel):
@@ -54,6 +68,10 @@ def routes(config, moteur) -> APIRouter:
     def lire_info(request: Request, chemin: str):
         return lecteur.info(moteur, chemin, distante(request))
 
+    @r.get("/dossier")
+    def lire_dossier(request: Request, chemin: str):
+        return lecteur.lister(moteur, chemin, distante(request))
+
     @r.get("/page")
     def lire_page(request: Request, chemin: str, debut: int = 0):
         return lecteur.lire(moteur, chemin, distante(request), debut)
@@ -62,6 +80,30 @@ def routes(config, moteur) -> APIRouter:
     def lire_brut(request: Request, chemin: str, externe: bool = False):
         p, type_, tetes = lecteur.brut(moteur, chemin, distante(request), externe)
         return FileResponse(p, media_type=type_, headers=tetes, content_disposition_type="inline")
+
+    @r.get("/edition")
+    def read_edition(request: Request, chemin: str):
+        return lecteur_ecriture.load(moteur, chemin, distante(request))
+
+    @r.get("/version")
+    def lire_version(request: Request, chemin: str):
+        # INV-COEDIT-1 : l'interface sonde l'empreinte disque (stat seul, rien n'est lu ni écrit)
+        return lecteur_coedition.version_of(moteur, chemin, distante(request))
+
+    @r.post("/fusion")
+    def merge(c: CorpsFusion, request: Request):
+        # INV-COEDIT-1 : fusion à trois voies, base = dernière version lue ; le disque est relu ici, rien n'est écrit
+        current = lecteur_ecriture.load(moteur, c.chemin, distante(request))
+        return {**lecteur_coedition.fusion(c.base, c.local, current["contenu"]), "courante": current}
+
+    @r.put("/edition")
+    def write_edition(c: CorpsEdition, request: Request):
+        # INV-LECTEUR-1 : écriture réservée au poste (même garde que l'ouverture) ; INV-NOTE-2 : 409 avec la version courante.
+        geste_humain(request)
+        try:
+            return lecteur_ecriture.write(moteur, c.path, c.content, c.mtime_ns, False)
+        except lecteur_ecriture.VersionConflict as e:
+            return JSONResponse({"detail": str(e), "courante": e.current}, status_code=409)
 
     @r.post("/ouvrir")
     def ouvrir(c: CorpsChemin, request: Request):

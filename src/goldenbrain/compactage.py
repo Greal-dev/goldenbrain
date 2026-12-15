@@ -21,7 +21,7 @@ import time
 from dataclasses import replace
 from functools import cached_property
 
-from . import buts, codespace, connecteurs, depot, dev_rules, economie, instrumentation, langues, prudence, reprise
+from . import buts, codespace, connecteurs, depot, dev_rules, economie, instrumentation, langues, pilotage, prudence, reprise
 from .harnais import mcp_tour
 from .propositions import maintenant
 
@@ -264,6 +264,8 @@ class MixinCompactage:
                 contexte and avant and contexte < BAISSE * avant))})
         if not compacte:
             self._apres.discard(ident)
+            if contexte and avant and contexte < BAISSE * avant:
+                pilotage.forget(self, ident)  # INV-PILOTAGE-2 : compactage natif du harnais pendant ce tour
         if not erreur:
             self._boucles.pop(ident, None)  # INV-COMPACT-2 : un tour réussi clôt l'épisode de boucle
             self._messages_boucle.pop(ident, None)
@@ -323,12 +325,12 @@ class MixinCompactage:
         self._dernier[ident] = None
         try:
             await self._tour_au_poste(ident, replace(envoi, texte=ordre, role="compactage", sauts=0, de="",
-                                                     source="", mandat=False))
+                                                     source="", mandat=False, reply_to=""))
         except Exception as e:  # un compactage raté ne doit pas perdre le message qui suit
             log.warning("compactage de %s non fait : %s", ident, e)
         if self.etat_de(ident) == "interrompu":
             return None
-        self._apres.add(ident)
+        self._apres.add(ident); pilotage.forget(self, ident)  # INV-PILOTAGE-2
         t = self.vault.tache(ident)
         rappel = (f"[Le contexte de cette conversation vient d'être compacté. Avant de poursuivre, relis ta "
                   f"fiche ({t.chemin}) et le contexte du projet "

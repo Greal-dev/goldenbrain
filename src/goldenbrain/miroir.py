@@ -15,7 +15,7 @@ import asyncio
 import datetime as dt
 import logging
 
-from . import langues, liens_taches
+from . import langues, liens_taches, telegram_ops
 
 log = logging.getLogger(__name__)
 LIMITE = 4096  # plafond d'un message Telegram (sendMessage)
@@ -93,6 +93,9 @@ async def ecouter(conn) -> None:
     try:
         while True:
             ev = await q.get()
+            if telegram_ops.is_ops(conn, ev.get("tache")):
+                telegram_ops.relay(conn, ev)  # INV-OPS-3
+                continue
             if not ev.get("tache") or ev.get("tache") != conn.etat.get("tache_tri"):
                 continue
             if ev["type"] == "tour_debut":

@@ -73,8 +73,9 @@ class Poste:
     QUEUE_GRACE_S = 300.0  # INV-POSTE-1 : revenu avant ce délai, il retrouve son rang ; au-delà, il est oublié
     ABANDON_S = 1200.0  # INV-POSTE-1 : sans porte vivante ni redemande depuis 20 min, la réservation tombe
 
-    def __init__(self, fichier, delai_s: float, horloge=time.time, vivant=None):
+    def __init__(self, fichier, delai_s: float, horloge=time.time, vivant=None, on_release=None):
         self.fichier, self.delai_s, self.horloge, self.vivant = fichier, delai_s, horloge, vivant
+        self.on_release = on_release  # INV-OPS-1 : la durée d'une réservation rendue se mesure ici, seul endroit
         self._file: list[dict] = []  # INV-POSTE-1 : {tache, motif, depuis, vu}, premier arrivé en tête
         self._awake = 0.0  # dernier réveil du serveur après un silence (voir `demander`)
         brut = lire_liste(fichier)  # `lire_liste` tolère un fichier absent ou illisible
@@ -145,7 +146,8 @@ class Poste:
             return None
         self.retirer(tache)
         self._res = {"tache": tache, "motif": (motif or "").strip()[:200], "depuis": maintenant(),
-                     "expire": self.horloge() + self.delai_s, "renouvele": self.horloge()}  # redemander renouvelle le délai
+                     "expire": self.horloge() + self.delai_s, "renouvele": self.horloge(),  # redemander renouvelle le délai
+                     "pris": (r or {}).get("pris") or self.horloge()}  # la prise, elle, ne bouge pas
         self._ecrire()
         return dict(self._res)
 
@@ -166,6 +168,9 @@ class Poste:
             raise Conflit(langues.t("serveur.poste.reserve_par", titulaire=r["tache"], tache=tache))
         self._res = None
         self._ecrire()
+        if self.on_release and r.get("pris"):
+            self.on_release({"type": "poste", "date": maintenant(), "tache": r["tache"],
+                          "duree_s": round(self.horloge() - float(r["pris"]), 1)})
         return True
 
     def rendre(self, ident: str) -> bool:
@@ -188,7 +193,8 @@ class MixinPoste:
     @cached_property
     def poste(self) -> Poste:
         return Poste(self.config.donnees / "etat" / "poste.json",
-                     max(1, self.config.moteur.poste_delai_min) * 60, vivant=porte_vivante)
+                     max(1, self.config.moteur.poste_delai_min) * 60, vivant=porte_vivante,
+                     on_release=lambda r: self.mesures.ajouter(r))
 
     def _fm(self, ident: str) -> dict:
         try:

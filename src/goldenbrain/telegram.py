@@ -23,15 +23,12 @@ import asyncio
 import datetime as dt
 import json
 import logging
-import os
-import re
-import tempfile
 import threading
 import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import coffre, fiches, langues, liens_taches, manager, miroir, recent, telegram_appairage, telegram_connexion
+from . import coffre, fiches, langues, liens_taches, manager, miroir, recent, telegram_appairage, telegram_connexion, telegram_files, telegram_ops
 from . import telegram_assistant as assistant
 from .vault import Conflit, Invalide, NonTrouve
 
@@ -92,23 +89,6 @@ class Client:
         return self._ouvrir(req, 120)
 
 
-def ecrire_octets(chemin: Path, octets: bytes) -> None:
-    # INV-VAULT-2 : temporaire dans le même dossier puis os.replace.
-    fd, tmp = tempfile.mkstemp(dir=chemin.parent, prefix=".orch-", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "wb") as f:
-            f.write(octets)
-        os.replace(tmp, chemin)
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
-
-
-def nom_sur(nom: str) -> str:
-    """Nom de fichier venu de Telegram, rendu sûr (aucun séparateur, aucun `..`)."""
-    return re.sub(r"[^\w.\-]+", "-", nom).strip(".-")[:80] or "piece"
-
-
 async def dans_un_fil(fonction, *args):
     """Appel bloquant dans un fil démon : une lecture longue ne retient jamais l'arrêt du serveur."""
     boucle = asyncio.get_running_loop()
@@ -143,6 +123,8 @@ class Connecteur:
         self.appareils = None  # registre posé par `api.creer` ; INV-APPAIRAGE-2
         self.erreur = ""
         self.fil = manager.Fil(self)  # INV-MANAGER-1 : fil commun avec le volet de l'interface
+        self.ops_turn: dict = {}  # INV-OPS-3 : le tour ops en cours (discussion qui attend, dernier texte)
+        self.ops_sends: set[asyncio.Task] = set()
 
     # --- état et secrets ---------------------------------------------------------------------
     def _lire(self) -> dict:
@@ -259,13 +241,16 @@ class Connecteur:
             await telegram_appairage.appairer(self, chat, texte, m.get("message_id"))  # INV-APPAIRAGE-2
             return
         pieces, transcrits = await dans_un_fil(self._ranger_pieces, client, m)
+        if await telegram_ops.handle(self, m, chat, texte, ref, pieces, transcrits):  # INV-OPS-2
+            return
         etiquettes = assistant.etiqueter(m, texte, pieces, transcrits)  # INV-TELEGRAM-4
         reponse = m.get("reply_to_message") or {}
         cible, etiquettes = assistant.citation(self, chat, reponse, etiquettes)
         if cible and cible != self.etat.get("tache_tri"):
             self.fil.ajouter("vous", texte or "\n".join(etiquettes), "telegram", ref=ref)  # INV-MANAGER-2
             recent.geste_humain(self.moteur, cible, hors=self.etat.get("tache_tri"))  # INV-RECENT-2
-            self.moteur.soumettre(cible, "\n".join(["[Réponse Telegram]", *etiquettes]), humain=True)
+            self.moteur.soumettre(cible, "\n".join(["[Réponse Telegram]", *etiquettes]), humain=True,
+                                  reply_to=chat if telegram_ops.is_ops(self, cible) else "")
             return
         if texte and not pieces and not assistant.transfere(m):  # instruction libre : à l'assistant, sans note
             ident = self.tache_tri()
@@ -300,8 +285,8 @@ class Connecteur:
         pieces, transcrits = [], []
         for nature, file_id, nom in trouvees:
             octets = client.telecharger(file_id)
-            chemin = dossier / f"{prefixe}-{nom_sur(nom)}"
-            ecrire_octets(chemin, octets)
+            chemin = dossier / f"{prefixe}-{telegram_files.safe_name(nom)}"
+            telegram_files.write_bytes(chemin, octets)
             pieces.append((chemin.relative_to(racine).as_posix(), nature))
             if nature == "voice":
                 transcrits.append(self._transcrire(octets, chemin.name))
@@ -369,7 +354,7 @@ class Connecteur:
     async def envoyer(self, chat: str, texte: str, tache: str, reponse_a: int | None = None,
                       clavier: dict | None = None) -> str:
         """Texte découpé sous le plafond de Telegram ; le clavier va au dernier morceau, dont la clé est rendue."""
-        morceaux = miroir.decouper(liens_taches.sans_liens(texte))
+        morceaux = telegram_ops.split(self, tache, liens_taches.sans_liens(texte))  # INV-OPS-3
         for i, morceau in enumerate(morceaux):
             params = {"chat_id": chat, "text": morceau, **({"reply_to_message_id": reponse_a} if reponse_a and not i else {}),
                       **({"reply_markup": clavier} if clavier and i == len(morceaux) - 1 else {})}
@@ -409,6 +394,7 @@ class Connecteur:
         `vise` ajoute la ligne de la tâche touchée (titre, place, lien) ; `choix` (2-3 tâches) propose
         des boutons au lieu de deviner ; `geste` (sur `vise`) attend Confirmer / Annuler.
         """
+        boutons = boutons and not telegram_ops.is_ops(self, tache)  # INV-OPS-3 : permanente, rien à valider
         gere = tache == self.etat.get("tache_tri")  # INV-MANAGER-1 : l'assistant parle aussi dans le volet
         actif = bool(self.cfg.actif and self.cfg.discussions)
         if not (actif or gere):
@@ -425,14 +411,14 @@ class Connecteur:
             clavier, attente = assistant.clavier_geste(), {"tache": vise, "cle": cle, "valeur": valeur}
         titre, _ = self._place(tache)
         # l'assistant parle en son nom : son titre en tête n'apprend rien (retour d'essai, 18/11)
-        corps = liens_taches.degrader(texte.strip(), self.moteur.vault) if gere else f"[{titre}] {texte.strip()}"
+        corps = liens_taches.degrader(texte.strip(), self.moteur.vault) if gere else telegram_ops.heading(self, tache, titre, texte.strip())
         if vise:
             corps += "\n" + assistant.ligne_tache(self.moteur, vise)
             self.etat["derniere"] = vise  # reconnaissance par le contexte du fil
         cle, envoye = f"volet:{self.fil.prochain()}", False
         try:
             if actif:
-                cle, envoye = await self.envoyer(str(self.cfg.discussions[0]), corps, tache, clavier=clavier), True
+                cle, envoye = await self.envoyer(telegram_ops.destination(self, tache), corps, tache, clavier=clavier), True
         except ErreurTelegram:
             if not gere:
                 raise  # le volet garde la réponse de l'assistant même si Telegram est injoignable
@@ -447,8 +433,9 @@ class Connecteur:
             self.etat["vises"][cle] = vise  # répondre à ce message vise cette tâche
         if attente:
             self.etat["boutons"][cle] = attente
-        elif not boutons and tache != self.etat.get("tache_tri"):
+        elif not boutons and tache != self.etat.get("tache_tri") and not telegram_ops.is_ops(self, tache):  # INV-OPS-3
             self.etat["attente"] = tache  # l'assistant reçoit déjà tout message libre
+        telegram_ops.spoken(self, tache)
         self._sauver()
         return {"tache": tache, "envoye": True}
 

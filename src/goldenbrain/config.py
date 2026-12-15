@@ -266,6 +266,7 @@ class ConfigTelegram:
     discussions: list[str] = field(default_factory=list)  # liste blanche des identifiants de discussion
     reception: str = "Inbox/telegram"  # dossier du vault où l'on range pièces et notes de capture
     conteneur: str = ""  # conteneur de la tâche de tri ; vide = `vault.arrivee`
+    ops_task: str = ""  # tâche de l'agent ops ; vide : /ops explique la mise en service et ne crée rien
     titre_tri: str = "Assistant Telegram"
     consigne: str = TRI
     attente_s: int = 25  # lecture longue de getUpdates
@@ -276,8 +277,7 @@ class ConfigTelegram:
 
 
 ROLES = ("tache", "conseil", "persona", "jardinage", "mandat", "fiche", "tri", "notes", "rex", "skill", "archiviste", "consultation", "consultant")
-# Ordre des moteurs par famille de modèle : Antigravity d'abord, Claude Code ensuite.
-CREDITS_DEFAUT = {f: ["agy", "claude"] for f in FAMILLES_MODELE}
+CREDITS_DEFAUT = {f: ["agy", "claude"] for f in FAMILLES_MODELE}  # par famille : Antigravity puis Claude Code
 
 
 @dataclass

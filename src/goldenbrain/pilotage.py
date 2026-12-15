@@ -119,29 +119,67 @@ def _arbre(vault, moteur, ordre: list[tuple[int, Tache]]) -> list[str]:
     return lignes
 
 
-def amorcer(moteur, ident: str, texte: str) -> str:
+def amorcer(moteur, ident: str, texte: str, new_session: bool = True) -> str:
     """INV-PILOTAGE-2 : préfixe le message d'un tour de pilotage (ou d'une tâche mère) de l'état
-    de la descendance ; le message journalisé reste celui de l'humain."""
+    de la descendance ; le message journalisé reste celui de l'humain.
+    Allègement : descendance entière et gestes à la session neuve, après un compactage ou un
+    redémarrage (`forget`) ; sinon seules les lignes ajoutées, modifiées ou retirées depuis le dernier
+    tour reçu (`settle`)."""
     vault = moteur.vault
     t = vault.tache(ident)
     if not t.pilotage and not (TACHES_MERES and vault.enfants(ident)):
         return texte
     ordre, contexte = _descendance(vault, t)
-    blocs = [f"[Pilotage de « {t.titre} » — état de la descendance au "
-             f"{dt.datetime.now():%Y-%m-%d %H:%M}, rafraîchi à chaque tour]"]
-    if contexte:
-        if t.fm.get("session"):
+    lignes = _arbre(vault, moteur, ordre) or ["(aucune tâche)"]
+    seen = moteur.__dict__.setdefault("_arbre_vu", {})
+    previous = seen.get(ident)
+    moteur.__dict__.setdefault("_arbre_envoye", {})[ident] = lignes  # INV-PILOTAGE-2 : vu seulement une fois le tour reçu
+    full = new_session or previous is None
+    now = f"{dt.datetime.now():%Y-%m-%d %H:%M}"
+    blocs = []
+    if full:
+        blocs.append(f"[Pilotage de « {t.titre} » — état de la descendance au {now}, "
+                     "rafraîchi à chaque tour]")
+        if contexte:
+            if t.fm.get("session"):
+                blocs.append(f"Fiche de contexte : {contexte}")
+            else:
+                blocs.append(f"Fiche de contexte ({contexte}) :\n"
+                             f"{fiches.lire(Path(contexte))[:CONTEXTE_MAX]}")
+        blocs.append("Descendance :\n" + "\n".join(lignes))
+    else:
+        if contexte and t.fm.get("session"):
             blocs.append(f"Fiche de contexte : {contexte}")
-        else:
-            blocs.append(f"Fiche de contexte ({contexte}) :\n"
-                         f"{fiches.lire(Path(contexte))[:CONTEXTE_MAX]}")
-    blocs.append("Descendance :\n" + ("\n".join(_arbre(vault, moteur, ordre)) or "(aucune tâche)"))
+        added = [x for x in lignes if x not in previous]
+        removed = [x for x in previous if x not in lignes]
+        if added or removed:
+            blocs.append(f"[Pilotage de « {t.titre} » — descendance : seuls les changements depuis "
+                         f"ton dernier tour, au {now}]")
+            if added:
+                blocs.append("Changé :\n" + "\n".join(added))
+            if removed:
+                blocs.append("Retiré :\n" + "\n".join(removed))
     if lues := lire_remontees(moteur, ident):
         blocs.append("Remontées depuis ton dernier tour :\n" + "\n".join(f"- {x}" for x in lues))
-    if t.pilotage:
+    if t.pilotage and full:
         blocs.append(_GESTES.format(orch=_orch(), noeud=_cible(t) or t.conteneur,
                                     conteneur=t.conteneur) + "\n" + buts.LANCEUR)  # INV-BUT-2 : manager intermédiaire
+    if not blocs:
+        return texte
     return "\n\n".join(blocs) + f"\n\n---\n\n{texte}"
+
+
+def settle(moteur, ident: str, received: bool) -> None:
+    """INV-PILOTAGE-2 : la descendance injectée devient « vue » si le tour a été reçu ; sinon (échec,
+    arrêt, tour rejoué) elle est oubliée et ses changements repartent au tour suivant."""
+    lignes = moteur.__dict__.get("_arbre_envoye", {}).pop(ident, None)
+    if received and lignes is not None:
+        moteur.__dict__.setdefault("_arbre_vu", {})[ident] = lignes
+
+
+def forget(moteur, ident: str) -> None:
+    """INV-PILOTAGE-2 : après un compactage, l'agent a perdu la descendance : le tour suivant la reçoit entière."""
+    moteur.__dict__.get("_arbre_vu", {}).pop(ident, None)
 
 
 def _orch() -> str:

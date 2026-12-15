@@ -6243,7 +6243,6 @@ telegram.py	defaut
 telegram.py	delai
 telegram.py	demarrer
 telegram.py	ecoute
-telegram.py	ecrire_octets
 telegram.py	entete
 telegram.py	envoye
 telegram.py	envoyer
@@ -6266,7 +6265,6 @@ telegram.py	morceau
 telegram.py	morceaux
 telegram.py	moteur
 telegram.py	nom
-telegram.py	nom_sur
 telegram.py	prefixe
 telegram.py	quand
 telegram.py	racine

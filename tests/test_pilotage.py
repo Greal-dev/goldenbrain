@@ -8,7 +8,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from goldenbrain import api, cli, fiches
+from goldenbrain.harnais import Evenement
 from goldenbrain.moteur import Moteur
+from conftest import RENDU, scenario_ok
 
 BASE = "http://127.0.0.1:8399"
 H = {"X-Orchestrateur": "1"}
@@ -102,6 +104,21 @@ def test_amorcage_resume_au_dela_du_seuil(client, faux, racine, monkeypatch):
     assert "autres tâches ouvertes" in msg and "tâches closes non détaillées" in msg
 
 
+def test_amorcage_seuls_les_changements_au_tour_suivant(client, faux, racine):
+    p = racine / PROJET / "taches" / "enfant.md"
+    ecrire_au_conteneur(client, texte="premier")
+    assert "Descendance :" in faux.lances[-1]["message"]
+    ecrire_au_conteneur(client, texte="rien de neuf")
+    msg = faux.lances[-1]["message"]
+    assert "Descendance :" not in msg and "Changé :" not in msg  # inchangé : rien recopié
+    assert msg.endswith("\n\n---\n\nrien de neuf")
+    p.write_text(fiches.ecrire_fiche(fiches.lire(p), {**fiches.fiche_vide(), "fait": "maquette livrée"}), "utf-8")
+    ecrire_au_conteneur(client, texte="après changement")
+    msg = faux.lances[-1]["message"]
+    assert "Changé :\n  - Enfant (id enfant)" in msg and "Descendance :" not in msg
+    assert "Mère (id" not in msg  # les lignes inchangées ne reviennent pas
+
+
 def test_tache_mere_amorcee_feuille_intacte(client, faux):
     client.post("/api/taches/mere/messages", headers=H, json={"texte": "pilote"})
     attendre_inactif(client, "mere")
@@ -159,3 +176,51 @@ def test_remontee_vers_une_tache_mere_qui_a_une_conversation(client, faux, confi
     journaux = [json.loads(x) for f in (config.donnees / "journal").rglob("mere-*.jsonl")
                 for x in f.read_text("utf-8").splitlines()]
     assert any(j.get("type") == "orch_remontee" and "Petit" in j["texte"] for j in journaux)
+
+
+def _modifier_enfant(racine, fait):
+    p = racine / PROJET / "taches" / "enfant.md"
+    p.write_text(fiches.ecrire_fiche(fiches.lire(p), {**fiches.fiche_vide(), "fait": fait}), "utf-8")
+
+
+def test_changements_renvoyes_apres_un_tour_en_echec(client, faux, racine):
+    ecrire_au_conteneur(client, texte="premier")
+    _modifier_enfant(racine, "maquette livrée")
+    faux.scenario = [Evenement("session", session="s-1"), Evenement("erreur", texte="boom")]
+    ecrire_au_conteneur(client, texte="échoue")
+    n = len(faux.lances)
+    assert "Changé :\n  - Enfant (id enfant)" in faux.lances[n - 1]["message"]
+    faux.scenario = scenario_ok()
+    ecrire_au_conteneur(client, texte="reprise")
+    time.sleep(0.05)
+    # INV-PILOTAGE-2 : le tour échoué n'a pas été reçu ; le message suivant (rejeu d'office ou
+    # nouveau message) porte de nouveau ses changements
+    assert "Changé :\n  - Enfant (id enfant)" in faux.lances[n]["message"]
+
+def fin(contexte):
+    return [Evenement("session", session="s-1"),
+            Evenement("fin", session="s-1", texte=RENDU, mesure={"contexte": contexte, "cout": 0.1})]
+
+
+def test_descendance_complete_apres_un_compactage_natif(client, faux):
+    faux.compactage_natif = True
+    faux.scenario = fin(150_000)
+    ecrire_au_conteneur(client, texte="premier")
+    ecrire_au_conteneur(client, texte="sans compactage")
+    assert "Descendance :" not in faux.lances[-1]["message"]
+    faux.scenario = fin(40_000)  # le harnais a compacté seul pendant ce tour
+    ecrire_au_conteneur(client, texte="compacte")
+    faux.scenario = fin(45_000)
+    ecrire_au_conteneur(client, texte="après compactage")
+    msg = faux.lances[-1]["message"]
+    assert "Descendance :" in msg and "Enfant (id enfant)" in msg and "creer" in msg
+
+
+def test_descendance_complete_quand_la_conversation_est_perdue(client, faux):
+    ecrire_au_conteneur(client, texte="premier")
+    faux.scenario = [Evenement("erreur", texte="No conversation found with session ID: s-1")]
+    n = len(faux.lances)
+    ecrire_au_conteneur(client, texte="suite")
+    # INV-PILOTAGE-2 : la conversation neuve du repli (INV-SESSION-1) n'a rien vu, elle reçoit tout
+    msg = faux.lances[n + 1]["message"]
+    assert "Descendance :" in msg and "Enfant (id enfant)" in msg and "creer" in msg

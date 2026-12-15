@@ -261,3 +261,87 @@ def test_declared_files_lit_les_trois_sources_sans_toucher_au_disque(moteur, rac
     moteur.vault.index()
     monkeypatch.setattr(os, "lstat", lambda p, *a, **k: pytest.fail(f"disque interrogé : {p}"))
     assert livrables.declared_files(moteur.vault, "chantier") == {os.path.normpath("/reseau/a.txt"), os.path.normpath("/reseau/b.txt")}
+
+
+# --- listage d'un dossier (tranche 1 de l'explorateur) ------------------------------------------------------------
+def _vide(racine, rel):
+    d = racine / rel
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def test_lister_dossier_montre_dossiers_puis_fichiers_sans_les_ignores(client, racine):
+    d = _vide(racine, "Projets/C1-Alpha/liste")
+    (d / "sous").mkdir()
+    (d / ".git").mkdir()
+    (d / "node_modules").mkdir()
+    (d / "b.md").write_text("b", encoding="utf-8")
+    (d / "A.txt").write_text("a", encoding="utf-8")
+    r = client.get("/api/lecteur/dossier", params={"chemin": "Projets/C1-Alpha/liste"})
+    assert r.status_code == 200, r.text
+    corps = r.json()
+    assert corps["nom"] == "liste" and corps["tronque"] is False
+    assert [(e["nom"], e["type"]) for e in corps["entries"]] == [("sous", "dossier"), ("A.txt", "fichier"), ("b.md", "fichier")]
+    fichier = corps["entries"][1]
+    assert fichier["ext"] == "txt" and fichier["taille"] == 1 and fichier["mode"] in {"lecteur", "application"}
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="lien symbolique : droits Windows")
+def test_lister_dossier_exclut_les_liens_symboliques(client, racine, tmp_path):
+    d = _vide(racine, "Projets/C1-Alpha/liens")
+    cible = tmp_path / "hors.txt"
+    cible.write_text("secret", encoding="utf-8")
+    (d / "lien.txt").symlink_to(cible)
+    (d / "reel.txt").write_text("ok", encoding="utf-8")
+    noms = [e["nom"] for e in client.get("/api/lecteur/dossier", params={"chemin": "Projets/C1-Alpha/liens"}).json()["entries"]]
+    assert noms == ["reel.txt"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="lien symbolique : droits Windows")
+def test_dossier_lien_vers_l_exterieur_refuse_403(client, racine, tmp_path):
+    ext = tmp_path / "ext"
+    ext.mkdir()
+    (ext / "x.txt").write_text("x", encoding="utf-8")
+    d = _vide(racine, "Projets/C1-Alpha/sortie")
+    (d / "vers_ext").symlink_to(ext, target_is_directory=True)
+    r = client.get("/api/lecteur/dossier", params={"chemin": "Projets/C1-Alpha/sortie/vers_ext"})
+    assert r.status_code == 403 and "x.txt" not in r.text
+
+
+def test_lister_refuse_traversee_400(client):
+    assert client.get("/api/lecteur/dossier", params={"chemin": "Projets/../.."}).status_code == 400
+
+
+def test_lister_hors_racine_403(client):
+    assert client.get("/api/lecteur/dossier", params={"chemin": "/"}).status_code == 403
+
+
+def test_lister_un_fichier_400_pas_un_dossier(client):
+    assert client.get("/api/lecteur/dossier", params={"chemin": "Projets/C1-Alpha/notes/rapport.md"}).status_code == 400
+
+
+def test_lister_dossier_absent_404(client):
+    assert client.get("/api/lecteur/dossier", params={"chemin": "Projets/C1-Alpha/fantome"}).status_code == 404
+
+
+def test_lister_dossier_ignore_refuse_403(client, racine):
+    _vide(racine, "Projets/C1-Alpha/depot/.git")
+    assert client.get("/api/lecteur/dossier", params={"chemin": "Projets/C1-Alpha/depot/.git"}).status_code == 403
+
+
+def test_lister_coupe_au_plafond_et_le_dit(moteur, racine, monkeypatch):
+    d = _vide(racine, "Projets/C1-Alpha/long")
+    for i in range(3):
+        (d / f"f{i}.txt").write_text("x", encoding="utf-8")
+    monkeypatch.setattr(lecteur, "MAX_ENTRIES", 2)
+    corps = lecteur.lister(moteur, "Projets/C1-Alpha/long")
+    assert corps["tronque"] is True and len(corps["entries"]) == 2
+
+
+def test_lister_distant_ne_sort_pas_du_vault(moteur, racine, tmp_path):
+    _vide(racine, "Projets/C1-Alpha/distant")
+    assert lecteur.lister(moteur, "Projets/C1-Alpha/distant", distant=True)["nom"] == "distant"
+    hors = tmp_path / "hors"
+    hors.mkdir()
+    with pytest.raises(Exception):
+        lecteur.lister(moteur, str(hors), distant=True)

@@ -24,8 +24,8 @@ log = logging.getLogger(__name__)
 MESSAGE_REPRISE = ("[GoldenBrain — reprise après interruption] Ton tour précédent a été "
                    "interrompu ({motif}) avant sa fin. Reprends ton travail là où tu en étais, "
                    "sans refaire ce qui est déjà fait, puis termine par ta fiche.")
-CHAMPS = ("texte", "sauts", "de", "source", "mandat", "role", "reprise", "reprises")
-CHAMPS_FILE = ("texte", "sauts", "de", "harnais", "modele", "source", "mandat", "role", "reprise", "reprises", "pour")
+CHAMPS = ("texte", "sauts", "de", "source", "mandat", "role", "reprise", "reprises", "reply_to")
+CHAMPS_FILE = ("texte", "sauts", "de", "harnais", "modele", "source", "mandat", "role", "reprise", "reprises", "pour", "reply_to")
 FICHIER_FILE = "file.json"
 
 
@@ -75,7 +75,7 @@ def restaurer_file(moteur) -> list[str]:
                              role=str(rec.get("role") or ""))
             e = moteur.files[ident][-1]
             e.de, e.pour, e.reprise = str(rec.get("de") or ""), str(rec.get("pour") or ""), bool(rec.get("reprise"))
-            e.reprises = int(rec.get("reprises") or 0)
+            e.reprises, e.reply_to = int(rec.get("reprises") or 0), str(rec.get("reply_to") or "")
             restaures.append(ident)
         except Exception as ex:  # un message refusé n'empêche pas les suivants
             log.warning("message en file de %s non restauré : %s", ident, ex)
@@ -115,6 +115,7 @@ def _resoumettre(moteur, ident: str, motif: str, auto: bool) -> str:
     # INV-REPRISE-1 : le compte des reprises d'office suit le tour ; un geste humain le remet à zéro.
     e = moteur.files[ident][-1]
     e.reprise, e.reprises = auto, int(rec.get("reprises") or 0) + 1 if auto else 0
+    e.reply_to = str(rec.get("reply_to") or "")  # INV-OPS-3 : le tour relancé répond au même chat
     moteur.interrompus.pop(ident, None)
     return etat
 

@@ -3,7 +3,9 @@
 Rôle : rassembler en une lecture ce qui travaille (tours, sous-agents, avancement), ce qui attend
 (file et raison), les routines à venir et les incidents ouverts ; exposer la pause manuelle.
 Frontières : lecture seule hors pause/reprise ; aucune sonde système, aucun minuteur — l'écran se
-recharge sur les événements SSE existants. Aucune écriture vault.
+recharge sur les événements SSE existants. Aucune écriture vault. Porte aussi `GET /api/ops/health`,
+le relevé de santé (`ops_health`, INV-OPS-1), lu à la demande seulement, et `POST /api/ops/install`,
+mise en service de l'agent ops par l'utilisateur (`telegram_ops.install`, INV-OPS-2).
 Invariants portés : INV-TRAVAUX-1 (rien n'est sondé : tout vient de l'état déjà tenu),
 INV-TRAVAUX-2 (pause manuelle hors régulation RAM). La section « Lancés à la main » sonde les
 processus, elle : sous-routeur `api_agents_manuels`, lu à la demande de l'écran seulement (INV-MANUELS-1).
@@ -12,11 +14,16 @@ processus, elle : sous-routeur `api_agents_manuels`, lu à la demande de l'écra
 from __future__ import annotations
 
 from fastapi import APIRouter
+from pydantic import BaseModel
 
-from . import api_agents_manuels
+from . import api_agents_manuels, ops_health, telegram_ops
 
 ROUTINES_MAX = 10
 INCIDENTS_MAX = 20
+
+
+class OpsInstall(BaseModel):
+    at: str = telegram_ops.DAILY_AT
 
 
 def _projet(vault, ident: str) -> str:
@@ -71,6 +78,15 @@ def routes(moteur) -> APIRouter:
         moteur.vault.tache(ident)
         moteur._sem.reprendre_main(ident)
         return {"pause": False}
+
+    @r.get("/ops/health")
+    async def ops():
+        report = ops_health.collect(moteur)  # INV-OPS-1
+        return {"text": ops_health.render(report), "report": report}
+
+    @r.post("/ops/install")
+    async def ops_install(body: OpsInstall | None = None):
+        return telegram_ops.install(moteur, (body or OpsInstall()).at)
 
     r.include_router(api_agents_manuels.routes(moteur))  # section « Lancés à la main » (INV-MANUELS-1)
     return r

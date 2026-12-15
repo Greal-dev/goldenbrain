@@ -544,6 +544,8 @@ active = false
 chats = []            # IDs of authorised chats; any other sender is ignored
 inbox = "Inbox/telegram"
 container = ""              # project of the “Telegram submissions triage” task; empty = [vault] landing
+ops_task = ""     # task of the ops agent reached with /ops; empty: /ops creates nothing.
+                  # `orch ops install` creates the daily routine and writes this key.
 # Voice-note transcription (optional), OpenAI-compatible provider:
 # transcription_url = "https://api.openai.com/v1/audio/transcriptions"   # key: GOLDENBRAIN_TRANSCRIPTION_CLE
 
