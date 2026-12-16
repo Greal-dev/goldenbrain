@@ -110,3 +110,45 @@ def test_texte_sans_extension_du_vault_se_modifie_et_se_suit(page, serveur):
         assert page.locator("[data-id=lecteur-editer]").count() == 0, nom
         assert page.locator("[data-id=lecteur-ia-consigne]").count() == 0, nom
     assert not page.erreurs, page.erreurs
+
+
+def test_ia_en_arriere_plan_fusionne_la_saisie_sans_recharger(page, serveur):
+    """INV-LECTEUR-IA-1, INV-COEDIT-1 : la réponse de l'IA arrive pendant qu'on écrit ailleurs dans le même fichier ;
+    les deux changements se retrouvent fusionnés dans l'éditeur, sans rechargement ni fenêtre bloquante."""
+    _preparer(serveur)
+    base = "premier jet\n\nfin\n"
+    univers.ecrire(serveur.vault, "Ressources/lecteur-ui/carnet-ia", base)
+    attente = []
+    page.route("**/api/lecteur/ia", lambda r: attente.append(r))  # réponse factice, donnée plus tard
+    page.goto(page.url_serveur + "/#f=" + quote("Ressources/lecteur-ui/carnet-ia", safe=""))
+    page.wait_for_selector("dialog.lecteur[open] [data-id=lecteur-ia-consigne]")
+    page.click("[data-id=lecteur-editer]")
+    zone = page.locator("[data-id=lecteur-edition]")
+    page.wait_for_function("() => document.querySelector('[data-id=lecteur-edition]')?.value === %r" % base)
+    page.evaluate("() => { window.__meme_page = 1; }")
+    page.fill("[data-id=lecteur-ia-consigne]", "reformule la première ligne")
+    page.click("[data-id=lecteur-ia] button.primaire")
+    for _ in range(50):
+        if attente:
+            break
+        page.wait_for_timeout(100)
+    assert attente, "la demande IA n'est pas partie"
+    # pendant l'attente : saisie en fin de texte, l'éditeur reste modifiable
+    zone.click()
+    page.keyboard.press("Control+End")
+    page.keyboard.type("saisie pendant l'attente\n")
+    attente[0].fulfill(json={"contenu": base, "mtime_ns": 0, "original": base, "proposition": "premier jet, reformulé\n\nfin\n",
+                             "nouveau": "premier jet, reformulé\n\nfin\n", "action": "libre", "harnais": "factice",
+                             "modele": None, "cout": None})
+    page.wait_for_function("() => document.querySelector('[data-id=lecteur-edition]')?.value.includes('reformulé')", timeout=15000)
+    valeur = zone.input_value()
+    assert "saisie pendant l'attente" in valeur and "reformulé" in valeur, valeur
+    assert page.evaluate("() => window.__meme_page") == 1  # pas de rechargement
+    fichier = serveur.vault / "Ressources/lecteur-ui/carnet-ia"
+    for _ in range(50):
+        if fichier.read_text(encoding="utf-8").count("reformulé") and "saisie pendant" in fichier.read_text(encoding="utf-8"):
+            break
+        page.wait_for_timeout(100)
+    contenu = fichier.read_text(encoding="utf-8")
+    assert "reformulé" in contenu and "saisie pendant l'attente" in contenu, contenu
+    assert not page.erreurs, page.erreurs

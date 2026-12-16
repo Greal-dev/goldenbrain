@@ -3,6 +3,7 @@
 import asyncio
 import shutil
 import subprocess
+from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,13 +13,15 @@ from goldenbrain import transformations as T
 from goldenbrain.alignement import Aligneur
 from goldenbrain.harnais import Evenement
 from goldenbrain.moteur import Moteur
-from goldenbrain.vault import Conflit, aujourdhui
+from goldenbrain.vault import Conflit
 from conftest import ecrire, tache_md
 from test_moteur import executer, finir, moteur
 
 H = {"X-Orchestrateur": "1"}
 SOUS = "Projets/C1-Alpha/Sous"
-ARCHIVE = f"Archives/Sous-ARCHIVE-{aujourdhui().isoformat()}"
+# Date figée : une suite qui passe minuit ne doit pas changer le nom d'archive attendu.
+TODAY = date(2026, 1, 2)
+ARCHIVE = f"Archives/Sous-ARCHIVE-{TODAY.isoformat()}"
 
 
 def ctx(cas, parent=None, corps=""):
@@ -73,7 +76,8 @@ def test_tache_creee_au_bon_endroit(config, vault, faux, racine, cid, parent):
     assert not (racine / cid).exists()
 
 
-def test_archivage_references_et_mandat_de_contraction(config, vault, faux, racine):
+def test_archivage_references_et_mandat_de_contraction(config, vault, faux, racine, monkeypatch):
+    monkeypatch.setattr(T, "aujourdhui", lambda: TODAY)
     ecrire(racine, f"{ARCHIVE}/deja.md", "pris\n")  # collision : suffixe -2
     m, r = reduire(config, vault, faux, SOUS)
     assert r["archive"] == ARCHIVE + "-2"

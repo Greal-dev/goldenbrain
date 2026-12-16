@@ -96,9 +96,9 @@ async function volet(i) {
       i.application && i.editable ? bouton('lecteur.editer', () => editer(i, corps), { 'data-id': 'lecteur-editer' }) : null, // INV-NOTE-2 : jugé par le serveur, poste seul
       bPlein,
       h('button', { class: 'btn petit lec-fermer', type: 'button', 'aria-label': t('lecteur.fermer'), title: t('lecteur.fermer'), onclick: fermer }, '×')));
-  // INV-LECTEUR-IA-1 : même garde que « Modifier ».
+  // INV-LECTEUR-IA-1 : la proposition s'applique par fusion, sans bloquer la saisie.
   const ia = i.application && i.editable
-    ? creerBarreIA(i, { modifie: () => (suivi?.zone ? suivi.zone.value !== suivi.base : false), ecrire: (contenu, mtime) => ecrireTexte(i, contenu, mtime), erreur })
+    ? creerBarreIA(i, { appliquer: (base, proposition) => appliquerIA(i, corps, base, proposition), erreur })
     : null;
   dlg.append(tete, corps, ...(ia ? [ia] : []));
   dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('a.wl')) fermer(); }); // fond ou lien interne : on referme
@@ -190,6 +190,7 @@ async function editer(i, corps) {
   zone.value = doc.contenu;
   if (suivi && suivi.chemin === i.chemin) { // le texte de l'éditeur devient la base de la co-édition
     Object.assign(suivi, { zone, base: doc.contenu, mtime: String(doc.mtime_ns), attente: null, recharger: null });
+    zone.addEventListener('input', () => planSauvegarde(suivi));
   }
   const enregistrer = h('button', { class: 'btn', type: 'button', 'data-id': 'lecteur-enregistrer', onclick: async () => {
     try {
@@ -201,16 +202,73 @@ async function editer(i, corps) {
   corps.replaceChildren(h('div', { class: 'lec-edition-corps' }, zone, h('div', { class: 'lec-actions' }, enregistrer)));
 }
 
-// INV-LECTEUR-IA-1 : même écriture que l'éditeur (PUT, mtime_ns) ; la co-édition prend le texte écrit comme nouvelle base.
-async function ecrireTexte(i, contenu, mtime) {
-  const doc = await put('/lecteur/edition', { chemin: i.chemin, contenu, mtime_ns: mtime });
-  if (suivi && suivi.chemin === i.chemin) {
-    const s = suivi;
-    s.base = contenu; s.mtime = String(doc.mtime_ns); s.attente = null;
-    if (s.zone) s.zone.value = contenu;
-    else if (s.recharger) s.recharger(contenu);
-  }
-  return doc;
+// --- proposition IA (INV-LECTEUR-IA-1, INV-COEDIT-1) : la proposition repose sur `base` (le texte lu au moment de la demande) ;
+//     elle est rebasée sur le texte courant de l'éditeur (fusion à trois voies, serveur, sans écriture). Sans passage en conflit,
+//     elle s'applique aussitôt ; un passage en conflit attend le choix de l'utilisateur, passage par passage (rien n'est imposé).
+async function appliquerIA(i, corps, base, proposition) {
+  if (!suivi || suivi.chemin !== i.chemin) throw new Error(t('lecteur.poste_seul'));
+  if (!suivi.zone) await editer(i, corps); // la proposition s'applique dans l'éditeur, ouvert au besoin
+  const r = await post('/lecteur/rebase', { base, local: suivi.zone.value, proposition });
+  if (r.statut === 'fusion') { poser(suivi, r.texte); return true; }
+  return bandeauPassages(suivi, r.segments);
+}
+
+// Remplace le texte de l'éditeur en gardant curseur et défilement, puis demande la sauvegarde automatique.
+function poser(s, texte) {
+  const z = s.zone, [a, b, d] = [z.selectionStart, z.selectionEnd, z.scrollTop];
+  if (z.value === texte) return;
+  z.value = texte;
+  z.setSelectionRange(Math.min(a, texte.length), Math.min(b, texte.length));
+  z.scrollTop = d;
+  planSauvegarde(s);
+}
+
+// Un passage en conflit : « ma version » ou « celle de l'IA ». Résolution : Promise<true> après « Appliquer les choix », <false> si refusé.
+function bandeauPassages(s, segments) {
+  return new Promise((resoudre) => {
+    const choix = [];
+    const conflits = segments.filter((x) => typeof x !== 'string');
+    const blocs = conflits.map((c, k) => {
+      choix[k] = 'local';
+      const mien = h('button', { class: 'btn petit', type: 'button', 'aria-pressed': 'true', onclick: () => marquer(k, 'local') }, t('lecteur.garder_mienne'));
+      const ia = h('button', { class: 'btn petit', type: 'button', 'aria-pressed': 'false', onclick: () => marquer(k, 'distant') }, t('lecteur.prendre_ia'));
+      const marquer = (n, cle) => { choix[n] = cle; mien.setAttribute('aria-pressed', String(cle === 'local')); ia.setAttribute('aria-pressed', String(cle === 'distant')); };
+      return h('div', { class: 'lec-passage' }, h('pre', { class: 'lec-pre' }, c.local), h('pre', { class: 'lec-pre' }, c.distant), h('div', { class: 'lec-actions' }, mien, ia));
+    });
+    const retirer = () => bandeau.remove();
+    const appliquer = () => {
+      let n = -1;
+      const texte = segments.map((x) => (typeof x === 'string' ? x : (n++, choix[n] === 'distant' ? x.distant : x.local))).join('');
+      poser(s, texte); retirer(); resoudre(true);
+    };
+    const refuser = () => { retirer(); resoudre(false); };
+    const bandeau = h('div', { class: 'lec-conflit', role: 'alert', 'data-id': 'lecteur-ia-passages' },
+      h('span', null, t('lecteur.ia_conflit')), ...blocs,
+      h('div', { class: 'lec-actions' }, h('button', { class: 'btn petit', type: 'button', 'data-id': 'lecteur-ia-refuser', onclick: refuser }, t('notes_chat.refuser')),
+        h('button', { class: 'btn primaire', type: 'button', 'data-id': 'lecteur-ia-choix', onclick: appliquer }, t('lecteur.appliquer_choix'))));
+    s.dlg.querySelector('.lec-tete').after(bandeau);
+  });
+}
+
+// --- sauvegarde automatique (INV-NOTE-2) : la saisie est écrite peu après la dernière frappe (PUT, mtime_ns). Un 409 n'écrit rien :
+//     la scrutation fusionne au tour suivant.
+const DELAI_SAUVEGARDE = 800;
+function planSauvegarde(s) {
+  clearTimeout(s.sauve);
+  s.sauve = setTimeout(() => sauvegarder(s), DELAI_SAUVEGARDE);
+}
+
+async function sauvegarder(s) {
+  if (s !== suivi || !s.zone || s.base === null) return;
+  if (s.occupe) { s.sauve = setTimeout(() => sauvegarder(s), 500); return; } // une fusion en cours : on attend son résultat
+  const contenu = s.zone.value;
+  if (contenu === s.base) return;
+  s.occupe = true;
+  try {
+    const doc = await put('/lecteur/edition', { chemin: s.chemin, contenu, mtime_ns: s.mtime });
+    s.base = contenu; s.mtime = String(doc.mtime_ns);
+  } catch { /* 409 ou réseau : rien n'est écrit, la saisie reste dans l'éditeur */ }
+  finally { s.occupe = false; }
 }
 
 function cadre(i) {
@@ -254,7 +312,7 @@ export function fermer() {
   if (!ouvert) return;
   const d = ouvert;
   ouvert = null;
-  if (suivi) { clearInterval(suivi.minuterie); suivi = null; }
+  if (suivi) { clearInterval(suivi.minuterie); clearTimeout(suivi.sauve); suivi = null; }
   if (d.open) d.close();
   d.remove();
   if (location.hash.startsWith('#f=')) history.replaceState(null, '', avant || location.pathname + location.search);

@@ -40,6 +40,13 @@ class CorpsFusion(BaseModel):
     local: str = Field(max_length=lecteur_ecriture.MAX_SIZE)
 
 
+class CorpsRebase(BaseModel):
+    # INV-LECTEUR-IA-1 : la proposition de l'IA est rebasée sur le texte courant ; rien n'est lu ni écrit sur le disque.
+    base: str = Field(max_length=lecteur_ecriture.MAX_SIZE)
+    local: str = Field(max_length=lecteur_ecriture.MAX_SIZE)
+    proposition: str = Field(max_length=lecteur_ecriture.MAX_SIZE)
+
+
 class CorpsIA(BaseModel):
     chemin: str = Field(min_length=1, max_length=2000)
     action: str = Field(max_length=20)
@@ -103,6 +110,11 @@ def routes(config, moteur) -> APIRouter:
         # INV-COEDIT-1 : fusion à trois voies, base = dernière version lue ; le disque est relu ici, rien n'est écrit
         current = lecteur_ecriture.load(moteur, c.chemin, distante(request))
         return {**lecteur_coedition.fusion(c.base, c.local, current["contenu"]), "courante": current}
+
+    @r.post("/rebase")
+    def rebase(c: CorpsRebase):
+        # INV-LECTEUR-IA-1 : même fusion que /fusion, la proposition tenant lieu de « disque » ; aucune écriture
+        return lecteur_coedition.fusion(c.base, c.local, c.proposition)
 
     @r.put("/edition")
     def write_edition(c: CorpsEdition, request: Request):

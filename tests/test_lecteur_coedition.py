@@ -74,23 +74,73 @@ def test_fusion_meme_ligne_des_deux_cotes_conflit(client, dossier):
     f.write_text("Y\nb\n", encoding="utf-8")
     r = client.post("/api/lecteur/fusion", json={"chemin": str(f), "base": "a\nb\n", "local": "X\nb\n"}, headers=H)
     assert r.json()["statut"] == "conflit"
-    assert "texte" not in r.json()
+    assert r.json()["texte"] == "X\nb\n"  # passage en conflit : la version locale par défaut
+    assert r.json()["segments"][0] == {"local": "X\n", "distant": "Y\n"}
 
 
 def test_fusion_changement_identique_des_deux_cotes_reussit():
     r = lecteur_coedition.fusion("a\nb\n", "a\nZ\n", "a\nZ\n")
-    assert r == {"statut": "fusion", "texte": "a\nZ\n"}
+    assert r["statut"] == "fusion"
+    assert r["texte"] == "a\nZ\n"
 
 
 def test_fusion_sans_modification_locale_garde_le_disque():
     r = lecteur_coedition.fusion("a\nb\n", "a\nb\n", "a\nb\nc\n")
-    assert r == {"statut": "fusion", "texte": "a\nb\nc\n"}
+    assert r["statut"] == "fusion"
+    assert r["texte"] == "a\nb\nc\n"
+
+
+def test_fusion_passages_eloignes_s_appliquent_des_deux_cotes():
+    # Deux modifications éloignées (début et fin) : aucune ne demande de choix, les deux sont gardées
+    r = lecteur_coedition.fusion("a\nb\nc\nd\ne\n", "A\nb\nc\nd\ne\n", "a\nb\nc\nd\nE\n")
+    assert r == {"statut": "fusion", "texte": "A\nb\nc\nd\nE\n", "segments": ["A\nb\nc\nd\nE\n"]}
+
+
+def test_fusion_ajout_local_et_changement_distant_voisins_fusionnent():
+    # Ajout local en fin de texte, changement du disque en début : pas de recouvrement, fusion sans conflit
+    r = lecteur_coedition.fusion("a\nb\nc\n", "a\nb\nc\nd\n", "A\nb\nc\n")
+    assert r["statut"] == "fusion"
+    assert r["texte"] == "A\nb\nc\nd\n"
+
+
+def test_assembler_choisit_passage_par_passage():
+    segs = lecteur_coedition.fusion_segments("a\nb\nc\nd\ne\n", "X\nb\nc\nd\ne\n", "Y\nb\nc\nd\nE\n")
+    # Passage 1 (début) en conflit, passage 2 (fin) appliqué sans demande
+    assert segs[0] == {"local": "X\n", "distant": "Y\n"}
+    assert lecteur_coedition.assembler(segs, ["distant"]) == "Y\nb\nc\nd\nE\n"
+    assert lecteur_coedition.assembler(segs, ["local"]) == "X\nb\nc\nd\nE\n"
+
+
+def test_rebase_proposition_ia_garde_les_ajouts_du_texte_courant():
+    # Base lue avant le prompt ; l'utilisateur a ajouté une ligne, l'IA a réécrit la première
+    r = lecteur_coedition.fusion("a\nb\nc\n", "a\nb\nc\nd\n", "A\nb\nc\n")
+    assert r["texte"] == "A\nb\nc\nd\n"
+    assert lecteur_coedition.fusion("a\nb\n", "a\nb\nc\n", "a\nb\nc\n") == {
+        "statut": "fusion",
+        "texte": "a\nb\nc\n",
+        "segments": ["a\nb\nc\n"],
+    }
+
+
+def test_rebase_endpoint_ne_lit_ni_n_ecrit_le_disque(client, dossier):
+    f = dossier / "notes.md"
+    f.write_text("a\nb\n", encoding="utf-8")
+    r = client.post(
+        "/api/lecteur/rebase",
+        json={"base": "a\nb\nc\n", "local": "a\nb\nc\nd\n", "proposition": "A\nb\nc\n"},
+        headers=H,
+    )
+    assert r.status_code == 200
+    assert r.json()["statut"] == "fusion"
+    assert r.json()["texte"] == "A\nb\nc\nd\n"
+    assert f.read_text(encoding="utf-8") == "a\nb\n"  # rien écrit
 
 
 def test_fusion_modifs_qui_se_touchent_conflit():
     # Lignes voisines : Git les tient pour ambiguës, on ne tranche pas en silence
     r = lecteur_coedition.fusion("a\nb\nc\n", "A\nb\nc\n", "a\nB\nc\n")
-    assert r == {"statut": "conflit"}
+    assert r["statut"] == "conflit"
+    assert r["segments"][0] == {"local": "A\nb\n", "distant": "a\nB\n"}
 
 
 def test_info_editable_suit_la_garde_d_ecriture(client, vault):
