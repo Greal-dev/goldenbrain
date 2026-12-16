@@ -92,17 +92,17 @@ async function volet(i) {
       i.application ? bouton('lecteur.ouvrir_application', () => ouvrirApplication(i), { 'data-id': 'lecteur-appli' }) : null,
       i.application ? bouton('lecteur.afficher_dossier', async () => { try { erreur((await post('/lecteur/dossier', { chemin: i.chemin })).message, 'info'); } catch (e) { erreur(e.message); } }) : null,
       bouton('lecteur.copier_chemin', async () => { try { await navigator.clipboard.writeText(i.chemin); erreur(t('lecteur.chemin_copie'), 'info'); } catch { erreur(i.chemin, 'info'); } }),
-      i.vault && i.genre === 'md' ? bouton('lecteur.modifier_notes', () => { fermer(); ouvrirNote(i.vault); }, { 'data-id': 'lecteur-notes' }) : null, // INV-NOTE-1 : l'édition reste dans Notes
+      i.vault && i.genre === 'md' ? bouton('lecteur.modifier_notes', () => { if (sansSaisieNonEcrite()) { fermer(); ouvrirNote(i.vault); } }, { 'data-id': 'lecteur-notes' }) : null, // INV-NOTE-1 : l'édition reste dans Notes
       i.application && i.editable ? bouton('lecteur.editer', () => editer(i, corps), { 'data-id': 'lecteur-editer' }) : null, // INV-NOTE-2 : jugé par le serveur, poste seul
       bPlein,
-      h('button', { class: 'btn petit lec-fermer', type: 'button', 'aria-label': t('lecteur.fermer'), title: t('lecteur.fermer'), onclick: fermer }, '×')));
+      h('button', { class: 'btn petit lec-fermer', type: 'button', 'aria-label': t('lecteur.fermer'), title: t('lecteur.fermer'), onclick: fermerVolontaire }, '×')));
   // INV-LECTEUR-IA-1 : la proposition s'applique par fusion, sans bloquer la saisie.
   const ia = i.application && i.editable
     ? creerBarreIA(i, { appliquer: (base, proposition) => appliquerIA(i, corps, base, proposition), erreur })
     : null;
   dlg.append(tete, corps, ...(ia ? [ia] : []));
-  dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('a.wl')) fermer(); }); // fond ou lien interne : on referme
-  dlg.addEventListener('cancel', (e) => { e.preventDefault(); fermer(); }); // Échap
+  dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('a.wl')) { if (!sansSaisieNonEcrite()) { e.preventDefault(); return; } fermer(); } }); // fond ou lien interne : on referme
+  dlg.addEventListener('cancel', (e) => { e.preventDefault(); fermerVolontaire(); }); // Échap
   document.body.append(dlg);
   avant = location.hash;
   history.replaceState(null, '', `#f=${enc(i.chemin)}`);
@@ -188,18 +188,16 @@ async function editer(i, corps) {
   try { doc = await api(`/lecteur/edition?chemin=${enc(i.chemin)}`); } catch (e) { erreur(e.message); return; }
   const zone = h('textarea', { class: 'lec-edition', 'data-id': 'lecteur-edition', spellcheck: 'false' });
   zone.value = doc.contenu;
+  // INV-NOTE-2 : l'état d'enregistrement reste visible ; un échec (409, réseau) se dit et se réessaie, il n'est plus avalé.
+  const etat = h('span', { class: 'lec-etat', role: 'status', 'data-id': 'lecteur-etat' });
+  const reessayer = h('button', { class: 'btn petit', type: 'button', 'data-id': 'lecteur-reessayer', onclick: () => { if (suivi?.zone === zone) sauvegarder(suivi); } }, t('lecteur.reessayer'));
+  reessayer.hidden = true;
   if (suivi && suivi.chemin === i.chemin) { // le texte de l'éditeur devient la base de la co-édition
-    Object.assign(suivi, { zone, base: doc.contenu, mtime: String(doc.mtime_ns), attente: null, recharger: null });
+    Object.assign(suivi, { zone, base: doc.contenu, mtime: String(doc.mtime_ns), attente: null, recharger: null, etat, reessayer, echec: false });
     zone.addEventListener('input', () => planSauvegarde(suivi));
   }
-  const enregistrer = h('button', { class: 'btn', type: 'button', 'data-id': 'lecteur-enregistrer', onclick: async () => {
-    try {
-      doc = await put('/lecteur/edition', { chemin: i.chemin, contenu: zone.value, mtime_ns: suivi?.mtime ?? doc.mtime_ns });
-      if (suivi) { suivi.base = zone.value; suivi.mtime = String(doc.mtime_ns); }
-      erreur(t('lecteur.edition_enregistree'), 'info');
-    } catch (e) { erreur(e.statut === 409 ? t('lecteur.edition_conflit') : e.message); }
-  } }, t('lecteur.enregistrer'));
-  corps.replaceChildren(h('div', { class: 'lec-edition-corps' }, zone, h('div', { class: 'lec-actions' }, enregistrer)));
+  const enregistrer = h('button', { class: 'btn', type: 'button', 'data-id': 'lecteur-enregistrer', onclick: () => { if (suivi?.zone === zone) sauvegarder(suivi); } }, t('lecteur.enregistrer'));
+  corps.replaceChildren(h('div', { class: 'lec-edition-corps' }, zone, h('div', { class: 'lec-actions' }, etat, reessayer, enregistrer)));
 }
 
 // --- proposition IA (INV-LECTEUR-IA-1, INV-COEDIT-1) : la proposition repose sur `base` (le texte lu au moment de la demande) ;
@@ -262,14 +260,40 @@ async function sauvegarder(s) {
   if (s !== suivi || !s.zone || s.base === null) return;
   if (s.occupe) { s.sauve = setTimeout(() => sauvegarder(s), 500); return; } // une fusion en cours : on attend son résultat
   const contenu = s.zone.value;
-  if (contenu === s.base) return;
+  if (contenu === s.base) { if (s.echec) direEtat(s, 'ok'); return; }
   s.occupe = true;
+  direEtat(s, 'envoi');
   try {
     const doc = await put('/lecteur/edition', { chemin: s.chemin, contenu, mtime_ns: s.mtime });
     s.base = contenu; s.mtime = String(doc.mtime_ns);
-  } catch { /* 409 ou réseau : rien n'est écrit, la saisie reste dans l'éditeur */ }
+    direEtat(s, 'ok');
+  } catch (e) {
+    // 409 : le disque a changé (la scrutation fusionnera) ; réseau : rien n'est écrit. Dans les deux cas la saisie reste à l'écran.
+    direEtat(s, 'echec', e.statut === 409 ? t('lecteur.edition_conflit') : (e.message || String(e.statut ?? '')));
+  }
   finally { s.occupe = false; }
 }
+
+// Ce que l'utilisateur voit de sa saisie : en cours, écrite à l'heure dite, ou refusée avec son motif (et « Réessayer »).
+function direEtat(s, etat, motif = '') {
+  if (!s?.etat) return;
+  s.echec = etat === 'echec';
+  s.etat.dataset.etat = etat;
+  if (etat === 'envoi') s.etat.textContent = t('lecteur.etat_enregistrement');
+  else if (etat === 'ok') s.etat.textContent = t('lecteur.etat_enregistre', { heure: new Date().toLocaleTimeString(lang(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }) });
+  else s.etat.textContent = t('lecteur.etat_non_enregistre', { motif });
+  s.reessayer.hidden = !s.echec;
+}
+
+// Une saisie pas encore écrite (ou refusée) : la fermer ou quitter la page la ferait perdre sans un mot.
+function saisieNonEcrite() {
+  return !!suivi?.zone && (suivi.zone.value !== suivi.base || suivi.echec === true);
+}
+function sansSaisieNonEcrite() {
+  return !saisieNonEcrite() || confirm(t('lecteur.fermer_non_enregistre'));
+}
+function fermerVolontaire() { if (sansSaisieNonEcrite()) fermer(); }
+window.addEventListener('beforeunload', (e) => { if (saisieNonEcrite()) { e.preventDefault(); e.returnValue = ''; } });
 
 function cadre(i) {
   if (i.genre === 'image') return [h('img', { class: 'lec-image', src: brut(i.chemin), alt: i.nom })];

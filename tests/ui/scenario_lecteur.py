@@ -152,3 +152,66 @@ def test_ia_en_arriere_plan_fusionne_la_saisie_sans_recharger(page, serveur):
     contenu = fichier.read_text(encoding="utf-8")
     assert "reformulé" in contenu and "saisie pendant l'attente" in contenu, contenu
     assert not page.erreurs, page.erreurs
+
+
+def test_enregistrement_visible_echec_puis_reessai(page, serveur):
+    # INV-NOTE-2 : un refus d'écriture (409) se dit à l'écran avec son motif ; « Réessayer » écrit la saisie une fois le disque libre.
+    _preparer(serveur)
+    univers.ecrire(serveur.vault, "Ressources/lecteur-ui/etat-enr", "avant\n")
+    refus = []
+
+    def sur_envoi(r):
+        # Le premier PUT est refusé (409), les suivants passent : « Réessayer » écrit alors la saisie.
+        if r.request.method == "PUT" and not refus:
+            refus.append(1)
+            r.fulfill(status=409, content_type="application/json", body='{"detail":"conflit"}')
+        else:
+            r.continue_()
+
+    page.route("**/api/lecteur/edition", sur_envoi)
+    page.goto(page.url_serveur + "/#f=" + quote("Ressources/lecteur-ui/etat-enr", safe=""))
+    page.wait_for_selector("dialog.lecteur[open] [data-id=lecteur-editer]")
+    page.click("[data-id=lecteur-editer]")
+    page.wait_for_function("() => document.querySelector('[data-id=lecteur-edition]')?.value === 'avant\\n'")
+    page.click("[data-id=lecteur-edition]")
+    page.keyboard.press("Control+End")
+    page.keyboard.type("après\n")
+    page.wait_for_selector("[data-id=lecteur-etat]:has-text('Non enregistré')", timeout=15000)
+    assert page.locator("[data-id=lecteur-reessayer]").is_visible()
+    page.unroute("**/api/lecteur/edition")
+    page.click("[data-id=lecteur-reessayer]")
+    page.wait_for_selector("[data-id=lecteur-etat]:has-text('Enregistré à')", timeout=15000)
+    assert page.locator("[data-id=lecteur-reessayer]").is_hidden()
+    fichier = serveur.vault / "Ressources/lecteur-ui/etat-enr"
+    assert "après" in fichier.read_text(encoding="utf-8")
+    # Le 409 du premier envoi est voulu : il se journalise en console.
+    assert not [e for e in page.erreurs if "409" not in e], page.erreurs
+
+
+def test_alerte_avant_fermeture_si_saisie_non_ecrite(page, serveur):
+    _preparer(serveur)
+    univers.ecrire(serveur.vault, "Ressources/lecteur-ui/alerte-fermeture", "texte\n")
+    page.route("**/api/lecteur/edition", lambda r: r.abort() if r.request.method == "PUT" else r.continue_())  # écriture impossible
+    dialogues = []
+
+    def decider(d):
+        dialogues.append(d.message)
+        d.dismiss()  # l'utilisateur refuse de fermer
+
+    page.on("dialog", decider)
+    page.goto(page.url_serveur + "/#f=" + quote("Ressources/lecteur-ui/alerte-fermeture", safe=""))
+    page.wait_for_selector("dialog.lecteur[open] [data-id=lecteur-editer]")
+    page.click("[data-id=lecteur-editer]")
+    page.wait_for_function("() => document.querySelector('[data-id=lecteur-edition]')?.value === 'texte\\n'")
+    page.click("[data-id=lecteur-edition]")
+    page.keyboard.press("Control+End")
+    page.keyboard.type("non écrit\n")
+    page.wait_for_selector("[data-id=lecteur-etat]:has-text('Non enregistré')", timeout=15000)
+    page.click("button.lec-fermer")
+    page.wait_for_timeout(300)
+    assert dialogues, "aucune alerte avant fermeture"
+    assert page.locator("dialog.lecteur[open]").count() == 1  # refus de l'utilisateur : le volet reste ouvert
+    page.remove_listener("dialog", decider)
+    page.unroute("**/api/lecteur/edition")
+    # L'abandon réseau du PUT est voulu ici : il se journalise en console.
+    assert not [e for e in page.erreurs if "ERR_FAILED" not in e], page.erreurs
