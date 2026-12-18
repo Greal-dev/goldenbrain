@@ -145,7 +145,8 @@ def test_premier_affichage_utile_et_poids_du_chargement(navigateur, srv, ecran):
     ctx.close()
     assert util <= 1500 * MARGE, f"premier affichage utile {util:.0f} ms"
     # 61 : l'arbre unique tâches + notes lit la racine du vault (`/api/vault/dossier`) avant sa première ligne (INV-ARBRE-5) ; le module `notes.js` n'a fait que changer de nom.
-    assert len(res) <= 61, f"{len(res)} requêtes avant le premier affichage (budget 61)"
+    # 62 : `arbre-epure.js` (palier 3 « Arbre ») est importé statiquement par app.js, donc chargé avant le premier affichage ; à rendre paresseux si le budget redevient serré.
+    assert len(res) <= 62, f"{len(res)} requêtes avant le premier affichage (budget 62)"
     assert len(api_avant) <= 10, f"{len(api_avant)} appels /api avant le premier affichage : {api_avant}"
     assert not doubles, f"appels en double au chargement : {doubles}"
     assert not p.erreurs, p.erreurs

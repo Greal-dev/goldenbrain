@@ -1,5 +1,5 @@
 """Scénario Playwright des 3 paliers (INV-PALIER-1, INV-PALIER-2) et du tableau des sujets (INV-SUJETS-1, INV-SUJETS-2) :
-bascule 1 (Chat) <-> 2 (Kanban) <-> 3 (Complet), chat plein écran ; au bureau et au téléphone (390×844) : 4 colonnes,
+bascule 1 (Chat) <-> 2 (Kanban) <-> 4 (Complet), chat plein écran ; 3 (Arbre) couvert par scenario_arbre_epure ; au bureau et au téléphone (390×844) : 4 colonnes,
 nouvelle demande, carte glissée à la souris et au doigt (poignée) → message au Manager, menu « Déplacer vers… »,
 réponse du Manager sur la carte qui change de colonne, carte de synthèse « proposé par le Manager » rangée par l'agrégat
 de ses tâches avec son avancement (INV-SUJETS-4), contraste AA en clair et en sombre, texte échappé, aucun débordement
@@ -210,7 +210,7 @@ def test_paliers_et_tableau_des_sujets_bureau_et_telephone(page, navigateur, ser
         finally:
             ctx.close()
 
-        # --- Retour au palier 3 (Complet) ---
+        # --- Retour au palier 4 (Complet) ---
         page.locator('#selecteur-palier [data-palier="complet"]').click()
         page.wait_for_selector("body.palier-complet")
         expect(page.locator("#volet-gauche")).to_be_visible()

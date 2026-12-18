@@ -1,4 +1,4 @@
-"""Paliers de complexité (`chat`, `kanban`, `complet`) : modes, rétrocompatibilité, accès des agents à la structuration.
+"""Paliers de complexité (`chat`, `kanban`, `tree` = palier 3 « Arbre », `complet` = palier 4) : modes, rétrocompatibilité, accès des agents à la structuration.
 Le tableau des sujets du palier 2 : `test_sujets.py`."""
 
 import pytest
@@ -22,7 +22,7 @@ def client_paliers(config, vault, faux, tmp_path):
 
 def test_mode_et_palier_sont_deux_champs_distincts():
     for mode, actif in (("simple", False), ("avance", True)):
-        for palier in ("chat", "kanban", "complet"):
+        for palier in ("chat", "kanban", "tree", "complet"):
             i = ConfigInterface(mode=mode, palier=palier)
             assert (i.mode, i.palier, i.actif("notes")) == (mode, palier, actif)
             assert i.public()["mode"] == mode and i.public()["palier"] == palier
@@ -31,7 +31,7 @@ def test_mode_et_palier_sont_deux_champs_distincts():
         ConfigInterface(palier="zen")
 
 
-@pytest.mark.parametrize("ancien", ["chat", "kanban", "complet"])
+@pytest.mark.parametrize("ancien", ["chat", "kanban", "tree", "complet"])
 def test_ancienne_config_ou_mode_vaut_un_palier(tmp_path, racine, ancien):
     # Rétrocompatibilité : `mode = "chat"` d'avant la séparation → palier lu, Simple/Avancé retombe à « avance ».
     f = tmp_path / "c.toml"
@@ -44,7 +44,7 @@ def test_choisir_un_palier_ne_touche_ni_le_mode_ni_les_familles(client_paliers):
     c, app = client_paliers
     c.put("/api/interface", headers=H, json={"mode": "simple"})
     c.put("/api/interface", headers=H, json={"familles": {"notes": True}})
-    for palier in ("chat", "kanban", "complet"):
+    for palier in ("chat", "kanban", "tree", "complet"):
         r = c.put("/api/interface", headers=H, json={"palier": palier}).json()
         assert r["palier"] == palier and r["mode"] == "simple" and r["familles"]["notes"] is True
         assert r["familles"]["equipe"] is False
@@ -67,12 +67,12 @@ def test_palier_n_ouvre_ni_ne_ferme_aucune_famille_pour_les_agents(client_palier
     agent = {**H, "X-Orch-Tache": "mere"}
     # Simple : strict, palier sans effet (INV-INTERFACE-1).
     c.put("/api/interface", headers=H, json={"mode": "simple"})
-    for palier in ("chat", "kanban", "complet"):
+    for palier in ("chat", "kanban", "tree", "complet"):
         c.put("/api/interface", headers=H, json={"palier": palier})
         assert c.get("/api/vault/notes", headers=agent).status_code == 409
     # Avancé : ouvert pour tous, quel que soit le palier.
     c.put("/api/interface", headers=H, json={"mode": "avance"})
-    for palier in ("chat", "kanban", "complet"):
+    for palier in ("chat", "kanban", "tree", "complet"):
         c.put("/api/interface", headers=H, json={"palier": palier})
         assert c.get("/api/alignement", headers=H).status_code == 200
         assert c.get("/api/alignement", headers=agent).status_code == 200

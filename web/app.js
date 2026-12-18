@@ -7,6 +7,7 @@ traduireDom();  // INV-LANGUE-1 : textes du HTML statique (data-t*) avant tout r
 import { api, ouvrirFlux, MSG_PERIME, MSG_ANNULE } from './api.js';
 import { S, on, emit, erreur, ouvrir, ouvrirVue, ouvrirNote, ouvrirRecherche, ouvrirGraphe } from './store.js';
 import { initArbre, dessiner as dessinerArbre } from './arbre.js';
+import { initArbreEpure } from './arbre-epure.js';
 import { initBandeau, chargerRevue } from './bandeau.js';
 import { initIncidents } from './incidents.js';
 import { dessinerCascade, etatCascade, initCascade } from './cascade.js';
@@ -193,7 +194,7 @@ function majVoletDroit() {
   pousserUrl(premier); premier = false;
   dessinerArbre();
 }
-const cascadeVisible = () => palier() === 'complet' && !S.selection && S.vue === 'cascade';
+const cascadeVisible = () => (palier() === 'complet' || palier() === 'tree') && !S.selection && S.vue === 'cascade';
 
 // Le mode ou une famille a changé : écarter les vues devenues interdites, relire ce qui vient de s'ouvrir, redessiner.
 function surInterface() {
@@ -294,6 +295,7 @@ async function demarrer() {
   else if (/^#base=/.test(location.hash) && !sansNotes) { S.vue = 'base'; S.portee = dec(location.hash.slice(6)); }
   else if (/^#guide(=|$)/.test(location.hash)) { S.vue = 'guide'; const ancre = dec(location.hash.slice(7)); charger('guide').then((m) => m.fixerAncre(ancre)); }
   initArbre();
+  initArbreEpure(); // palier 3 « Arbre » (INV-PALIER-1)
   initBandeau();
   initApercus();
   initIncidents();

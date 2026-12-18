@@ -41,6 +41,7 @@ SECTIONS: dict[str, str] = {
     "fonctions-par-ecran": "Fonctions par écran",
     "reprise-de-vos-projets": "Reprise de vos projets",
     "arbre-et-listes": "Arbre et listes",
+    "arbre-epure": "Vue Arbre épurée",
     "tache": "Tâche",
     "etiquettes": "Étiquettes",
     "mode-discussion": "Mode discussion",

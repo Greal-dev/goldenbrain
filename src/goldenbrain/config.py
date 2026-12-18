@@ -310,7 +310,7 @@ class ConfigMiseAJour:
 
 FAMILLES = ("equipe", "liens", "alignement", "jardinage", "moteurs", "notes",
             "transformations", "conseil")
-MODES, PALIERS, LANGUES = ("simple", "avance"), ("chat", "kanban", "complet"), ("fr", "en", "de", "es")  # INV-PALIER-1
+MODES, PALIERS, LANGUES = ("simple", "avance"), ("chat", "kanban", "tree", "complet"), ("fr", "en", "de", "es")  # INV-PALIER-1
 POLITIQUES = ("montrer", "accepter", "ignorer")
 # INV-PROP-1 : familles de gestes proposés. Routine (réversible) : appliquée d'office, tracée, annulable ;
 # le reste engage (statut, projet, opération, périmètre) et suit la politique `propositions`.

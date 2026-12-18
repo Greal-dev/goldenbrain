@@ -67,6 +67,7 @@ const RESUME_PALIER = () => {
   const m = palier();
   if (m === 'chat') return t('reglages.mode_chat');
   if (m === 'kanban') return t('reglages.mode_kanban');
+  if (m === 'tree') return t('reglages.mode_tree');
   return `${t('reglages.mode_complet')} · ${simple() ? t('reglages.mode_simple') : t('reglages.mode_avance')}`;
 };
 
@@ -179,6 +180,7 @@ function blocMode() {
     h('div', { class: 'rg-mode', role: 'group', 'aria-label': t('palier.selecteur_aria') },
       btnPalier('chat', t('reglages.mode_chat')),
       btnPalier('kanban', t('reglages.mode_kanban')),
+      btnPalier('tree', t('reglages.mode_tree')),
       btnPalier('complet', t('reglages.mode_complet'))),
     h('div', { class: 'rg-mode', role: 'group', 'aria-label': t('reglages.niveau') },
       mode('simple', t('reglages.mode_simple')),

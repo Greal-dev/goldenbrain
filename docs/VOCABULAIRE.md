@@ -53,6 +53,9 @@ Mis à jour le 2026-11-23. Tout texte montré à l'utilisateur (dictionnaires `w
 | révoqué (appareil) | dont l'accès a été retiré | whose access was withdrawn | dessen Zugang entzogen wurde | cuyo acceso fue retirado |
 | déterministe | automatique | automatic | automatisch | automático |
 | fenêtre (de crédit d'utilisation) | période | period | Zeitraum | período |
+| arbre épuré (vue palier 3) | vue Arbre | tree view | Baumansicht | vista de árbol |
+| habillage Terminal / Design | style Terminal / Design | Terminal / Design style | Stil Terminal / Design | estilo Terminal / Design |
+| palier « 4 · Complet » | vue complète | full view | Vollansicht | vista completa |
 
 Termes constants : tâche = task / Aufgabe / tarea ; projet = project / Projekt / proyecto ; casquette = role / Rolle / rol ; opération = operation / Vorhaben / operación ; Réglages = Settings / Einstellungen / Ajustes ; Décisions = Decisions / Entscheidungen / Decisiones ; Aujourd'hui = Today / Heute / Hoy ; Notes = Notes / Notizen / Notas ; Équipe = Team / Team / Equipo ; agent = agent / Agent / agente ; vault = vault / Vault / vault ; fiche = summary / Bericht / ficha.
 Vouvoiement partout : « vous », « Sie », « usted » ; ton neutre en anglais.

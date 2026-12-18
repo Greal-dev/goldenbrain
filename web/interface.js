@@ -13,7 +13,7 @@ export const ouvert = (f) => S.interface?.familles?.[f] !== false;
 export const simple = () => S.interface?.mode === 'simple';
 // INV-PALIER-1 : le palier est celui de l'onglet (sessionStorage) ; le serveur ne garde que le dernier choisi, valeur de départ d'un onglet neuf.
 const CLE_PALIER = 'orch.palier';
-const PALIERS = ['chat', 'kanban', 'complet'];
+const PALIERS = ['chat', 'kanban', 'tree', 'complet']; // tree = palier 3 « Arbre », complet = palier 4
 const lirePalierOnglet = () => { try { const p = sessionStorage.getItem(CLE_PALIER); return PALIERS.includes(p) ? p : null; } catch { return null; } };
 const fixerPalierOnglet = (p) => { try { sessionStorage.setItem(CLE_PALIER, p); } catch { /* stockage refusé : l'onglet suit le serveur */ } };
 export const palier = () => lirePalierOnglet() ?? (PALIERS.includes(S.interface?.palier) ? S.interface.palier : 'complet');
@@ -41,6 +41,7 @@ function poser() {
   c.toggle('mode-avance', !simple());
   c.toggle('palier-chat', p === 'chat');
   c.toggle('palier-kanban', p === 'kanban');
+  c.toggle('palier-tree', p === 'tree');
   c.toggle('palier-complet', p === 'complet');
   for (const b of document.querySelectorAll('#selecteur-palier [data-palier]')) {
     b.setAttribute('aria-pressed', String(b.dataset.palier === p));
