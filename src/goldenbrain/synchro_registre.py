@@ -16,7 +16,8 @@ import re
 from pathlib import Path
 
 LIENS = "liens.toml"
-COMMUNES = "consignes/communes.md"
+COMMUNES = "consignes/AGENTS.md"  # commun à tous les assistants (nom d'avant : `LEGACY_SHARED`)
+LEGACY_SHARED = "consignes/communes.md"  # migré vers COMMUNES à la première passe ; ses imports se retirent
 GENERE = "consignes/.genere"  # agrégats commun + spécifique, régénérés, jamais versionnés
 MEMOIRES = "claude/memoires"  # clé de projet normalisée sous ce dossier du dépôt
 PROJETS = ".claude/projects"  # côté poste : <slug>/memory/

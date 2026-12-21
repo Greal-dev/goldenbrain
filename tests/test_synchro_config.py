@@ -63,8 +63,9 @@ def test_aller_retour_sans_conflit(tmp_path, distant):
     assert a.brancher()["etat"] == "a_jour"
     assert not (ma / ".claude/skills").is_symlink() and reg.est_lien(ma / ".claude/skills/alpha")  # jonction sous Windows
     assert os.path.realpath(ma / ".claude/skills/alpha") == str((a.dossier / "skills/alpha").resolve())
-    assert br.ENTETE_IMPORT in (ma / ".claude/CLAUDE.md").read_text(encoding="utf-8")
-    assert "# Global" in (a.dossier / "consignes/claude.md").read_text(encoding="utf-8")
+    assert "consignes/AGENTS.md" in (ma / ".claude/CLAUDE.md").read_text(encoding="utf-8")
+    assert "# Global" in (ma / ".claude/CLAUDE.md").read_text(encoding="utf-8")
+    assert "# Global" not in (a.dossier / "consignes/claude.md").read_text(encoding="utf-8")
     assert (reg.est_lien(ma / ".codex/AGENTS.md") or os.name == "nt") and "# Codex" in (ma / ".codex/AGENTS.md").read_text(encoding="utf-8")
     assert {"skills/alpha/SKILL.md", "consignes/claude.md", "claude/rules/style.md",
             "claude/memoires/Documents-Vault/MEMORY.md"} <= suivis(distant)
@@ -330,14 +331,55 @@ def test_echec_reseau_en_retard_sans_perte(tmp_path, distant):
     assert git("--git-dir", str(distant), "show", "main:claude/rules/style.md") == "hors ligne\n"
 
 
-def test_import_reprend_les_lignes_ajoutees(tmp_path, distant):
+def test_ligne_ajoutee_au_fichier_global_survit_a_la_passe(tmp_path, distant):
     a, ma = poste(tmp_path, "A", distant)
     a.brancher()
     f = ma / ".claude/CLAUDE.md"
     f.write_text(f.read_text(encoding="utf-8") + "Nouvelle règle\n", encoding="utf-8")
     a.passe()
-    assert "Nouvelle règle" in (a.dossier / "consignes/claude.md").read_text(encoding="utf-8")
-    assert "Nouvelle règle" not in f.read_text(encoding="utf-8")
+    assert "Nouvelle règle" in f.read_text(encoding="utf-8")
+    assert "Nouvelle règle" not in (a.dossier / "consignes/claude.md").read_text(encoding="utf-8")
+
+
+def test_passe_sans_changement_ne_reecrit_pas_le_fichier_global(tmp_path, distant):
+    a, ma = poste(tmp_path, "A", distant)
+    a.brancher()
+    f = ma / ".claude/CLAUDE.md"
+    f.write_text(f.read_text(encoding="utf-8") + "Autre règle\n", encoding="utf-8")
+    avant = f.stat().st_mtime_ns
+    a.passe()
+    assert f.stat().st_mtime_ns == avant
+
+
+def test_import_manquant_est_rajoute_a_la_fin_sans_toucher_au_reste(tmp_path, distant):
+    a, ma = poste(tmp_path, "A", distant)
+    a.brancher()
+    f = ma / ".claude/CLAUDE.md"
+    attendu = f.read_text(encoding="utf-8")
+    lignes = attendu.splitlines()
+    del lignes[[i for i, x in enumerate(lignes) if x.startswith("@")][-1]]  # le dernier import disparaît
+    f.write_text("\n".join(lignes) + "\n", encoding="utf-8")
+    a.passe()
+    assert f.read_text(encoding="utf-8") == attendu
+
+
+def test_import_manquant_seul_est_ajoute_et_ligne_utilisateur_gardee(tmp_path, distant):
+    a, ma = poste(tmp_path, "A", distant)
+    a.brancher()
+    f = ma / ".claude/CLAUDE.md"
+    f.write_text("Ma règle\n", encoding="utf-8")
+    a.passe()
+    lignes = f.read_text(encoding="utf-8").splitlines()
+    assert lignes[0] == "Ma règle"
+    assert sum(x.startswith("@") for x in lignes) == 2
+
+
+def test_brancher_garde_le_fichier_global_existant(tmp_path, distant):
+    a, ma = poste(tmp_path, "A", distant, texte="Ma règle\n")
+    a.brancher()
+    f = ma / ".claude/CLAUDE.md"
+    assert f.read_text(encoding="utf-8").startswith("Ma règle\n")
+    assert "Ma règle" not in (a.dossier / "consignes/claude.md").read_text(encoding="utf-8")
 
 
 def test_import_echappe_les_espaces_du_chemin(tmp_path, distant):
@@ -349,11 +391,12 @@ def test_import_echappe_les_espaces_du_chemin(tmp_path, distant):
     # Lecture de Claude Code : l'import s'arrête au premier espace non échappé.
     lus = [re.match(r"@((?:[^\s\\]|\\ )+)", x)[1].replace("\\ ", " ") for x in lignes]
     assert all(Path(x).is_file() for x in lus)
-    # Un fichier écrit avant l'échappement est réécrit, sans reprendre ses imports dans le spécifique.
+    # Une ligne d'import écrite sans échappement compte comme présente : le fichier reste intouché.
     attendu = f.read_bytes()
     f.write_bytes(attendu.replace(b"\\ ", b" "))
+    donnees = f.read_bytes()
     a.passe()
-    assert f.read_bytes() == attendu
+    assert f.read_bytes() == donnees
     assert "@" not in (a.dossier / "consignes/claude.md").read_text(encoding="utf-8")
 
 
@@ -415,6 +458,15 @@ def test_jonction_windows_reelle(tmp_path):
     assert br.pointe(tmp_path / "l", cible)
 
 
+def test_debrancher_ne_retire_que_les_imports(tmp_path, distant):
+    a, ma = poste(tmp_path, "A", distant, texte="Ma règle\n")
+    a.brancher()
+    f = ma / ".claude/CLAUDE.md"
+    f.write_text(f.read_text(encoding="utf-8") + "Autre règle\n", encoding="utf-8")
+    a.debrancher()
+    assert f.read_text(encoding="utf-8") == "Ma règle\nAutre règle\n"
+
+
 def test_debrancher_rend_des_copies_independantes(tmp_path, distant):
     a, ma = poste(tmp_path, "A", distant)
     a.brancher()
@@ -459,3 +511,40 @@ def test_nouveau_skill_homonyme_d_un_dossier_de_rangement(tmp_path):
     (tmp_path / "skills" / "dev" / "beta" / "SKILL.md").write_text("x", encoding="utf-8")
     assert reg.nouveau_skill(tmp_path, "dev") == "skills/general/dev"
     assert reg.nouveau_skill(tmp_path, "seul") == "skills/seul"
+
+
+def seme_ancien_nom(tmp_path, distant):
+    """Dépôt distant dans son état d'avant : le commun s'appelle encore `consignes/communes.md`."""
+    w = tmp_path / "semis"
+    git("init", "--quiet", "-b", "main", str(w))
+    ecrire(w, "consignes/communes.md", "# Commun\n")
+    ecrire(w, "consignes/claude.md", "# Spécifique\n")
+    git("-C", str(w), "add", "-A")
+    git("-C", str(w), "commit", "--quiet", "-m", "ancien nom")
+    git("-C", str(w), "push", "--quiet", str(distant), "HEAD:main")
+
+
+def test_migration_renomme_le_commun_et_remplace_l_import(tmp_path, distant):
+    seme_ancien_nom(tmp_path, distant)
+    a, ma = poste(tmp_path, "A", distant, texte="Ma règle\n")
+    f = ma / ".claude/CLAUDE.md"
+    f.write_text("Ma règle\n@" + str(tmp_path / "A" / "clone" / "consignes/communes.md") + "\n", encoding="utf-8")
+    assert a.brancher()["etat"] == "a_jour"
+    assert (a.dossier / "consignes/AGENTS.md").read_text(encoding="utf-8") == "# Commun\n"
+    assert not (a.dossier / "consignes/communes.md").exists()
+    assert "consignes/AGENTS.md" in suivis(distant) and "consignes/communes.md" not in suivis(distant)
+    texte = f.read_text(encoding="utf-8")
+    assert texte.startswith("Ma règle\n") and "communes.md" not in texte and "consignes/AGENTS.md" in texte
+    assert texte.count("@") == 2  # le commun (remplacé au même rang) et le spécifique
+    a.debrancher()
+    assert f.read_text(encoding="utf-8") == "Ma règle\n"  # l'import renommé se retire comme les autres
+
+
+def test_migration_sans_perte_quand_le_nouveau_nom_existe(tmp_path, distant):
+    seme_ancien_nom(tmp_path, distant)
+    a, ma = poste(tmp_path, "A", distant)
+    a.cloner()
+    ecrire(a.dossier, "consignes/AGENTS.md", "# Déjà là\n")
+    a._migrate_shared()
+    assert (a.dossier / "consignes/communes.md").read_text(encoding="utf-8") == "# Commun\n"
+    assert (a.dossier / "consignes/AGENTS.md").read_text(encoding="utf-8") == "# Déjà là\n"

@@ -144,9 +144,21 @@ class Synchro:
             e = self.etat()
             if e.get("depot") != self.reglage.depot:  # appariement neuf : rien de l'ancien dépôt n'est présumé
                 e.update(conflits={}, liens=[], bloques=[], depot=self.reglage.depot)
+            self._migrate_shared()
             br.brancher(e, self.maison(), self.dossier, self.sauvegardes)
             self._noter(e)
         return self.passe(True, f"Branchement de {self.poste}")
+
+    def _migrate_shared(self) -> None:
+        """INV-SYNCCFG-1 : `consignes/communes.md` devient `consignes/AGENTS.md`, sans perte, à la première passe.
+        Sans effet si le nom nouveau existe déjà (rien n'est écrasé) ou si l'ancien est absent."""
+        old, new = self.dossier / reg.LEGACY_SHARED, self.dossier / reg.COMMUNES
+        if not old.exists() or new.exists():
+            return
+        if self._texte("ls-files", "--", reg.LEGACY_SHARED):  # suivi : le renommage passe par git (historique)
+            self.git("mv", "--", reg.LEGACY_SHARED, reg.COMMUNES)
+        else:
+            old.rename(new)
 
     def debrancher(self) -> dict:
         with self.verrou:
@@ -166,6 +178,7 @@ class Synchro:
             e.update(essai=_maintenant(), erreur="")
             try:
                 self.cloner()
+                self._migrate_shared()
                 br.entretenir(e, self.maison(), self.dossier, self.sauvegardes)
                 self._liens(e)
                 self._exclure()

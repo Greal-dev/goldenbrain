@@ -255,10 +255,15 @@ def _rendre_skills(p: Path, clone: Path) -> None:
 def brancher_consignes(h: str, f: Path, mode: str, clone: Path, sauvegarde: Path, e: dict, maison: Path) -> None:
     spec = clone / reg.specifique(h)
     actuel = _lire(f)
-    if actuel is not None and not _gere(actuel) and not reg.est_lien(f):
-        _integrer_fichier(f, reg.specifique(h), clone, sauvegarde / f.relative_to(maison), e)
     if not spec.exists():
         _ecrire(spec, b"")
+    if mode == "import" and actuel is not None and not reg.est_lien(f):
+        # INV-SYNCCFG-1 : le fichier global de l'utilisateur est gardé tel quel ; seules ses lignes d'import s'y ajoutent
+        _entretenir_import(h, f, clone)
+        e["branchements"].append({"poste": str(f), "depot": reg.specifique(h), "genre": "import", "harnais": h})
+        return
+    if actuel is not None and not _gere(actuel) and not reg.est_lien(f):
+        _integrer_fichier(f, reg.specifique(h), clone, sauvegarde / f.relative_to(maison), e)
     if os.path.lexists(f):
         if _gere(actuel) or reg.est_lien(f):
             retirer_lien(f) if reg.est_lien(f) else f.unlink()
@@ -300,8 +305,8 @@ def brancher(e: dict, maison: Path, clone: Path, sauvegardes: Path) -> None:
 
 def entretenir(e: dict, maison: Path, clone: Path, sauvegardes: Path) -> None:
     """Chaque passe : dossiers apparus depuis (mémoire d'un nouveau projet, assistant installé) branchés à leur
-    tour ; liens de skills remis d'aplomb ; lignes ajoutées au fichier d'import reprises dans le spécifique ; agrégats régénérés, sauf s'ils ont
-    été modifiés sur place (conflit « agrégat » : rien n'est écrasé)."""
+    tour ; liens de skills remis d'aplomb ; lignes d'import du fichier global garanties, le reste laissé tel quel ;
+    agrégats régénérés, sauf s'ils ont été modifiés sur place (conflit « agrégat » : rien n'est écrasé)."""
     sauvegarde = Path(e.get("sauvegarde") or sauvegardes / "entretien")
     connus = {b["poste"] for b in e["branchements"]}
     for depot, p in reg.dossiers(maison, clone):
@@ -318,18 +323,60 @@ def entretenir(e: dict, maison: Path, clone: Path, sauvegardes: Path) -> None:
             _entretenir_agregat(h, f, clone, e)
 
 
+def _unescaped(line: str) -> str:
+    return line.replace("\\ ", " ")
+
+
+def _old_import(line: str, clone: Path) -> bool:
+    """Import posé par GoldenBrain vers l'ancien nom du commun (`consignes/communes.md`), avant la migration."""
+    return _unescaped(line) == f"@{clone.as_posix()}/{reg.LEGACY_SHARED}"
+
+
 def _entretenir_import(h: str, f: Path, clone: Path) -> None:
-    attendu, actuel = texte_import(h, clone), _lire(f)
-    if actuel == attendu:
+    """Le fichier global appartient à l'utilisateur : la passe n'y garantit que ses lignes d'import. Une ligne
+    d'import présente (échappée ou non) : fichier intouché. Une ligne manquante : ajoutée à la fin, rien d'autre.
+    Migration (INV-SYNCCFG-1) : l'import de l'ancien commun, devenu introuvable, cède sa place au nouveau au même
+    rang ; c'est la seule ligne retirée. Le reste ne rejoint jamais le spécifique."""
+    actuel = _lire(f)
+    if actuel is None:
+        _ecrire(f, texte_import(h, clone))
         return
-    gardees = set(attendu.decode("utf-8").splitlines())
-    gardees |= {x.replace("\\ ", " ") for x in gardees}  # imports d'avant l'échappement : remplacés, pas repris
-    ajout = [x for x in (actuel or b"").decode("utf-8", "replace").splitlines() if x.strip() and x not in gardees]
-    if ajout:  # écrit dans le fichier global par un outil : rejoint le spécifique du harnais
-        spec = clone / reg.specifique(h)
-        avant = (_lire(spec) or b"").rstrip()
-        _ecrire(spec, (avant + b"\n\n" if avant else b"") + "\n".join(ajout).encode("utf-8") + b"\n")
-    _ecrire(f, attendu)
+    imports = [x for x in texte_import(h, clone).decode("utf-8").splitlines() if x.startswith("@")]
+    text = actuel.decode("utf-8", "replace")
+    lines = text.splitlines()
+    present = {_unescaped(x) for x in lines}
+    missing = [x for x in imports if _unescaped(x) not in present]
+    perimes = [x for x in lines if _old_import(x, clone)] if not (clone / reg.LEGACY_SHARED).exists() else []
+    if not missing and not perimes:
+        return
+    if not perimes:
+        if text and not text.endswith("\n"):
+            text += "\n"
+        _ecrire(f, (text + "\n".join(missing) + "\n").encode("utf-8"))
+        return
+    fresh: list[str] = []
+    for x in lines:
+        if x in perimes:
+            if imports[0] in missing and imports[0] not in fresh:  # le commun prend le rang de l'ancien import
+                fresh.append(imports[0])
+            continue
+        fresh.append(x)
+    already = {_unescaped(x) for x in fresh}
+    fresh += [x for x in missing if _unescaped(x) not in already]
+    _ecrire(f, ("\n".join(fresh) + "\n").encode("utf-8"))
+
+
+def _disconnect_import(p: Path, h: str, clone: Path) -> None:
+    """Retire seulement les lignes d'import (et l'en-tête) posées par GoldenBrain, anciennes comprises ; le reste
+    du fichier reste."""
+    actuel = _lire(p)
+    if actuel is None:
+        return
+    placed = {_unescaped(x) for x in texte_import(h, clone).decode("utf-8").splitlines()}
+    lines = actuel.decode("utf-8", "replace").splitlines()
+    kept = [x for x in lines if _unescaped(x) not in placed and not _old_import(x, clone)]
+    if len(kept) != len(lines):
+        _ecrire(p, ("\n".join(kept) + "\n").encode("utf-8") if kept else b"")
 
 
 def _entretenir_agregat(h: str, f: Path, clone: Path, e: dict) -> None:
@@ -385,6 +432,8 @@ def debrancher(e: dict, clone: Path) -> None:
                 retirer_lien(p)
             if (clone / b["depot"]).is_dir() and not os.path.lexists(p):
                 shutil.copytree(clone / b["depot"], p, symlinks=True)
+        elif b["genre"] == "import" and not reg.est_lien(p):
+            _disconnect_import(p, b["harnais"], clone)
         else:
             if reg.est_lien(p):
                 retirer_lien(p)
