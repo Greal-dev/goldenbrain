@@ -1,0 +1,11 @@
+[Unit]
+Description=GoldenBrain Zéro — second cerveau et agents
+
+[Service]
+ExecStart=%h/.local/share/goldenbrain-zero/bin/gb servir
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

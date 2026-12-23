@@ -1,27 +1,50 @@
-# AGENTS.md — GoldenBrain
+# GoldenBrain Zéro
 
-Point d'entrée des agents IA (Claude Code, Codex, OpenCode, Copilot, Antigravity, Gemini CLI…), qu'ils **pilotent** GoldenBrain ou **travaillent dans ce dépôt**.
+Orchestration multi-harnais sur un second cerveau : lancer et piloter des tâches, organiser tâches, notes et documents. Python ≥ 3.11, bibliothèque standard seule ; interface sans compilation.
 
-## Piloter GoldenBrain
+## Règles du dépôt
 
-Mode d'emploi complet, vérifié sur un serveur d'essai : section « Pour un agent IA » de `docs/GUIDE.md` (ou `python orch.py guide`). L'essentiel :
+- **Aucune dépendance**, ni Python ni JavaScript. Une dépendance se justifie par une mesure, pas par une commodité.
+- **Le cerveau est la seule source.** Pas de base de données. Tout ce qui est éphémère (conversations, brouillons, journal) vit dans le dossier d'état, hors du cerveau.
+- **Un cœur, deux façades.** La logique est dans `gb/` hors `api.py` et `cli.py`. Tout geste de l'interface existe en commande `gb`.
+- **Écriture chirurgicale.** Une écriture dans le cerveau ne touche que ce que le geste demande (`frontmatter.definir`, `ajouter_registre`, `remplacer_brief`).
+- **Tout chemin reçu passe par `Cerveau.resoudre`.**
+- Les invariants sont dans `openspec/specs/`, chacun prouvé par un test de `tests/`. Méthode : OpenSpec (`openspec/changes/<change>/`), archivé et commité en fin de change.
 
-1. **Serveur** : `./lancer.sh` (Linux, macOS) ou `lancer.cmd` (Windows) ; vérifier par `curl -s http://127.0.0.1:8300/api/etat`. Autre port : `export ORCH_URL=http://127.0.0.1:<port>`.
-2. **Commande** : `python orch.py arbre | chercher | lire | rapprochement | creer | dire | relancer | proposer | renommer | telegram | …` depuis la racine du dépôt (`-h` sur chacune).
-3. **API** : JSON sur `http://127.0.0.1:8300/api/…` ; toute écriture porte l'en-tête `X-Orchestrateur: 1` (sinon 403).
-4. **Règles** : rapprocher avant de créer (`rapprochement`, `chercher`) ; jamais de changement de statut, de validation ni d'acceptation de proposition sans accord humain ; une tâche « Moi » (`executant: humain`) n'accepte aucun tour d'agent ; la structure se change par `proposer`, jamais à la main ; aucun envoi, publication, paiement ni suppression sans accord écrit.
+## Carte
 
-Exemple minimal :
+| Fichier | Rôle |
+|---|---|
+| `gb/config.py` | configuration TOML, défauts (`DEFAUTS` = référence des clés), détection `gb init`, état JSON |
+| `gb/frontmatter.py` | frontmatter et registre |
+| `gb/cerveau.py` | confinement, balayage, tâches, notes, documents, recherche |
+| `gb/harnais.py` | définitions des harnais (`INTEGRES`), profils, normalisation des sorties |
+| `gb/executions.py` | lancement, flux, bascule de profil, bilan de fichiers, tri, ménage |
+| `gb/routines.py` | expressions de routine, ordonnanceur |
+| `gb/telegram.py` | pont Telegram : messages écrits, vocaux transcrits par une commande externe |
+| `gb/api.py` | serveur HTTP ; contrat dans `openspec/specs/` et la conception archivée |
+| `gb/cli.py` | commande `gb` (`gb aide`) |
+| `gb/web/` | interface (modules ES, aucun outil de build) |
 
-```bash
-python orch.py rapprochement "Rédiger la note de version"
-python orch.py creer "Rédiger la note de version" \
-  --description "Résumer les changements de la semaine ; preuve : la note existe dans le vault."
-python orch.py lire 2026-11-19-rediger-la-note-de-version
-```
+## Commandes
 
-## Travailler dans ce dépôt
+- Tests : `python3 -m pytest -q`
+- Serveur : `bin/gb servir` (service utilisateur `goldenbrain-zero.service`, port 8400)
+- Essai sans toucher au cerveau réel : `GB_CONFIG=<config d'essai> GB_ETAT=<dossier d'essai> bin/gb …`
+- Configuration : `~/.config/goldenbrain-zero/config.toml` ; état : `~/.local/state/goldenbrain-zero/`
 
-1. **Contrat de session** : `CLAUDE.md` — commandes canoniques, règles, zones dangereuses, publication.
-2. **Architecture** : `docs/ARCHITECTURE.md` (modules, invariants `INV-*`, contrats) et `docs/CODE_MAP.md` (fichier → rôle → invariants → tests).
-3. **Porte unique avant tout commit** : `python scripts/check.py`. Interface : `python scripts/check_ui.py`. Toute évolution visible met `docs/GUIDE.md` à jour dans le même commit (INV-GUIDE-1) et porte, dans son message d'enregistrement, une ligne `Nouveauté: <ce qui change pour l'utilisateur, en langage courant>` : elle alimente `CHANGELOG.md` et les notes de version (INV-NOUV-1).
+## Ajouter un harnais
+
+Une entrée dans `INTEGRES` (`gb/harnais.py`) ou une table `[harnais.<nom>]` dans la configuration : `commande`, `reprise` (ou `commande_reprise`), `autonomie`, `modele`, `format`. Si son format de sortie n'est ni `claude`, `agy`, `codex`, `opencode`, ni lisible par `generique`, ajouter une méthode `_<format>` à `Normaliseur`, avec un cas dans `test_normalisation_des_formats`. Vérifier par un essai réel avant de passer `verifie` à vrai.
+
+## Transcription des vocaux Telegram
+
+Le dépôt n'embarque aucun moteur : `[telegram] transcrire = ["<commande>", "{fichier}"]` rend le texte sur sa sortie standard. Sur ce poste : `~/.local/share/transcription/` (`transcrire.py` et son environnement `venv`, faster-whisper, hors du dépôt). Le modèle, lu dans `~/.cache/huggingface`, se change par la variable `TRANSCRIRE_MODELE` ; il doit y être déjà téléchargé, le script n'accède pas au réseau. Essai : `venv/bin/python transcrire.py <fichier audio>`.
+
+## Mise en service
+
+- Copie servie : `~/.local/share/goldenbrain-zero` (worktree détaché, distinct de la copie de travail). Mettre à jour : `git -C ~/.local/share/goldenbrain-zero checkout --detach main` puis `gb redemarrer`.
+- **Ne jamais redémarrer le service par `systemctl restart` pendant qu'une exécution tourne** : elle serait coupée (faute commise le 22/12/2026 : trois exécutions perdues). `gb redemarrer` attend que plus rien ne tourne. Les fichiers de `gb/web/` sont lus à chaque requête : une évolution d'interface seule ne demande aucun redémarrage.
+- Une exécution coupée par un arrêt est relevée au démarrage suivant (`gb interrompues`, `gb reprendre <n>`).
+- Service : `systemd/goldenbrain-zero.service`, copié dans `~/.config/systemd/user/`.
+- Commande : `~/.local/bin/gb` est un lien vers `bin/gb` de la copie servie.
