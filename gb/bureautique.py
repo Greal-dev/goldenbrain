@@ -10,11 +10,63 @@ from __future__ import annotations
 import hashlib
 import io
 import re
+import subprocess
 import zipfile
 from html import escape, unescape
 from pathlib import Path
 
 from .cerveau import Conflit, Erreur
+
+# Un .docx/.pptx chiffré n'est pas une archive zip : c'est un conteneur OLE.
+OLE = bytes.fromhex("d0cf11e0a1b11ae1")
+DECHIFFREUR = Path("~/.local/share/dechiffrement/venv/bin/python")
+
+
+class Verrouille(Erreur):
+    code = 423
+
+
+def est_protege(chemin: Path) -> bool:
+    if chemin.suffix.lower() not in (".docx", ".pptx", ".xlsx"):
+        return False
+    try:
+        with open(chemin, "rb") as f:
+            return f.read(8) == OLE
+    except OSError:
+        return False
+
+
+def dechiffrer(chemin: Path, motdepasse: str) -> bytes | None:
+    """Contenu clair, en mémoire seulement ; None si le mot de passe est refusé. Jamais en argument."""
+    python = DECHIFFREUR.expanduser()
+    if not python.exists():
+        raise Erreur("outil de déchiffrement absent : python3 -m venv ~/.local/share/dechiffrement/venv, "
+                     "puis ~/.local/share/dechiffrement/venv/bin/pip install msoffcrypto-tool")
+    try:
+        r = subprocess.run([str(python), str(Path(__file__).with_name("dechiffrer.py")), str(chemin)],
+                           input=motdepasse.encode("utf-8"), capture_output=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        raise Erreur("le déchiffrement n'a pas abouti")
+    if r.returncode == 3:
+        return None
+    if r.returncode != 0:
+        raise Erreur("document protégé dans un format que l'outil ne sait pas ouvrir")
+    return r.stdout
+
+
+def deverrouiller(chemin: Path, motdepasse: str, connus: list[str]) -> dict:
+    """Texte d'un document protégé. Un mot de passe qui a réussi est gardé en mémoire (`connus`), jamais écrit."""
+    suffixe = chemin.suffix.lower()
+    if suffixe not in FORMATS or not est_protege(chemin):
+        raise Erreur("lecture avec mot de passe disponible pour les .docx et .pptx protégés seulement")
+    for essai in ([motdepasse] if motdepasse else list(connus)):
+        clair = dechiffrer(chemin, essai)
+        if clair is not None:
+            if essai not in connus:
+                connus.append(essai)
+                del connus[:-10]
+            return {"genre": suffixe[1:], "parties": _extraire(clair, suffixe)}
+    raise Verrouille("mot de passe refusé" if motdepasse else "document protégé par un mot de passe")
 
 FORMATS = {".docx": ("w", [r"word/document\.xml"]), ".pptx": ("a", [r"ppt/slides/slide(\d+)\.xml"])}
 
@@ -70,7 +122,13 @@ def lire(chemin: Path) -> dict:
     suffixe = chemin.suffix.lower()
     if suffixe not in FORMATS:
         raise Erreur("édition du texte disponible pour .docx et .pptx seulement")
+    if est_protege(chemin):
+        raise Verrouille("document protégé par un mot de passe : lecture seule, depuis l'aperçu")
     donnees = chemin.read_bytes()
+    return {"genre": suffixe[1:], "parties": _extraire(donnees, suffixe), "mtime": jeton(donnees)}
+
+
+def _extraire(donnees: bytes, suffixe: str) -> list[dict]:
     try:
         with zipfile.ZipFile(io.BytesIO(donnees)) as z:
             parties = []
@@ -80,7 +138,7 @@ def lire(chemin: Path) -> dict:
                                                                 for p in paragraphes]})
     except (zipfile.BadZipFile, KeyError, UnicodeDecodeError):
         raise Erreur("document illisible (fichier abîmé ou protégé)")
-    return {"genre": suffixe[1:], "parties": parties, "mtime": jeton(donnees)}
+    return parties
 
 
 def _ecrire_partie(xml: str, p: str, modifications: dict[int, str]) -> str:

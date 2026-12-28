@@ -1,6 +1,8 @@
 // Point d'entrée : rail, volets, sélection, paramètres, flux global.
 import { store, h, api, attempt, banner, route, parseRoute, go, fmtTime, recall, remember } from './core.js';
-import { Explorer, VIEWS, icon, conversationRoute } from './lists.js';
+import { Explorer, VIEWS, icon, conversationRoute, loadFavoris } from './lists.js';
+import { watchLinks } from './links.js';
+import { appareils, annoncerAppareils } from './appareils.js';
 import { ChatPane, TaskView, NoteView, LevelView, DocView } from './detail.js';
 
 const shell = document.getElementById('shell');
@@ -49,10 +51,17 @@ const currentLevel = () => (selection.type === 'tache' && view?.task ? view.task
 const explorer = new Explorer(panes.explorer, {
   arbre: () => arbre,
   level: currentLevel,
+  known: (path) => levelOf(path + '/'), // niveau le plus profond qui existe ici
   selected: () => (selection.type === 'niveau' || selection.type === 'parler'
     ? route('niveau', selection.arg) : selection.hash),
   reloadTree: () => loadTree(),
   openConversation: (cible) => openConversation(cible),
+  unsaved: (hash) => hash === location.hash && Boolean(view?.dirty?.()),
+  // L'élément affiché a changé d'adresse : la fiche le suit.
+  onMoved: (before, after) => {
+    if (before === location.hash) go(after);
+    loadTree().then(() => explorer.refresh());
+  },
 });
 
 // La conversation d'une cible passe au premier plan.
@@ -235,7 +244,7 @@ const toggles = PANES.map((p) => h('button', {
   onclick: () => setHidden(p.id, !hidden[p.id]),
 }, icon(p.id)));
 titlebar.replaceChildren(brand,
-  h('button', { class: 'btn primary small mobile-new', 'data-new-task': '' }, '+ Tâche'),
+  h('button', { class: 'btn primary small mobile-new', 'data-new-task': '' }, '+ Nouveau'),
   h('div', { class: 'toggles', role: 'group', 'aria-label': 'Volets affichés' }, toggles));
 
 const tabs = PANES.map((p) => h('button', { dataset: { pane: p.id }, onclick: () => reveal(p.id) }, p.tab));
@@ -315,6 +324,12 @@ function showViewer() {
   view?.destroy();
   viewKey = key;
   panes.viewer.querySelector(':scope > .banner')?.remove();
+  const deleted = () => {
+    store.documents.clear();
+    loadFavoris().catch(() => { /* relus à la prochaine ouverture de la vue */ });
+    go(route('niveau', level));
+    loadTree().then(() => explorer.refresh());
+  };
   if (kind === 'tache') {
     view = new TaskView(panes.viewer, arg, {
       level,
@@ -324,6 +339,8 @@ function showViewer() {
         go(route('niveau', niveau));
         loadTree().then(() => explorer.refresh());
       },
+      levels: levelOptions,
+      onMoved: (id) => { go(route('tache', id)); loadTree().then(() => explorer.refresh()); },
       // Confier la tâche : la discussion passe au premier plan.
       onRun: (talk) => {
         chat.conversation?.setActive(true);
@@ -331,10 +348,14 @@ function showViewer() {
       },
     });
   } else if (kind === 'note') {
-    view = new NoteView(panes.viewer, arg, { level });
-    view.refresh();
+    const note = new NoteView(panes.viewer, arg, { level });
+    note.onDeleted = deleted;
+    view = note;
+    const write = writing === arg;
+    writing = null;
+    note.refresh().then(() => { if (write && view === note && note.loaded) note.editButton.click(); });
   }
-  else if (kind === 'doc') view = new DocView(panes.viewer, source, path, { level });
+  else if (kind === 'doc') view = new DocView(panes.viewer, source, path, { level, onDeleted: deleted });
   else view = new LevelView(panes.viewer, arg, { node: () => findNode(arg) });
 }
 
@@ -380,6 +401,8 @@ window.addEventListener('hashchange', () => {
   navigate();
 });
 
+watchLinks();
+
 // Lien vers la sélection en cours : revenir à son volet.
 document.addEventListener('click', (ev) => {
   const link = ev.target.closest?.('a[href^="#/"]');
@@ -415,11 +438,18 @@ function openSettings() {
   const panel = h('aside', { class: 'panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Paramètres' },
     h('div', { class: 'zone-head' }, h('h1', {}, 'Paramètres'),
       h('button', { class: 'icon', 'aria-label': 'Fermer', onclick: closeOverlay }, '×')),
-    h('section', { class: 'set-harness' }), h('section', { class: 'set-routines' }), h('section', { class: 'set-telegram' }));
+    h('section', {}, h('h2', {}, 'Interface'), ...[['', 'Ancienne', 'Celle que vous utilisez depuis le début.'], ['volets', 'Volets', 'Une liste à gauche, la fiche à droite.'],
+      ['atelier', 'Atelier', 'Dense, au clavier : onglets, tableau filtrable, palette de commandes.']].map(([id, nom, dit]) => h('p', { class: 'state' }, h('label', {},
+      h('input', { type: 'radio', name: 'interface', value: id, checked: !id, onchange: () => { remember('gb0.coque', id); remember('gb0.interface', 'nouvelle'); location.reload(); } }), h('strong', {}, ' ' + nom), ' : ' + dit)))),
+    h('section', { class: 'set-harness' }), h('section', { class: 'set-routines' }),
+    // À distance, associer ou révoquer un autre appareil est réservé au poste.
+    !store.etat?.distant?.a_distance && h('section', { class: 'set-devices' }), h('section', { class: 'set-telegram' }));
   openOverlay('drawer-right', panel);
   renderSettings();
   panel.querySelector('button')?.focus();
   loadEtat().then(renderSettings);
+  const devices = panel.querySelector('.set-devices');
+  if (devices) appareils(devices);
 }
 
 function renderSettings() {
@@ -455,7 +485,7 @@ function renderSettings() {
     h('p', { class: 'hint' }, 'Le bot se configure dans le fichier de configuration'));
 }
 
-// ---------- Nouvelle tâche ----------
+// ---------- Nouveau : tâche, note, routine ou projet ----------
 // Liste éditable : Entrée ajoute, × retire.
 function lineList(label, placeholder, hint, ordered = false) {
   const rows = h(ordered ? 'ol' : 'ul');
@@ -483,42 +513,153 @@ function lineList(label, placeholder, hint, ordered = false) {
   };
 }
 
-function levelOptions(selected) {
+function levelOptions(selected, withRoot = false) {
   const options = [];
+  const capture = withRoot ? '' : store.etat?.capture;
   const walk = (node, depth) => {
-    options.push(h('option', { value: node.chemin, selected: node.chemin === selected },
-      '\u00a0\u00a0\u00a0'.repeat(depth) + (depth ? node.nom : `${node.nom} (direction générale)`)));
+    // Avec un niveau de capture, la racine ne porte pas de tâche.
+    if (depth || !capture) options.push(h('option', { value: node.chemin, selected: node.chemin === selected },
+      '\u00a0\u00a0\u00a0'.repeat(capture ? Math.max(depth - 1, 0) : depth) + (capture && node.chemin === capture ? `${node.nom} (projet à choisir plus tard)` : depth ? node.nom : withRoot ? 'À la racine' : `${node.nom} (direction générale)`)));
     for (const child of node.enfants || []) walk(child, depth + 1);
   };
   if (arbre) walk(arbre, 0);
+  if (capture && !options.some((o) => o.value === capture)) { // vide, son dossier peut manquer
+    options.unshift(h('option', { value: capture, selected: selected === capture }, `${capture} (projet à choisir plus tard)`));
+  }
   return options;
 }
 
-async function openNewTask() {
-  const level = currentLevel();
+const KINDS = {
+  tache: { label: 'Tâche', title: 'Nouvelle tâche', submit: 'Créer la tâche', name: 'Titre', hint: 'Que faut-il faire ?', where: 'Projet' },
+  note: { label: 'Note', title: 'Nouvelle note', submit: 'Créer la note', name: 'Titre', hint: 'De quoi parle cette note ?', where: 'Projet' },
+  routine: { label: 'Routine', title: 'Nouvelle routine', submit: 'Créer la routine', name: 'Titre', hint: 'Qu’est-ce qui revient ?', where: 'Projet' },
+  projet: { label: 'Projet', title: 'Nouveau projet', submit: 'Créer le projet', name: 'Nom', hint: 'Nom du projet', where: 'Dans' },
+};
+const DAYS = [['lun', 'Lundi'], ['mar', 'Mardi'], ['mer', 'Mercredi'], ['jeu', 'Jeudi'], ['ven', 'Vendredi'], ['sam', 'Samedi'], ['dim', 'Dimanche']];
+
+// Rythme d'une routine, en clair ; « Autre » laisse écrire l'expression.
+function rhythm(field) {
+  const pick = (options) => h('select', { onchange: () => show() }, options.map(([value, label]) => h('option', { value }, label)));
+  const often = pick([['quotidien', 'Chaque jour'], ['ouvre', 'Du lundi au vendredi'], ['hebdo', 'Chaque semaine'], ['mensuel', 'Chaque mois'], ['autre', 'Autre rythme']]);
+  const day = field('Jour', pick(DAYS));
+  const date = field('Jour du mois', h('input', { type: 'number', min: 1, max: 28, value: '1' }));
+  const time = field('Heure', h('input', { type: 'time', value: '08:00' }));
+  const free = field('Expression', h('input', { type: 'text', class: 'mono', placeholder: '0 8 1 2 *', title: 'minute, heure, jour, mois, jour de la semaine' }));
+  const of = (f) => f.lastElementChild;
+  const show = () => {
+    const shown = { hebdo: [day, time], mensuel: [date, time], autre: [free] }[often.value] || [time];
+    for (const f of [day, date, time, free]) { f.hidden = !shown.includes(f); of(f).required = !f.hidden; of(f).disabled = f.hidden; }
+  };
+  show();
+  return {
+    el: h('div', { class: 'fields' }, field('Fréquence', often), day, date, time, free),
+    value: () => {
+      const at = of(time).value;
+      const [hour, minute] = at.split(':').map(Number);
+      return { quotidien: `quotidien ${at}`, ouvre: `${minute} ${hour} * * 1-5`, hebdo: `hebdo ${of(day).value} ${at}`,
+        mensuel: `mensuel ${of(date).value} ${at}`, autre: of(free).value.trim() }[often.value];
+    },
+  };
+}
+
+let writing = null; // note créée vide : elle s'ouvre prête à écrire
+
+async function openNew(at = null) {
+  let kind = explorer.view === 'notes' ? 'note' : 'tache';
+  const level = at ?? currentLevel();
   if (!arbre) await loadTree();
   const titre = h('input', {
-    type: 'text', required: true, maxlength: 200, autocomplete: 'off', placeholder: 'Que faut-il faire ?',
+    type: 'text', required: true, maxlength: 200, autocomplete: 'off',
     value: store.drafts.get('new-task') || '', oninput: () => store.drafts.set('new-task', titre.value),
   });
-  const niveau = h('select', {}, levelOptions(level));
+  const niveau = h('select', {}, levelOptions(level || store.etat?.capture || ''));
+  const parent = h('select', {}, levelOptions(level || store.etat?.capture || '', true)); // la racine admet note et projet
+  const objectif = h('textarea', { rows: 3, placeholder: 'Pourquoi ce projet, en une phrase ou deux' });
   const echeance = h('input', { type: 'date' });
   const priorite = h('select', {}, [['', '—'], ['haute', 'Haute'], ['basse', 'Basse']]
     .map(([value, label]) => h('option', { value }, label)));
   const fini = lineList('Fini quand', 'Ajouter un critère de fin', 'Au moins une ligne conseillée.');
   const etapes = lineList('Déroulé', 'Ajouter une étape', '', true);
   const field = (label, control) => h('label', { class: 'field' }, h('span', {}, label), control);
+  const rythme = rhythm(field);
+  const each = h('input', { type: 'checkbox' });
+  const heading = h('h1');
+  const submit = h('button', { class: 'btn primary', type: 'submit' });
+  const nameField = field('', titre);
+  const whereField = field('', niveau);
+  const parentField = field('Dans', parent);
+  const goalField = field('Objectif (facultatif)', objectif);
+  const contenu = h('textarea', { rows: 7, placeholder: 'Vide, la note s’ouvre prête à écrire' });
+  const textField = field('Contenu (facultatif)', contenu);
+  const routineFields = h('div', { class: 'routine-fields' }, rythme.el,
+    h('label', { class: 'toggle' }, each, 'Une sous-tâche par occurrence'),
+    store.etat?.routines_en_pause && h('p', { class: 'hint' }, 'Les routines sont en pause : celle-ci attendra leur reprise.'));
+  const planFields = h('div', { class: 'fields' }, field('Échéance (facultative)', echeance), field('Priorité', priorite));
+  const choices = Object.entries(KINDS).map(([id, k]) => h('button', {
+    type: 'button', role: 'radio', dataset: { kind: id }, onclick: () => choose(id), onkeydown: (ev) => {
+      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[ev.key];
+      if (!step) return;
+      ev.preventDefault();
+      const next = choices[(choices.indexOf(ev.currentTarget) + step + choices.length) % choices.length];
+      choose(next.dataset.kind);
+      next.focus();
+    },
+  }, k.label));
+  const choose = (id) => {
+    kind = id;
+    const k = KINDS[kind];
+    for (const b of choices) { b.setAttribute('aria-checked', String(b.dataset.kind === kind)); b.tabIndex = b.dataset.kind === kind ? 0 : -1; }
+    heading.textContent = k.title;
+    submit.textContent = k.submit;
+    panel.setAttribute('aria-label', k.title);
+    nameField.firstElementChild.textContent = k.name;
+    whereField.firstElementChild.textContent = k.where;
+    titre.placeholder = k.hint;
+    const task = kind === 'tache' || kind === 'routine';
+    for (const el of [whereField, fini.el, etapes.el]) el.hidden = !task;
+    parentField.hidden = task;
+    parentField.firstElementChild.textContent = k.where;
+    goalField.hidden = kind !== 'projet';
+    textField.hidden = kind !== 'note';
+    routineFields.hidden = kind !== 'routine';
+    // Un champ masqué ne doit pas bloquer l'envoi.
+    for (const el of routineFields.querySelectorAll('input,select')) el.disabled = routineFields.hidden || Boolean(el.closest('[hidden]'));
+    planFields.hidden = kind !== 'tache';
+  };
   let busy = false;
   const panel = h('form', {
-    class: 'panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Nouvelle tâche',
+    class: 'panel', role: 'dialog', 'aria-modal': 'true',
     onsubmit: async (ev) => {
       ev.preventDefault();
       if (!titre.value.trim() || busy) return;
       busy = true;
       await attempt(panel, async () => {
+        if (kind === 'note') {
+          const texte = contenu.value.trim();
+          const { chemin } = await api('POST', '/note', { dossier: parent.value, titre: titre.value.trim(), contenu: texte });
+          store.drafts.delete('new-task');
+          if (!texte) writing = chemin;
+          await loadTree();
+          closeOverlay();
+          go(route('note', chemin));
+          return;
+        }
+        if (kind === 'projet') {
+          const { chemin } = await api('POST', '/projet', { niveau: parent.value, nom: titre.value.trim(), objectif: objectif.value.trim() });
+          store.drafts.delete('new-task');
+          await loadTree();
+          closeOverlay();
+          go(route('niveau', chemin));
+          return;
+        }
         const body = { niveau: niveau.value, titre: titre.value.trim() };
-        if (echeance.value) body.echeance = echeance.value;
-        if (priorite.value) body.priorite = priorite.value;
+        if (kind === 'routine') {
+          body.routine = rythme.value();
+          if (each.checked) body.occurrence = 'tache';
+        } else {
+          if (echeance.value) body.echeance = echeance.value;
+          if (priorite.value) body.priorite = priorite.value;
+        }
         if (fini.values().length) body.fini = fini.values();
         if (etapes.values().length) body.etapes = etapes.values();
         const task = await api('POST', '/tache', body);
@@ -529,20 +670,18 @@ async function openNewTask() {
       busy = false;
     },
   },
-  h('h1', {}, 'Nouvelle tâche'),
-  field('Titre', titre),
-  field('Niveau', niveau),
-  fini.el,
-  etapes.el,
-  h('div', { class: 'fields' }, field('Échéance (facultative)', echeance), field('Priorité', priorite)),
-  h('div', { class: 'actions' },
-    h('button', { class: 'btn primary', type: 'submit' }, 'Créer la tâche'),
+  heading,
+  h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': 'Que créer ?' }, choices),
+  nameField, whereField, parentField, goalField, textField, routineFields, fini.el, etapes.el, planFields,
+  h('div', { class: 'actions' }, submit,
     h('button', { class: 'btn ghost', type: 'button', onclick: closeOverlay }, 'Annuler')));
+  choose(kind);
   openOverlay('create', panel);
   titre.focus();
 }
 document.addEventListener('click', (ev) => {
-  if (ev.target.closest?.('[data-new-task]')) openNewTask();
+  const button = ev.target.closest?.('[data-new-task]');
+  if (button) openNew(button.dataset.level);
 });
 
 function renderHarness() {
@@ -624,7 +763,7 @@ document.addEventListener('keydown', (ev) => {
     ev.preventDefault();
     if (explorer.view !== 'search') chooseView('search');
     else { reveal('explorer'); explorer.el.querySelector('input').focus(); }
-  } else if (ev.key === 'n') { ev.preventDefault(); openNewTask(); }
+  } else if (ev.key === 'n') { ev.preventDefault(); openNew(); }
 });
 
 // ---------- Flux global ----------
@@ -636,18 +775,24 @@ async function reload() {
   view?.refresh();
   chat.refresh();
   renderSettings();
+  annoncerAppareils(store.etat?.distant?.actif && !store.etat.distant.a_distance);
 }
 function scheduleReload() {
   clearTimeout(pending);
   pending = setTimeout(reload, 200);
 }
+document.addEventListener('gb:star', scheduleReload);
 let lost = false;
 let flux;
 function listen() {
   flux?.close();
   flux = new EventSource('/api/flux?cible=*');
   flux.onmessage = (msg) => {
-    try { if (JSON.parse(msg.data).t === 'etat') scheduleReload(); } catch { /* message ignoré */ }
+    let ev;
+    try { ev = JSON.parse(msg.data); } catch { return; /* message ignoré */ }
+    if (ev.t === 'etat') scheduleReload();
+    // Clic sur une notification du poste : la tâche, discussion ouverte.
+    if (ev.t === 'aller' && !store.etat?.distant?.a_distance) openConversation(ev.cible);
   };
   flux.onerror = () => { lost = true; };
   flux.onopen = () => { if (lost) { lost = false; scheduleReload(); } };
@@ -674,6 +819,7 @@ history.replaceState({ gb: 0 }, '');
 const stored = recall('gb0.vue');
 await loadEtat();
 await loadTree();
+annoncerAppareils(store.etat?.distant?.actif && !store.etat.distant.a_distance);
 explorer.setView(VIEWS.some((v) => v.id === stored) ? stored : 'all');
 applyLayout();
 navigate(true);

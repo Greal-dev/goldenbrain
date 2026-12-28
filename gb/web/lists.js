@@ -3,6 +3,7 @@ import {
   store, h, api, q, attempt, banner, skeleton, route, enc,
   fmtDay, fmtTime, isoDay, statusInfo, statusKind,
 } from './core.js';
+import { Drag } from './glisser.js';
 
 export const roleLabel = (role) => ({
   management: 'Direction générale', direction: 'Direction',
@@ -35,11 +36,73 @@ function fmtNext(iso) {
   return `${nextFormat.format(d)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+// Étoile à gauche du titre : pleine, la tâche figure dans la vue « Importantes ».
+export function star(t) {
+  const roles = store.etat?.roles;
+  const over = t.groupe === 'clos' && !(roles?.valide && t.statut === roles.termine); // validée ou annulée
+  if (over) return h('span', { class: 'star' });
+  const on = Boolean(t.importante);
+  const label = on ? 'Retirer des tâches importantes' : 'Marquer comme importante';
+  const button = h('button', {
+    type: 'button', class: on ? 'star on' : 'star', 'aria-pressed': String(on), 'aria-label': `${label} : ${t.titre}`, title: label,
+    dataset: { key: 'star:' + t.id },
+    onclick: async () => {
+      button.disabled = true;
+      const ok = await attempt(button.closest('section, main') || document.body,
+        () => api('PATCH', '/tache', { id: t.id, importante: on ? '' : 'oui' }));
+      button.disabled = false;
+      if (!ok) return;
+      t.importante = !on;
+      button.replaceWith(star(t));
+      document.dispatchEvent(new CustomEvent('gb:star'));
+    },
+  }, icon('importantes'));
+  return button;
+}
+// ---------- Fichiers favoris ----------
+export async function loadFavoris() {
+  store.favoris = (await api('GET', '/favoris')).fichiers;
+  document.dispatchEvent(new CustomEvent('gb:favoris'));
+}
+// Marque-page d'une note ou d'un document : plein, le fichier figure dans la vue « Favoris ».
+export function bookmark(chemin, source, nom) {
+  const isOn = () => Boolean(store.favoris?.some((f) => f.chemin === chemin && f.source === source));
+  const button = h('button', { type: 'button', dataset: { key: `fav:${source}|${chemin}`, favori: chemin } }, icon('favoris'));
+  const draw = () => {
+    const on = isOn();
+    const label = on ? 'Retirer des fichiers favoris' : 'Ajouter aux fichiers favoris';
+    button.className = on ? 'star fav on' : 'star fav';
+    button.title = label;
+    button.setAttribute('aria-pressed', String(on));
+    button.setAttribute('aria-label', `${label} : ${nom}`);
+  };
+  let placed = false;
+  const follow = () => { // l'écoute cesse quand le bouton a quitté la page
+    if (button.isConnected) placed = true;
+    else if (placed) { document.removeEventListener('gb:favoris', follow); return; }
+    draw();
+  };
+  document.addEventListener('gb:favoris', follow);
+  button.addEventListener('click', async (ev) => {
+    ev.preventDefault();
+    button.disabled = true;
+    await attempt(button.closest('section, main') || document.body, async () => {
+      await api('POST', '/favori', { chemin, source, favori: !isOn() });
+      await loadFavoris();
+    });
+    button.disabled = false;
+  });
+  draw();
+  if (!store.favoris) loadFavoris().catch(() => { /* l'état se lira au prochain clic */ });
+  return button;
+}
+const starred = (t, row) => h('div', { class: 'starred' }, star(t), row);
+
 export function taskRow(t, { showLevel = false, folded = 0, next = false } = {}) {
   const libelle = t.libelle || statusInfo(t.statut).libelle;
   const late = t.echeance && t.groupe !== 'clos' && t.echeance < isoDay();
   const href = route('tache', t.id);
-  return h('a', { class: `row task ${t.groupe || ''}`, href, title: t.titre, dataset: { href, key: 't:' + t.id } },
+  return starred(t, h('a', { class: `row task ${t.groupe || ''}`, href, title: t.titre, dataset: { href, key: 't:' + t.id } },
     t.active ? h('span', { class: 'dot running', title: 'Exécution en cours' }) : statusDot(t.statut, t.groupe),
     h('span', { class: 'row-main' },
       h('span', { class: 'row-title' }, shortTitle(t)),
@@ -52,7 +115,7 @@ export function taskRow(t, { showLevel = false, folded = 0, next = false } = {})
       taskMarks(t),
       t.routine_active && h('span', { class: 'mark', title: 'Routine : ' + t.routine }, '↻'),
       t.echeance && h('span', { class: late ? 'due late' : 'due' }, fmtDay(t.echeance)),
-      h('span', { class: 'status-label' }, libelle)));
+      h('span', { class: 'status-label' }, libelle))));
 }
 
 const plural = (n) => `${n} tâche${n > 1 ? 's' : ''}`;
@@ -129,6 +192,8 @@ export function sortButtons(host, item, done) {
 const paths = {
   recents: '<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/>',
   today: '<circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M12.6 3.4l-1.3 1.3M4.7 11.3l-1.3 1.3"/>',
+  importantes: '<path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/>',
+  favoris: '<path d="M4.2 2h7.6v12L8 11.2 4.2 14z"/>',
   all: '<path d="M8 2l6 3-6 3-6-3zM2 8l6 3 6-3M2 11l6 3 6-3"/>',
   taches: '<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5.2 8.2l2 2 3.6-4"/>',
   notes: '<path d="M4 2h6l2.5 2.5V14H4zM6 7h4.5M6 9.5h4.5M6 12h2.5"/>',
@@ -149,6 +214,8 @@ export const icon = (name) => h('span', {
 export const VIEWS = [
   { id: 'recents', label: 'Récent' },
   { id: 'today', label: 'Aujourd’hui' },
+  { id: 'importantes', label: 'Importantes' },
+  { id: 'favoris', label: 'Fichiers favoris' },
   { id: 'all', label: 'Tout' },
   { id: 'taches', label: 'Tâches', total: 'ouvertes_total', none: 'Aucune tâche ouverte' },
   { id: 'notes', label: 'Notes', total: 'notes_total', none: 'Aucune note' },
@@ -206,6 +273,10 @@ export class Explorer {
     this.recents = null;
     this.recentSeq = 0;
     this.recentShown = 0;
+    this.important = null;
+    this.importantSeq = 0;
+    this.drag = new Drag(this, context);
+    document.addEventListener('gb:favoris', () => { if (this.view === 'favoris') this.render(); });
     this.body.addEventListener('keydown', (ev) => {
       if (this.view !== 'recents' || (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp')) return;
       ev.preventDefault();
@@ -221,13 +292,18 @@ export class Explorer {
     this.render();
     if (view === 'recents') this.loadRecents();
     if (view === 'today') this.loadToday();
+    if (view === 'importantes') this.loadImportant();
+    if (view === 'favoris') this.loadFavoris();
     if (view === 'search') { this.search(); this.head.querySelector('input').focus(); }
   }
 
   // Rechargement global : tout ce qui est à l'écran est relu.
   refresh() {
+    this.loadFavoris(); // les marque-pages de l'arbre en dépendent aussi
+    if (this.view === 'favoris') return undefined;
     if (this.view === 'recents') return this.loadRecents();
     if (this.view === 'today') return this.loadToday();
+    if (this.view === 'importantes') return this.loadImportant();
     if (this.view === 'search') return this.search();
     for (const chemin of this.levels.keys()) this.loadLevel(chemin);
     for (const e of this.docs.values()) this.loadDocs(e.chemin, e.sous);
@@ -235,12 +311,15 @@ export class Explorer {
   }
 
   render() {
+    if (this.drag.item) { this.stale = true; return; } // ce qu'on tient reste sous le pointeur
     const top = this.body.scrollTop;
     const active = this.el.contains(document.activeElement) ? document.activeElement : null;
     const key = active?.dataset.key;
     const at = active?.selectionStart;
     if (this.view === 'recents') this.renderRecents();
     else if (this.view === 'today') this.renderToday();
+    else if (this.view === 'importantes') this.renderImportant();
+    else if (this.view === 'favoris') this.renderFavoris();
     else if (this.view === 'search') this.renderSearch();
     else this.renderTree();
     this.body.scrollTop = top;
@@ -260,7 +339,7 @@ export class Explorer {
 
   title(text, subtitle) {
     return h('div', { class: 'x-title' }, h('h1', {}, text), subtitle && h('small', {}, subtitle),
-      h('button', { class: 'btn primary small', 'data-new-task': '', title: 'Nouvelle tâche (n)', dataset: { key: 'new' } },
+      h('button', { class: 'btn primary small', 'data-new-task': '', title: 'Créer une tâche, une note, une routine ou un projet (n)', dataset: { key: 'new' } },
         '+ Nouvelle tâche'));
   }
 
@@ -271,6 +350,11 @@ export class Explorer {
     const parts = level ? level.split('/') : [];
     store.folds.delete('n:');
     for (let i = 1; i <= parts.length; i++) store.folds.delete('n:' + parts.slice(0, i).join('/'));
+    const base = this.context.known(level);
+    if ((type === 'niveau' || type === 'parler') && base !== level) {
+      const inside = (base ? level.slice(base.length + 1) : level).split('/');
+      for (let i = 1; i <= inside.length; i++) store.folds.set(`d:${base}|${inside.slice(0, i).join('/')}`, true);
+    }
     if (type === 'doc') {
       const inside = (level ? path.slice(level.length + 1) : path).split('/').slice(0, -1);
       for (let i = 1; i <= inside.length; i++) store.folds.set(`d:${level}|${inside.slice(0, i).join('/')}`, true);
@@ -358,12 +442,13 @@ export class Explorer {
     }, '›');
   }
 
-  line({ twist, href, lead, label, meta, extra = '', title }) {
+  // move : ce que la ligne représente, si elle se déplace.
+  line({ twist, href, lead, label, meta, extra = '', title, move, add, mark }) {
+    const link = h('a', { class: 'xlink', href, title: title || label, draggable: String(Boolean(move)), dataset: { href, key: href } },
+      h('span', { class: 'xlead' }, lead), h('span', { class: 'xlabel' }, label));
+    if (move) this.drag.source(link, { ...move, label, href });
     return h('div', { class: 'xrow ' + extra, role: 'treeitem' },
-      twist || h('span', { class: 'twist' }),
-      h('a', { class: 'xlink', href, title: title || label, dataset: { href, key: href } },
-        h('span', { class: 'xlead' }, lead), h('span', { class: 'xlabel' }, label)),
-      meta && h('span', { class: 'xmeta' }, meta));
+      twist || h('span', { class: 'twist' }), mark, link, add, meta && h('span', { class: 'xmeta' }, meta));
   }
 
   levelNode(node, depth, isRoot = false) {
@@ -378,12 +463,18 @@ export class Explorer {
     const row = this.line({
       twist: this.twist(key, open, nom), href: route('niveau', node.chemin), lead: icon('level'), label: nom,
       extra: 'level',
+      add: h('button', {
+        class: 'xadd', tabindex: -1, 'data-new-task': '', dataset: { level: node.chemin },
+        title: 'Créer dans ' + nom, 'aria-label': 'Créer dans ' + nom,
+      }, '+'),
       meta: [running && h('span', { class: 'dot running', title: 'Exécution en cours' }),
         count > 0 && h('span', { class: 'count', title: view.total ? view.label : 'Tâches ouvertes' }, count)],
     });
-    return h('div', { class: 'xnode' }, row, open && h('div', { class: 'kids' },
-      (node.enfants || []).filter((c) => this.shown(c)).map((c) => this.levelNode(c, depth + 1)),
-      this.items(node, depth)));
+    const el = h('div', { class: isRoot || this.shown(node) ? 'xnode' : 'xnode void', dataset: { level: node.chemin } }, row,
+      open && h('div', { class: 'kids' },
+        (node.enfants || []).map((c) => this.levelNode(c, depth + 1)), this.items(node, depth)));
+    if (!open) el.unfold = () => { store.folds.set(key, true); return this.levelNode(node, depth, isRoot); };
+    return el;
   }
 
   note(content) { return h('p', { class: 'item-note' }, content); }
@@ -414,7 +505,8 @@ export class Explorer {
         }
         if (notes) {
           out.push((entry.data.notes || []).map((n) => this.line({
-            href: route('note', n.chemin), lead: icon('note'), label: n.titre,
+            href: route('note', n.chemin), lead: icon('note'), label: n.titre, mark: bookmark(n.chemin, 'cerveau', n.titre),
+            move: { kind: 'note', chemin: n.chemin, source: 'cerveau', from: node.chemin },
           })));
         }
       }
@@ -439,6 +531,8 @@ export class Explorer {
       const late = t.echeance && t.groupe !== 'clos' && t.echeance < isoDay();
       const row = this.line({
         twist: kids.length > 0 && this.twist(key, open, 'les sous-tâches de ' + t.titre),
+        move: { kind: 'tache', id: t.id, from: t.niveau },
+        mark: star(t),
         href: route('tache', t.id), label: shortTitle(t), extra: 'task ' + (t.groupe || ''),
         lead: t.active ? h('span', { class: 'dot running', title: 'Exécution en cours' }) : statusDot(t.statut, t.groupe),
         title: `${t.titre} · ${t.libelle || statusInfo(t.statut).libelle}`,
@@ -465,8 +559,14 @@ export class Explorer {
       entry.folders.map((folder) => {
         const folderKey = `d:${chemin}|${folder.sous}`;
         const open = store.folds.get(folderKey) === true;
-        return h('div', { class: 'xnode' },
-          h('div', { class: 'xrow folder', role: 'treeitem' }, this.twist(folderKey, open, folder.nom),
+        const path = `${chemin}/${folder.sous}`.replace(/^\//, '');
+        // Un dossier seulement en ligne s'ouvre et reçoit comme un projet : il le devient au premier geste.
+        return h('div', { class: 'xnode', dataset: { folder: path, ...(folder.niveau && { accueille: '' }) } },
+          folder.niveau ? this.line({
+            twist: this.twist(folderKey, open, folder.nom), href: route('niveau', path), lead: icon('level'), label: folder.nom, extra: 'folder',
+            add: h('button', { class: 'xadd', tabindex: -1, 'data-new-task': '', dataset: { level: path }, title: 'Créer dans ' + folder.nom, 'aria-label': 'Créer dans ' + folder.nom }, '+'),
+            meta: store.etat?.actives?.includes('d:' + path) && h('span', { class: 'dot running', title: 'Exécution en cours' }),
+          }) : h('div', { class: 'xrow folder', role: 'treeitem' }, this.twist(folderKey, open, folder.nom),
             h('button', { class: 'xlink', dataset: { key: folderKey }, onclick: () => this.toggle(folderKey, open) },
               h('span', { class: 'xlead' }, icon('level')), h('span', { class: 'xlabel' }, folder.nom))),
           open && h('div', { class: 'kids' }, this.docNodes(chemin, folder.sous),
@@ -475,7 +575,8 @@ export class Explorer {
       }),
       entry.items.map((doc) => this.line({
         href: docRoute(doc), lead: h('span', { class: 'ext' }, extension(doc.nom).toUpperCase().slice(0, 4) || '?'),
-        label: doc.nom, extra: 'doc',
+        label: doc.nom, extra: 'doc', mark: bookmark(doc.chemin, doc.source, doc.nom),
+        move: { kind: 'document', chemin: doc.chemin, source: doc.source, from: null },
       })),
     ];
   }
@@ -602,6 +703,50 @@ export class Explorer {
       sorted.map((t) => taskRow(t, { showLevel: true, next: true })));
   }
 
+  // ----- Importantes -----
+  async loadImportant() {
+    const seq = ++this.importantSeq;
+    try {
+      const data = await api('GET', '/importantes');
+      if (seq !== this.importantSeq) return;
+      this.el.querySelector(':scope > .banner')?.remove();
+      this.important = data.taches;
+      if (this.view === 'importantes') this.render();
+    } catch (e) {
+      if (seq === this.importantSeq) banner(this.el, e.message, () => this.loadImportant());
+    }
+  }
+
+  renderImportant() {
+    this.head.replaceChildren(this.title('Importantes'));
+    if (!this.important) { this.body.replaceChildren(skeleton(8)); return; }
+    this.body.replaceChildren(this.important.length
+      ? h('section', { class: 'group listed' }, this.important.map((t) => taskRow(t, { showLevel: true })))
+      : h('p', { class: 'empty' }, 'Aucune tâche importante : cliquez sur l’étoile à gauche d’un titre.'));
+  }
+
+  // ----- Fichiers favoris -----
+  async loadFavoris() {
+    try { await loadFavoris(); this.favorisError = ''; } catch (e) { this.favorisError = e.message; if (this.view === 'favoris') this.render(); }
+  }
+
+  renderFavoris() {
+    this.head.replaceChildren(this.title('Fichiers favoris'));
+    if (this.favorisError) { this.body.replaceChildren(this.failed({ error: this.favorisError }, () => this.loadFavoris())); return; }
+    if (!store.favoris) { this.body.replaceChildren(skeleton(8)); return; }
+    this.body.replaceChildren(store.favoris.length
+      ? h('section', { class: 'group listed' }, store.favoris.map((f) => {
+        const href = f.note ? route('note', f.chemin) : docRoute(f);
+        const site = f.lien && { href: f.lien, target: '_blank', rel: 'noopener noreferrer', title: 'Ouvrir ' + f.lien };
+        const text = h('span', { class: 'row-main' }, h('span', { class: 'row-title' }, f.nom),
+          h('span', { class: 'row-sub' }, h('span', { class: 'path', title: f.dossier }, f.absent ? 'introuvable' : f.dossier || 'racine')));
+        return h('div', { class: 'starred' }, bookmark(f.chemin, f.source, f.nom),
+          f.absent ? h('span', { class: 'row clos', title: f.chemin }, icon('note'), text)
+            : h('a', { class: 'row', href, title: f.chemin, dataset: { href, key: href }, ...site }, icon(f.note ? 'note' : 'documents'), text));
+      }))
+      : h('p', { class: 'empty' }, 'Aucun fichier favori : cliquez sur le marque-page d’une note ou d’un document.'));
+  }
+
   // ----- Récent -----
   async loadRecents() {
     const seq = ++this.recentSeq;
@@ -640,7 +785,7 @@ export class Explorer {
 
   recentRow(t, when) {
     const href = route('tache', t.id);
-    return h('a', { class: `row task recent ${t.groupe || ''}`, href, title: t.titre, dataset: { href, key: href } },
+    return starred(t, h('a', { class: `row task recent ${t.groupe || ''}`, href, title: t.titre, dataset: { href, key: href } },
       t.active ? h('span', { class: 'dot running', title: 'Exécution en cours' }) : statusDot(t.statut, t.groupe),
       h('span', { class: 'row-main' },
         h('span', { class: 'row-title' }, shortTitle(t)),
@@ -648,7 +793,7 @@ export class Explorer {
       h('span', { class: 'row-meta' },
         taskMarks(t),
         t.a_trier > 0 && h('span', { class: 'to-sort' }, `${t.a_trier} à trier`),
-        t.routine_active && h('span', { class: 'mark', title: 'Routine : ' + t.routine }, '↻')));
+        t.routine_active && h('span', { class: 'mark', title: 'Routine : ' + t.routine }, '↻'))));
   }
 
   // ↑ ↓ : passer d'une tâche à la suivante ; Entrée ouvre celle qui a le focus.
@@ -697,7 +842,8 @@ export class Explorer {
     }
     const make = (href, lead, title, path, full = title) => h('a', { href, class: 'row', title: full, dataset: { href } },
       lead, h('span', { class: 'row-main' }, h('span', { class: 'row-title' }, title), h('span', { class: 'row-sub path' }, path)));
-    const tasks = (r.taches || []).map((t) => make(route('tache', t.id), statusDot(t.statut, t.groupe), shortTitle(t), t.niveau || 'racine', t.titre));
+    const tasks = (r.taches || []).map((t) => starred(t,
+      make(route('tache', t.id), statusDot(t.statut, t.groupe), shortTitle(t), t.niveau || 'racine', t.titre)));
     const notes = (r.notes || []).map((n) => make(route('note', n.chemin), icon('note'), n.titre, n.chemin));
     this.body.replaceChildren(h('div', { class: 'group' }, [
       tasks.length > 0 && h('h2', {}, 'Tâches'), ...tasks,

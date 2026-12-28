@@ -104,3 +104,65 @@ Le système SHALL exiger une confirmation explicite avant d'écrire dans un fich
 #### Scenario: Écriture sans confirmation
 - **WHEN** l'enregistrement d'un fichier protégé arrive sans confirmation
 - **THEN** il est refusé avec une demande de confirmation et le fichier est inchangé
+
+### Requirement: Dossier en ligne traité comme un niveau
+Le système SHALL accepter comme niveau un dossier présent seulement dans une racine miroir : l'ouvrir, parler à son responsable, y créer une tâche, une note ou un projet, y ranger un élément. Le dossier SHALL être créé dans le cerveau au premier de ces gestes qui écrit ; une lecture MUST NOT rien créer. Un dossier ignoré, caché, inconnu ou de tâches MUST NOT être créé ainsi.
+
+#### Scenario: Consultation
+- **WHEN** l'utilisateur ouvre un dossier en ligne et sa conversation vide
+- **THEN** la fiche et la conversation s'affichent, et aucun dossier n'est créé dans le cerveau
+
+#### Scenario: Premier message
+- **WHEN** l'utilisateur envoie un message au responsable d'un dossier en ligne
+- **THEN** le dossier est créé dans le cerveau, l'agent y travaille, et ses documents en ligne restent visibles
+
+#### Scenario: Dossier ignoré
+- **WHEN** un message vise un dossier en ligne dont le nom est ignoré
+- **THEN** il est refusé et rien n'est créé
+
+### Requirement: Fichiers favoris
+Le système SHALL permettre de marquer une note ou un document comme favori et fournir la liste des favoris. Le fichier marqué MUST NOT être modifié. Un favori SHALL suivre son fichier rangé ailleurs depuis l'application ; un fichier disparu SHALL rester listé comme introuvable jusqu'à son retrait. Une tâche MUST NOT être marquée favorite.
+
+#### Scenario: Marquer puis retirer
+- **WHEN** l'utilisateur clique sur le marque-page d'un fichier, puis de nouveau
+- **THEN** le fichier entre dans la liste, puis en sort, et son contenu n'a pas changé
+
+#### Scenario: Fichier rangé ailleurs
+- **WHEN** un document favori est déplacé vers un autre projet
+- **THEN** la liste l'ouvre à son nouvel emplacement
+
+### Requirement: Lien vers un site rangé comme un fichier
+Le système SHALL traiter un fichier `.url` comme un document : listé avec l'adresse du site, marqué favori, déplacé, supprimé. L'ouvrir SHALL ouvrir le site. Le système MUST NOT ouvrir une adresse autre que http ou https.
+
+#### Scenario: Site en favori
+- **WHEN** l'utilisateur crée un lien dans un projet, le marque favori, puis clique dessus dans la liste des favoris
+- **THEN** le site s'ouvre dans le navigateur
+
+#### Scenario: Adresse dangereuse
+- **WHEN** un fichier `.url` désigne un fichier local ou une commande
+- **THEN** rien ne s'ouvre et l'erreur le dit
+
+### Requirement: Suppression d'une note ou d'un document
+Le système SHALL permettre à l'utilisateur de mettre une note ou un document à la corbeille après confirmation, y compris un document en ligne, et le fichier SHALL y rester récupérable. L'exemplaire d'un document au même chemin dans une racine miroir SHALL partir avec lui. Le fichier SHALL quitter aussitôt les listes et les favoris.
+
+#### Scenario: Document en ligne
+- **WHEN** l'utilisateur confirme la suppression d'un document présent sur une racine en ligne
+- **THEN** il est récupérable dans la corbeille du service en ligne, et la liste ne le montre plus
+
+#### Scenario: Présent des deux côtés
+- **WHEN** l'utilisateur supprime un document présent dans le cerveau et au même chemin dans le miroir
+- **THEN** les deux exemplaires sont mis à la corbeille
+
+### Requirement: Fichiers à l'abri de la suppression
+Une donnée protégée SHALL demander une confirmation propre. Une tâche, une fiche de contexte, un historique, un lien ou un fichier cité du poste MUST NOT être supprimé ainsi, et la commande SHALL refuser la suppression à un agent.
+
+#### Scenario: Demande d'un agent
+- **WHEN** un agent exécute `gb supprimer <chemin>` pendant une exécution
+- **THEN** la commande échoue et le fichier est intact
+
+### Requirement: Lecture des documents protégés
+Le système SHALL afficher en lecture seule le texte d'un `.docx` ou `.pptx` protégé après saisie de son mot de passe. Le mot de passe et le contenu clair MUST NOT être écrits sur le disque ni passés en argument, et la saisie MUST NOT être possible à distance.
+
+#### Scenario: Mot de passe juste
+- **WHEN** l'utilisateur ouvre un document protégé et saisit son mot de passe
+- **THEN** le texte s'affiche et le fichier n'est pas modifié

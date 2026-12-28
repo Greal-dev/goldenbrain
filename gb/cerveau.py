@@ -13,6 +13,7 @@ import time
 import unicodedata
 from datetime import date, datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from . import frontmatter as fmr
 from . import structure
@@ -39,10 +40,38 @@ class Confirmation(Erreur):
     code = 428
 
 
+def sans_ligature(texte: str) -> str:
+    for a, b in (("œ", "oe"), ("Œ", "Oe"), ("æ", "ae"), ("Æ", "Ae"), ("’", "'")):    # la décomposition Unicode les perdrait
+        texte = texte.replace(a, b)
+    return texte
+
+
 def slug(texte: str, longueur: int = 60) -> str:
-    t = unicodedata.normalize("NFKD", texte).encode("ascii", "ignore").decode()
+    t = unicodedata.normalize("NFKD", sans_ligature(texte)).encode("ascii", "ignore").decode()
     t = re.sub(r"[^a-zA-Z0-9]+", "-", t).strip("-").lower()
     return t[:longueur].strip("-") or "sans-titre"
+
+
+def adresse_web(texte) -> str:
+    """L'adresse d'un site, ou rien : seuls http et https s'ouvrent, jamais une commande ni un fichier."""
+    t = str(texte or "").strip()
+    try:
+        u = urlsplit(t)
+        valable = u.scheme.lower() in ("http", "https") and bool(u.hostname)
+    except ValueError:
+        return ""
+    return t if valable and len(t) <= 2000 and not re.search(r"[\s\x00-\x1f\x7f<>\"\\]", t) else ""
+
+
+def adresse_du_lien(p: Path) -> str:
+    """Adresse d'un fichier lien (`.url`, le raccourci Internet que Windows et macOS ouvrent aussi)."""
+    try:
+        with open(p, "rb") as f:
+            texte = f.read(8000).decode("utf-8-sig", "replace")
+    except OSError:
+        return ""
+    m = re.search(r"^\[InternetShortcut\][^\[]*?^URL=(.*)$", texte, re.M | re.I)
+    return adresse_web(m[1]) if m else ""
 
 
 def _cle(texte: str) -> str:
@@ -133,6 +162,8 @@ class Cerveau:
         self._scan = None
         self._scan_t = 0.0
         self.verrou = threading.RLock()
+        from . import poste as _poste
+        self.poste = _poste.Poste(self)
 
     # --- Confinement ---------------------------------------------------
 
@@ -187,7 +218,7 @@ class Cerveau:
                         analyse = self._analyser(ident, texte, st.st_mtime)
                         # calculé une fois par version du fichier, pas à chaque balayage
                         analyse["titre_court"] = titre_court(analyse["titre"], niveau, bool(analyse["routine"]))
-                        cache = (cle, analyse)
+                        cache = (cle, analyse, self.poste.cites(texte), structure.lire(texte)["etat"])
                         self._cache_taches[ident] = cache
                     info = dict(cache[1])
                     info["niveau"] = niveau
@@ -316,11 +347,38 @@ class Cerveau:
                 "etapes_total": len(s["deroule"]), "etapes_faites": sum(c["fait"] for c in s["deroule"]),
                 "fini_definie": s["fini_definie"]}
 
+    def statut_canonique(self, valeur: str) -> str:
+        """Un statut de même libellé et de même groupe qu'un statut porteur de rôle en est un synonyme.
+
+        « terminee » à côté de « fait » : le même « Terminé », donc les mêmes gardes et le même bouton « Valider ».
+        """
+        statuts, roles = self.cfg["taches"]["statuts"], self.cfg["taches"]["roles"].values()
+        if valeur in statuts and valeur not in roles:
+            for role in roles:
+                if role in statuts and self._statut(role) == self._statut(valeur):
+                    return role
+        return valeur
+
+    def statuts(self) -> list[dict]:
+        """Statuts proposés, sans synonyme, dans l'ordre de la vie d'une tâche : ouvert, en attente, clos."""
+        roles = self.cfg["taches"]["roles"]
+        rang = {roles.get(r): i for i, r in enumerate(("defaut", "lancement", "attente_utilisateur", "termine", "valide"))}
+        liste = [{"valeur": k, "libelle": self._statut(k)[0], "groupe": self._statut(k)[1]}
+                 for k in self.cfg["taches"]["statuts"] if self.statut_canonique(k) == k]
+        groupes = ("ouvert", "attente", "clos")
+        return sorted(liste, key=lambda s: (groupes.index(s["groupe"]) if s["groupe"] in groupes else 0,
+                                            rang.get(s["valeur"], len(rang))))
+
     def _statut(self, valeur: str) -> tuple[str, str]:
         s = self.cfg["taches"]["statuts"].get(valeur)
         if s:
             return s.get("libelle", valeur), s.get("groupe", "ouvert")
         return (valeur or "Sans statut"), "ouvert"
+
+    def _finie(self, statut: str) -> bool:
+        """Validée ou annulée. « Terminé » ne l'est pas encore tant qu'une validation est attendue."""
+        roles = self.cfg["taches"]["roles"]
+        return self._statut(statut)[1] == "clos" and not (statut == roles["termine"] and roles.get("valide"))
 
     def _analyser(self, ident: str, texte: str, mtime: float) -> dict:
         t = self.cfg["taches"]
@@ -329,25 +387,42 @@ class Cerveau:
         def champ(nom):
             v = fm.get(t[nom], "")
             return v if isinstance(v, str) else ""
-        statut = champ("champ_statut")
+        statut = self.statut_canonique(champ("champ_statut"))
         libelle, groupe = self._statut(statut)
         registre = fmr.lire_registre(texte, t["section_registre"])
         return {"id": ident,
                 "titre": fmr.titre(texte, Path(ident).stem.replace("-", " ")),
                 "statut": statut, "libelle": libelle, "groupe": groupe,
                 "echeance": champ("champ_echeance")[:10],
+                "reporte": champ("champ_report")[:10],
                 "routine": champ("champ_routine"),
                 "automatisation": champ("champ_automatisation"),
                 "modifie": _iso(mtime),
                 "activite": self._activite(ident, fm, registre, mtime),
                 "parent_brut": champ("champ_parent"), "parent": "",
                 "priorite": champ("champ_priorite").lower(),
+                "importante": champ("champ_importante").strip().lower() in ("oui", "true") and not self._finie(statut),
                 "occurrence": str(fm.get("occurrence", "")).strip().lower(),
                 **self._avancement(texte),
                 "pilote_force": str(fm.get("pilote", "")).strip().lower(),
                 "dernier_registre": registre[-1]["texte"] if registre else None}
 
     # --- Lecture -------------------------------------------------------
+
+    def dans_dossier_de_taches(self, rel: str) -> bool:
+        """Le fichier `rel` est, ou deviendrait, une tâche."""
+        dossier = os.path.dirname(rel)
+        return dossier in self._transverses or os.path.basename(dossier).lower() in self._noms_taches
+
+    def chemins_cites(self) -> set[str]:
+        """Chemins du dossier personnel que citent les tâches."""
+        taches = self.scanner()["taches"]
+        with self.verrou:
+            return {c for i in taches for c in (self._cache_taches.get(i) or ((), {}, (), ""))[2]}
+
+    def etat_de(self, ident: str) -> str:
+        """Zone « État » d'une tâche, telle qu'au dernier balayage."""
+        return (self._cache_taches.get(ident) or ((), {}, (), ""))[3]
 
     def arbre(self) -> dict:
         niveaux = self.scanner()["niveaux"]
@@ -365,8 +440,33 @@ class Cerveau:
         rel = self.rel(self.resoudre(rel))
         n = self.scanner()["niveaux"].get(rel)
         if n is None:
-            raise Introuvable(f"niveau introuvable : {rel or '(racine)'}")
+            if not self.dossier_en_ligne(rel):
+                raise Introuvable(f"niveau introuvable : {rel or '(racine)'}")
+            comptes = [len(fichiers) for i in range(len(self.miroirs)) for d, fichiers in self.index.dossiers(i).items()
+                       if d == rel or d.startswith(rel + "/")]
+            return {"nom": os.path.basename(rel), "enfants": [], "fiche": None, "notes": [], "taches": [],
+                    "documents": sum(len(self.index.fichiers(i, rel)) for i in range(len(self.miroirs))),
+                    "documents_total": sum(comptes), "en_ligne": True}
         return n
+
+    def dossier_en_ligne(self, rel: str) -> bool:
+        """Dossier qui n'existe que dans une racine miroir : un niveau en puissance, que `adopter` crée ici."""
+        parties = rel.split("/")
+        return (bool(rel) and not (self.racine / rel).exists()
+                and not any(p.lower() in self._noms_taches or self._ignore(p, "/".join(parties[:i + 1]))
+                            or "/".join(parties[:i + 1]) in self._transverses for i, p in enumerate(parties))
+                and any(self.index.connu(i, rel) if self.index.pret(i) else (m / rel).is_dir()
+                        for i, m in enumerate(self.miroirs)))
+
+    def adopter(self, rel: str):
+        """Crée dans le cerveau le dossier d'un niveau en ligne, au premier geste qui y écrit. Lire n'y suffit pas."""
+        p = self.resoudre(rel)
+        if p.is_dir():
+            return
+        if not self.dossier_en_ligne(self.rel(p)):
+            raise Introuvable(f"niveau introuvable : {rel}")
+        p.mkdir(parents=True, exist_ok=True)
+        self.invalider()
 
     def sous_taches(self, rel: str) -> list[dict]:
         """Tâches des niveaux strictement inférieurs."""
@@ -394,7 +494,8 @@ class Cerveau:
                 "sous_taches": sorted(self.sous_taches(rel), key=lambda t: (t["niveau"],) + tri(t)),
                 "notes": [{"chemin": c, "titre": Path(c).stem, "modifie": _iso(m)}
                           for c, m in sorted(n["notes"], key=lambda x: -x[1])],
-                "organigramme": self.organigramme(rel),
+                "organigramme": self.organigramme(rel) if rel in scan["niveaux"] else [],
+                "en_ligne": bool(n.get("en_ligne")), "documents": n["documents"], "documents_total": n["documents_total"],
                 "sous_dossiers": [{"chemin": e, "nom": scan["niveaux"][e]["nom"],
                                    "ouvertes_total": scan["niveaux"][e]["ouvertes_total"]}
                                   for e in n["enfants"] if e in scan["niveaux"]]}
@@ -440,7 +541,7 @@ class Cerveau:
         """
         t = self.cfg["taches"]
         geres = {t["champ_statut"], t["champ_echeance"], t["champ_routine"], t["champ_automatisation"],
-                 t["champ_parent"], t["champ_priorite"], "pilote", "occurrence"}
+                 t["champ_report"], t["champ_parent"], t["champ_priorite"], t["champ_importante"], "pilote", "occurrence"}
         masquees = set(t.get("proprietes_masquees", []))
         segments = [_cle(s) for s in niveau.split("/") if s]
         utiles, redondantes = [], []
@@ -558,16 +659,21 @@ class Cerveau:
             if valeur is None:
                 continue
             valeur = str(valeur).strip()
-            if "\n" in valeur or len(valeur) > 500:
+            if any(x in valeur for x in "\n\r") or len(valeur) > 500:
                 raise Erreur(f"valeur invalide pour {nom}")
             if nom == "statut":
                 if valeur not in t["statuts"]:
-                    raise Erreur(f"statut inconnu : {valeur} (connus : {', '.join(t['statuts'])})")
-                sortie[t["champ_statut"]] = valeur
+                    raise Erreur(f"statut inconnu : {valeur} (connus : "
+                                 f"{', '.join(s['valeur'] for s in self.statuts())})")
+                sortie[t["champ_statut"]] = self.statut_canonique(valeur)
             elif nom == "echeance":
                 if valeur and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", valeur):
                     raise Erreur("échéance attendue au format AAAA-MM-JJ")
                 sortie[t["champ_echeance"]] = valeur
+            elif nom == "reporte":
+                if valeur and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", valeur):
+                    raise Erreur("date de report attendue au format AAAA-MM-JJ")
+                sortie[t["champ_report"]] = valeur or None
             elif nom == "routine":
                 if valeur:
                     routines.analyser(valeur)
@@ -578,6 +684,10 @@ class Cerveau:
                 if valeur and valeur not in ("haute", "basse"):
                     raise Erreur("priorité attendue : haute, basse, ou vide")
                 sortie[t["champ_priorite"]] = valeur or None
+            elif nom == "importante":
+                if valeur not in ("oui", ""):
+                    raise Erreur("importante attendue : oui, ou vide")
+                sortie[t["champ_importante"]] = valeur or None
             elif nom == "occurrence":
                 if valeur and valeur != "tache":
                     raise Erreur("occurrence attendue : tache, ou vide")
@@ -606,6 +716,14 @@ class Cerveau:
                 restantes = [c["texte"] for c in structure.cases(texte, "fini") if not c["fait"]]
                 if restantes:
                     raise Erreur("Definition of Done non atteinte : " + " ; ".join(restantes[:5]))
+            etoile = self.cfg["taches"]["champ_importante"]
+            if self._finie(vise if vise is not None else self.scanner()["taches"][ident]["statut"]):
+                if poses.get(etoile):
+                    raise Erreur("tâche validée ou annulée : elle ne peut pas être marquée importante")
+                if etoile in fmr.lire(texte):       # l'étoile s'éteint avec la tâche
+                    poses[etoile] = None
+                if self.cfg["taches"]["champ_report"] in fmr.lire(texte):       # et le report avec elle
+                    poses[self.cfg["taches"]["champ_report"]] = None
             for cle, valeur in poses.items():
                 texte = fmr.definir(texte, cle, valeur)
             self._ecrire(p, texte)
@@ -613,6 +731,16 @@ class Cerveau:
                 return {"id": ident, "titre": self.scanner()["taches"][ident]["titre"],
                         "archivee": self.cloturer(ident)}
         return self.tache(ident)
+
+    def corriger(self, ident: str, ancien: str, nouveau: str) -> dict:
+        """Remplace un passage du texte d'une tâche, présent une seule fois ; ni frontmatter ni registre."""
+        with self.verrou:
+            t = self.tache(ident)
+            n = t["corps"].count(ancien) if ancien.strip() else 0
+            if n != 1:
+                raise Erreur("passage introuvable dans la tâche : recopiez-le exactement" if not n else
+                             f"passage présent {n} fois : citez-en davantage pour qu'il soit unique")
+            return self.modifier_tache(t["id"], corps=t["corps"].replace(ancien, nouveau), mtime=t["mtime"])
 
     def cocher(self, ident: str, zone: str, i: int, fait: bool = True) -> dict:
         """Coche une case de la Definition of Done (`fini`) ou du déroulé (`deroule`)."""
@@ -638,6 +766,11 @@ class Cerveau:
             p, texte, _ = self._lire(ident)
             self._ecrire(p, structure.ecrire(texte, zone, contenu))
         return self.tache(ident)
+
+    def oublier(self, ident: str):
+        """La tâche vient de quitter son dossier : elle sort des listes sans attendre le prochain balayage."""
+        self._cache_taches.pop(ident, None)
+        self.invalider()
 
     def cloturer(self, ident: str) -> dict:
         """Tâche validée : son registre rejoint l'historique du niveau, son fichier part aux archives."""
@@ -682,14 +815,48 @@ class Cerveau:
     def dossier_taches(self, niveau: str) -> Path:
         """Dossier où créer une tâche du niveau (existant de préférence)."""
         base = self.resoudre(niveau)
-        if not base.is_dir():
-            raise Introuvable(f"niveau introuvable : {niveau}")
+        self.adopter(niveau)
         if self.rel(base) == "" and self._transverses:
             return self.resoudre(sorted(self._transverses)[0])
         for e in os.scandir(base):
             if e.is_dir() and e.name.lower() in self._noms_taches:
                 return Path(e.path)
         return base / self.cfg["taches"]["dossiers"][0]
+
+    def _niveau_de_rangement(self, niveau: str) -> str:
+        """Une tâche sans projet attend dans le niveau de capture : la racine n'en porte aucune."""
+        capture = self.cfg["taches"].get("capture", "").strip("/")
+        if capture and (niveau == capture or self.rel(self.resoudre(niveau)) == ""):
+            self.resoudre(capture).mkdir(exist_ok=True)
+            return capture
+        return niveau
+
+    def deplacer_tache(self, ident: str, niveau: str) -> dict[str, str]:
+        """Change une tâche de niveau, avec ses sous-tâches rangées au même endroit : {ancien: nouveau}.
+
+        Seul l'emplacement change ici : l'appelant fait suivre les liens (`rangement.suivre_liens`). Le lien de parenté tient au nom du fichier.
+        """
+        with self.verrou:
+            ident = self.id_tache(ident)
+            self.invalider()
+            taches = self.scanner()["taches"]
+            origine = taches[ident]["niveau"]
+            d = self.dossier_taches(self._niveau_de_rangement(niveau))
+            lot = [ident]
+            for x in lot:
+                lot += [i for i, f in taches.items() if f["parent"] == x and f["niveau"] == origine and i not in lot]
+            vers = {x: d / os.path.basename(x) for x in lot}
+            if d == self.resoudre(ident).parent:
+                raise Erreur("la tâche est déjà rangée là")
+            pris = [p.name for p in vers.values() if p.exists()]
+            if pris:
+                raise Conflit(f"une tâche du même nom y existe déjà : {pris[0]}")
+            d.mkdir(exist_ok=True)
+            for x, p in vers.items():
+                os.rename(self.resoudre(x), p)
+                self._cache_taches.pop(x, None)
+            self.invalider()
+            return {x: self.rel(p) for x, p in vers.items()}
 
     def creer_tache(self, niveau: str, titre: str, corps: str = "", fini: list[str] | None = None,
                     etapes: list[str] | None = None, **champs) -> dict:
@@ -699,6 +866,7 @@ class Cerveau:
         t = self.cfg["taches"]
         champs.setdefault("statut", t["roles"]["defaut"])
         poses = self._valider_champs(champs)
+        niveau = self._niveau_de_rangement(niveau)
         with self.verrou:
             d = self.dossier_taches(niveau)
             d.mkdir(exist_ok=True)
@@ -739,8 +907,7 @@ class Cerveau:
         if not titre:
             raise Erreur("titre requis")
         d = self.resoudre(dossier)
-        if not d.is_dir():
-            raise Introuvable(f"dossier introuvable : {dossier}")
+        self.adopter(dossier)
         p = d / f"{slug(titre)}.md"
         with self.verrou:
             if p.exists():
@@ -748,6 +915,23 @@ class Cerveau:
             self._ecrire(p, f"---\ntype: note\ncreated: {date.today():%Y-%m-%d}\n---\n\n"
                             f"# {titre}\n\n{contenu.strip()}\n".rstrip("\n") + "\n")
         return {"chemin": self.rel(p)}
+
+    def creer_lien(self, dossier: str, titre: str, adresse: str) -> dict:
+        """Un site rangé comme un fichier : listé, favori, déplacé, supprimé comme un document."""
+        titre = " ".join((titre or "").split())
+        if not titre:
+            raise Erreur("titre requis")
+        adresse = adresse_web(adresse)
+        if not adresse:
+            raise Erreur("adresse de site attendue, commençant par https:// ou http://")
+        d = self.resoudre(dossier)
+        self.adopter(dossier)
+        p = d / f"{slug(titre)}.url"
+        with self.verrou:
+            if p.exists():
+                raise Conflit(f"un lien porte déjà ce nom : {self.rel(p)}")
+            self._ecrire(p, f"[InternetShortcut]\nURL={adresse}\n")
+        return {"chemin": self.rel(p), "lien": adresse}
 
     # --- Documents -----------------------------------------------------
 
@@ -770,7 +954,8 @@ class Cerveau:
             niveau = nom.lower() in self._noms_taches or (not sous and local.is_dir())
             if source != "cerveau" and not niveau and not nom.startswith(".") and nom not in vus:
                 vus.add(nom)
-                dossiers.append({"nom": nom, "sous": f"{sous}/{nom}".strip("/")})
+                dossiers.append({"nom": nom, "sous": f"{sous}/{nom}".strip("/"),
+                                 "niveau": self.dossier_en_ligne(f"{courant}/{nom}".strip("/"))})
 
         def document(nom, source, racine_rel, taille=None, modifie=None, url=None):
             if nom in noms or nom.startswith(".") or nom.endswith(".md") or len(docs) >= limite:
@@ -778,6 +963,9 @@ class Cerveau:
             noms.add(nom)
             docs.append({"nom": nom, "chemin": f"{racine_rel}/{nom}".strip("/"), "source": source,
                          "taille": taille, "modifie": modifie, "url": url})
+            if source == "cerveau" and nom.lower().endswith(".url"):    # en ligne, le lire coûterait une seconde
+                lien = adresse_du_lien(self.racine / racine_rel / nom)
+                docs[-1].update(lien=lien, url=lien or None)
 
         def lire_sur_place(racine: Path, source: str):
             d = self.resoudre(courant, racine)
@@ -804,18 +992,31 @@ class Cerveau:
             else:
                 lire_sur_place(miroir, source)
         dossiers.sort(key=lambda d: d["nom"].lower())
-        return {"sous": sous, "dossiers": dossiers, "documents": docs}
+        return {"sous": sous, "dossiers": dossiers, "documents": docs,
+                "niveau": courant in self.scanner()["niveaux"] or self.dossier_en_ligne(courant)}
 
     EXECUTABLES = (".desktop", ".sh", ".bash", ".py", ".pl", ".rb", ".run", ".appimage", ".exe", ".bat",
                    ".cmd", ".jar", ".deb", ".rpm")
 
     def rel_document(self, rel: str, source: str) -> str:
         """Chemin relatif d'un document, tel que le classement des fichiers l'attend."""
-        racine = self.racine if not source.startswith("miroir:") else self.miroirs[int(source.split(":", 1)[1])]
-        return os.path.relpath(self.fichier(rel, source), racine)
+        if source == "poste":
+            return rel
+        return os.path.relpath(self.fichier(rel, source), self._racine_de(source))
+
+    def _racine_de(self, source: str) -> Path:
+        """Liste fermée : une source inconnue n'est jamais prise pour le cerveau."""
+        if source == "cerveau":
+            return self.racine
+        m = re.fullmatch(r"miroir:(\d{1,3})", source) if isinstance(source, str) else None
+        if not m or int(m[1]) >= len(self.miroirs):
+            raise Erreur("source inconnue")
+        return self.miroirs[int(m[1])]
 
     def garde_ecriture(self, rel: str, source: str, confirmer: bool):
-        """Une donnée protégée ne s'écrit que sur confirmation explicite."""
+        """Une donnée protégée ne s'écrit que sur confirmation explicite ; un dossier cité, jamais."""
+        if source == "poste":
+            raise Interdit("hors du cerveau, un fichier se lit mais ne s'écrit pas")
         if self.classe(self.rel_document(rel, source))["protege"] and not confirmer:
             raise Confirmation("fichier protégé : confirmation requise pour l'enregistrer")
 
@@ -835,27 +1036,33 @@ class Cerveau:
     def ouvrir(self, rel: str, source: str = "cerveau", editeur: bool = False) -> dict:
         """Ouvre un document dans l'application par défaut du poste, ou dans son éditeur. Jamais un exécutable."""
         p = self.fichier(rel, source)
-        if p.suffix.lower() in self.EXECUTABLES or (source == "cerveau" and os.access(p, os.X_OK)):
+        if self.executable(p, droits=source == "cerveau"):
             raise Interdit("ce type de fichier ne s'ouvre pas depuis l'application")
-        modele = self.cfg["cerveau"]["ouvrir"]
-        if editeur and p.suffix.lower() == ".pdf":
-            modele = self.cfg["cerveau"]["editer_pdf"]
-        commande = [a.replace("{chemin}", str(p)) for a in modele]
+        self.lancer_ouverture(p, "editer_pdf" if editeur and p.suffix.lower() == ".pdf" else "ouvrir")
+        return {"ok": True}
+
+    def executable(self, p: Path, droits: bool = True) -> bool:
+        """`droits` : tenir compte du droit d'exécution (un miroir monté peut le donner à tout fichier)."""
+        return p.suffix.lower() in self.EXECUTABLES or (droits and os.access(p, os.X_OK))
+
+    def lancer_ouverture(self, p: Path, reglage: str = "ouvrir"):
+        modele = self.cfg["cerveau"][reglage]
+        cible = str(p)
+        if p.suffix.lower() == ".url" and p.is_file():
+            cible = adresse_du_lien(p)
+            if not cible:
+                raise Erreur("ce lien ne contient pas d'adresse de site")
+        commande = [a.replace("{chemin}", cible) for a in modele]
         try:
             subprocess.Popen(commande, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                              stderr=subprocess.DEVNULL, start_new_session=True)
         except OSError as e:
             raise Erreur(f"ouverture impossible : {e}")
-        return {"ok": True}
 
     def fichier(self, rel: str, source: str = "cerveau") -> Path:
-        if source.startswith("miroir:"):
-            try:
-                racine = self.miroirs[int(source.split(":", 1)[1])]
-            except (ValueError, IndexError):
-                raise Erreur("source inconnue")
-        else:
-            racine = self.racine
+        if source == "poste":
+            return self.poste.fichier(rel)
+        racine = self._racine_de(source)
         p = self.resoudre(rel, racine)
         if not p.is_file():
             raise Introuvable(f"fichier introuvable : {rel}")

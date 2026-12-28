@@ -10,7 +10,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import config
+from . import config, liens, rangement
 from .cerveau import Erreur
 
 AIDE = """gb — GoldenBrain Zéro : tâches, notes et agents d'un second cerveau.
@@ -18,11 +18,14 @@ AIDE = """gb — GoldenBrain Zéro : tâches, notes et agents d'un second cervea
 Lire
   gb recents [--nombre N]               tâches par dernière activité, la plus récente d'abord
   gb aujourdhui                         ce qui attend, tourne, arrive à échéance
+  gb importantes                        tâches marquées d'une étoile
+  gb favoris                            fichiers marqués favoris
   gb arbre [niveau] [--profondeur N]    niveaux et nombre de tâches ouvertes
   gb taches [niveau] [--closes]         tâches du niveau et des niveaux inférieurs
   gb tache <id>                         brief et registre d'une tâche
   gb notes [niveau]                     notes du niveau
   gb chercher <texte>                   tâches et notes
+  gb ouvrir <chemin>                    ouvre sur le poste un fichier ou un dossier (jamais un exécutable)
 Écrire
   gb creer <niveau> "<titre>" --fini "<critère de fin>" [--fini …] --etape "<étape>" [--etape …]
                                         [--corps TEXTE|-] [--echeance AAAA-MM-JJ] [--priorite haute|basse]
@@ -31,11 +34,20 @@ Lire
   gb cocher [<id>] fini|deroule <n>     coche une case de la Definition of Done ou du déroulé (--non : décoche)
   gb etat [<id>] "<texte>"              réécrit la zone État de la tâche
   gb statut [<id>] <valeur>             change le statut (« terminé » exige la Definition of Done cochée)
+  gb importante [<id>] [--non]          marque la tâche d'une étoile (--non : la retire)
+  gb favori <chemin> [--non]            marque un fichier favori (--non : le retire)
+  gb reporter <id> [AAAA-MM-JJ]         cache la tâche des listes jusqu'à cette date ; sans date : lève le report
   gb valider <id>                       valide une tâche terminée : registre versé à l'historique, fichier archivé
+  gb projet <niveau> "<nom>" [--objectif TEXTE|-]   crée un projet : un dossier et sa fiche
+  gb deplacer <id|chemin> <niveau>      range une tâche (avec ses sous-tâches et sa conversation), une note ou un
+                                        document dans un autre projet ; les liens suivent (--confirmer : fichier protégé)
+  gb supprimer <id|chemin>              met une tâche, une note ou un document à la corbeille (réservé à l'utilisateur)
   gb registre [<id>] "<une ligne>"      consigne une action (200 caractères au plus)
   gb modifier <id> [--echeance …] [--routine …] [--automatisation …] [--priorite haute|basse|""]
                                         [--occurrence tache|""]   (tache : une sous-tâche datée par occurrence)
+  gb corriger <id> "<passage exact>" "<nouveau passage>"   retouche le texte d'une tâche (procédure d'une routine…)
   gb note <niveau> "<titre>" [--contenu TEXTE|-]
+  gb lien <niveau> "<titre>" <adresse>   range un site comme un fichier (https://…), qui s'ouvre d'un clic
 Piloter
   gb lancer <id> ["consigne"] [--profil P] [--modele M] [--attendre]    confie la tâche à un harnais
   gb parler <niveau> "message" [--profil P] [--modele M] [--attendre]   parle au responsable d'un niveau
@@ -52,6 +64,9 @@ Système
   gb occurrence <id>                    lance maintenant une occurrence d'une routine (essai, rattrapage)
   gb interrompues                       exécutions coupées par un arrêt du service
   gb reprendre <n> [--ecarter]          relance (ou écarte) l'exécution interrompue n° n
+  gb appareils                          téléphones associés à l'accès distant
+  gb appareil ajouter ["<nom>"]         code d'association d'un téléphone (deux minutes, une fois)
+  gb appareil revoquer <nom>|--tous     coupe aussitôt l'accès d'un téléphone, ou de tous
   gb redemarrer [--maintenant]          redémarre le service quand plus rien ne tourne (jamais pendant un travail)
   gb menage                             purge conversations et brouillons périmés
   gb alleger [niveau] [--appliquer]     relève (ou retire) les propriétés de tâches vides ou qui redisent leur dossier
@@ -68,6 +83,18 @@ Fichiers de travail éphémères : dans $GB_BROUILLON, jamais dans le cerveau.
 
 def _niveau(v: str) -> str:
     return "" if v in (".", "/", "racine") else v.strip("/")
+
+
+def _fichier_a_deplacer(cer, arg: str) -> dict | None:
+    """Note ou document désigné par son chemin, ici ou en ligne ; None : c'est une tâche."""
+    if (cer.resoudre(arg)).is_file():
+        return None if cer.dans_dossier_de_taches(arg) else {"chemin": arg, "source": "cerveau"}
+    if "." in os.path.basename(arg) and not arg.endswith(".md"):
+        d, _, nom = arg.rpartition("/")
+        for i in range(len(cer.miroirs)):
+            if any(x[0] == nom for x in cer.index.fichiers(i, d)):
+                return {"chemin": arg, "source": f"miroir:{i}"}
+    return None
 
 
 def _url(app) -> str:
@@ -100,7 +127,8 @@ def _serveur_actif(app) -> bool:
 
 def _occupe(etat: dict) -> bool:
     """Un redémarrage couperait une exécution, ou perdrait un vocal en attente de transcription."""
-    return bool(etat["actives"] or (etat.get("telegram") or {}).get("vocaux"))
+    return bool(etat["actives"] or (etat.get("telegram") or {}).get("vocaux")
+                or etat.get("dictees_en_cours"))
 
 
 def _signaler(app):
@@ -186,6 +214,11 @@ def _analyseur() -> argparse.ArgumentParser:
     cmd("servir")
     cmd("aujourdhui")
     cmd("recents", opt("--nombre", type=int))
+    cmd("importantes")
+    cmd("favoris")
+    cmd("favori", pos("chemin"), drapeau("--non"))
+    cmd("importante", pos("id", nargs="?"), drapeau("--non"))
+    cmd("reporter", pos("id"), pos("date", nargs="?", default=""))
     cmd("arbre", pos("niveau", nargs="?", default=""), opt("--profondeur", type=int))
     cmd("taches", pos("niveau", nargs="?", default=""), drapeau("--closes"), drapeau("--json"))
     cmd("tache", pos("id"), drapeau("--json"))
@@ -196,21 +229,29 @@ def _analyseur() -> argparse.ArgumentParser:
     cmd("cocher", pos("arguments", nargs="+"), drapeau("--non"))
     cmd("etat", pos("arguments", nargs="+"))
     cmd("valider", pos("id"))
+    cmd("supprimer", pos("id"))
+    cmd("projet", pos("niveau"), pos("nom"), opt("--objectif"))
+    cmd("deplacer", pos("id"), pos("niveau"), drapeau("--confirmer"))
     cmd("statut", pos("arguments", nargs="+"))
     cmd("registre", pos("arguments", nargs="+"))
     cmd("modifier", pos("id"), opt("--echeance"), opt("--routine"), opt("--automatisation"), opt("--priorite"),
         opt("--occurrence"))
+    cmd("corriger", pos("id"), pos("ancien"), pos("nouveau"))
     cmd("note", pos("niveau"), pos("titre"), opt("--contenu"))
+    cmd("lien", pos("niveau"), pos("titre"), pos("adresse"))
     cmd("lancer", pos("id"), pos("consigne", nargs="?", default=""), opt("--profil"), opt("--modele"),
         drapeau("--attendre"))
     cmd("parler", pos("niveau"), pos("message"), opt("--profil"), opt("--modele"), drapeau("--attendre"))
     cmd("modeles", pos("profil"))
     cmd("indexer")
+    cmd("ouvrir", pos("chemin"))
     cmd("alleger", pos("niveau", nargs="?", default=""), drapeau("--appliquer"))
     cmd("routines", pos("action", nargs="?", default=""))
     cmd("occurrence", pos("id"))
     cmd("interrompues")
     cmd("reprendre", pos("numero", type=int), drapeau("--ecarter"))
+    cmd("appareils")
+    cmd("appareil", pos("action"), pos("nom", nargs="?", default=""), drapeau("--tous"))
     cmd("redemarrer", drapeau("--maintenant"))
     cmd("automatiser", pos("id"))
     cmd("stop", pos("cible"))
@@ -254,7 +295,7 @@ def _executer(args) -> int | None:
         servir(app)
     elif c == "aujourdhui":
         a = _http(app, "GET", "aujourdhui") if _serveur_actif(app) else app.aujourdhui()
-        for cle, titre in (("attente", "Attend ma réponse"), ("actives", "En cours d'exécution"),
+        for cle, titre in (("attente", "Attend ma réponse"), ("a_valider", "À valider"), ("actives", "En cours d'exécution"),
                            ("echeances", "Échéances"), ("routines", "Routines")):
             if a[cle]:
                 print(f"\n== {titre} ==")
@@ -264,6 +305,27 @@ def _executer(args) -> int | None:
             print("\n== Fichiers à trier ==")
             for f in a["a_trier"]:
                 print(f"{f['chemin']}  ({f['titre']})")
+    elif c == "importantes":
+        for t in app.importantes()["taches"]:
+            print(_ligne(t))
+    elif c == "favoris":
+        for f in app.favoris.liste()["fichiers"]:
+            print(f["chemin"] + ("  (en ligne)" if f["source"].startswith("miroir:") else "")
+                  + ("  (introuvable)" if f["absent"] else ""))
+    elif c == "favori":
+        source = next((f["source"] for f in app.favoris.liste()["fichiers"] if f["chemin"] == args.chemin.strip("/")), None) \
+            if args.non else (_fichier_a_deplacer(cer, args.chemin) or {}).get("source")
+        r = app.favoris.marquer(args.chemin, source or "cerveau", not args.non)
+        print(f"{'Favori' if r['favori'] else 'Retiré des favoris'} : {r['chemin']}")
+        _signaler(app)
+    elif c == "reporter":
+        t = cer.modifier_tache(_id(args.id, app), {"reporte": args.date})
+        print(f"{t['titre']} : " + (f"reportée au {t['reporte']}" if t["reporte"] else "report levé"))
+        _signaler(app)
+    elif c == "importante":
+        t = cer.modifier_tache(_id(args.id, app), {"importante": "" if args.non else "oui"})
+        print(f"{'★' if t['importante'] else '☆'} {t['titre']}")
+        _signaler(app)
     elif c == "recents":
         for t in app.recents(limite=args.nombre or 20)["taches"]:
             print(f"{t['activite'][:16].replace('T', ' ')}  " + _ligne(t))
@@ -357,6 +419,33 @@ def _executer(args) -> int | None:
         print(f"Validée : {a.get('lignes', 0)} ligne(s) versée(s) dans {a.get('historique')}"
               + (f" ; fichier archivé dans {a['archive']}" if a.get("archive") else ""))
         _signaler(app)
+    elif c == "deplacer":
+        niveau, fichier = _niveau(args.niveau), _fichier_a_deplacer(cer, args.id)
+        if fichier:
+            corps = {**fichier, "niveau": niveau, "confirmer": args.confirmer}
+            r = _http(app, "POST", "deplacement", corps, delai=90) if _serveur_actif(app) else ex.deplacer_fichier(**corps)
+        else:
+            ident = cer.id_tache(args.id)       # le service sait si un agent y travaille
+            r = _http(app, "POST", "deplacement", {"id": ident, "niveau": niveau}, delai=40) if _serveur_actif(app) \
+                else ex.deplacer_tache(ident, niveau)
+        print(r.get("id") or r["chemin"])
+    elif c == "projet":
+        r = rangement.creer_projet(cer, _niveau(args.niveau), args.nom, _texte(args.objectif))
+        _signaler(app)
+        print(r["chemin"])
+    elif c == "supprimer":
+        if os.environ.get("GB_CIBLE"):
+            raise Erreur("la suppression est réservée à l'utilisateur : propose-la-lui")
+        f = _fichier_a_deplacer(cer, args.id)
+        if f:
+            if cer.classe(f["chemin"])["protege"]:
+                raise Erreur("fichier de données protégé : supprimez-le depuis l'interface, qui demande confirmation")
+            r = _http(app, "POST", "suppression", f, delai=40) if _serveur_actif(app) else ex.supprimer_fichier(**f)
+            print(f"À la corbeille : {r['chemin']}")
+            return 0
+        ident = cer.id_tache(args.id)        # le service sait si un agent y travaille
+        r = _http(app, "POST", "suppression", {"id": ident}, delai=40) if _serveur_actif(app) else ex.supprimer_tache(ident)
+        print(f"À la corbeille : {r['titre']}")
     elif c in ("statut", "registre"):
         a = args.arguments
         if len(a) > 2:
@@ -375,8 +464,15 @@ def _executer(args) -> int | None:
         t = cer.modifier_tache(args.id, champs)
         _signaler(app)
         print(t["id"])
+    elif c == "corriger":
+        print(cer.corriger(args.id, args.ancien, args.nouveau)["id"])
+        _signaler(app)
     elif c == "note":
         r = cer.creer_note(_niveau(args.niveau), args.titre, _texte(args.contenu))
+        _signaler(app)
+        print(r["chemin"])
+    elif c == "lien":
+        r = cer.creer_lien(_niveau(args.niveau), args.titre, args.adresse)
         _signaler(app)
         print(r["chemin"])
     elif c == "lancer":
@@ -400,6 +496,30 @@ def _executer(args) -> int | None:
         corps = {"i": args.numero - 1, "action": "ecarter" if args.ecarter else "relancer"}
         _http(app, "POST", "reprise", corps) if _serveur_actif(app) else ex.reprendre(corps["i"], corps["action"])
         print("Écartée." if args.ecarter else "Relancée.")
+    elif c == "appareils":
+        a = _http(app, "GET", "appareils") if _serveur_actif(app) else app.appareils_du_poste()
+        print("Accès distant : " + (f"ouvert sur {a['adresse']}" if a["actif"] else "fermé"))
+        for x in a["appareils"]:
+            print(f"{x['nom']}  (associé le {x['cree']}, vu le {x['vu']})")
+        if not a["appareils"]:
+            print("Aucun appareil associé.")
+    elif c == "appareil":
+        if args.action == "revoquer":
+            if bool(args.nom) == args.tous:
+                raise Erreur("gb appareil revoquer <nom>, ou --tous")
+            n = app.appareils.revoquer(args.nom, args.tous)     # le fichier fait foi, serveur en marche ou non
+            if args.tous and _serveur_actif(app):               # le code en cours vit dans le service
+                _http(app, "POST", "appareils/revoquer", {"tous": True})
+            _signaler(app)
+            print(f"{n} appareil(s) révoqué(s) : accès coupé.")
+        elif args.action == "ajouter":
+            if not _serveur_actif(app):
+                raise Erreur("le service doit tourner pour associer un appareil")
+            r = _http(app, "POST", "appareils", {"nom": args.nom})
+            print(f"Sur le téléphone, ouvrez {r['adresse']}\nou saisissez le code {r['code']} sur la page d'accueil "
+                  f"(valable {r['expire_s']} secondes, une fois).")
+        else:
+            raise Erreur("gb appareil ajouter|revoquer")
     elif c == "redemarrer":
         import subprocess
         while not args.maintenant and _serveur_actif(app) and _occupe(_http(app, "GET", "etat")):
@@ -433,6 +553,11 @@ def _executer(args) -> int | None:
             print(f"  {cle:<20} {n}")
         if args.appliquer:
             _signaler(app)
+    elif c == "ouvrir":
+        base = os.environ.get("GB_TACHE") or ""
+        chemin = args.chemin if args.chemin.startswith("~") else os.path.abspath(args.chemin)
+        ref = chemin if os.path.exists(os.path.expanduser(chemin)) else args.chemin
+        print(liens.ouvrir(app.cerveau, ref, base)["message"])
     elif c == "indexer":
         for i, m in enumerate(cer.index.miroirs):
             print(f"{m['racine']} : {cer.index.relever(i)} documents")

@@ -70,6 +70,36 @@ class Index:
         modele = self.miroirs[i].get("url")
         return modele.replace("{id}", ident) if modele and ident else None
 
+    def deplacer(self, source: str, ancien: str, vers: str, nouveau: str):
+        """Reporte un déplacement sans attendre le prochain relevé."""
+        def numero(s):
+            return int(s.partition(":")[2]) if s.startswith("miroir:") else None
+        i, j, ident = numero(source), numero(vers), ""
+        copies = {k: {d: list(l) for d, l in self._fichiers[k].items()} for k in {i, j} if k is not None and self.pret(k)}
+        if i in copies:
+            d, _, nom = ancien.rpartition("/")
+            ident = next((x[1] for x in copies[i].get(d, []) if x[0] == nom), "")
+            copies[i][d] = [x for x in copies[i].get(d, []) if x[0] != nom]
+        if j in copies:
+            d, _, nom = nouveau.rpartition("/")
+            copies[j][d] = sorted(copies[j].get(d, []) + [[nom, ident if i == j else ""]], key=lambda x: x[0].lower())
+        for k, dossiers in copies.items():
+            self._enregistrer(k, dossiers, self._quand[k])
+
+    def retirer(self, i: int, chemin: str):
+        """Oublie un document supprimé sans attendre le prochain relevé."""
+        d, _, nom = chemin.rpartition("/")
+        if self.pret(i) and any(x[0] == nom for x in self.fichiers(i, d)):
+            dossiers = {k: list(l) for k, l in self._fichiers[i].items()}
+            dossiers[d] = [x for x in dossiers[d] if x[0] != nom]
+            self._enregistrer(i, dossiers, self._quand[i])
+
+    def _enregistrer(self, i: int, dossiers: dict, quand: float):
+        tmp = self._chemin(i).with_suffix(".tmp")
+        tmp.write_text(json.dumps({"quand": quand, "dossiers": dossiers}, ensure_ascii=False), "utf-8")
+        tmp.replace(self._chemin(i))
+        self._poser(i, dossiers, quand)
+
     # --- Relevé ----------------------------------------------------------
 
     def relever(self, i: int) -> int:
@@ -99,11 +129,7 @@ class Index:
                     ajouter(f if rel == "." else f"{rel}/{f}")
         for liste in dossiers.values():
             liste.sort(key=lambda x: x[0].lower())
-        quand = time.time()
-        tmp = self._chemin(i).with_suffix(".tmp")
-        tmp.write_text(json.dumps({"quand": quand, "dossiers": dossiers}, ensure_ascii=False), "utf-8")
-        tmp.replace(self._chemin(i))
-        self._poser(i, dossiers, quand)
+        self._enregistrer(i, dossiers, time.time())
         return sum(len(v) for v in dossiers.values())
 
     def rafraichir(self, forcer: bool = False, journal=None, quand_fini=None) -> bool:

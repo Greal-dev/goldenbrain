@@ -1,15 +1,24 @@
 // Volets de discussion et d'affichage : conversation, fiches, documents.
 import {
-  store, h, patch, api, q, attempt, banner, skeleton, route, md, stripComments, parentOf,
+  store, h, patch, api, q, attempt, banner, skeleton, route, enc, md, stripComments, parentOf,
   fmtDay, fmtTime, statusKind, profileLabel, toast,
 } from './core.js';
-import { sortButtons, roleLabel, rankGlyph, taskRow, orgTree, statusDot, extPill, extension, icon, shortTitle } from './lists.js';
+import { star, bookmark, sortButtons, roleLabel, rankGlyph, taskRow, orgTree, statusDot, extPill, extension, icon, shortTitle } from './lists.js';
 
 function backLink(fallback) {
   return h('a', {
     class: 'icon back', href: fallback, 'aria-label': 'Retour',
     onclick: (ev) => { if (store.depth > 0) { ev.preventDefault(); history.back(); } },
   }, '‹');
+}
+
+// Occurrence d'une routine : le chemin vers la routine, où une remarque vaut pour toutes les suivantes.
+function routineLink(mere, short) {
+  if (!mere?.routine) return null;
+  return h('a', {
+    class: short ? 'chip routine-link' : 'routine-link', href: route('tache', mere.id),
+    title: `Aller à la routine « ${mere.titre} » : une remarque faite là vaut pour les prochaines occurrences`,
+  }, '↻ ', short ? 'Routine' : ['Routine : ', mere.titre]);
 }
 
 function crumbs(path) {
@@ -66,7 +75,10 @@ class Editable {
     this.draft = { texte: this.text, base: this.text, mtime: this.mtime };
     store.drafts.set(this.key, this.draft);
     this.edit();
-    this.el.querySelector('textarea').focus();
+    // Saisie aussi longue que le texte : ouvrir en haut, sans filer vers la fin.
+    const area = this.el.querySelector('textarea');
+    area.setSelectionRange(0, 0);
+    area.focus({ preventScroll: true });
   }
 
   close() {
@@ -81,7 +93,7 @@ class Editable {
     delete this.el.dataset.sig;
     const area = h('textarea', {
       class: 'source', 'aria-label': 'Contenu', spellcheck: 'true', value: this.draft.texte,
-      oninput: () => { this.draft.texte = area.value; grow(area, 600); },
+      oninput: () => { this.draft.texte = area.value; unfold(area, 600); },
       onkeydown: (ev) => {
         if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); this.commit(); }
       },
@@ -96,7 +108,7 @@ class Editable {
         },
       }, 'Annuler'),
       h('span', { class: 'hint' }, 'Ctrl+Entrée enregistre')));
-    requestAnimationFrame(() => grow(area, 600));
+    requestAnimationFrame(() => unfold(area, 600));
   }
 
   async commit() {
@@ -134,6 +146,11 @@ class Editable {
   }
 }
 
+// Un texte long se déplie en entier (field-sizing, app.css) : seul le volet défile. À défaut, hauteur bornée.
+function unfold(area, max) {
+  if (!CSS.supports('field-sizing', 'content')) grow(area, max);
+}
+
 function grow(area, max) {
   if (!area.offsetParent) return; // masqué : hauteur naturelle conservée
   area.style.height = 'auto';
@@ -159,7 +176,7 @@ function rank(items, needle, keys) {
     .sort((a, b) => a[0] - b[0]).map(([, item]) => item);
 }
 
-class Conversation {
+export class Conversation {
   constructor(cible, { scroller, host, onEnd, onFiles, onState }) {
     Object.assign(this, { cible, scroller, host, onEnd, onFiles, onState });
     this.effectiveProfile = '';  // profil que le serveur utilisera réellement
@@ -168,7 +185,7 @@ class Conversation {
     this.known = new Map();     // modèles proposés par profil
     this.ended = []; // fichiers relevés par la dernière exécution
     this.active = false;
-    this.log = h('div', { class: 'log', 'aria-live': 'polite' }, skeleton(3));
+    this.log = h('div', { class: 'log', 'aria-live': 'polite', dataset: { base: cible.slice(2) } }, skeleton(3));
     this.running = h('div', { class: 'running-line', hidden: true },
       h('span', { class: 'dot running' }), h('span', {}, 'Exécution en cours…'));
     this.el = h('div', { class: 'conversation' }, this.log, this.running);
@@ -220,7 +237,7 @@ class Conversation {
       } catch (e) {
         if (this.dead) return;
         this.log.replaceChildren();
-        banner(this.host, e.message, load);
+        if (!e.muet) banner(this.host, e.message, load);
       }
     };
     this.source = new EventSource('/api/flux' + q({ cible: this.cible }));
@@ -246,8 +263,22 @@ class Conversation {
     this.log.querySelector(':scope > .empty')?.remove();
     const afterCommand = this.commandShown;
     this.commandShown = ev.t === 'utilisateur' && Boolean(ev.commande);
-    let node;
     if (ev.t !== 'brut') this.raw = null;
+    const node = this.render(ev, afterCommand);
+    if (node) this.log.append(node);
+    this.showQueue();
+    if (!live) return;
+    if (ev.t === 'fin') {
+      if (!ev.suite) this.setActive(false); // « suite » : l'exécution reprend aussitôt
+      this.onFiles?.();
+      this.onEnd?.(ev);
+    }
+    else if (ev.attente_ressources || (ev.t !== 'erreur' && ev.t !== 'systeme' && !ev.commande)) this.setActive(true);
+    if (this.stick) this.bottom();
+  }
+
+  render(ev, afterCommand) {
+    let node;
     switch (ev.t) {
       case 'utilisateur':
         if (ev.commande) {
@@ -301,16 +332,7 @@ class Conversation {
           ? h('div', { class: 'system warning', role: 'alert' }, ev.texte)
           : h('div', { class: afterCommand ? 'system result' : 'system' }, ev.texte);
     }
-    if (node) this.log.append(node);
-    this.showQueue();
-    if (!live) return;
-    if (ev.t === 'fin') {
-      if (!ev.suite) this.setActive(false); // « suite » : l'exécution reprend aussitôt
-      this.onFiles?.();
-      this.onEnd?.(ev);
-    }
-    else if (ev.attente_ressources || (ev.t !== 'erreur' && ev.t !== 'systeme' && !ev.commande)) this.setActive(true);
-    if (this.stick) this.bottom();
+    return node;
   }
 
   setActive(active) {
@@ -789,7 +811,7 @@ export class NoteView extends View {
   }
 
   secondary() {
-    return [h('button', {
+    return [bookmark(this.chemin, 'cerveau', this.name), h('button', {
       class: 'btn small',
       onclick: async () => {
         try {
@@ -797,7 +819,7 @@ export class NoteView extends View {
           toast('Ouvert dans l’application par défaut');
         } catch (e) { toast(e.message, true); }
       },
-    }, 'Ouvrir')];
+    }, 'Ouvrir'), trash(this.chemin, 'cerveau', this.name, () => { this.dead = true; this.editor.close(); this.onDeleted?.(); })];
   }
 
   async refresh() {
@@ -837,13 +859,19 @@ const nextRun = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numer
 
 // Une tâche : la même page qu'une note, avec ses propriétés et la possibilité de la confier à l'agent.
 export class TaskView extends NoteView {
-  constructor(el, id, { level, onRun, onArchived, onConversation, ended }) {
+  constructor(el, id, { level, onRun, onArchived, onMoved, levels, onConversation, ended }) {
     super(el, id, { level });
     this.id = id;
     this.onConversation = onConversation;
     this.onRun = onRun;
     this.onArchived = onArchived;
+    this.onMoved = onMoved;
+    this.levels = levels;
     this.ended = ended || []; // fichiers relevés par la dernière exécution
+    this.starSlot = h('span', { class: 'slot' });
+    const line = h('div', { class: 'title-line' });
+    this.heading.replaceWith(line);
+    line.append(this.starSlot, this.heading);
     this.reading = 0;
     this.read = 0; // dernière réponse de /tache affichée
     this.build();
@@ -975,7 +1003,7 @@ export class TaskView extends NoteView {
       let done = false;
       const area = h('textarea', {
         rows: 3, 'aria-label': name, value: store.drafts.get(key) ?? text,
-        oninput: () => { store.drafts.set(key, area.value); grow(area, 500); },
+        oninput: () => { store.drafts.set(key, area.value); unfold(area, 500); },
         onblur: () => commit(),
         onkeydown: (ev) => {
           if (ev.key !== 'Escape') return;
@@ -1007,7 +1035,7 @@ export class TaskView extends NoteView {
       this.zoneEdit = { commit, changed: () => !done && area.value !== text };
       block.replaceChildren(area);
       area.focus();
-      grow(area, 500);
+      unfold(area, 500);
     };
     show();
     return block;
@@ -1030,7 +1058,12 @@ export class TaskView extends NoteView {
       class: 'btn small ghost', 'aria-expanded': 'false',
       onclick: () => this.toggleDetails(), 'aria-label': 'Détails',
     }, h('span', { class: 'wide' }, 'Détails'));
-    this.props.replaceChildren(h('div', { class: 'props-bar' }, this.summary, this.moreButton), this.more);
+    this.removeButton = h('button', {
+      class: 'btn small ghost danger', title: 'Mettre cette tâche à la corbeille',
+      onclick: () => { if (this.task) this.remove(this.task); },
+    }, 'Supprimer');
+    this.origin = h('div', { class: 'origin' });
+    this.props.replaceChildren(this.origin, h('div', { class: 'props-bar' }, this.summary, this.moreButton, this.removeButton), this.more);
     this.fields.addEventListener('focusout', (ev) => {
       if (this.fields.contains(ev.relatedTarget)) return;
       setTimeout(() => { if (!this.dead && this.task) this.renderFields(this.task); });
@@ -1075,7 +1108,7 @@ export class TaskView extends NoteView {
     this.title = task.titre;
     if (this.loaded) this.setTitle(task.titre);
     else this.heading.textContent = task.titre;
-    for (const render of [this.renderRun, this.renderSummary, this.renderFields, this.renderAlerts, this.renderHierarchy]) {
+    for (const render of [this.renderStar, this.renderRun, this.renderSummary, this.renderFields, this.renderAlerts, this.renderHierarchy]) {
       try { render.call(this, task); }
       catch (e) { console.error(e); banner(this.el, 'Affichage partiel de la tâche : ' + e.message); }
     }
@@ -1088,8 +1121,8 @@ export class TaskView extends NoteView {
     const n = t.registre?.length || 0;
     const lines = n > 1 ? `Les ${n} lignes du registre seront versées` : n === 1
       ? 'La ligne du registre sera versée' : 'Le registre (vide) sera versé';
-    if (!confirm(`${lines} dans l’historique du dossier et la tâche sera archivée.`)) return;
-    await attempt(this.el, async () => {
+    if (!confirm(`${lines} dans l’historique du dossier et la tâche sera archivée.`)) { this.redrawSummary(); return; }
+    const ok = await attempt(this.el, async () => {
       const res = await api('PATCH', '/tache', { id: this.id, statut: store.etat.roles.valide });
       if (!res.archivee) { await this.refresh(); return; }
       this.dead = true; // la tâche n'existe plus : ne plus la relire
@@ -1097,7 +1130,43 @@ export class TaskView extends NoteView {
       toast(`Validée : ${moved} ligne${moved > 1 ? 's versées' : ' versée'} dans ${res.archivee.historique}`);
       this.onArchived?.(t.niveau);
     });
+    if (!ok) this.redrawSummary(); // refusée : la liste reprend le statut réel
   }
+
+  redrawSummary() {
+    if (this.dead || !this.task) return;
+    delete this.summary.dataset.sig;
+    if (this.summary.contains(document.activeElement)) document.activeElement.blur();
+    this.renderSummary(this.task);
+  }
+
+  // Changer de projet : sous-tâches et conversation suivent.
+  async move(t, select) {
+    const ok = await attempt(this.el, async () => {
+      const r = await api('POST', '/deplacement', { id: this.id, niveau: select.value });
+      this.dead = true; // son adresse a changé : la fiche se rouvre au nouvel emplacement
+      this.editor.close();
+      toast(`Tâche rangée dans « ${r.niveau.split('/').pop()} »`);
+      this.onMoved?.(r.id);
+    });
+    if (!ok && !this.dead) select.value = t.niveau;
+  }
+
+  async remove(t) {
+    const n = t.registre?.length || 0;
+    if (!confirm(`Supprimer « ${t.titre} » ?\n\nLe fichier ira à la corbeille${n
+      ? `, avec ${n > 1 ? `les ${n} lignes` : 'la ligne'} de son registre : rien ne sera versé dans l’historique` : ''}. `
+      + 'Les documents produits restent en place.')) return;
+    await attempt(this.el, async () => {
+      await api('POST', '/suppression', { id: this.id });
+      this.dead = true; // la tâche n'existe plus : ne plus la relire
+      this.editor.close();
+      toast('Tâche mise à la corbeille');
+      this.onArchived?.(t.niveau);
+    });
+  }
+
+  renderStar(t) { this.starSlot.replaceChildren(star(t)); }
 
   renderRun(t) {
     const running = t.active || Boolean(store.etat?.actives?.includes('t:' + this.id));
@@ -1138,6 +1207,7 @@ export class TaskView extends NoteView {
   }
 
   renderSummary(t) {
+    patch(this.origin, [t.mere?.id, t.mere?.titre, t.mere?.routine], () => routineLink(t.mere));
     patch(this.summary, [t.statut, t.echeance, t.routine_active, t.routine, t.pilote, t.prochaine, t.routines_en_pause,
       t.fini_definie, t.fini_faits, t.fini_total, t.etapes_faites, t.etapes_total, t.priorite,
       store.etat?.statuts], () => {
@@ -1145,10 +1215,11 @@ export class TaskView extends NoteView {
       return [
         h('span', { class: `status-select ${statusKind(t.statut, t.groupe)}` },
           h('span', { class: `dot ${statusKind(t.statut, t.groupe)}` }),
-          h('select', { 'aria-label': 'Statut', onchange: (ev) => this.change({ statut: ev.target.value }) },
+          h('select', { 'aria-label': 'Statut', onchange: (ev) => (ev.target.value === store.etat?.roles?.valide
+            ? this.validate(this.task) : this.change({ statut: ev.target.value })) },
             !statuses.some((x) => x.valeur === t.statut) && h('option', { value: t.statut, selected: true }, t.libelle || t.statut),
-            // On valide par le bouton, une fois la tâche terminée.
-            statuses.filter((x) => x.valeur !== store.etat?.roles?.valide || x.valeur === t.statut)
+            // « Validé » passe par la même confirmation que le bouton.
+            statuses
               .map((x) => h('option', { value: x.valeur, selected: x.valeur === t.statut }, x.libelle)))),
         this.progressChip(t),
         !t.routine && this.priorityChip(t),
@@ -1205,8 +1276,8 @@ export class TaskView extends NoteView {
   }
 
   renderFields(t) {
-    patch(this.fields, [t.routine, t.routine_active, t.automatisation, t.active, t.echeance, t.proprietes, t.redondantes,
-      t.occurrence], () => {
+    patch(this.fields, [t.routine, t.routine_active, t.automatisation, t.active, t.echeance, t.reporte, t.proprietes, t.redondantes,
+      t.occurrence, t.niveau], () => {
       const field = (label, control) => h('label', { class: 'field' }, h('span', {}, label), control);
       const textField = (name, placeholder) => {
         const input = h('input', {
@@ -1230,8 +1301,16 @@ export class TaskView extends NoteView {
         t.proprietes.map((p) => h('div', {}, h('dt', {}, p.cle), h('dd', {}, p.valeur)))),
       hidden > 0 && h('p', { class: 'hint' },
         `${hidden} propriété${hidden > 1 ? 's redondantes avec le dossier masquées' : ' redondante avec le dossier masquée'}`),
+      this.levels && field('Rangée dans', h('select', {
+        disabled: t.active, title: t.active ? 'Un agent y travaille : déplacez-la après' : '',
+        onchange: (ev) => this.move(t, ev.target),
+      }, this.levels(t.niveau))),
       h('div', { class: 'fields plan-fields' },
         h('div', { class: t.echeance ? 'field-block narrow' : 'field-block' }, field('Échéance', this.dateInput(t))),
+        t.groupe !== 'clos' && h('div', { class: 'field-block' }, field('Reporter au', h('input', {
+          type: 'date', 'aria-label': 'Reporter au', title: 'La tâche sort des listes jusqu’à cette date', value: t.reporte || '',
+          onchange: (ev) => { if (!ev.target.value || ev.target.value >= '1900') this.change({ reporte: ev.target.value }); },
+        }))),
         h('div', { class: 'field-block' },
           field('Routine', textField('routine', 'quotidien 08:00')),
           t.routine && !t.routine_active && h('p', { class: 'hint' },
@@ -1350,6 +1429,7 @@ export class ChatPane {
     this.cible = cible;
     this.pilot = false;
     this.name = '';
+    this.mere = null;
     this.waiting = [];
     this.alerts = h('div', { class: 'alerts' });
     this.conversation = new Conversation(cible, {
@@ -1373,7 +1453,7 @@ export class ChatPane {
     const short = level ? level.split('/').pop() : store.etat?.cerveau?.nom || 'Cerveau';
     let title = this.name;
     if (!title) title = level === null ? 'Exécutant' : level ? short : `Direction générale — ${short}`;
-    this.head.replaceChildren(...[h('h1', { title }, title),
+    this.head.replaceChildren(...[h('h1', { title }, title), routineLink(this.mere, true),
       this.pilot && h('span', { class: 'chip accent pilot', title: 'Pilote : ne réalise rien lui-même, délègue à ses subordonnés', tabindex: 0 }, 'Pilote'),
     ].filter(Boolean));
   }
@@ -1382,15 +1462,18 @@ export class ChatPane {
     const cible = this.cible;
     try {
       let name;
+      let mere = null;
       if (this.level === null) {
         const task = await api('GET', '/tache' + q({ id: cible.slice(2) }));
         name = `Exécutant — ${task.titre}`;
+        mere = task.mere;
       } else {
         const level = await api('GET', '/niveau' + q({ chemin: this.level }));
         name = `${roleLabel(level.role)} — ${this.level ? level.nom : store.etat?.cerveau?.nom || level.nom}`;
       }
       if (this.cible !== cible) return;
       this.name = name;
+      this.mere = mere;
       this.renderHead();
     } catch { /* la conversation signale déjà l'erreur */ }
   }
@@ -1459,10 +1542,12 @@ export class LevelView extends View {
     const name = this.chemin ? level.nom : store.etat?.cerveau?.nom || level.nom;
     const counters = [['ouvertes_total', 'tâche ouverte', 'tâches ouvertes'], ['notes_total', 'note', 'notes'],
       ['documents_total', 'document', 'documents']]
-      .map(([key, one, many]) => h('span', { class: 'chip' }, `${node?.[key] ?? 0} ${node?.[key] > 1 ? many : one}`));
+      .map(([key, one, many]) => h('span', { class: 'chip' }, `${node?.[key] ?? level[key] ?? 0} ${(node?.[key] ?? level[key]) > 1 ? many : one}`));
     const subs = node?.enfants || [];
     patch(this.body, [level.role, name, counters.map((c) => c.textContent), subs.map((c) => [c.chemin, c.ouvertes_total]), sheet], () => {
-      let content = h('p', { class: 'empty' }, 'Aucune fiche de contexte pour ce niveau.');
+      let content = h('p', { class: 'empty' }, level.en_ligne
+        ? 'Ce dossier n’existe encore qu’en ligne. Parlez à son responsable, ou créez-y une tâche ou une note : il rejoindra vos projets.'
+        : 'Aucune fiche de contexte pour ce niveau.');
       if (sheet?.erreur) content = h('p', { class: 'empty' }, sheet.erreur);
       else if (sheet) content = h('div', { class: 'md', html: md(sheet.contenu.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '')) });
       return [
@@ -1490,17 +1575,40 @@ function docId(name, chemin, level, pill = true) {
     h('h1', { title: name }, pill ? [name, extPill(name)] : name.replace(/\.md$/i, '')),
     h('div', { class: 'doc-path', title: chemin }, path));
 }
+/** Met une note ou un document à la corbeille après confirmation. */
+function trash(chemin, source, name, done) {
+  const send = async (body) => {
+    try { return await api('POST', '/suppression', body); } catch (e) {
+      if (e.status !== 428 || body.confirmer) throw e;
+      return confirm(`Supprimer quand même ? ${e.message}`) ? send({ ...body, confirmer: true }) : null;
+    }
+  };
+  return h('button', {
+    class: 'btn small danger', 'data-supprimer': '',
+    onclick: async () => {
+      if (!confirm(`Supprimer « ${name} » ?\n\nLe fichier ira à la corbeille : celle de l’ordinateur, et celle de Google Drive s’il est en ligne.`)) return;
+      try {
+        if (!await send({ chemin, source })) return;
+        toast('Fichier mis à la corbeille');
+        done();
+      } catch (e) { toast(e.message, true); }
+    },
+  }, 'Supprimer');
+}
 const download = (chemin, source, name) =>
   h('a', { class: 'btn small', href: '/api/fichier' + q({ chemin, source }), download: name }, 'Télécharger');
 
+// Sources d'interface à compiler : leur code, faute de rendu.
+const SOURCES = ['jsx', 'tsx', 'mjs', 'cjs', 'vue', 'svelte', 'astro', 'scss', 'sass', 'less', 'php', 'webmanifest'];
+const PAGES = new Set(['html', 'htm', 'xhtml']);
 const TEXT = new Set(['md', 'txt', 'log', 'csv', 'tsv', 'json', 'toml', 'yaml', 'yml', 'xml', 'py', 'js', 'ts', 'sh', 'css',
-  'ini', 'cfg', 'conf', 'sql', 'beancount', 'tg']);
+  'ini', 'cfg', 'conf', 'sql', 'beancount', 'tg', 'url', ...SOURCES]);
 const IMAGES = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'heic']);
 const AUDIO = new Set(['mp3', 'wav', 'ogg', 'mid', 'm4a', 'flac']);
 const VIDEO = new Set(['mp4', 'webm']);
 const OFFICE = new Set(['docx', 'doc', 'odt', 'rtf', 'pptx', 'ppt', 'odp', 'xlsx', 'xls', 'ods']);
 const PARAGRAPHS = new Set(['docx', 'pptx']);                 // texte modifiable dans l'application
-const NO_WRAP = new Set(['csv', 'tsv', 'json', 'toml', 'yaml', 'yml', 'xml', 'py', 'js', 'ts', 'sh', 'css', 'sql', 'html', 'htm']);
+const NO_WRAP = new Set(['csv', 'tsv', 'json', 'toml', 'yaml', 'yml', 'xml', 'py', 'js', 'ts', 'sh', 'css', 'sql', 'html', 'htm', 'xhtml', ...SOURCES]);
 const PROTECTED = 'Ce fichier est une donnée protégée. Enregistrer quand même ?';
 
 // Écriture avec confirmation des données protégées (428).
@@ -1515,7 +1623,7 @@ async function putDocument(path, body) {
 }
 
 export class DocView extends View {
-  constructor(el, source, chemin, { level }) {
+  constructor(el, source, chemin, { level, onDeleted }) {
     super(el);
     this.source = source;
     this.chemin = chemin;
@@ -1530,7 +1638,8 @@ export class DocView extends View {
     this.editing = null; // { valeur(), modifié(), enregistrer() }
     this.stage = h('div', { class: 'stage' });
     this.bar.classList.add('doc-bar');
-    this.bar.replaceChildren(docId(this.name, chemin, level), this.actions, this.open, download(chemin, source, this.name));
+    this.bar.replaceChildren(docId(this.name, chemin, level), bookmark(chemin, source, this.name), this.actions, this.open, download(chemin, source, this.name),
+      source !== 'poste' && trash(chemin, source, this.name, () => { this.editing = null; onDeleted?.(); }));
     this.body.classList.add('doc-body');
     this.body.replaceChildren(this.stage);
     this.info = store.documents.get(`#/doc/${encodeURIComponent(source)}/${chemin.split('/').map(encodeURIComponent).join('/')}`);
@@ -1539,13 +1648,16 @@ export class DocView extends View {
     this.idleActions();
   }
 
+  get unreadable() { return 'Ce fichier ne peut pas être affiché ici : utilisez « Ouvrir ».'; }
+  get unsupported() { return 'Pas d’aperçu pour ce type de fichier : utilisez « Ouvrir » ou « Télécharger ».'; }
+
   // Ce que l'on peut modifier dépend du type de fichier.
   idleActions() {
     const ext = this.ext;
     const desk = (label, title) => h('button', { class: 'btn small', title, onclick: () => this.openEditor() }, label);
     let actions = [];
-    if (ext === 'html' || ext === 'htm') {
-      actions = [h('button', { class: 'btn small primary', onclick: () => this.editText() }, 'Modifier le code')];
+    if (PAGES.has(ext)) {
+      actions = [h('button', { class: 'btn small primary', onclick: () => this.editText() }, 'Modifier le code'), this.scriptButton()];
     } else if (TEXT.has(ext)) {
       actions = [this.truncated
         ? h('span', { class: 'hint' }, 'Trop long pour être modifié ici')
@@ -1557,6 +1669,27 @@ export class DocView extends View {
       actions = [desk('Modifier dans LibreOffice Draw', 'Un PDF ne se modifie pas de façon fiable dans un navigateur')];
     } else if (OFFICE.has(ext)) actions = [desk('Ouvrir dans LibreOffice')];
     this.actions.replaceChildren(...actions);
+  }
+
+  // L'adresse suit l'arborescence : la page trouve ses images et ses styles. À distance, la page seule.
+  pageUrl() {
+    if (store.etat?.distant?.a_distance) return this.url;
+    return `/api/page-web/${this.scripts ? 'active' : 'fixe'}/${encodeURIComponent(this.source)}/${enc(this.chemin)}`;
+  }
+
+  // Scripts inactifs par défaut ; l'activation vaut pour cette page, tant qu'elle est affichée.
+  scriptButton() {
+    const button = h('button', {
+      class: 'btn small', hidden: true, 'aria-pressed': String(Boolean(this.scripts)),
+      title: this.scripts ? 'Recharger la page sans ses scripts'
+        : 'Cadre isolé : la page n’accède ni à GoldenBrain ni à vos notes, mais peut contacter Internet',
+      onclick: () => { this.scripts = !this.scripts; this.render(this.ext, this.params); this.idleActions(); },
+    }, this.scripts ? 'Désactiver les scripts' : 'Activer les scripts');
+    if (!store.etat?.distant?.a_distance) {
+      this.hasScripts ??= fetch(this.url).then((r) => r.text()).then((t) => /<script\b|\son[a-z]+\s*=/i.test(t), () => false);
+      this.hasScripts.then((yes) => { button.hidden = !yes; });
+    }
+    return button;
   }
 
   async openEditor() {
@@ -1595,6 +1728,7 @@ export class DocView extends View {
 
   closeEditor() {
     this.editing = null;
+    this.hasScripts = undefined; // le code a pu changer
     this.open.hidden = false;
     if (this.blob) URL.revokeObjectURL(this.blob);
     this.render(this.ext, this.params);
@@ -1765,33 +1899,34 @@ export class DocView extends View {
   render(ext, params) {
     const media = (tag, props) => {
       const el = h(tag, props);
-      el.addEventListener('error', () => this.fail('Ce fichier ne peut pas être affiché ici : utilisez « Ouvrir ».'));
+      el.addEventListener('error', () => this.fail(this.unreadable));
       this.stage.replaceChildren(el);
     };
     if (IMAGES.has(ext)) media('img', { src: this.url, alt: this.name });
     else if (AUDIO.has(ext)) media('audio', { src: this.url, controls: true });
     else if (VIDEO.has(ext)) media('video', { src: this.url, controls: true });
-    else if (ext === 'html' || ext === 'htm') {
-      this.stage.replaceChildren(h('iframe', { sandbox: '', src: this.url, title: this.name }));
+    else if (PAGES.has(ext)) {
+      this.stage.replaceChildren(h('iframe', { sandbox: this.scripts ? 'allow-scripts' : '', src: this.pageUrl(), title: this.name }));
     } else if (ext === 'pdf') this.pdf(this.url, 'Chargement…');
     else if (OFFICE.has(ext)) this.pdf('/api/apercu' + params, 'Conversion en cours, quelques secondes la première fois…');
     else if (TEXT.has(ext)) this.text(ext, params);
     else {
       this.stage.replaceChildren(h('div', { class: 'stage-note' },
         h('p', {}, this.name, ' ', extPill(this.name)),
-        h('p', {}, 'Pas d’aperçu pour ce type de fichier : utilisez « Ouvrir » ou « Télécharger ».')));
+        h('p', {}, this.unsupported)));
     }
   }
 
   async text(ext, params) {
     this.wait('Lecture…');
     try {
-      const { texte, tronque } = await api('GET', '/texte' + params);
+      const { texte, tronque, lien } = await api('GET', '/texte' + params);
       if (this.dead || this.editing) return;
       if (tronque !== this.truncated) { this.truncated = tronque; this.idleActions(); }
       this.stage.replaceChildren(...[
         tronque && h('p', { class: 'truncated', role: 'note' }, 'Fichier tronqué : seul le début est affiché.'),
-        ext === 'md' ? h('div', { class: 'md sheet', html: md(texte) }) : h('pre', { class: 'sheet' }, texte),
+        lien ? h('p', { class: 'stage-note' }, h('a', { href: lien, target: '_blank', rel: 'noopener noreferrer' }, lien))
+          : ext === 'md' ? h('div', { class: 'md sheet', html: md(texte) }) : h('pre', { class: 'sheet' }, texte),
       ].filter(Boolean));
     } catch (e) {
       if (!this.dead) this.fail(e.message, () => this.text(ext, params));
@@ -1804,6 +1939,7 @@ export class DocView extends View {
     this.wait(message);
     try {
       const res = await fetch(address);
+      if (res.status === 423) { if (!this.dead && !this.editing) this.unlock(); return; }
       if (!res.ok) {
         const data = await res.json().catch(() => null);
         throw new Error(data?.erreur || `Aperçu impossible (erreur ${res.status}).`);
@@ -1814,6 +1950,23 @@ export class DocView extends View {
       this.stage.replaceChildren(h('iframe', { src: this.blob, title: this.name }));
     } catch (e) {
       if (!this.dead && !this.editing) this.fail(e.message, () => this.pdf(address, message));
+    }
+  }
+
+  // Document protégé : le mot de passe part au serveur local, qui rend le texte sans rien écrire.
+  async unlock(motDePasse = '') {
+    const q = new URLSearchParams(this.params.slice(1));
+    try {
+      const doc = await api('POST', '/deverrouiller', { chemin: q.get('chemin'), source: q.get('source') || 'cerveau', mot_de_passe: motDePasse });
+      if (this.dead) return;
+      this.stage.replaceChildren(h('div', { class: 'sheet' }, h('p', { class: 'truncated', role: 'note' }, 'Document protégé : texte en lecture seule.'),
+        doc.parties.map((part) => h('section', {}, h('h2', {}, part.nom), part.paragraphes.map((p) => h('p', {}, p.texte))))));
+    } catch (e) {
+      if (this.dead) return;
+      const field = h('input', { type: 'password', 'aria-label': 'Mot de passe du document', autocomplete: 'off' });
+      this.stage.replaceChildren(h('form', { class: 'stage-note', onsubmit: (ev) => { ev.preventDefault(); if (field.value) this.unlock(field.value); } },
+        h('p', { role: 'alert' }, e.message), field, h('button', { class: 'btn small', type: 'submit' }, 'Ouvrir')));
+      field.focus();
     }
   }
 

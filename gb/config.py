@@ -19,14 +19,18 @@ DEFAUTS: dict = {
         "documents": [],          # racines miroir (même arborescence que le cerveau)
         "miroirs": [],            # idem, décrites : {racine, lister = [commande], url = "…{id}"}
         "index_minutes": 360,     # âge au-delà duquel l'index des documents est relevé de nouveau
+        "dossier_documents": "Documents",   # où va un document en ligne déposé sur un projet
+        "gabarit_projet": {},     # frontmatter de la fiche d'un projet neuf ; {date}, {nom}
         "ouvrir": ["xdg-open", "{chemin}"],
         "editer_pdf": ["soffice", "--draw", "{chemin}"],
     },
     "taches": {
         "dossiers": ["taches"],   # sous-dossiers de tâches d'un niveau
         "transverses": [],        # dossiers de tâches rattachés à la racine
+        "capture": "",            # niveau qui reçoit une tâche créée sans projet, ex. "Inbox" ; vide : la racine
         "champ_statut": "statut",
         "champ_echeance": "echeance",
+        "champ_report": "reporte",          # tâche mise de côté jusqu'à cette date
         "champ_routine": "routine",
         "champ_automatisation": "automatisation",
         "champ_parent": "parent",   # tâche mère (nom de fichier ou [[lien]])
@@ -46,6 +50,7 @@ DEFAUTS: dict = {
         "roles": {"defaut": "a-faire", "lancement": "en-cours", "termine": "fait",
                   "attente_utilisateur": "attente", "valide": "valide"},
         "champ_priorite": "priorite",
+        "champ_importante": "importante",   # étoile posée par l'utilisateur
         "historique": "historique.md",   # journal des faits du niveau, complété à la validation d'une tâche
         "archives": "",           # où ranger une tâche validée, ex. "Archives/taches/{annee}" ; vide : sur place
     },
@@ -56,6 +61,11 @@ DEFAUTS: dict = {
         "retention_jours": 30,
     },
     "serveur": {"hote": "127.0.0.1", "port": 8400, "hotes_autorises": []},
+    # Accès depuis un téléphone associé, par le réseau privé : seconde porte, publiée par `tailscale serve`.
+    # nom : nom complet du poste dans le réseau privé ; compte : compte qui a le droit d'y passer.
+    "distant": {"actif": False, "hote": "127.0.0.1", "port": 8401, "nom": "", "compte": ""},
+    # Notification à l'écran quand une tâche attend l'utilisateur ; elle reste jusqu'au clic.
+    "bureau": {"actif": True, "simultanees": 1, "repos_minutes": 15},   # silence après un clic
     "execution": {
         "bascule_auto": True,
         "pilotage": True,

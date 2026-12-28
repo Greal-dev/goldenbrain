@@ -25,9 +25,15 @@ INTEGRES: dict[str, dict] = {
         "commande": ["claude", "-p", "{prompt}", "--output-format", "stream-json", "--verbose"],
         "autonomie": ["--permission-mode", "bypassPermissions"],
         # pilote : lecture, recherche et commande gb seulement ; aucune écriture de fichier
+        # + lecture de la messagerie (chercher, lire, joindre) : jamais d'envoi, de brouillon ni de suppression
         "pilote": ["--permission-mode", "dontAsk", "--allowedTools", "Bash(gb *)", "Bash(gb)", "Read", "Grep",
-                   "Glob", "WebSearch", "WebFetch", "--disallowedTools", "Edit", "Write", "NotebookEdit"],
+                   "Glob", "WebSearch", "WebFetch", *(f"mcp__claude_ai_Gmail__{n}" for n in (
+                       "search_threads", "get_thread", "get_message", "list_labels", "get_draft",
+                       "download_gmail_attachment")),
+                   "--disallowedTools", "Edit", "Write", "NotebookEdit"],
         "reprise": ["--resume", "{session}"], "modele": ["--model", "{modele}"],
+        # question à part : copie jetable de la session ; retour : reprise à un message passé
+        "aparte": ["--fork-session"], "retour": ["--resume-session-at", "{point}"],
     },
     "agy": {
         "libelle": "Antigravity", "format": "agy", "verifie": True,
@@ -245,7 +251,8 @@ def commandes(cfg: dict, ident: str, dossier, cwd: str, age_max_h: int = 24) -> 
 
 
 def construire(cfg: dict, ident: str, prompt: str, session: str | None = None,
-               modele: str | None = None, pilote: bool = False) -> tuple[list[str], dict]:
+               modele: str | None = None, pilote: bool = False,
+               aparte: bool = False, point: str | None = None) -> tuple[list[str], dict]:
     """Rend (argv, variables d'environnement propres au profil)."""
     p = _profils_config(cfg).get(ident)
     if p is None:
@@ -272,6 +279,10 @@ def construire(cfg: dict, ident: str, prompt: str, session: str | None = None,
     if modele:
         argv += list(d.get("modele", []))
     argv += list(p.get("args", []))
+    if session and point:
+        argv += [a.replace("{point}", point) for a in d.get("retour", [])]
+    if session and aparte:
+        argv += list(d.get("aparte", []))
     argv = [a.replace("{commande}", nom_commande).replace("{arguments}", arguments.strip()) for a in argv]
     argv = [a.replace("{prompt}", prompt).replace("{session}", session or "")
             .replace("{modele}", modele or "") for a in argv]
@@ -359,6 +370,8 @@ class Normaliseur:
         if t == "system" and d.get("subtype") == "init":
             evs.append({"t": "session", "id": d["session_id"]})
         elif t == "assistant":
+            if d.get("uuid") and not d.get("parent_tool_use_id"):     # point de retour possible
+                evs.append({"t": "point", "id": d["uuid"]})
             for bloc in d["message"].get("content", []):
                 if bloc.get("type") == "text":
                     evs.append({"t": "texte", "texte": bloc["text"]})

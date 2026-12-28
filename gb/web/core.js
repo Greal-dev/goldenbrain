@@ -14,6 +14,7 @@ export const store = {
   showClosed: false,
   documents: new Map(), // documents déjà listés, par route
   folds: new Map(),    // chevrons manipulés à la main
+  favoris: null,       // fichiers favoris, ou null avant lecture
 
   depth: 0,            // navigations internes (pour le bouton retour)
 };
@@ -53,18 +54,42 @@ export class ApiError extends Error {
   constructor(message, status) { super(message); this.status = status; }
 }
 
+// Posés par la coquille mobile : coupure() -> vrai si l'ordinateur est injoignable, confirmer(message),
+// refus(erreur) pour 401 et 403. Une erreur `muet` est déjà dite à l'écran.
+export const crochets = {};
+
+async function silence() {
+  const e = new ApiError('Le serveur ne répond pas.', 0);
+  e.muet = Boolean(await crochets.coupure?.());
+  return e;
+}
+
 export async function api(method, path, body) {
   const opts = { method, headers: {} };
+  const brut = body instanceof Blob;
   if (method !== 'GET') {
-    opts.headers = { 'X-GB': '1', 'Content-Type': 'application/json' };
-    opts.body = JSON.stringify(body ?? {});
+    opts.headers = { 'X-GB': '1', 'Content-Type': brut ? body.type || 'application/octet-stream' : 'application/json' };
+    opts.body = brut ? body : JSON.stringify(body ?? {});
   }
+  if (crochets.coupure && !brut) opts.signal = AbortSignal.timeout(method === 'GET' ? 20000 : 60000);
   let res;
   try { res = await fetch('/api' + path, opts); }
-  catch { throw new ApiError('Le serveur ne répond pas.', 0); }
+  catch { throw await silence(); }
+  // Relais joint, ordinateur ou service muet derrière lui.
+  if (crochets.coupure && [502, 503, 504].includes(res.status)) throw await silence();
   let data = null;
   try { data = await res.json(); } catch { /* réponse vide ou illisible */ }
-  if (!res.ok) throw new ApiError(data?.erreur || `Erreur ${res.status}`, res.status);
+  if (res.status === 428 && crochets.confirmer && !brut && !body?.confirmer) {
+    if (await crochets.confirmer(data?.erreur)) return api(method, path, { ...body, confirmer: true });
+    const e = new ApiError('Geste abandonné.', 428);
+    e.muet = true;
+    throw e;
+  }
+  if (!res.ok) {
+    const e = new ApiError(data?.erreur || `Erreur ${res.status}`, res.status);
+    crochets.refus?.(e);
+    throw e;
+  }
   if (data === null) throw new ApiError('Réponse illisible du serveur.', res.status);
   return data;
 }
@@ -84,17 +109,18 @@ export function banner(host, message, retry) {
 // Exécute un geste ; en cas d'échec, bandeau avec « Réessayer ».
 export async function attempt(host, action) {
   try { await action(); return true; }
-  catch (e) { banner(host, e.message, () => attempt(host, action)); return false; }
+  catch (e) { if (!e.muet) banner(host, e.message, () => attempt(host, action)); return false; }
 }
 
 // Retour bref d'un geste sans effet visible à l'écran.
 let toastTimer;
-export function toast(message, failed = false) {
+export function toast(message, failed = false, action = null, ms = action ? 10000 : failed ? 7000 : 3000) {
   document.querySelector('.toast')?.remove();
-  const el = h('div', { class: failed ? 'toast failed' : 'toast', role: failed ? 'alert' : 'status' }, message);
+  const el = h('div', { class: failed ? 'toast failed' : 'toast', role: failed ? 'alert' : 'status' }, message,
+    action && h('button', { class: 'link', onclick: () => { el.remove(); action.run(); } }, action.label));
   document.body.append(el);
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.remove(), failed ? 7000 : 3000);
+  toastTimer = setTimeout(() => el.remove(), ms);
 }
 
 export function skeleton(n = 5) {
@@ -151,17 +177,42 @@ export const profileLabel = (id) => store.etat?.profils?.find((p) => p.id === id
 const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+// Ce qui ressemble à un chemin : une barre oblique, ou une extension en fin de nom.
+const PATH = /^(?!https?:)[^\n]{1,600}$(?<=\/.*|\.[A-Za-z][A-Za-z0-9]{1,4})/;
+const BARE_URL = /\b(?:https?:\/\/|www\.(?=[\w-]+\.))(?:(?!&lt;|&gt;|&quot;)[^\s\u0000])*[^\s\u0000.,;:!?&*]/g;
+// Chemin écrit sans accents graves : absolu, ou relatif et terminé par une extension.
+const BARE_PATH = /(^|[\s(«“])((?:file:\/\/|~\/|\/(?=[\w.@-]+\/))(?:(?!&lt;|&gt;|&quot;)[^\s\u0000»”])+|(?:[\p{L}\p{N}_.-]+\/)+[\p{L}\p{N}_.-]+\.[A-Za-z][A-Za-z0-9]{1,4}(?![\w/]))/gu;
+
 function inline(src) {
   const kept = [];
   const keep = (html) => `\u0000${kept.push(html) - 1}\u0000`;
-  let s = src.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, (_, _t, code) => keep(`<code>${code}</code>`));
-  s = s.replace(/!?\[\[([^\]\n]+)\]\]/g, (_, t) => keep(`<span class="wiki">${t.split('|').pop()}</span>`));
-  s = s.replace(/!?\[([^\]\n]*)\]\(([^)\s]+)(?:\s+&quot;[^\n]*?&quot;)?\)/g, (_, label, url) =>
-    /^(https?:\/\/|mailto:)/i.test(url)
-      ? keep(`<a href="${url}" target="_blank" rel="noopener noreferrer">${emphasis(label || url)}</a>`)
-      : keep(`<span class="wiki" title="${url}">${emphasis(label || url)}</span>`));
-  s = s.replace(/\bhttps?:\/\/(?:(?!&lt;|&gt;|&quot;)[^\s\u0000])+[^\s\u0000.,;:!?)&]/g, (url) =>
-    keep(`<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`));
+  // Un attribut ne reçoit jamais un segment protégé : restauré, il en refermerait les guillemets.
+  const nu = (t) => t.replace(/\u0000\d+\u0000/g, '');
+  const web = (url, label) => keep(`<a href="${nu(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`);
+  // `data-ref` : référence à un fichier, activée par links.js si le serveur la trouve.
+  let s = src.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, (_, _t, code) => {
+    const text = code.trim();
+    if (/^(https?:\/\/|mailto:)[^\s]+$/i.test(text)) return web(text, `<code>${code}</code>`);
+    return keep(PATH.test(text) ? `<code data-ref="${text}">${code}</code>` : `<code>${code}</code>`);
+  });
+  s = s.replace(/!?\[\[([^\]\n]+)\]\]/g, (_, t) =>
+    keep(`<span class="wiki" data-ref="${nu(t).split('|')[0].trim()}">${t.split('|').pop()}</span>`));
+  // Cible d'un lien : parenthèses équilibrées admises, espaces aussi pour un chemin.
+  s = s.replace(/!?\[([^\]\n]*)\]\(((?:[^()\n\u0000]|\([^()\n\u0000]*\))+)\)/g, (all, label, inside) => {
+    const url = inside.trim().replace(/\s+&quot;.*&quot;$/, '').replace(/^&lt;(.*)&gt;$/, '$1');
+    if (/^(https?:\/\/|mailto:)/i.test(url)) return /\s/.test(url) ? all : web(url, emphasis(label || url));
+    return keep(`<span class="wiki" data-ref="${nu(url)}" title="${nu(url)}">${emphasis(label || url)}</span>`);
+  });
+  s = s.replace(BARE_URL, (url) => {
+    // Une parenthèse fermante n'appartient à l'adresse que si elle y a été ouverte.
+    let end = url;
+    while (end.endsWith(')') && end.split(')').length > end.split('(').length) end = end.slice(0, -1).replace(/[.,;:!?*]+$/, '');
+    return web(/^www/i.test(end) ? 'https://' + end : end, end) + url.slice(end.length);
+  });
+  s = s.replace(BARE_PATH, (all, before, path) => {
+    const end = path.replace(/[.,;:!?*)\]»’”]+$/, '');
+    return end.length < 4 ? all : before + keep(`<span data-ref="${nu(end)}">${end}</span>`) + path.slice(end.length);
+  });
   s = emphasis(s);
   // Les segments protégés peuvent s'emboîter (code dans un libellé de lien).
   const restore = (t) => t.replace(/\u0000(\d+)\u0000/g, (_, i) => restore(kept[+i]));

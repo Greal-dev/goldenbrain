@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>GoldenBrain mobile, maquette cliquable</title>
+<style>
+/* Maquette : données fictives, aucun appel réseau. Couleurs reprises de gb/web/app.css. */
+:root {
+  --paper:#fbf8f1; --paper-2:#f4efe3; --paper-3:#ede6d6; --ink:#221e16; --ink-2:#5d5649; --line:#e3dccb; --line-2:#cfc6b0;
+  --accent:#d49b27; --accent-ink:#241a04; --accent-text:#7a5405; --accent-soft:#f7e8c4; --wait:#b34a0f; --danger:#ad2e24; --ok:#3f6b37;
+  --voile:rgba(34,30,22,.42); --bureau:#d9d2c1;
+}
+:root[data-theme=sombre] {
+  --paper:#191713; --paper-2:#13110e; --paper-3:#2a261e; --ink:#ede7d8; --ink-2:#b7af9d; --line:#2e2a22; --line-2:#4b4537;
+  --accent:#e0aa38; --accent-ink:#1d1503; --accent-text:#ebbd5a; --accent-soft:#3a2f13; --wait:#f09257; --danger:#ee7b6d; --ok:#8cbb7f;
+  --voile:rgba(0,0,0,.6); --bureau:#0c0b09;
+}
+* { box-sizing:border-box; }
+html,body { height:100%; margin:0; }
+body { background:var(--bureau); color:var(--ink); font:16px/1.5 system-ui,Roboto,sans-serif; display:flex; justify-content:center; align-items:center; gap:40px; }
+button,textarea,input { font:inherit; color:inherit; }
+button { background:none; border:0; padding:0; cursor:pointer; text-align:left; }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+h1,h2,h3,p,ul,ol { margin:0; padding:0; }
+ul,ol { list-style:none; }
+svg { display:block; width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+[hidden] { display:none !important; }
+
+/* Téléphone */
+#tel { position:relative; width:390px; height:min(844px,calc(100vh - 32px)); background:var(--paper); border-radius:44px; overflow:hidden; box-shadow:0 0 0 9px #26231d,0 24px 60px rgba(0,0,0,.28); display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
+#tete { display:grid; grid-template-columns:48px minmax(0,1fr) 48px; align-items:center; gap:4px; padding:14px 8px 6px; }
+.rond { width:48px; height:48px; border-radius:50%; display:grid; place-items:center; }
+.rond:active { background:var(--paper-3); }
+#titre { text-align:center; min-width:0; min-height:48px; display:grid; align-content:center; justify-items:center; border-radius:14px; padding:0 8px; }
+#titre b { max-width:100%; font-weight:600; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#titre small { max-width:100%; font-size:13px; line-height:1.3; color:var(--ink-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#titre .point { display:inline-block; margin:0 6px 0 0; width:9px; height:9px; }
+#corps { overflow-y:auto; overscroll-behavior:contain; padding:8px 20px 24px; scrollbar-width:none; }
+#corps::-webkit-scrollbar { display:none; }
+#pied { background:var(--paper); padding:0 12px calc(8px + env(safe-area-inset-bottom)); }
+
+/* Zone de saisie */
+.saisie { border:1px solid var(--line-2); border-radius:28px; background:var(--paper); padding:5px; box-shadow:0 2px 12px rgba(60,45,10,.07); }
+.saisie .rang { display:flex; align-items:flex-end; gap:2px; }
+.saisie textarea { flex:1; min-width:0; border:0; background:none; resize:none; outline:0; padding:11px 4px; line-height:24px; max-height:144px; height:46px; }
+.saisie textarea::placeholder { color:var(--ink-2); }
+.saisie:focus-within { border-color:var(--accent); }
+.saisie .rond { width:46px; height:46px; flex:none; }
+.saisie .envoi { background:var(--ink); color:var(--paper); }
+.saisie .envoi.stop { background:var(--danger); }
+.saisie .choix { display:flex; gap:6px; padding:0 6px 6px 8px; }
+.puce { min-height:36px; padding:0 14px; border-radius:18px; background:var(--paper-3); font-size:14px; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+.puce svg { width:16px; height:16px; }
+.onde { flex:1; height:46px; display:flex; align-items:center; gap:3px; padding:0 6px; }
+.onde i { flex:1; height:30%; border-radius:2px; background:var(--accent); animation:onde 900ms ease-in-out infinite alternate; }
+@keyframes onde { to { height:78%; } }
+
+/* Onglets */
+#onglets { display:grid; grid-template-columns:repeat(3,1fr); padding-top:6px; }
+#onglets button { min-height:52px; display:grid; justify-items:center; align-content:center; gap:1px; font-size:12px; color:var(--ink-2); border-radius:16px; position:relative; }
+#onglets button[aria-current] { color:var(--ink); font-weight:650; }
+#onglets button[aria-current] svg { stroke-width:2.3; }
+.pastille { position:absolute; top:2px; left:calc(50% + 6px); min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:var(--wait); color:var(--paper); font:650 12px/18px system-ui; text-align:center; }
+
+/* Accueil */
+.accueil { height:100%; display:grid; align-content:center; gap:20px; }
+.accueil h1 { font-size:27px; font-weight:500; line-height:1.25; letter-spacing:-.015em; text-align:center; text-wrap:balance; }
+.pile { position:relative; margin-bottom:8px; width:100%; padding:14px 16px; border:1px solid var(--line-2); border-radius:20px; background:var(--paper); display:grid; grid-template-columns:minmax(0,1fr) 22px; align-items:center; gap:2px 12px; }
+.pile::after { content:""; position:absolute; left:14px; right:14px; bottom:-8px; height:7px; border:1px solid var(--line-2); border-top:0; border-radius:0 0 14px 14px; }
+.pile b { font-weight:600; } .pile span { grid-column:1; color:var(--ink-2); font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pile svg { grid-row:1/3; grid-column:2; }
+
+/* Conversation */
+.fil { display:grid; gap:20px; }
+.moi { justify-self:end; max-width:84%; background:var(--paper-3); border-radius:22px 22px 6px 22px; padding:10px 16px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.agent { display:grid; gap:10px; overflow-wrap:anywhere; }
+.agent ul { display:grid; gap:4px; padding-left:20px; list-style:disc; }
+details.trace { color:var(--ink-2); font-size:14px; }
+details.trace summary { min-height:32px; display:flex; align-items:center; gap:6px; cursor:pointer; list-style:none; }
+details.trace summary::-webkit-details-marker { display:none; }
+details.trace svg { width:16px; height:16px; transition:transform 120ms; }
+details.trace[open] svg { transform:rotate(90deg); }
+details.trace li { padding:3px 0 3px 22px; }
+.travail { display:flex; align-items:center; gap:10px; color:var(--ink-2); }
+.tourne { width:16px; height:16px; flex:none; border-radius:50%; border:2px solid var(--line-2); border-top-color:var(--accent-text); animation:tourne 900ms linear infinite; }
+@keyframes tourne { to { transform:rotate(1turn); } }
+.outils { display:flex; margin-left:-12px; color:var(--ink-2); }
+.outils .rond { width:44px; height:44px; } .outils svg { width:19px; height:19px; }
+.vide { color:var(--ink-2); }
+.piece { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 14px; border:1px solid var(--line-2); border-radius:14px; justify-self:start; font-size:15px; }
+
+/* Listes */
+.filtres { display:flex; gap:6px; overflow-x:auto; margin:0 -20px 12px; padding:2px 20px; scrollbar-width:none; }
+.filtres button { min-height:40px; padding:0 11px; border-radius:20px; background:var(--paper-3); white-space:nowrap; font-size:14px; }
+.filtres button[aria-pressed=true] { background:var(--ink); color:var(--paper); }
+.titre2 { font-size:15px; font-weight:600; color:var(--ink-2); margin:22px 0 6px; }
+.titre2:first-child { margin-top:4px; }
+.demande { padding:16px 0; border-bottom:1px solid var(--line); display:grid; gap:4px; }
+.demande:last-child { border-bottom:0; }
+.demande h3 { font-size:17px; font-weight:600; line-height:1.3; }
+.demande .ou { font-size:14px; color:var(--ink-2); display:flex; align-items:center; gap:8px; }
+.demande p { margin-top:4px; }
+.gestes { display:flex; gap:8px; margin-top:10px; }
+.btn { min-height:46px; padding:0 18px; border-radius:23px; border:1px solid var(--line-2); font-weight:600; display:inline-flex; align-items:center; justify-content:center; gap:8px; flex:1; }
+.btn.plein { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+.btn.danger { color:var(--danger); }
+.ligne { width:100%; min-height:56px; display:grid; grid-template-columns:28px minmax(0,1fr) auto; align-items:center; gap:10px; border-bottom:1px solid var(--line); }
+.ligne:last-child { border-bottom:0; }
+.ligne span { min-width:0; overflow:hidden; text-overflow:ellipsis; padding:8px 0; line-height:1.3; }
+.ligne small { display:block; font-size:14px; color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ligne > svg:last-child { width:18px; color:var(--ink-2); }
+.point { width:10px; height:10px; border-radius:50%; border:2px solid var(--ink-2); margin:auto; flex:none; }
+.point.attente { background:var(--wait); border-color:var(--wait); } .point.cours { border-color:var(--accent-text); background:var(--accent); }
+.point.fait { background:var(--ok); border-color:var(--ok); }
+.note { display:flex; gap:10px; padding:12px 14px; border-radius:14px; background:var(--paper-2); color:var(--ink-2); font-size:14px; line-height:1.45; margin-top:16px; }
+.note svg { width:18px; flex:none; }
+
+/* Fiche */
+.fiche h1 { font-size:24px; font-weight:600; line-height:1.25; letter-spacing:-.01em; text-wrap:balance; }
+.fiche .puces { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.case { display:grid; grid-template-columns:28px minmax(0,1fr); gap:8px; min-height:44px; align-items:center; width:100%; padding:6px 0; line-height:1.35; }
+.case i { width:22px; height:22px; border-radius:7px; border:2px solid var(--line-2); display:grid; place-items:center; }
+.case[aria-checked=true] i { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+.case i svg { width:14px; stroke-width:3; visibility:hidden; } .case[aria-checked=true] i svg { visibility:visible; }
+.case[aria-checked=true] span { color:var(--ink-2); }
+.registre li { padding:8px 0; border-bottom:1px solid var(--line); } .registre time { display:block; font-size:14px; color:var(--ink-2); }
+.chemin { display:flex; flex-wrap:wrap; align-items:center; font-size:14px; color:var(--accent-text); margin-bottom:4px; }
+.chemin button { min-height:44px; padding:0 4px; }
+.papier { background:#fff; color:#222; border:1px solid var(--line-2); padding:26px 22px; font-size:14px; display:grid; gap:10px; min-height:380px; align-content:start; }
+.papier hr { width:100%; border:0; border-top:1px solid #ccc; }
+
+/* Tiroir, feuille */
+#voile { position:absolute; inset:0; background:var(--voile); opacity:0; pointer-events:none; transition:opacity 180ms; z-index:3; }
+#voile.on { opacity:1; pointer-events:auto; }
+#tiroir { position:absolute; inset:0 auto 0 0; width:334px; max-width:88%; background:var(--paper-2); z-index:4; transform:translateX(-102%); visibility:hidden; transition:transform 200ms ease-out,visibility 200ms; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr) auto; }
+#tiroir.on { transform:none; visibility:visible; }
+.poste { padding:22px 20px 10px; display:grid; gap:2px; } .poste b { font-size:20px; font-weight:600; }
+.poste small { font-size:14px; color:var(--ink-2); display:flex; align-items:center; gap:8px; }
+.poste .point { margin:0; }
+.actions { padding:0 12px 8px; }
+.actions button { width:100%; min-height:48px; display:flex; align-items:center; gap:12px; padding:0 8px; border-radius:12px; }
+.bascule { display:grid; grid-template-columns:1fr 1fr; margin:6px 8px 0; padding:3px; border-radius:14px; background:var(--paper-3); }
+.actions .bascule button { min-height:42px; justify-content:center; font-size:15px; padding:0; }
+.actions .bascule [aria-pressed=true] { background:var(--paper); font-weight:600; border-radius:11px; }
+#arbre { overflow-y:auto; padding:4px 12px 16px; scrollbar-width:none; }
+.noeud { display:flex; align-items:center; min-height:46px; border-radius:12px; padding-left:calc(var(--n)*16px); }
+.noeud .chev { width:40px; height:46px; display:grid; place-items:center; flex:none; color:var(--ink-2); }
+.noeud .chev svg { width:18px; transition:transform 120ms; } .noeud .chev[aria-expanded=true] svg { transform:rotate(90deg); }
+.noeud .nom { flex:1; min-width:0; min-height:46px; display:flex; align-items:center; gap:8px; line-height:1.25; padding:4px 8px 4px 0; }
+.noeud .nom span { flex:1; min-width:0; } .noeud .nom em { font-style:normal; font-size:14px; color:var(--ink-2); }
+.noeud.niveau .nom { font-weight:600; } .noeud.ici { background:var(--accent-soft); }
+.bas { display:flex; gap:8px; padding:8px 12px calc(14px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); }
+.champ { flex:1; min-width:0; min-height:48px; border-radius:24px; border:1px solid var(--line-2); background:var(--paper); display:flex; align-items:center; gap:8px; padding:0 16px; }
+.champ input { flex:1; min-width:0; border:0; background:none; outline:0; } .champ input::placeholder { color:var(--ink-2); }
+.champ:focus-within { border-color:var(--accent); }
+#feuille { position:absolute; left:0; right:0; bottom:0; background:var(--paper); border-radius:26px 26px 0 0; z-index:5; padding:22px 20px calc(20px + env(safe-area-inset-bottom)); transform:translateY(102%); visibility:hidden; transition:transform 200ms ease-out,visibility 200ms; display:grid; gap:10px; max-height:86%; overflow-y:auto; }
+#feuille.on { transform:none; visibility:visible; }
+#feuille h2 { font-size:20px; font-weight:600; line-height:1.3; }
+#avis { position:absolute; top:12px; left:12px; right:12px; z-index:6; background:var(--paper-3); border-radius:22px; padding:12px 16px; box-shadow:0 8px 28px rgba(0,0,0,.24); transform:translateY(-140%); visibility:hidden; transition:transform 220ms ease-out,visibility 220ms; }
+#avis.on { transform:none; visibility:visible; } #avis b { display:block; font-weight:600; } #avis span { color:var(--ink-2); font-size:14px; }
+#bulle { position:absolute; left:50%; bottom:150px; transform:translateX(-50%); z-index:6; background:var(--ink); color:var(--paper); border-radius:20px; padding:9px 18px; font-size:15px; max-width:88%; width:max-content; text-align:center; }
+
+/* Ajouts */
+.grand { font-size:24px; font-weight:600; line-height:1.25; margin:28px 0 8px; }
+.saisie .envoi.pale { background:var(--paper-3); color:var(--ink-2); }
+.temps { font-size:15px; padding:0 8px; font-variant-numeric:tabular-nums; }
+.pieces { display:flex; flex-wrap:wrap; gap:6px; padding:4px 6px 2px; } .pieces:empty { display:none; }
+.pieces .puce { padding-right:2px; max-width:100%; min-height:40px; } .pieces .puce > span { overflow:hidden; text-overflow:ellipsis; }
+.oter { width:40px; height:40px; display:grid; place-items:center; }
+.envoye { display:grid; justify-items:end; gap:6px; } .envoye .piece { justify-self:end; }
+.envoye small { font-size:14px; color:var(--ink-2); }
+blockquote { margin:0; padding:12px 16px; border-radius:16px; background:var(--paper-2); }
+.entete { display:grid; gap:4px; min-height:44px; } .entete .ou .point, .puce .point, .poste .point { margin:0; }
+.demande .piece { margin-top:8px; }
+.gestes.bord { margin:8px 4px 4px; }
+.titre2 em { float:right; font-style:normal; font-weight:400; }
+.choixpour { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 14px; margin-bottom:8px; border-radius:14px; background:var(--accent-soft); font-size:15px; line-height:1.35; }
+.choixpour button { min-height:44px; padding:0 6px; font-weight:600; }
+.squelette { display:grid; gap:14px; padding:14px 0; } .squelette i { height:38px; border-radius:10px; background:var(--paper-3); }
+.squelette i:nth-child(2) { width:82%; } .squelette i:nth-child(3) { width:64%; }
+.image { min-height:300px; border-radius:18px; background:linear-gradient(#5f7a8c 0 46%,#8a5a3c 46% 74%,#6f6350 74%); display:grid; place-items:center; color:#fff; } .image svg { width:44px; height:44px; }
+.papier table { width:100%; border-collapse:collapse; } .papier th, .papier td { text-align:left; padding:10px 8px; border-bottom:1px solid #ccc; } .papier.large { padding:14px; min-height:0; }
+.note-lue { display:grid; gap:14px; line-height:1.6; } .note-lue h1 { font-size:24px; font-weight:600; line-height:1.25; }
+#onglets button { touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+#tel #bulle { top:70px; bottom:auto; }
+div.ligne { cursor:default; }
+#tel #corps, #tel #pied { padding-inline:max(var(--bord),calc(50% - 320px)); } #tel #corps { --bord:20px; } #tel #pied { --bord:12px; }
+@media (min-width:761px) { #tel.tablette { width:800px; } }
+
+/* Commandes de la maquette (hors du téléphone) */
+#regie { width:250px; display:grid; gap:18px; font-size:15px; }
+#regie h1 { font-size:20px; font-weight:600; line-height:1.3; } #regie p { color:var(--ink-2); }
+#regie div { display:grid; gap:6px; }
+#regie button { min-height:38px; padding:0 14px; border-radius:10px; border:1px solid var(--line-2); background:var(--paper); }
+#regie button[aria-pressed=true] { background:var(--accent-soft); color:var(--accent-text); border-color:var(--accent); font-weight:600; }
+@media (max-width:760px) {
+  body { display:block; background:var(--paper); }
+  #regie { display:none; }
+  #tel { width:100%; height:100dvh; border-radius:0; box-shadow:none; }
+}
+@media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+<aside id="regie" aria-label="Commandes de la maquette"></aside>
+<div id="tel">
+  <header id="tete"></header>
+  <main id="corps" tabindex="-1"></main>
+  <footer id="pied"><div id="zone"></div><nav id="onglets" aria-label="Onglets"></nav></footer>
+  <div id="voile"></div>
+  <aside id="tiroir" aria-label="Projets et tâches"></aside>
+  <section id="feuille" role="dialog" aria-modal="true"></section>
+  <button id="avis"></button>
+</div>
+<script>
+'use strict';
+// ---------- Données fictives ----------
+const NIVEAUX = {
+  '': { nom:'Direction générale', enfants:['pat','aut','con','per'] },
+  pat:{ nom:'Patrimoine', enfants:['mai','app'], dossier:'Patrimoine' },
+  mai:{ nom:'Maison ancienne', parent:'pat', dossier:'Patrimoine/Maison ancienne', notes:['journal-de-chantier.md','contacts-artisans.md'] },
+  app:{ nom:'Appartement', parent:'pat', dossier:'Patrimoine/Appartement', notes:['charges.md'] },
+  aut:{ nom:'Auteur', enfants:['ess'], dossier:'Auteur' }, ess:{ nom:'Essai', parent:'aut', dossier:'Auteur/Essai', notes:['chapitre-2.md','bibliographie.md'] },
+  con:{ nom:'Conseil', enfants:['off'], dossier:'Conseil' }, off:{ nom:'Offre de formation', parent:'con', dossier:'Conseil/Offre de formation', notes:['programme.md'] },
+  per:{ nom:'Personnel', dossier:'Personnel' },
+};
+const TACHES = {
+  toit:{ n:'mai', titre:'Refaire la toiture du pigeonnier', s:'attente', quand:'il y a 12 min', echeance:'15 janvier',
+    etat:'Trois devis comparés à périmètre égal : 22 100 €, 21 900 € et 24 300 €. Le deuxième est le moins cher. Lequel retenez-vous ?',
+    fini:[['Trois devis comparés',1],['Couvreur choisi',0],['Date de chantier fixée',0]], etapes:[['Relever les surfaces',1],['Demander trois devis',1],['Comparer à périmètre égal',1],['Écrire au couvreur retenu',0]],
+    registre:[['Aujourd’hui, 14 h 20','Tableau comparatif des trois devis enregistré'],['20 décembre, 9 h 05','Troisième devis reçu, 24 300 €']], fichiers:['comparatif-devis.pdf'],
+    fil:[{ moi:'Compare les devis de toiture à périmètre égal.', pieces:['devis-2026-118.pdf'] }, { traces:['A lu trois devis','A écrit comparatif-devis.pdf','A coché une étape'], texte:['J’ai ramené les trois devis au même périmètre, échafaudage compris.',['Premier devis : 18 400 €, soit 22 100 € avec échafaudage','Deuxième devis : 21 900 €, tout compris','Troisième devis : 24 300 €, garantie prolongée'],'Le deuxième est le moins cher. Lequel retenez-vous ?'], pieces:['comparatif-devis.pdf'] }],
+    suite:{ etapes:['Lit votre réponse','Relit le deuxième devis','Rédige le message au couvreur'], traces:['A lu devis-2026-118.pdf','A coché « Couvreur choisi »','A écrit message-couvreur.md'], texte:['C’est noté : deuxième devis, 21 900 €. Le message est prêt, je ne l’ai pas envoyé.','« Bonjour, nous retenons votre devis du 20 décembre. Quelle semaine de mars pouvez-vous réserver pour le chantier ? »','Je l’envoie tel quel ?'], pieces:['message-couvreur.md'], s:'attente', etat:'Deuxième devis retenu. Le message au couvreur est prêt : je l’envoie tel quel ?', coche:1 } },
+  sub:{ n:'mai', titre:'Compléter le dossier de subvention', s:'afaire', echeance:'31 janvier', fini:[['Dossier déposé',0]], etapes:[['Réunir les pièces',0]] },
+  ass:{ n:'app', titre:'Renouveler l’assurance', s:'afaire', fini:[['Contrat signé',0]] },
+  chap:{ n:'ess', titre:'Relire le chapitre 2', s:'cours', quand:'depuis 4 min', travail:'Vérifie les citations, page 14 sur 31', etat:'Relecture en cours, aucune réponse attendue.',
+    fini:[['Citations vérifiées',0],['Répétitions signalées',1]], etapes:[['Lire le chapitre',1],['Vérifier les citations',0]], registre:[['Aujourd’hui, 14 h 28','Sept répétitions signalées']], fichiers:['chapitre-2.md'],
+    fil:[{ moi:'Relis le chapitre 2, sans toucher au texte.' }, { traces:['A lu chapitre-2.md','A lu bibliographie.md'], texte:['Je commence par les répétitions, puis les citations. Je signale, je ne corrige pas.'] }] },
+  sour:{ n:'ess', titre:'Retrouver deux sources manquantes', s:'coupe', quand:'il y a 3 h', etat:'Travail coupé par un redémarrage de l’ordinateur. Une source sur deux est retrouvée.', fini:[['Sources citées',0]], fil:[{ moi:'Retrouve les deux sources manquantes du chapitre 1.' }] },
+  atel:{ n:'off', titre:'Chiffrer l’atelier de deux jours', s:'fait', quand:'il y a 1 h', etat:'Prix proposé : 3 200 € hors taxes pour douze participants, préparation comprise. Fiche de prix jointe.',
+    fini:[['Prix calculé',1],['Fiche de prix rédigée',1]], etapes:[['Estimer la préparation',1],['Comparer au marché',1]], registre:[['Aujourd’hui, 13 h 31','Fiche de prix enregistrée, 3 200 € hors taxes']], fichiers:['fiche-de-prix.pdf'],
+    fil:[{ moi:'Chiffre un atelier de deux jours pour douze personnes.' }, { traces:['A lu programme.md','A écrit fiche-de-prix.pdf'], texte:['Prix proposé : 3 200 € hors taxes, préparation comprise.'], pieces:['fiche-de-prix.pdf'] }] },
+  invi:{ n:'per', titre:'Répondre à l’invitation du 8 janvier', s:'attente', quand:'il y a 2 h', etat:'Le dîner tombe le même soir que la répétition. Acceptez-vous, ou proposez-vous une autre date ?', fini:[['Réponse envoyée',0]],
+    fil:[{ texte:['Le dîner tombe le même soir que la répétition. Acceptez-vous, ou proposez-vous une autre date ?'] }] },
+};
+for (const t of Object.values(TACHES)) for (const k of ['fini', 'etapes', 'registre', 'fichiers', 'fil']) t[k] ||= [];
+const STATUTS = { attente:'Attend votre réponse', cours:'Au travail', afaire:'À faire', fait:'À valider', coupe:'Interrompue', valide:'Validée' };
+const RECENTS = ['toit', 'chap', 'atel', 'invi', 'sour'];
+const SC = 'Second cerveau/';
+const DOSSIERS = {
+  '': [['d','Second cerveau','Projets, notes et tâches'],['d','Drive','Documents en ligne'],['d','Téléchargements','Lecture seule']],
+  'Second cerveau': [['d','Patrimoine'],['d','Auteur'],['d','Conseil'],['d','Personnel'],['f','memoire.md','12 Ko, hier']],
+  [SC + 'Patrimoine']: [['d','Maison ancienne'],['d','Appartement']],
+  [SC + 'Patrimoine/Maison ancienne']: [['f','comparatif-devis.pdf','84 Ko, aujourd’hui'],['f','surfaces-toiture.xlsx','22 Ko, 19 décembre'],['f','journal-de-chantier.md','9 Ko, 12 décembre'],['f','contacts-artisans.md','4 Ko, 2 décembre']],
+  [SC + 'Patrimoine/Appartement']: [['f','contrat-assurance.pdf','210 Ko, 4 novembre'],['f','charges.md','3 Ko, 1er octobre']],
+  [SC + 'Auteur']: [['d','Essai']], [SC + 'Auteur/Essai']: [['f','chapitre-2.md','48 Ko, aujourd’hui'],['f','bibliographie.md','16 Ko, 18 décembre']],
+  [SC + 'Conseil']: [['d','Offre de formation']], [SC + 'Conseil/Offre de formation']: [['f','fiche-de-prix.pdf','61 Ko, aujourd’hui'],['f','programme.md','7 Ko, 15 décembre']],
+  [SC + 'Personnel']: [['f','invitation-8-janvier.md','2 Ko, 21 décembre']],
+  'Drive': [['d','Factures'],['d','Photos'],['f','budget-2027.xlsx','35 Ko, 17 décembre']],
+  'Drive/Factures': [['f','facture-acompte.pdf','120 Ko, 9 décembre']], 'Drive/Photos': [['f','pigeonnier-nord.jpg','3,1 Mo, 19 décembre']],
+  'Téléchargements': [['f','devis-2026-118.pdf','310 Ko, 20 décembre'],['f','photo-toiture.jpg','2,4 Mo, 19 décembre']],
+};
+const MASQUES = { 'Téléchargements':1 };
+const TEXTES = {
+  'chapitre-2.md':['Chapitre 2','La mesure et la dépense','Toute organisation dépense pour durer. Elle tient par ce qu’elle laisse partir autant que par ce qu’elle garde.','Ce chapitre distingue trois régimes, selon la part que l’organisation consacre à son propre entretien.'],
+  'journal-de-chantier.md':['Journal de chantier','12 décembre','Deux tuiles descellées au nord. Bâche posée avant la pluie.','Le charpentier passe le 6 janvier.'],
+  'message-couvreur.md':['Message au couvreur','À relire avant envoi','Bonjour, nous retenons votre devis du 20 décembre. Quelle semaine de mars pouvez-vous réserver pour le chantier ?'],
+};
+
+// ---------- Outils ----------
+// Espaces insécables : milliers, unités, ponctuation double.
+const typo = (t) => t.replace(/(\d) (?=\d{3})/g, '$1\u202f').replace(/ (?=[€?!:;»])/g, '\u00a0').replace(/« /g, '«\u00a0');
+const $ = (id) => document.getElementById(id);
+function h(tag, p, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(p || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v); else if (k === 'class') el.className = v; else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat(9)) if (kid !== null && kid !== undefined && kid !== false) el.append(typeof kid === 'string' ? typo(kid) : kid);
+  return el;
+}
+const TRACES = {
+  menu:'M4 8h16M4 15h10', retour:'M15 5l-7 7 7 7', plus:'M12 5v14M5 12h14', micro:'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21', envoi:'M12 19V5M6 11l6-6 6 6',
+  stop:'M6.5 6.5h11v11h-11z', chev:'M9 6l6 6-6 6', fiche:'M6 3h12v18H6zM9.5 8h5M9.5 12h5M9.5 16h3', parler:'M4 5h16v11H10l-4 4v-4H4z', main:'M5 12.5l4 4L19 7M4 21h16', dossier:'M3 6h7l2 2h9v11H3z',
+  fichier:'M6 3h8l4 4v14H6zM14 3v4h4', cherche:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5', reglage:'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5', coche:'M5 12.5l4.5 4.5L19 7.5', croix:'M6 6l12 12M18 6L6 18',
+  copie:'M9 9h11v11H9zM5 15H4V4h11v1', cadenas:'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3', photo:'M4 7h4l1.5-2h5L16 7h4v12H4zM12 10a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', ecran:'M3 5h18v11H3zM9 20h6', joindre:'M8 12l6-6a3 3 0 0 1 4.5 4.5l-8 8a5 5 0 0 1-7-7l7-7',
+  jour:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+};
+function ic(nom) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), t = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); t.setAttribute('d', TRACES[nom]); s.append(t); return s;
+}
+const rond = (nom, label, onclick, cls = '') => h('button', { class:'rond ' + cls, 'aria-label':label, onclick }, ic(nom));
+let bulleFin;
+function bulle(t) { $('bulle')?.remove(); $('tel').append(h('div', { id:'bulle', role:'status' }, t)); clearTimeout(bulleFin); bulleFin = setTimeout(() => $('bulle')?.remove(), 2600); }
+const par = (s) => Object.entries(TACHES).filter(([, t]) => t.s === s);
+const nbTraiter = () => par('attente').length + par('fait').length + par('coupe').length;
+const memoire = { deplies:new Set(['', 'pat', 'mai', 'aut', 'con']), vue:'projets', filtre:'tout', eteint:false, theme:'clair', brouillons:{}, pieces:{}, fils:{}, travaux:{}, files:{}, harnais:{}, joindre:null, vus:new Set() };
+const enTravail = (cible) => TACHES[cible] ? TACHES[cible].s === 'cours' : !!memoire.travaux[cible];
+const nomDe = (cible) => TACHES[cible]?.titre || NIVEAUX[cible.slice(2)].nom;
+const route = () => decodeURIComponent(location.hash.slice(1) || 'accueil');
+
+// Appui long : raccourci seulement, la même chose existe toujours par un simple toucher ailleurs.
+function appuiLong(el, faire) {
+  let minuteur, fait = false;
+  const fin = () => clearTimeout(minuteur);
+  el.addEventListener('pointerdown', () => { fait = false; minuteur = setTimeout(() => { fait = true; faire(); }, 450); });
+  for (const e of ['pointerup', 'pointercancel', 'pointermove']) el.addEventListener(e, (ev) => { if (e !== 'pointermove' || Math.abs(ev.movementX) + Math.abs(ev.movementY) > 6) fin(); });
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+  el.addEventListener('click', (e) => { if (fait) { e.stopImmediatePropagation(); fait = false; } }, true);
+  return el;
+}
+
+// ---------- Couches et navigation : Retour ferme la couche avant de changer d'écran ----------
+const ouverte = () => $('voile').classList.contains('on');
+function cacher() { for (const i of ['voile', 'tiroir', 'feuille']) $(i).classList.remove('on'); }
+function montrer(id) { cacher(); $('voile').classList.add('on'); $(id).classList.add('on'); if (!history.state?.couche) history.pushState({ couche:1 }, ''); }
+function fermer(suite) {
+  const apres = typeof suite === 'function' ? suite : null; cacher();
+  if (!history.state?.couche) return apres?.();
+  if (apres) addEventListener('popstate', () => apres(), { once:true });
+  history.back();
+}
+function aller(r) {
+  if (history.state?.couche) { if (route() === r) return fermer(dessiner); cacher(); return location.replace('#' + encodeURI(r)); }
+  if (route() === r) dessiner(); else location.hash = encodeURI(r);
+}
+const reculer = () => history.length > 1 ? history.back() : aller('accueil');
+function feuille(...contenu) { $('feuille').replaceChildren(...contenu.flat(9).filter(Boolean)); $('feuille').scrollTop = 0; montrer('feuille'); }
+function confirmer(titre, texte, geste, faire, danger) {
+  feuille(h('h2', {}, titre), h('p', {}, texte), h('div', { class:'gestes' }, h('button', { class:'btn', onclick:fermer }, 'Annuler'),
+    h('button', { class:'btn ' + (danger ? 'danger' : 'plein'), onclick:() => fermer(faire) }, geste)));
+}
+const ligne = (icone, nom, detail, onclick, fin = 'chev') => h(onclick ? 'button' : 'div', { class:'ligne', onclick }, icone.nodeType ? icone : ic(icone), h('span', {}, nom, detail && h('small', {}, detail)), fin && ic(fin));
+const point = (s, texte) => h('i', { class:'point ' + s, ...(texte ? { role:'img', 'aria-label':STATUTS[s] } : {}) });
+const ligneTache = ([id, t]) => ligne(point(t.s), t.titre, STATUTS[t.s] + (t.echeance ? ', ' + t.echeance : ''), () => aller('parler/' + id));
+function choisir(titre, options, actuel, faire) { feuille(h('h2', {}, titre), options.map(([v, nom, detail, icone]) => ligne(icone || 'fiche', nom, detail, () => fermer(() => faire(v)), v === actuel ? 'coche' : null))); }
+
+// ---------- Tiroir ----------
+function ouvrirTiroir() { dessinerTiroir(); montrer('tiroir'); }
+function dessinerTiroir() {
+  const ici = route().split('/').slice(1).join('/'), noeuds = [];
+  const ouvertes = (id) => Object.values(TACHES).filter((t) => t.n === id && t.s !== 'valide').length + (NIVEAUX[id].enfants || []).reduce((s, e) => s + ouvertes(e), 0);
+  const marcher = (id, n) => {
+    const x = NIVEAUX[id], ouvert = memoire.deplies.has(id), taches = Object.entries(TACHES).filter(([, t]) => t.n === id && t.s !== 'valide');
+    const pliable = (x.enfants || []).length + taches.length > 0;
+    noeuds.push(h('div', { class:'noeud niveau' + (ici === 'd:' + id ? ' ici' : ''), style:'--n:' + n },
+      pliable ? h('button', { class:'chev', 'aria-expanded':String(ouvert), 'aria-label':(ouvert ? 'Replier ' : 'Déplier ') + x.nom, onclick:() => { ouvert ? memoire.deplies.delete(id) : memoire.deplies.add(id); const y = $('arbre').scrollTop; dessinerTiroir(); $('arbre').scrollTop = y; } }, ic('chev')) : h('i', { class:'chev' }),
+      h('button', { class:'nom', onclick:() => aller('niveau/d:' + id) }, h('span', {}, x.nom), h('em', {}, String(ouvertes(id) || '')))));
+    if (!ouvert) return;
+    (x.enfants || []).forEach((e) => marcher(e, n + 1));
+    taches.forEach(([tid, t]) => noeuds.push(h('div', { class:'noeud' + (ici === tid ? ' ici' : ''), style:'--n:' + (n + 1) },
+      h('i', { class:'chev' }, point(t.s)), h('button', { class:'nom', 'aria-label':t.titre + ', ' + STATUTS[t.s], onclick:() => aller('parler/' + tid) }, h('span', {}, t.titre)))));
+  };
+  const chercher = (texte) => {
+    const m = texte.trim().toLowerCase(); if (!m) return dessinerTiroir();
+    const r = Object.entries(TACHES).filter(([, t]) => t.titre.toLowerCase().includes(m)), nv = Object.entries(NIVEAUX).filter(([, x]) => x.nom.toLowerCase().includes(m));
+    $('arbre').replaceChildren(...nv.map(([id, x]) => ligne('dossier', x.nom, 'Projet', () => aller('niveau/d:' + id))), ...r.map(ligneTache), ...(r.length + nv.length ? [] : [h('p', { class:'vide', style:'padding:12px 8px' }, 'Aucun projet ni tâche à ce nom.')]));
+  };
+  if (memoire.vue === 'projets') marcher('', 0); else noeuds.push(...RECENTS.filter((i) => TACHES[i].s !== 'valide').map((i) => ligneTache([i, TACHES[i]])));
+  const bas = (v, t) => h('button', { 'aria-pressed':String(memoire.vue === v), onclick:() => { memoire.vue = v; dessinerTiroir(); } }, t);
+  $('tiroir').replaceChildren(
+    h('div', { class:'poste' }, h('b', {}, 'GoldenBrain'), h('small', {}, point(memoire.eteint ? 'attente' : 'fait'), memoire.eteint ? 'Ordinateur injoignable' : 'Ordinateur connecté')),
+    h('div', { class:'actions' }, h('button', { onclick:() => aller('accueil') }, ic('parler'), 'Nouvelle discussion'), h('button', { onclick:() => nouvelleTache() }, ic('plus'), 'Nouvelle tâche'),
+      h('div', { class:'bascule' }, bas('projets', 'Projets'), bas('recents', 'Récents'))),
+    h('div', { id:'arbre' }, memoire.eteint ? h('p', { class:'vide', style:'padding:12px 8px' }, 'L’arborescence se lit sur l’ordinateur. Elle reviendra avec la connexion.') : noeuds),
+    h('div', { class:'bas' }, h('label', { class:'champ' }, ic('cherche'), h('input', { type:'search', placeholder:'Chercher', 'aria-label':'Chercher un projet ou une tâche', oninput:(e) => chercher(e.target.value) })),
+      rond('reglage', 'Réglages', () => aller('reglages'))));
+}
+function nouvelleTache(titre = '', niveau) {
+  const r = route().split('/')[1] || ''; niveau ??= TACHES[r]?.n ?? (r.startsWith('d:') ? r.slice(2) : '');
+  const champ = h('input', { placeholder:'Ce qu’il faut obtenir', 'aria-label':'Titre de la tâche', value:titre }); champ.value = titre;
+  const chemin = (id) => NIVEAUX[id].parent ? NIVEAUX[NIVEAUX[id].parent].nom : id ? 'Direction générale' : 'La direction choisira le projet';
+  feuille(h('h2', {}, 'Nouvelle tâche'), h('label', { class:'champ' }, champ),
+    ligne('dossier', NIVEAUX[niveau].nom, chemin(niveau), () => { const t = champ.value; feuille(h('h2', {}, 'Dans quel projet ?'), Object.keys(NIVEAUX).map((id) => ligne('dossier', NIVEAUX[id].nom, chemin(id), () => nouvelleTache(t, id), id === niveau ? 'coche' : null))); }),
+    h('div', { class:'gestes' }, h('button', { class:'btn', onclick:fermer }, 'Annuler'), h('button', { class:'btn plein', onclick:() => {
+      const t = champ.value.trim(); if (!t) return champ.focus();
+      const id = 'n' + Date.now(); TACHES[id] = { n:niveau, titre:t, s:'afaire', fini:[], etapes:[], registre:[], fichiers:[], fil:[] }; memoire.deplies.add(niveau); aller('parler/' + id); bulle('Tâche créée');
+    } }, 'Créer la tâche')));
+}
+
+// ---------- Zone de saisie ----------
+function saisie(cible, invite) {
+  const texte = h('textarea', { rows:1, placeholder:invite, 'aria-label':invite }); texte.value = memoire.brouillons[cible] || '';
+  const boite = h('div', { class:'saisie' }), pieces = h('div', { class:'pieces' }), droite = h('div', { class:'rang' });
+  const envoyer = () => {
+    const t = texte.value.trim(), p = memoire.pieces[cible] || [];
+    if (!t && !p.length) return texte.focus();
+    if (memoire.eteint) return bulle('Gardé en brouillon. À envoyer au retour de l’ordinateur.');
+    delete memoire.brouillons[cible]; delete memoire.pieces[cible]; parlerA(cible, t || 'Regarde ce fichier.', p);
+  };
+  const nomHarnais = h('button', { class:'puce', onclick:() => choisir('Qui répond ?', [['Claude Code', 'Claude Code', 'Par défaut', 'ecran'], ['Codex', 'Codex', null, 'ecran'], ['Antigravity', 'Antigravity', null, 'ecran']], memoire.harnais[cible] || 'Claude Code', (v) => { memoire.harnais[cible] = v; nomHarnais.textContent = v; bulle(v + ' répondra dans cette discussion'); }) }, memoire.harnais[cible] || 'Claude Code');
+  const choix = h('div', { class:'choix', hidden:true }, nomHarnais);
+  const majPieces = () => pieces.replaceChildren(...(memoire.pieces[cible] || []).map((f) => h('span', { class:'puce' }, ic(/jpg$/.test(f) ? 'photo' : 'fichier'), h('span', {}, f), h('button', { class:'oter', 'aria-label':'Retirer ' + f, onclick:() => { memoire.pieces[cible] = memoire.pieces[cible].filter((x) => x !== f); majPieces(); majDroite(); } }, ic('croix')))));
+  const majDroite = () => {
+    const vide = !texte.value.trim() && !(memoire.pieces[cible] || []).length;
+    droite.replaceChildren(rond('micro', 'Dicter', dicter), enTravail(cible) && vide
+      ? rond('stop', 'Arrêter le travail', () => confirmer('Arrêter ce travail ?', 'L’agent s’interrompt. Ce qui est déjà écrit reste en place.', 'Arrêter', () => arreter(cible), true), 'envoi stop')
+      : rond('envoi', memoire.eteint ? 'Garder en brouillon' : enTravail(cible) ? 'Envoyer ensuite' : 'Envoyer', envoyer, 'envoi' + (vide ? ' pale' : '')));
+  };
+  const ajuster = () => { texte.style.height = '46px'; texte.style.height = Math.min(texte.scrollHeight, 144) + 'px'; memoire.brouillons[cible] = texte.value; majDroite(); };
+  texte.addEventListener('input', ajuster); texte.addEventListener('focus', () => { choix.hidden = false; });
+  boite.addEventListener('maj', majDroite);
+  function dicter() {
+    let s = 0; const temps = h('span', { class:'temps' }, '0:00'), avant = texte.value.trim();
+    const onde = h('div', { class:'onde', role:'status', 'aria-label':'Enregistrement en cours' }, Array.from({ length:22 }, (_, i) => h('i', { style:`animation-delay:-${(i * 137) % 900}ms` })));
+    const top = setInterval(() => { s++; temps.textContent = '0:' + String(s).padStart(2, '0'); }, 1000);
+    boite.replaceChildren(h('div', { class:'rang', style:'align-items:center' }, rond('croix', 'Annuler la dictée', () => { clearInterval(top); remettre(); }), onde, temps, rond('coche', 'Terminer la dictée', () => {
+      clearInterval(top); boite.replaceChildren(h('div', { class:'travail', style:'min-height:46px;padding:0 14px' }, h('i', { class:'tourne' }), 'Transcription sur l’ordinateur'));
+      setTimeout(() => { texte.value = (avant ? avant + ' ' : '') + 'Je retiens le deuxième devis. Prépare le message au couvreur.'; remettre(); ajuster(); choix.hidden = false; }, 1100);
+    }, 'envoi')));
+  }
+  function joindre() {
+    const ajouter = (f) => fermer(() => { (memoire.pieces[cible] ||= []).push(f); majPieces(); majDroite(); });
+    feuille(h('h2', {}, 'Joindre'), ligne('dossier', 'Un fichier de l’ordinateur', null, () => { memoire.joindre = cible; aller('fichiers/'); }), ligne('photo', 'Une photo', 'Appareil photo', () => ajouter('photo-14-32.jpg'), null), ligne('joindre', 'Un fichier du téléphone', null, () => ajouter('courrier-scanne.pdf'), null));
+  }
+  function remettre() { boite.replaceChildren(pieces, h('div', { class:'rang' }, rond('plus', 'Joindre', joindre), texte, droite), choix); majPieces(); majDroite(); }
+  remettre(); if (texte.value) requestAnimationFrame(ajuster);
+  return boite;
+}
+
+// ---------- Échanges ----------
+const filDe = (cible) => TACHES[cible] ? TACHES[cible].fil : (memoire.fils[cible] ||= []);
+function majVue(cible) {     // ne touche pas à la saisie : le texte en cours et le clavier restent en place
+  if (route() === 'parler/' + cible) { const c = $('corps'), bas = c.scrollHeight - c.scrollTop - c.clientHeight < 120; const e = ECRANS.parler(cible); c.replaceChildren(e.corps); tete(e); if (bas) c.scrollTop = c.scrollHeight; $('zone').firstChild?.dispatchEvent(new Event('maj')); onglets('accueil'); }
+  else if (!ouverte() && ['attente', 'accueil'].includes(route()) && !$('zone').contains(document.activeElement)) dessiner();
+}
+function parlerA(cible, texte, pieces = []) {
+  const occupe = enTravail(cible); filDe(cible).push({ moi:texte, pieces, ensuite:occupe });
+  if (occupe) { (memoire.files[cible] ||= []).push(texte); return aller('parler/' + cible); }
+  travailler(cible); aller('parler/' + cible);
+}
+function travailler(cible) {
+  const t = TACHES[cible], suite = t?.suite || { etapes:['Lit votre message','Consulte la fiche du projet'], traces:['A lu la fiche du projet'], texte:['Bien reçu. Je m’en occupe sur l’ordinateur et je reviens vers vous ici.'], s:t?.fil.length > 1 ? 'fait' : 'afaire', etat:'Travail terminé, à relire.' };
+  if (t) { t.s = 'cours'; t.quand = 'à l’instant'; delete t.suite; }
+  const jeton = memoire.travaux[cible] = { etape:suite.etapes[0] }; let i = 0;
+  const encore = () => memoire.travaux[cible] === jeton && !memoire.eteint;
+  const dire = (x) => { jeton.etape = x; if (t) t.travail = x; majVue(cible); };
+  dire(suite.etapes[0]);
+  const avancer = () => {
+    if (memoire.travaux[cible] !== jeton) return;
+    if (++i < suite.etapes.length) { dire(suite.etapes[i]); return setTimeout(avancer, 900); }
+    const mots = suite.texte.join('\n').split(/(?<=\s)/), m = { traces:suite.traces, texte:[''], encours:true }; filDe(cible).push(m); let n = 0;
+    const ecrire = () => {
+      if (memoire.travaux[cible] !== jeton) { m.encours = false; return; }
+      n += 3; m.texte = mots.slice(0, n).join('').split('\n');
+      if (n < mots.length) { majVue(cible); return setTimeout(ecrire, 70); }
+      m.texte = suite.texte; m.encours = false; m.pieces = suite.pieces; delete memoire.travaux[cible];
+      if (t) { t.s = suite.s; t.etat = suite.etat; t.travail = null; if (suite.coche !== undefined) t.fini[suite.coche][1] = 1; if (suite.pieces) { t.fichiers.push(...suite.pieces); t.registre.unshift(['Aujourd’hui, 14 h 34', 'Couvreur retenu : deuxième devis, 21 900 €']); } }
+      if (memoire.files[cible]?.length) { delete memoire.files[cible]; filDe(cible).forEach((x) => { x.ensuite = false; }); travailler(cible); }
+      majVue(cible);
+      if (route() !== 'parler/' + cible && encore() === false && t && ['attente', 'fait'].includes(t.s)) notifier();
+    };
+    ecrire();
+  };
+  setTimeout(avancer, 900);
+}
+function arreter(cible) { delete memoire.travaux[cible]; delete memoire.files[cible]; if (TACHES[cible]) { TACHES[cible].s = 'afaire'; TACHES[cible].etat = 'Arrêtée à votre demande.'; } filDe(cible).push({ arret:true }); dessiner(); bulle('Travail arrêté'); }
+
+// ---------- Écrans ----------
+function valider(id) { confirmer('Valider cette tâche ?', 'Son registre rejoint l’historique du projet et sa fiche est archivée.', 'Valider', () => { TACHES[id].s = 'valide'; aller('attente'); bulle('Tâche validée'); }); }
+function ecrireA(id, debut) { if (debut) memoire.brouillons[id] ||= debut; aller('parler/' + id); setTimeout(() => $('zone').querySelector('textarea')?.focus(), 80); }
+const injoignable = () => [h('h1', { class:'grand' }, 'Votre ordinateur ne répond pas'), h('p', { class:'vide' }, 'Dernier échange à 14 h 32. Rien n’est gardé sur ce téléphone, sauf vos brouillons.'),
+  h('div', { style:'margin:18px 0' }, ligne('cadenas', 'Tailscale est-il activé ici ?', 'Le réseau privé doit être connecté', () => bulle('Ouvre Tailscale')), ligne('ecran', 'L’ordinateur est-il allumé ?', 'En veille ou éteint, il ne répond pas', null, null), ligne('envoi', 'Écrire par Telegram', 'Remis à son retour, sous 24 h', () => bulle('Ouvre Telegram'))),
+  h('button', { class:'btn plein', style:'width:100%', onclick:() => { memoire.eteint = false; dessiner(); bulle('Ordinateur connecté'); } }, 'Réessayer')];
+const piece = (f) => h('button', { class:'piece', onclick:() => aller('apercu/' + f) }, ic(/jpg$/.test(f) ? 'photo' : 'fichier'), f);
+const tousFichiers = () => Object.entries(DOSSIERS).flatMap(([d, l]) => l.filter((x) => x[0] === 'f').map((x) => [x[1], d]));
+
+const ECRANS = {
+  accueil() {
+    const n = nbTraiter(), un = par('attente')[0] || par('fait')[0] || par('coupe')[0];
+    return { onglet:'accueil', corps:h('div', { class:'accueil' }, h('h1', {}, 'Bonjour, que faut-il avancer ?'),
+      n > 0 && h('button', { class:'pile', onclick:() => aller('attente') }, h('b', {}, n > 1 ? n + ' tâches vous attendent' : 'Une tâche vous attend'), h('span', {}, un[1].titre), ic('chev'))),
+      zone:saisie('d:', 'Écrire à la direction') };
+  },
+  parler(id) {
+    const t = TACHES[id], fil = filDe(id), travail = memoire.travaux[id]?.etape || t?.travail, fiche = () => aller(t ? 'tache/' + id : 'niveau/' + id);
+    const bulles = fil.map((m, i) => m.arret ? h('p', { class:'vide' }, 'Travail arrêté à votre demande.') : m.moi !== undefined
+      ? h('div', { class:'envoye' }, (m.pieces || []).map(piece), h('div', { class:'moi' }, m.moi), m.ensuite && h('small', {}, 'Sera lu à la fin du travail en cours'))
+      : h('div', { class:'agent' }, m.traces && h('details', { class:'trace' }, h('summary', {}, ic('chev'), m.traces.length > 1 ? m.traces.length + ' actions sur l’ordinateur' : 'Une action sur l’ordinateur'), h('ul', { style:'display:block;padding:0;list-style:none' }, m.traces.map((x) => h('li', {}, x)))),
+        m.texte.map((x) => Array.isArray(x) ? h('ul', {}, x.map((y) => h('li', {}, y))) : /^«/.test(x) ? h('blockquote', {}, x) : h('p', {}, x)), !m.encours && (m.pieces || []).map(piece),
+        i === fil.length - 1 && !m.encours && !enTravail(id) && h('div', { class:'outils' }, rond('copie', 'Copier la réponse', () => bulle('Réponse copiée')))));
+    const ecrit = fil[fil.length - 1]?.encours;
+    return { onglet:'accueil', titre:nomDe(id), sous:t ? [point(t.s, true), NIVEAUX[t.n].nom] : 'Responsable du projet', surTitre:fiche, droite:rond('fiche', t ? 'Fiche de la tâche' : 'Page du projet', fiche),
+      corps:h('div', { class:'fil' }, bulles.length ? bulles : h('p', { class:'vide' }, t ? 'Aucun échange sur cette tâche. Dites à l’agent par où commencer.' : 'Vous parlez au responsable de ce projet. Il voit ses tâches et les confie.'),
+        enTravail(id) && !ecrit && h('div', { class:'travail', role:'status' }, h('i', { class:'tourne' }), travail || 'Lit votre message')),
+      bas:true, zone:() => saisie(id, enTravail(id) ? 'Ajouter une consigne' : t ? 'Écrire à l’agent' : 'Écrire au responsable') };
+  },
+  niveau(id) {
+    const cle = id.slice(2), x = NIVEAUX[cle], sous = x.enfants || [], taches = Object.entries(TACHES).filter(([, t]) => t.n === cle && t.s !== 'valide');
+    return { onglet:'accueil', retour:true, titre:x.nom, sous:x.parent ? NIVEAUX[x.parent].nom : null, droite:rond('plus', 'Nouvelle tâche ici', () => nouvelleTache('', cle)), corps:h('div', {},
+      sous.length > 0 && [h('h2', { class:'titre2' }, 'Projets'), sous.map((e) => ligne('dossier', NIVEAUX[e].nom, null, () => aller('niveau/d:' + e)))],
+      h('h2', { class:'titre2' }, 'Tâches'), taches.length ? taches.map(ligneTache) : h('p', { class:'vide' }, sous.length ? 'Aucune tâche à ce niveau. Les projets ci-dessus portent les leurs.' : 'Aucune tâche ouverte ici.'),
+      x.notes && [h('h2', { class:'titre2' }, 'Notes'), x.notes.map((n) => ligne('fiche', n.replace('.md', '').replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()), null, () => aller('apercu/' + n)))],
+      x.dossier && [h('h2', { class:'titre2' }, 'Documents'), ligne('dossier', 'Ouvrir le dossier', x.nom, () => aller('fichiers/' + SC + x.dossier))]),
+      zone:saisie(id, 'Écrire au responsable') };
+  },
+  tache(id) {
+    const t = TACHES[id];
+    const cases = (liste) => liste.map((c) => h('button', { class:'case', role:'checkbox', 'aria-checked':String(!!c[1]), onclick:(e) => { c[1] = c[1] ? 0 : 1; e.currentTarget.setAttribute('aria-checked', String(!!c[1])); $('compte').textContent = compte(); } }, h('i', {}, ic('coche')), h('span', {}, c[0])));
+    const compte = () => t.fini.filter((c) => c[1]).length + ' sur ' + t.fini.length;
+    const bloc = (titre, contenu, plus) => [h('h2', { class:'titre2' }, titre, plus), contenu];
+    const statut = () => choisir('Statut', ['afaire', 'cours', 'attente', 'fait'].map((s) => [s, STATUTS[s], null, point(s)]), t.s, (s) => { if (s === 'fait' && t.fini.some((c) => !c[1])) return bulle('Cochez d’abord tout « Fini quand »'); t.s = s; dessiner(); });
+    const date = () => choisir('Échéance', [['24 décembre', 'Demain', '24 décembre', 'jour'], ['30 décembre', 'Dans une semaine', '30 décembre', 'jour'], ['23 janvier', 'Dans un mois', '23 janvier', 'jour'], [null, 'Aucune', null, 'croix']], t.echeance ?? null, (d) => { t.echeance = d; dessiner(); });
+    return { onglet:'accueil', retour:true, titre:'Fiche de la tâche', corps:h('div', { class:'fiche' }, h('h1', {}, t.titre),
+      h('div', { class:'puces' }, h('button', { class:'puce', onclick:statut }, point(t.s), STATUTS[t.s]), h('button', { class:'puce', onclick:() => aller('niveau/d:' + t.n) }, ic('dossier'), NIVEAUX[t.n].nom), h('button', { class:'puce', onclick:date }, ic('jour'), t.echeance || 'Sans échéance')),
+      t.etat && bloc('État', h('p', {}, t.etat)),
+      bloc('Fini quand', t.fini.length ? cases(t.fini) : h('p', { class:'vide' }, 'À définir avec l’agent.'), t.fini.length > 0 && h('em', { id:'compte' }, compte())), t.etapes.length > 0 && bloc('Déroulé', cases(t.etapes)),
+      t.fichiers.length > 0 && bloc('Fichiers', t.fichiers.map((f) => ligne('fichier', f, null, () => aller('apercu/' + f)))),
+      t.registre.length > 0 && bloc('Registre', h('ul', { class:'registre' }, t.registre.map(([d, x]) => h('li', {}, h('time', {}, d), x))))),
+      zone:h('div', { class:'gestes bord' }, h('button', { class:'btn' + (t.s === 'fait' ? '' : ' plein'), onclick:() => t.s === 'attente' ? ecrireA(id) : aller('parler/' + id) }, t.s === 'attente' ? 'Répondre' : t.s === 'cours' ? 'Suivre' : 'Discuter'), t.s === 'fait' && h('button', { class:'btn plein', onclick:() => valider(id) }, 'Valider')) };
+  },
+  attente() {
+    const g = { repondre:par('attente'), valider:par('fait'), coupe:par('coupe'), cours:par('cours') }, total = Object.values(g).reduce((s, x) => s + x.length, 0), f = memoire.filtre, vu = (c) => f === 'tout' || f === c;
+    const filtre = (cle, nom, n) => h('button', { 'aria-pressed':String(f === cle), onclick:() => { memoire.filtre = cle; dessiner(); } }, nom + (cle === 'tout' ? '' : ' ' + n));
+    const b = (nom, faire, plein) => h('button', { class:'btn' + (plein ? ' plein' : ''), onclick:faire }, nom);
+    const carte = ([id, t], texte, ...gestes) => h('li', { class:'demande' }, h('button', { class:'entete', onclick:() => aller('tache/' + id) }, h('h3', {}, t.titre), h('span', { class:'ou' }, point(t.s, true), NIVEAUX[t.n].nom + (t.quand ? ', ' + t.quand : ''))), h('p', {}, texte), t.s !== 'cours' && t.fichiers.slice(-1).map(piece), h('div', { class:'gestes' }, gestes));
+    return { onglet:'attente', titre:'À traiter', corps:h('div', {}, h('div', { class:'filtres' }, filtre('tout', 'Tout', total), filtre('repondre', 'À répondre', g.repondre.length), filtre('valider', 'À valider', g.valider.length), filtre('cours', 'En cours', g.cours.length)),
+      h('ul', {}, vu('repondre') && g.repondre.map((x) => carte(x, x[1].etat, b('Répondre', () => ecrireA(x[0]), true))),
+        vu('valider') && g.valider.map((x) => carte(x, x[1].etat, b('Valider', () => valider(x[0]), true), b('Renvoyer', () => ecrireA(x[0], 'À reprendre : ')))),
+        f === 'tout' && g.coupe.map((x) => carte(x, x[1].etat, b('Relancer', () => { travailler(x[0]); dessiner(); bulle('Travail relancé'); }, true), b('Écarter', () => { x[1].s = 'afaire'; dessiner(); bulle('Remise dans les tâches à faire'); }))),
+        vu('cours') && g.cours.map((x) => carte(x, x[1].travail || 'Travaille sur l’ordinateur', b('Suivre', () => aller('parler/' + x[0]))))),
+      !(f === 'tout' ? total : g[f].length) && h('p', { class:'vide', style:'padding:24px 0' }, 'Rien ici. Une notification arrive dès qu’un agent a besoin de vous.')) };
+  },
+  fichiers(...bouts) {
+    const chemin = bouts.join('/'), liste = DOSSIERS[chemin] || [], pour = memoire.joindre;
+    const ouvrir = (g, n, d = chemin) => aller(g === 'd' ? 'fichiers/' + (d ? d + '/' : '') + n : 'apercu/' + n);
+    const resultat = h('div'), rang = ([g, n, d]) => ligne(g === 'd' ? 'dossier' : /jpg$/.test(n) ? 'photo' : 'fichier', n, d, () => ouvrir(g, n));
+    const lister = () => resultat.replaceChildren(...(liste.length ? liste.map(rang) : [h('p', { class:'vide' }, 'Ce dossier est vide.')]), ...(chemin ? [] : [h('p', { class:'note' }, ic('cadenas'), 'Seuls ces dossiers sont visibles d’ici. La liste se règle sur l’ordinateur.')]), ...(MASQUES[chemin] ? [h('p', { class:'note' }, ic('cadenas'), 'Un élément masqué, car il peut contenir un secret.')] : []));
+    if (chemin.startsWith('Drive') && !memoire.vus.has(chemin)) { memoire.vus.add(chemin); resultat.append(h('div', { class:'squelette', role:'status', 'aria-label':'Lecture du dossier' }, h('i'), h('i'), h('i'))); setTimeout(lister, 800); } else lister();
+    const chercher = (e) => { const m = e.target.value.trim().toLowerCase(); if (!m) return lister(); const r = tousFichiers().filter(([n, d]) => n.toLowerCase().includes(m) && d.startsWith(chemin)); resultat.replaceChildren(...(r.length ? r.map(([n, d]) => ligne('fichier', n, d, () => ouvrir('f', n))) : [h('p', { class:'vide' }, 'Aucun fichier à ce nom dans les dossiers visibles.')])); };
+    return { onglet:'fichiers', retour:!!chemin || !!pour, titre:bouts[bouts.length - 1] || 'Fichiers', sous:chemin ? null : 'Sur votre ordinateur', corps:h('div', {},
+      pour && h('div', { class:'choixpour' }, h('span', {}, 'Choisissez un fichier pour « ' + nomDe(pour) + ' »'), h('button', { onclick:() => { memoire.joindre = null; aller(pour === 'd:' ? 'accueil' : 'parler/' + pour); } }, 'Annuler')),
+      chemin && h('div', { class:'chemin' }, h('button', { onclick:() => aller('fichiers/') }, 'Fichiers'), bouts.slice(0, -1).map((x, i) => ['/', h('button', { onclick:() => aller('fichiers/' + bouts.slice(0, i + 1).join('/')) }, x)])), resultat),
+      zone:h('label', { class:'champ', style:'margin:0 0 2px' }, ic('cherche'), h('input', { type:'search', placeholder:chemin ? 'Chercher dans ce dossier' : 'Chercher un fichier', 'aria-label':'Chercher un fichier', oninput:chercher })) };
+  },
+  apercu(nom) {
+    const ajouter = (cible) => { (memoire.pieces[cible] ||= []).includes(nom) || memoire.pieces[cible].push(nom); memoire.joindre = null; aller(cible === 'd:' ? 'accueil' : 'parler/' + cible); bulle('Fichier joint'); };
+    const joindre = () => memoire.joindre ? ajouter(memoire.joindre) : feuille(h('h2', {}, 'Joindre à quelle discussion ?'), RECENTS.filter((i) => TACHES[i].s !== 'valide').slice(0, 4).map((i) => ligne(point(TACHES[i].s), TACHES[i].titre, NIVEAUX[TACHES[i].n].nom, () => ajouter(i))), ligne('plus', 'Nouvelle discussion', null, () => ajouter('d:')));
+    const titre = nom.replace(/\.\w+$/, '').replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()), lieu = tousFichiers().find(([n]) => n === nom)?.[1];
+    const texte = TEXTES[nom];
+    const contenu = /jpg$/.test(nom) ? h('div', { class:'image', role:'img', 'aria-label':'Photo : ' + titre }, ic('photo'))
+      : /xlsx$/.test(nom) ? h('div', { class:'papier large' }, h('table', {}, [['Versant','Surface','Pente'],['Nord','38 m²','45°'],['Sud','38 m²','45°'],['Lucarne','6 m²','30°']].map((r, i) => h('tr', {}, r.map((c) => h(i ? 'td' : 'th', {}, c))))))
+      : /md$/.test(nom) ? h('article', { class:'note-lue' }, h('h1', {}, texte ? texte[0] : titre), (texte ? texte.slice(1) : ['Note fictive de la maquette.']).map((x) => h('p', {}, x)))
+      : h('div', { class:'papier' }, h('b', {}, titre), h('hr'), nom === 'fiche-de-prix.pdf' ? ['Atelier de deux jours, douze participants','Préparation : 800 €','Animation : 2 400 €','Total : 3 200 € hors taxes'].map((x) => h('p', {}, x)) : nom !== 'comparatif-devis.pdf' ? h('p', {}, 'Document fictif de la maquette.') : ['Premier devis : 22 100 € avec échafaudage','Deuxième devis : 21 900 €, tout compris','Troisième devis : 24 300 €, garantie prolongée'].map((x) => h('p', {}, x)));
+    return { onglet:'fichiers', retour:true, titre:nom, sous:lieu ? lieu.split('/').pop() : null, corps:contenu,
+      zone:h('div', { class:'gestes bord' }, h('button', { class:'btn', onclick:() => confirmer('Copier sur ce téléphone ?', 'Le fichier quittera l’ordinateur et restera dans les téléchargements du téléphone.', 'Copier', () => bulle('Fichier copié')) }, 'Copier ici'), h('button', { class:'btn plein', onclick:joindre }, 'Joindre')) };
+  },
+  reglages() {
+    return { onglet:'', retour:true, titre:'Réglages', corps:h('div', {}, h('h2', { class:'titre2' }, 'Ce téléphone'), ligne('ecran', 'Téléphone d’essai', 'Associé le 23 décembre', null, null),
+      h('button', { class:'ligne', onclick:() => confirmer('Dissocier ce téléphone ?', 'L’accès est coupé aussitôt. Il faudra un nouveau code, affiché sur l’ordinateur, pour revenir.', 'Dissocier', () => aller('associer'), true) }, ic('cadenas'), h('span', { style:'color:var(--danger)' }, 'Dissocier ce téléphone')),
+      h('h2', { class:'titre2' }, 'Affichage'), ['clair', 'sombre'].map((t) => ligne('reglage', 'Thème ' + t, null, () => theme(t), memoire.theme === t ? 'coche' : null)),
+      h('h2', { class:'titre2' }, 'Maquette'), ligne('ecran', memoire.eteint ? 'Rallumer l’ordinateur' : 'Simuler l’ordinateur éteint', null, () => eteindre(!memoire.eteint), null), ligne('main', 'Simuler une notification', null, notifier, null)) };
+  },
+  associer() {
+    const champ = h('input', { placeholder:'Code affiché sur l’ordinateur', 'aria-label':'Code affiché sur l’ordinateur', autocomplete:'off' });
+    return { seul:true, corps:h('div', { class:'accueil', style:'justify-items:stretch' }, h('h1', {}, 'Associer ce téléphone'), h('p', { class:'vide', style:'text-align:center' }, 'Sur l’ordinateur, ouvrez Paramètres, Appareils, puis « Ajouter un téléphone ». Scannez le code affiché ou recopiez-le ici. Il sert une fois, pendant deux minutes.'),
+      h('label', { class:'champ' }, champ), h('button', { class:'btn plein', onclick:() => { if (!champ.value.trim()) return champ.focus(); aller('accueil'); bulle('Téléphone associé'); } }, 'Associer')) };
+  },
+};
+
+// ---------- Dessin ----------
+const ONGLETS = [['accueil', 'Discussion', 'parler'], ['attente', 'À traiter', 'main'], ['fichiers', 'Fichiers', 'dossier']];
+function tete(e) {
+  $('tete').replaceChildren(e.seul ? h('span') : e.retour ? rond('retour', 'Retour', reculer) : rond('menu', 'Projets et tâches', ouvrirTiroir),
+    h(e.surTitre ? 'button' : 'div', { id:'titre', onclick:e.surTitre }, e.titre && h('b', {}, e.titre), e.sous && h('small', {}, e.sous)), e.droite || h('span'));
+}
+function onglets(actif) {
+  const n = memoire.eteint ? 0 : nbTraiter();
+  const longs = { accueil:() => feuille(h('h2', {}, 'Discussions récentes'), RECENTS.filter((i) => TACHES[i].s !== 'valide').map((i) => ligneTache([i, TACHES[i]]))),
+    attente:() => choisir('Montrer', [['tout', 'Tout'], ['repondre', 'À répondre'], ['valider', 'À valider'], ['cours', 'En cours']].map(([v, x]) => [v, x, null, 'main']), memoire.filtre, (v) => { memoire.filtre = v; aller('attente'); }),
+    fichiers:() => feuille(h('h2', {}, 'Fichiers récents'), ['comparatif-devis.pdf', 'chapitre-2.md', 'fiche-de-prix.pdf'].map((f) => ligne('fichier', f, tousFichiers().find(([x]) => x === f)[1], () => aller('apercu/' + f)))) };
+  $('onglets').replaceChildren(...ONGLETS.map(([r, t, i]) => appuiLong(h('button', { 'aria-current':actif === r ? 'page' : null, 'aria-label':r === 'attente' && n ? t + ', ' + n : null, onclick:() => { memoire.joindre = null; aller(r === 'fichiers' ? 'fichiers/' : r); } }, ic(i), t, r === 'attente' && n > 0 && h('i', { class:'pastille', style:'font-style:normal' }, String(n))), longs[r])));
+}
+function dessiner() {
+  const [nom, ...args] = route().split('/'), e = (ECRANS[nom] || ECRANS.accueil)(...(nom === 'fichiers' ? args.filter(Boolean) : [args.join('/')]));
+  const coupe = memoire.eteint && !['reglages', 'associer'].includes(nom), ecrit = ['accueil', 'parler'].includes(nom);
+  tete(e); $('corps').replaceChildren(...(coupe ? injoignable() : [e.corps]));
+  $('zone').replaceChildren(...(e.zone && (!coupe || ecrit) ? [typeof e.zone === 'function' ? e.zone() : e.zone] : []));
+  $('onglets').hidden = !!e.seul; onglets(e.onglet);
+  $('corps').scrollTop = e.bas && !coupe ? $('corps').scrollHeight : 0; regie(nom);
+}
+function theme(t) { memoire.theme = t; document.documentElement.dataset.theme = t; dessiner(); }
+function eteindre(v) { memoire.eteint = v; dessiner(); }
+let avisFin;
+function notifier() { $('avis').replaceChildren(h('b', {}, 'GoldenBrain'), h('span', {}, 'Une tâche attend votre réponse.')); $('avis').classList.add('on'); clearTimeout(avisFin); avisFin = setTimeout(() => $('avis').classList.remove('on'), 5000); }
+function regie(nom) {
+  const b = (t, on, f) => h('button', { 'aria-pressed':String(on), onclick:f }, t), large = $('tel').classList.contains('tablette');
+  $('regie').replaceChildren(h('div', {}, h('h1', {}, 'GoldenBrain mobile'), h('p', {}, 'Maquette cliquable, données fictives. Tout se touche dans le téléphone ; ces boutons servent de raccourcis.')),
+    h('div', {}, b('Accueil', nom === 'accueil', () => aller('accueil')), b('Tiroir des projets', false, ouvrirTiroir), b('Conversation', nom === 'parler', () => aller('parler/toit')), b('Fiche de tâche', nom === 'tache', () => aller('tache/toit')), b('À traiter', nom === 'attente', () => aller('attente')), b('Fichiers', nom === 'fichiers', () => aller('fichiers/')), b('Associer un téléphone', nom === 'associer', () => aller('associer'))),
+    h('div', {}, b('Thème sombre', memoire.theme === 'sombre', () => theme(memoire.theme === 'sombre' ? 'clair' : 'sombre')), b('Format tablette', large, () => { $('tel').classList.toggle('tablette'); regie(nom); }), b('Ordinateur éteint', memoire.eteint, () => eteindre(!memoire.eteint)), b('Notification', false, notifier)));
+}
+$('voile').onclick = () => fermer();
+$('avis').onclick = () => { $('avis').classList.remove('on'); aller('attente'); };
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && ouverte()) fermer(); });
+addEventListener('popstate', () => { if (!history.state?.couche) cacher(); });
+addEventListener('hashchange', dessiner);
+// Glisser vers la droite ouvre le tiroir, vers la gauche le ferme. Le bord même est laissé au geste Retour d'Android.
+let depart = null;
+$('tel').addEventListener('touchstart', (e) => { const p = e.touches[0]; depart = e.target.closest('.filtres,textarea,input') || p.clientX < 24 ? null : [p.clientX, p.clientY]; }, { passive:true });
+$('tel').addEventListener('touchend', (e) => {
+  if (!depart) return; const p = e.changedTouches[0], dx = p.clientX - depart[0], dy = Math.abs(p.clientY - depart[1]); depart = null;
+  if (dy > 50 || Math.abs(dx) < 70) return;
+  if (dx > 0 && !ouverte() && route() !== 'associer') ouvrirTiroir(); else if (dx < 0 && $('tiroir').classList.contains('on')) fermer();
+}, { passive:true });
+theme(matchMedia('(prefers-color-scheme: dark)').matches ? 'sombre' : 'clair');
+</script>
+</body>
+</html>
