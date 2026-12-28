@@ -9,6 +9,7 @@ import pytest
 
 from gb import liens
 from gb.cerveau import Introuvable
+from outils import WINDOWS, chez, noter_chemin
 from test_executions import appel, miroir_indexe
 
 RACINE = Path(__file__).resolve().parent.parent
@@ -21,8 +22,8 @@ def maison(app, monkeypatch):
     (perso / "Projets/Un dossier").mkdir(parents=True)
     (perso / "Projets/Un dossier/maquette.html").write_text("<p>", "utf-8")
     (perso / "Projets/outil.py").write_text("print()", "utf-8")
-    monkeypatch.setenv("HOME", str(perso))
-    app.cfg["cerveau"]["ouvrir"] = ["bash", "-c", 'printf %s "$1" > "$0"', str(app.tmp / "ouvert"), "{chemin}"]
+    chez(monkeypatch, perso)
+    app.cfg["cerveau"]["ouvrir"] = noter_chemin(app.tmp / "ouvert")
     return perso
 
 
@@ -51,7 +52,7 @@ def test_reference_du_cerveau_selon_le_dossier_de_la_conversation(app, maison):
     assert un(app, "comptes.csv:12") == ("document", "Maison/comptes.csv")
     assert un(app, "Travail/note.md#titre") == ("note", "Travail/note.md")        # depuis la racine
     assert un(app, str(racine / "Travail/note.md")) == ("note", "Travail/note.md")
-    assert un(app, "file://" + str(racine) + "/Maison/Pi%C3%A8ces/plan%20d'%C3%A9tage.txt") \
+    assert un(app, "file://" + "/" * WINDOWS + racine.as_posix() + "/Maison/Pi%C3%A8ces/plan%20d'%C3%A9tage.txt") \
         == ("document", "Maison/Pièces/plan d'étage.txt")
     assert un(app, "tailler") == ("tache", "Maison/Jardin/taches/tailler.md")     # nom unique
     for absent in ("absent.md", "/niveau .", "git status", "a/b", "\x00", "~inconnu/x", "x" * 5000):
@@ -88,9 +89,12 @@ def test_hors_du_cerveau_confine_au_dossier_personnel(app, maison):
     assert un(app, "~/Projets/Un dossier/maquette.html") == ("poste", None)
     assert un(app, "~/Projets") == ("dossier", None)
     assert un(app, "/etc/passwd") is None and un(app, "~/../../../../etc/passwd") is None
-    (maison / "sortie").symlink_to("/etc/passwd")
+    dehors = app.tmp / "dehors.txt"
+    dehors.write_text("x", "utf-8")
+    assert un(app, str(dehors)) is None and un(app, "~/../dehors.txt") is None
+    (maison / "sortie").symlink_to(dehors)
     assert un(app, "~/sortie") is None
-    (app.cerveau.racine / "Maison/sortie.txt").symlink_to("/etc/passwd")
+    (app.cerveau.racine / "Maison/sortie.txt").symlink_to(dehors)
     assert un(app, "sortie.txt", "Maison") is None and un(app, "../../../etc/passwd") is None
 
 
@@ -140,7 +144,7 @@ RENDU = [
 def test_rendu_des_liens():
     script = f"import {{ md }} from {json.dumps((RACINE / 'gb/web/core.js').as_uri())};" \
              f"console.log(JSON.stringify({json.dumps([c[0] for c in RENDU])}.map(md)))"
-    r = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True, timeout=30)
+    r = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True, encoding="utf-8", timeout=30)
     assert r.returncode == 0, r.stderr
     for (source, attendu), html in zip(RENDU, json.loads(r.stdout)):
         if attendu:
@@ -160,7 +164,7 @@ def test_aucun_texte_ne_sort_d_un_attribut():
     from html.parser import HTMLParser
     script = f"import {{ md }} from {json.dumps((RACINE / 'gb/web/core.js').as_uri())};" \
              f"console.log(JSON.stringify({json.dumps(PIEGES)}.map(md)))"
-    r = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True, timeout=30)
+    r = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True, encoding="utf-8", timeout=30)
     assert r.returncode == 0, r.stderr
     admis = {"href", "target", "rel", "class", "data-ref", "title"}
 

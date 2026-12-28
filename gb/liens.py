@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 from urllib.parse import unquote
 
+from . import plateforme
 from .cerveau import Cerveau, Erreur, Introuvable
 
 LONGUEUR_MAX = 600
@@ -72,6 +73,8 @@ def _variantes(ref: str) -> list[str]:
     """Écritures possibles d'une même référence, de la plus littérale à la plus interprétée."""
     if ref.lower().startswith("file:"):
         ref = re.sub(r"(?i)^file:(//(localhost)?(?=/))?", "", ref)
+        if plateforme.WINDOWS:
+            ref = re.sub(r"^/+(?=[A-Za-z]:)", "", ref)      # file:///C:/…
     v = [ref]
     for f in (lambda s: s.split("|")[0], unquote, lambda s: s.split("#")[0],
               lambda s: re.sub(r"(:\d+){1,2}$", "", s)):      # alias, %20, ancre, fichier:ligne
@@ -82,7 +85,7 @@ def _variantes(ref: str) -> list[str]:
 def _dans(p: Path, racine: Path) -> str | None:
     if p == racine:
         return ""
-    return os.path.relpath(p, racine) if racine in p.parents else None
+    return plateforme.relatif(p, racine) if racine in p.parents else None
 
 
 def _du_cerveau(c: Cerveau, rel: str) -> dict | None:
@@ -126,6 +129,8 @@ def _absolu(c: Cerveau, texte: str, echeance: float) -> dict | None:
         if rel is not None:
             r = _du_miroir(c, i, rel, echeance)
             return r and {**r, "absolu": str(p)}
+    if plateforme.partage_reseau(p) and _dans(p, c.racine) is None:
+        return None
     p = p.resolve()
     rel = _dans(p, c.racine)
     if rel is not None:
@@ -138,12 +143,12 @@ def _absolu(c: Cerveau, texte: str, echeance: float) -> dict | None:
 
 def _relatif(c: Cerveau, texte: str, base: str) -> dict | None:
     """Depuis le dossier de la conversation, puis chaque dossier au-dessus, jusqu'à la racine."""
-    texte = re.sub(r"^(\./)+", "", texte)
+    texte = re.sub(r"^(\./)+", "", plateforme.barres(texte))
     if texte.startswith("/") or texte in ("", ".", ".."):
         return None
     dossier = base
     while True:
-        rel = os.path.normpath(f"{dossier}/{texte}" if dossier else texte)
+        rel = plateforme.normaliser(f"{dossier}/{texte}" if dossier else texte)
         if rel != ".." and not rel.startswith("../"):
             try:
                 r = _du_cerveau(c, rel)
@@ -163,7 +168,7 @@ def _relatif(c: Cerveau, texte: str, base: str) -> dict | None:
 
 def _par_nom(c: Cerveau, texte: str) -> dict | None:
     """Nom de tâche ou de note, s'il est unique dans le cerveau."""
-    if "/" in texte:
+    if "/" in plateforme.barres(texte):
         return None
     nom = texte.removesuffix(".md")
     scan = c.scanner()
@@ -219,7 +224,8 @@ def ouvrir(c: Cerveau, ref: str, base: str = "") -> dict:
         raise Introuvable(f"introuvable : {ref}")
     p = Path(lien["absolu"])
     # un miroir monté peut donner le droit d'exécution à tout fichier : seule l'extension y compte
-    if p.is_file() and c.executable(p, droits=not str(lien.get("source", "")).startswith("miroir:")):
+    # sous macOS, une application est un dossier : l'ouvrir la lance
+    if (p.is_file() or p.suffix.lower() in plateforme.executables()) and c.executable(p, droits=not str(lien.get("source", "")).startswith("miroir:")):
         c.lancer_ouverture(p.parent)
         return {"ok": True, "message": "Fichier exécutable : son dossier est ouvert"}
     c.lancer_ouverture(p)

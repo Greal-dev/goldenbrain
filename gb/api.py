@@ -14,8 +14,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from . import (apercu, bureau, bureautique, config, distant, harnais, liens, notifications, poste, rangement, telegram,
-               transcription)
+from . import (apercu, bureau, bureautique, config, distant, harnais, liens, notifications, plateforme, poste, rangement,
+               telegram, transcription)
 from .cerveau import Cerveau, Erreur, Interdit, Introuvable, adresse_du_lien
 from .executions import Executions
 from .routines import Ordonnanceur, analyser, prochaine
@@ -23,6 +23,9 @@ from .routines import Ordonnanceur, analyser, prochaine
 WEB = Path(__file__).resolve().parent / "web"
 TAILLE_MAX = 2_000_000
 DEPOT_MAX = 20_000_000
+if plateforme.WINDOWS:      # un autre programme peut y avoir déclaré « .js » en texte brut : le navigateur refuserait l'interface
+    for _ext, _genre in mimetypes.MimeTypes().types_map[True].items():
+        mimetypes.add_type(_genre, _ext)
 
 
 def routine_valide(expr: str) -> bool:
@@ -92,6 +95,7 @@ class Application:
         if not contenu:
             raise Erreur("fichier vide")
         nom = re.sub(r"[^\w .()-]", "_", Path(nom or "").name).strip(" .")[-100:] or "fichier"
+        nom = plateforme.nom_admis(nom)
         dossier = self.executions._dossier(self.executions.contexte(cible)["cible"]) / "depots"
         dossier.mkdir(exist_ok=True)
         p, n = dossier / nom, 1
@@ -416,10 +420,12 @@ class Requete(BaseHTTPRequestHandler):
             self._json(resultat)
         except Erreur as e:
             self._json({"erreur": str(e)}, e.code)
-        except (BrokenPipeError, ConnectionResetError):
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass
         except Exception as e:
             self.app.executions.journal(f"api {methode} {url.path} : {e!r}")
+            if plateforme.fichier_occupe(e):
+                return self._json({"erreur": "fichier ouvert dans un autre programme : fermez-le, puis recommencez"}, 409)
             self._json({"erreur": f"erreur interne : {e}"}, 500)
 
     def _route(self, m: str, route: str, q: dict, c: dict):
@@ -615,7 +621,7 @@ class Requete(BaseHTTPRequestHandler):
     def _statique(self, chemin: str):
         nom = "index.html" if chemin in ("/", "") else chemin.lstrip("/")
         p = WEB / nom
-        if "/" in nom or nom.startswith(".") or not p.is_file():
+        if plateforme.recu(nom) != nom or "/" in nom or nom.startswith(".") or not p.is_file():
             e = Erreur("introuvable")
             e.code = 404
             raise e
@@ -709,7 +715,7 @@ class RequeteDistante(Requete):
                 raise
         except Erreur as e:
             return self._json({"erreur": str(e)}, e.code)
-        except (BrokenPipeError, ConnectionResetError):
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             return
         except Exception as e:
             self.app.executions.journal(f"porte distante {methode} {url.path[:80]} : {e!r}")
@@ -791,7 +797,7 @@ class RequeteDistante(Requete):
 
 class Serveur(ThreadingHTTPServer):
     daemon_threads = True
-    allow_reuse_address = True
+    allow_reuse_address = not plateforme.WINDOWS    # là-bas, deux services se partageraient le même port sans erreur
 
 
 class ServeurDistant(Serveur):

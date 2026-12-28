@@ -1,0 +1,3 @@
+#!/bin/sh
+# Git Bash ne lance pas un .cmd par son nom court : les agents y tapent pourtant « gb ».
+exec "${GB_PYTHON:-python}" "$(dirname "$0")/../gb" "$@"

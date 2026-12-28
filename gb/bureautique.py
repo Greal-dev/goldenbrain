@@ -15,11 +15,12 @@ import zipfile
 from html import escape, unescape
 from pathlib import Path
 
+from . import plateforme
 from .cerveau import Conflit, Erreur
 
 # Un .docx/.pptx chiffré n'est pas une archive zip : c'est un conteneur OLE.
 OLE = bytes.fromhex("d0cf11e0a1b11ae1")
-DECHIFFREUR = Path("~/.local/share/dechiffrement/venv/bin/python")
+DECHIFFREUR = plateforme.python_du_venv(Path("~/.local/share/dechiffrement/venv"))
 
 
 class Verrouille(Erreur):
@@ -40,10 +41,11 @@ def dechiffrer(chemin: Path, motdepasse: str) -> bytes | None:
     """Contenu clair, en mémoire seulement ; None si le mot de passe est refusé. Jamais en argument."""
     python = DECHIFFREUR.expanduser()
     if not python.exists():
-        raise Erreur("outil de déchiffrement absent : python3 -m venv ~/.local/share/dechiffrement/venv, "
-                     "puis ~/.local/share/dechiffrement/venv/bin/pip install msoffcrypto-tool")
+        lanceur = "py" if plateforme.WINDOWS else "python3"
+        raise Erreur(f"outil de déchiffrement absent : {lanceur} -m venv ~/.local/share/dechiffrement/venv, "
+                     f"puis {DECHIFFREUR.with_name('pip').as_posix()} install msoffcrypto-tool")
     try:
-        r = subprocess.run([str(python), str(Path(__file__).with_name("dechiffrer.py")), str(chemin)],
+        r = plateforme.run([str(python), str(Path(__file__).with_name("dechiffrer.py")), str(chemin)],
                            input=motdepasse.encode("utf-8"), capture_output=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired):
         raise Erreur("le déchiffrement n'a pas abouti")

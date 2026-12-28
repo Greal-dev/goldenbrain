@@ -1,5 +1,6 @@
 """Notification à l'écran : une par demande, jusqu'au clic, sans doublon ni rafale."""
 import queue
+import sys
 import threading
 import time
 
@@ -8,6 +9,8 @@ import pytest
 from gb import bureau
 from test_executions import GRENIER
 
+linux = pytest.mark.skipif(not sys.platform.startswith("linux"), reason="notify-send et xdotool n'existent que sous "
+                           "Linux ; les notifications de Windows et de macOS sont dans test_plateforme.py")
 TAILLER = "Maison/Jardin/taches/tailler.md"
 FAUX = """#!/bin/sh
 n=$(ls "{d}" | grep -c '^vue-')
@@ -71,6 +74,7 @@ def attend(app, ident, oui=True):
     app.cerveau.modifier_tache(ident, {"statut": "attente" if oui else "en-cours"})
 
 
+@linux
 def test_une_notification_par_demande_jusqu_au_clic(app, ecran, monkeypatch):
     b = neuf(app, monkeypatch)
     b.passer()
@@ -105,6 +109,7 @@ def test_une_notification_par_demande_jusqu_au_clic(app, ecran, monkeypatch):
     jusqua(lambda: b.ouverts == [GRENIER] * 2)
 
 
+@linux
 def test_arriere_muet_et_file_au_dela_du_nombre_admis(app, ecran, monkeypatch):
     attend(app, "pilotage")
     b = neuf(app, monkeypatch)
@@ -121,6 +126,7 @@ def test_arriere_muet_et_file_au_dela_du_nombre_admis(app, ecran, monkeypatch):
     ecran.cliquer(1)
 
 
+@linux
 def test_attend_la_fin_de_l_agent_et_tait_ce_que_l_on_regarde(app, ecran, monkeypatch):
     b = neuf(app, monkeypatch)
     b.passer()
@@ -140,6 +146,7 @@ def test_attend_la_fin_de_l_agent_et_tait_ce_que_l_on_regarde(app, ecran, monkey
     ecran.cliquer(0)
 
 
+@linux
 def test_non_cliquee_revient_apres_un_redemarrage_sans_doublon(app, ecran, monkeypatch):
     b = neuf(app, monkeypatch)
     b.passer()
@@ -159,11 +166,13 @@ def test_non_cliquee_revient_apres_un_redemarrage_sans_doublon(app, ecran, monke
     jusqua(lambda: b.ouverts and c.ouverts)
     lances = []
     monkeypatch.setattr(c, "_xdotool", lambda *a: "")
+    monkeypatch.setattr(bureau, "environnement", lambda: {})      # sans écran, il interrogerait systemd par ce même Popen
     monkeypatch.setattr(bureau.subprocess, "Popen", lambda cmd, **k: lances.append(cmd))
     bureau.Bureau.ouvrir(c, GRENIER)
     assert lances[0][0] == "xdg-open" and lances[0][1].endswith("/#/tache/" + nouveau)
 
 
+@linux
 def test_page_ouverte_suit_le_clic_sans_nouvel_onglet(app, monkeypatch):
     b = bureau.Bureau(app)
     gestes = []
@@ -189,16 +198,19 @@ def test_page_ouverte_suit_le_clic_sans_nouvel_onglet(app, monkeypatch):
     assert arrivees and gestes[-1] == ("windowactivate", "77") and distante.empty()
 
 
+@linux
 def test_page_qui_ne_repond_pas_ouvre_le_navigateur(app, monkeypatch):
     b, lances = bureau.Bureau(app), []
     monkeypatch.setattr(bureau, "PAGE_S", 0.3)
     monkeypatch.setattr(b, "_xdotool", lambda *a: "77")
+    monkeypatch.setattr(bureau, "environnement", lambda: {})      # sans écran, il interrogerait systemd par ce même Popen
     monkeypatch.setattr(bureau.subprocess, "Popen", lambda cmd, **k: lances.append(cmd))
     app.executions.abonner("*").page = True
     b.ouvrir(GRENIER)
     assert len(lances) == 1
 
 
+@linux
 def test_echec_d_affichage_rend_la_demande_a_la_file(app, ecran, monkeypatch, tmp_path):
     (tmp_path / "bac/notify-send").write_text("#!/bin/sh\nexit 1\n", "utf-8")
     monkeypatch.setattr(bureau, "ESSAI_S", 0.05)
@@ -210,6 +222,7 @@ def test_echec_d_affichage_rend_la_demande_a_la_file(app, ecran, monkeypatch, tm
     assert b.ouverts == []
 
 
+@linux
 def test_dans_15_minutes_puis_elle_revient(app, ecran, monkeypatch):
     b = neuf(app, monkeypatch)
     app.cfg["bureau"]["repos_minutes"] = 15

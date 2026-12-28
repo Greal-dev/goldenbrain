@@ -10,7 +10,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import config, liens, rangement
+from . import config, liens, plateforme, rangement
 from .cerveau import Erreur
 
 AIDE = """gb — GoldenBrain Zéro : tâches, notes et agents d'un second cerveau.
@@ -82,11 +82,12 @@ Fichiers de travail éphémères : dans $GB_BROUILLON, jamais dans le cerveau.
 
 
 def _niveau(v: str) -> str:
-    return "" if v in (".", "/", "racine") else v.strip("/")
+    return "" if v in (".", "/", "racine") else plateforme.barres(v).strip("/")
 
 
 def _fichier_a_deplacer(cer, arg: str) -> dict | None:
     """Note ou document désigné par son chemin, ici ou en ligne ; None : c'est une tâche."""
+    arg = plateforme.barres(arg)
     if (cer.resoudre(arg)).is_file():
         return None if cer.dans_dossier_de_taches(arg) else {"chemin": arg, "source": "cerveau"}
     if "." in os.path.basename(arg) and not arg.endswith(".md"):
@@ -263,6 +264,7 @@ def _analyseur() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    plateforme.console_utf8()
     argv = sys.argv[1:] if argv is None else argv
     if not argv or argv[0] in ("aide", "-h", "--help", "help"):
         print(AIDE)
@@ -276,6 +278,11 @@ def main(argv: list[str] | None = None) -> int:
         return _executer(args) or 0
     except Erreur as e:
         print(f"gb : {e}", file=sys.stderr)
+        return 1
+    except PermissionError as e:
+        if not plateforme.fichier_occupe(e):
+            raise
+        print("gb : fichier ouvert dans un autre programme : fermez-le, puis recommencez", file=sys.stderr)
         return 1
 
 
@@ -521,11 +528,11 @@ def _executer(args) -> int | None:
         else:
             raise Erreur("gb appareil ajouter|revoquer")
     elif c == "redemarrer":
-        import subprocess
         while not args.maintenant and _serveur_actif(app) and _occupe(_http(app, "GET", "etat")):
             print("Des exécutions ou des transcriptions sont en cours : j'attends leur fin (Ctrl+C pour renoncer, --maintenant pour forcer).")
             time.sleep(20)
-        subprocess.run(["systemctl", "--user", "restart", "goldenbrain-zero"], check=False)
+        if not plateforme.redemarrer_service() and (plateforme.WINDOWS or plateforme.MACOS):
+            raise Erreur("le service n'est pas installé pour cette session : voir « Installation » dans README.md")
         print("Service redémarré.")
     elif c == "occurrence":
         ident = cer.id_tache(args.id)

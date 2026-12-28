@@ -7,7 +7,6 @@ de la table est refusée.
 from __future__ import annotations
 
 import contextlib
-import fcntl
 import hashlib
 import hmac
 import json
@@ -19,7 +18,7 @@ import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import bureautique, qr
+from . import bureautique, plateforme, qr
 from .cerveau import Confirmation, Erreur, Interdit, Introuvable
 from .poste import SOURCE, cache, caviarder, masque, refuser_secret
 
@@ -77,16 +76,16 @@ class Appareils:
                 return
             f = os.open(self.fichier.with_suffix(".verrou"), os.O_RDWR | os.O_CREAT, 0o600)
             try:
-                fcntl.flock(f, fcntl.LOCK_EX)
-                self._tenu = True
-                yield
+                with plateforme.verrou(f):
+                    self._tenu = True
+                    yield
             finally:
                 self._tenu = False
                 os.close(f)
 
     def _lire(self) -> list[dict]:
         try:
-            return json.loads(self.fichier.read_text("utf-8"))
+            return json.loads(plateforme.lire(self.fichier))
         except FileNotFoundError:
             return []
         except (OSError, ValueError):
@@ -96,7 +95,7 @@ class Appareils:
         tmp = self.fichier.with_name(f"appareils-{secrets.token_hex(6)}.tmp")
         with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
             json.dump(liste, f, ensure_ascii=False, indent=1)
-        tmp.replace(self.fichier)
+        plateforme.remplacer(tmp, self.fichier)
 
     def journal(self, fait: str):
         try:

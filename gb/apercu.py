@@ -8,6 +8,7 @@ import threading
 import time
 from pathlib import Path
 
+from . import plateforme
 from .cerveau import Erreur
 
 BUREAUTIQUE = {".docx", ".doc", ".odt", ".rtf", ".pptx", ".ppt", ".odp", ".xlsx", ".xls", ".ods"}
@@ -35,7 +36,7 @@ def pdf(p: Path, dossier_etat: Path, delai_s: int = 120, isole: bool = False) ->
     """PDF d'aperçu d'un document bureautique, converti par LibreOffice et gardé en cache."""
     if p.suffix.lower() not in BUREAUTIQUE:
         raise Erreur("aperçu non disponible pour ce type de fichier")
-    convertisseur = shutil.which("soffice") or shutil.which("libreoffice")
+    convertisseur = plateforme.trouver("soffice") or shutil.which("libreoffice")
     if not convertisseur:
         raise Erreur("LibreOffice est absent : aperçu bureautique indisponible")
     st = p.stat()
@@ -57,13 +58,13 @@ def pdf(p: Path, dossier_etat: Path, delai_s: int = 120, isole: bool = False) ->
         shutil.copyfile(p, source)                       # jamais de conversion dans le cerveau
         profil = dossier_etat / "soffice-profil"         # profil distinct de celui de l'utilisateur
         try:
-            r = subprocess.run([*barriere, convertisseur, f"-env:UserInstallation=file://{profil}", "--headless",
+            r = plateforme.run([*barriere, convertisseur, f"-env:UserInstallation={profil.absolute().as_uri()}", "--headless",
                                 "--convert-to", "pdf", "--outdir", str(travail), str(source)],
                                capture_output=True, text=True, timeout=delai_s, stdin=subprocess.DEVNULL)
             produit = travail / "document.pdf"
             if r.returncode != 0 or not produit.exists():
                 raise Erreur("la conversion en PDF a échoué")
-            produit.replace(cible)
+            plateforme.remplacer(produit, cible)
         except subprocess.TimeoutExpired:
             raise Erreur("la conversion en PDF a dépassé le délai")
         finally:
@@ -78,7 +79,7 @@ def _sans_reseau() -> tuple[str, ...]:
     """
     essai = ("unshare", "--map-current-user", "--net")
     try:
-        return essai if subprocess.run([*essai, "true"], capture_output=True, timeout=5).returncode == 0 else ()
+        return essai if plateforme.run([*essai, "true"], capture_output=True, timeout=5).returncode == 0 else ()
     except (OSError, subprocess.TimeoutExpired):
         return ()
 
@@ -108,7 +109,7 @@ def _poppler(*commande: str) -> bytes:
         commande = ("prlimit", "--as=1500000000", "--cpu=20", *commande)
     try:
         with _pages:
-            r = subprocess.run(commande, capture_output=True, timeout=30, stdin=subprocess.DEVNULL)
+            r = plateforme.run(commande, capture_output=True, timeout=30, stdin=subprocess.DEVNULL)
     except OSError:
         raise Erreur("poppler-utils est absent : aperçu des PDF indisponible sur téléphone")
     except subprocess.TimeoutExpired:

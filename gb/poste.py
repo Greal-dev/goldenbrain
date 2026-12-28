@@ -18,6 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import unquote
 
+from . import plateforme
 from .cerveau import Cerveau, Interdit, Introuvable
 
 SOURCE = "poste"
@@ -46,16 +47,18 @@ DUREE_RACINES_S = 30
 DELAI_RECHERCHE_S = 6
 
 _CHEMIN = re.compile(r"(?:file://)?((?:~|/(?:home|Users)/[^/\s`\"'<>|()\[\]]+)/[^`\"'<>|\n)\]»*]+?)(?=[`\"'<>|\n)\]»*]|\s(?:~|/home|/Users)/|$)")
+_CHEMIN_WINDOWS = re.compile(r"(?:file:///?)?((?:~|[A-Za-z]:[\\/]Users[\\/][^\\/\s`\"'<>|()\[\]]+)[\\/][^`\"'<>|\n)\]»*]+?)"
+                             r"(?=[`\"'<>|\n)\]»*]|\s(?:file:///?)?(?:~[\\/]|[A-Za-z]:[\\/])|$)", re.I)
 
 
 def cites(texte: str) -> tuple[str, ...]:
     """Chemins du dossier personnel écrits dans un texte, bruts."""
-    return tuple(dict.fromkeys(m.strip() for m in _CHEMIN.findall(texte)))
+    return tuple(dict.fromkeys(m.strip() for m in (_CHEMIN_WINDOWS if plateforme.WINDOWS else _CHEMIN).findall(texte)))
 
 
 def cache(rel: str) -> bool:
     """Un segment du chemin commence par un point."""
-    return any(s.startswith(".") and s != "." for s in str(rel).split("/"))
+    return any(s.startswith(".") and s != "." for s in plateforme.barres(str(rel)).split("/"))
 
 
 def masque(rel: str, dossier: bool = False) -> bool:
@@ -65,7 +68,7 @@ def masque(rel: str, dossier: bool = False) -> bool:
     """
     if cache(rel):
         return True
-    segments = [unicodedata.normalize("NFKC", s).lower() for s in str(rel).split("/") if s not in ("", ".")]
+    segments = [unicodedata.normalize("NFKC", s).lower() for s in plateforme.barres(str(rel)).split("/") if s not in ("", ".")]
     if not segments:
         return False
     nom = segments[-1]
@@ -114,10 +117,10 @@ def _parcourir(racine: Path, profond: bool, sauf: Path, fin: float):
     if shutil.which("rg"):          # parcours parallèle : 2 s pour 400 000 fichiers, contre plus de 20 s
         exclus = [f"!**/{t}/**" for t in sorted(TECHNIQUES)]
         if racine in sauf.parents:
-            exclus.append(f"!/{sauf.relative_to(racine)}/**")
+            exclus.append(f"!/{sauf.relative_to(racine).as_posix()}/**")
         commande = ["rg", "--files", "--null", "--no-ignore", "--no-messages", "--no-config"]
         try:
-            r = subprocess.run(commande + [a for m in exclus for a in ("-g", m)], cwd=racine, capture_output=True,
+            r = plateforme.run(commande + [a for m in exclus for a in ("-g", m)], cwd=racine, capture_output=True,
                                timeout=max(0.1, fin - time.monotonic()))
             sortie, coupe = r.stdout, False
         except subprocess.TimeoutExpired as e:
@@ -148,6 +151,7 @@ class Poste:
 
     def _designe(self, brut: str) -> tuple[Path, bool] | None:
         """(dossier, avec ses sous-dossiers) d'un chemin cité, si ce qu'il nomme existe ; jamais un ancêtre."""
+        brut = plateforme.barres(brut)
         for ref in dict.fromkeys((brut, unquote(brut))):
             ref = re.sub(r"#.*$", "", ref)
             for i in [len(ref)] + [i for i in range(len(ref) - 1, 1, -1) if ref[i] in " /"]:
@@ -175,7 +179,7 @@ class Poste:
             maison, trouves = self.maison, {}
             for brut in self.cerveau.chemins_cites():
                 p, profond = self._designe(brut) or (None, False)
-                if p and maison in p.parents and not masque(os.path.relpath(p, maison), dossier=True) \
+                if p and maison in p.parents and not masque(plateforme.relatif(p, maison), dossier=True) \
                         and not _dans(p, self.cerveau.racine):
                     trouves[p] = trouves.get(p, False) or profond
             liste = {p: trouves[p] for p in sorted(trouves, key=lambda p: str(p).lower())
@@ -188,23 +192,27 @@ class Poste:
         return p in racines or any(racines.get(q) for q in p.parents) or (p.parent in racines and not p.is_dir())
 
     def rel(self, p: Path) -> str:
-        return os.path.relpath(p, self.maison)
+        return plateforme.relatif(p, self.maison)
 
     def _resoudre(self, rel: str) -> Path:
         absent = Introuvable(f"introuvable : {rel}")
-        if not isinstance(rel, str) or "\x00" in rel or cache(os.path.normpath(rel)):
+        if not isinstance(rel, str) or "\x00" in rel or plateforme.recu(rel) is None \
+                or cache(plateforme.normaliser(rel)):
             raise absent
         try:
-            p = (self.maison / rel.lstrip("/")).resolve()
+            p = (self.maison / plateforme.barres(rel).lstrip("/")).resolve()
         except (OSError, RuntimeError):
             raise absent
-        if not self._visible(p) or any(masque(x, p.is_dir()) for x in (self.rel(p), os.path.normpath(rel))):
+        if not self._visible(p) or any(masque(x, p.is_dir()) for x in (self.rel(p), plateforme.normaliser(rel))):
             raise absent
         return p
 
     def visible(self, absolu: str) -> Path:
         """Chemin absolu, s'il est dans un dossier cité et n'est pas masqué."""
-        return self._resoudre(os.path.relpath(absolu, self.maison))
+        try:
+            return self._resoudre(plateforme.relatif(absolu, self.maison))
+        except ValueError:          # Windows : autre lecteur que celui du dossier personnel
+            raise Introuvable(f"introuvable : {absolu}")
 
     def fichier(self, rel: str) -> Path:
         p = self._resoudre(rel)
@@ -278,6 +286,7 @@ class Poste:
                 if p is None:
                     partiel = True
                     break
-                garder(p.rpartition("/")[2], os.path.relpath(p, base), source)
+                chemin = plateforme.relatif(p, base)
+                garder(chemin.rpartition("/")[2], chemin, source)
         trouves.sort(key=lambda d: (len(d["nom"]), d["nom"].lower(), d["chemin"]))
         return {"documents": trouves[:limite], "partiel": partiel or len(trouves) > limite}

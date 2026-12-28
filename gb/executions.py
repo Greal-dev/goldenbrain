@@ -5,20 +5,20 @@ Cible : `t:<id de tâche>` ou `d:<chemin de niveau>`. Tout ce qui est éphémèr
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
 import queue
 import re
 import shutil
-import signal
 import subprocess
 import threading
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import config, harnais, rangement
+from . import config, harnais, plateforme, rangement
 from .cerveau import Cerveau, Confirmation, Conflit, Erreur, Interdit, Introuvable
 from .favoris import Favoris
 
@@ -96,15 +96,13 @@ class Executions:
     @staticmethod
     def _lire_json(fichier: Path, defaut):
         try:
-            return json.loads(fichier.read_text("utf-8"))
+            return json.loads(plateforme.lire(fichier))
         except (OSError, ValueError):
             return defaut
 
     @staticmethod
     def _ecrire_json(fichier: Path, donnees):
-        tmp = fichier.with_suffix(".tmp")
-        tmp.write_text(json.dumps(donnees, ensure_ascii=False), "utf-8")
-        tmp.replace(fichier)
+        plateforme.ecrire_atomique(fichier, json.dumps(donnees, ensure_ascii=False))
 
     def _noter_depart(self, cible: str, texte: str, origine: str):
         if not self._tient_le_journal:
@@ -167,10 +165,7 @@ class Executions:
     def _sauver(self, cible: str):
         with self.verrou:
             m = self.meta(cible)
-            f = self._dossier(cible) / "meta.json"
-            tmp = f.with_suffix(".tmp")
-            tmp.write_text(json.dumps(m, ensure_ascii=False), "utf-8")
-            tmp.replace(f)
+            self._ecrire_json(self._dossier(cible) / "meta.json", m)
 
     def journal(self, message: str):
         f = self.dossier / "journal.log"
@@ -471,10 +466,10 @@ class Executions:
         proc = run.get("proc")
         if proc and proc.poll() is None:
             try:
-                os.killpg(proc.pid, signal.SIGTERM)
+                plateforme.arreter(proc)
             except (ProcessLookupError, PermissionError):
                 pass
-            threading.Timer(5, lambda: proc.poll() is None and os.killpg(proc.pid, signal.SIGKILL)).start()
+            threading.Timer(5, lambda: proc.poll() is None and plateforme.arreter(proc, forcer=True)).start()
 
     def _env(self, ctx: dict, profil: str, extra: dict) -> dict:
         env = dict(os.environ)
@@ -484,7 +479,8 @@ class Executions:
         s = self.cfg["serveur"]
         env.update(GB_CIBLE=ctx["cible"], GB_BROUILLON=str(brouillon), GB_PROFIL=profil,
                    GB_URL=f"http://{s['hote']}:{s['port']}",
-                   PATH=f"{BIN}{os.pathsep}{env.get('PATH', '')}")
+                   PATH=f"{plateforme.dossier_commande(BIN)}{os.pathsep}{env.get('PATH', '')}",
+                   **plateforme.env_agent())
         if ctx["tache"]:
             env["GB_TACHE"] = ctx["tache"]
         else:
@@ -544,7 +540,7 @@ class Executions:
                           "vérifie l'état réel des fichiers avant de continuer.")
         lignes.append("Fichier ou dossier cité à l'utilisateur : son chemin complet entre accents graves ; page web : son "
                       "adresse entière. L'interface en fait des liens.")
-        lignes.append(f"Commande de pilotage : `gb` (si elle est introuvable : {BIN / 'gb'}). `gb aide` la décrit.")
+        lignes.append(f"Commande de pilotage : `gb` (si elle est introuvable : {plateforme.dossier_commande(BIN) / 'gb'}). `gb aide` la décrit.")
         if pilote:
             lignes += [
                 "Règles du pilote :",
@@ -704,11 +700,13 @@ class Executions:
         argv, extra = harnais.construire(self.cfg, profil, prompt, session,
                                          self.meta(cible).get("modeles", {}).get(profil) or None,
                                          pilote=self.est_pilote(ctx), aparte=aparte, point=point)
-        fmt = harnais.definition(harnais._profils_config(self.cfg)[profil].get("harnais", profil), self.cfg)["format"]
-        norm = harnais.Normaliseur(fmt)
-        proc = subprocess.Popen(argv, cwd=ctx["cwd"], env=self._env(ctx, profil, extra),
-                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                text=True, encoding="utf-8", errors="replace", start_new_session=True)
+        d = harnais.definition(harnais._profils_config(self.cfg)[profil].get("harnais", profil), self.cfg)
+        norm = harnais.Normaliseur(d["format"])
+        argv, entree = harnais.par_entree(d, argv)
+        with entree or contextlib.nullcontext(subprocess.DEVNULL) as source:
+            proc = plateforme.lancer(argv, cwd=ctx["cwd"], env=self._env(ctx, profil, extra),
+                                     stdin=source, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                     text=True, encoding="utf-8", errors="replace")
         run["proc"] = proc
         garde = threading.Timer(self.cfg["execution"]["duree_max_minutes"] * 60, self._tuer, args=(run,))
         garde.daemon = True
@@ -774,16 +772,12 @@ class Executions:
         en_cours = sum(1 for r in self._actives.values() if r.get("admis"))
         if en_cours >= e["simultanees"]:
             return f"{en_cours} exécutions déjà en cours"
-        try:
-            with open("/proc/meminfo", encoding="ascii") as f:
-                libre = next(int(l.split()[1]) // 1024 for l in f if l.startswith("MemAvailable"))
-            if libre < e["memoire_min_mo"]:
-                return f"mémoire disponible {libre} Mo"
-            charge = os.getloadavg()[0] / (os.cpu_count() or 1)
-            if charge > e["charge_max"]:
-                return f"processeur chargé à {charge:.0%}"
-        except (OSError, StopIteration, ValueError):
-            pass
+        libre = plateforme.memoire_libre_mo()
+        if libre is not None and libre < e["memoire_min_mo"]:
+            return f"mémoire disponible {libre} Mo"
+        charge = plateforme.charge()
+        if charge is not None and charge > e["charge_max"]:
+            return f"processeur chargé à {charge:.0%}"
         return None
 
     def _rang(self, ctx: dict) -> int:
@@ -916,11 +910,11 @@ class Executions:
             sortie: list[str] = []
             code = 1
             try:
-                proc = subprocess.Popen(["bash", "-c", commande], cwd=ctx["cwd"],
-                                        env=self._env(ctx, "automatisation", {}),
-                                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                        stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                                        errors="replace", start_new_session=True)
+                proc = plateforme.lancer(plateforme.commande_shell(commande), cwd=ctx["cwd"],
+                                         env=self._env(ctx, "automatisation", {}),
+                                         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                         stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                                         errors="replace")
                 run["proc"] = proc
                 garde = threading.Timer(self.cfg["execution"]["duree_max_minutes"] * 60, self._tuer, args=(run,))
                 garde.daemon = True
@@ -982,7 +976,7 @@ class Executions:
                         st = e.stat()
                     except OSError:
                         continue
-                    etat[os.path.relpath(e.path, racine)] = (st.st_mtime_ns, st.st_size)
+                    etat[plateforme.relatif(e.path, racine)] = (st.st_mtime_ns, st.st_size)
         return etat
 
     def _est_tache(self, rel: str) -> bool:
@@ -1135,12 +1129,13 @@ class Executions:
             raise Interdit("un fichier cité du poste ne se supprime pas d'ici")
         c.fichier(chemin, source)
         racine = c._racine_de(source)
-        rel = os.path.normpath(chemin.strip("/"))
+        rel = plateforme.normaliser(plateforme.barres(chemin).strip("/"))
         lieu = racine
         for partie in rel.split("/"):       # la cible d'un lien peut servir ailleurs
             lieu = lieu / partie
             if lieu.is_symlink():
                 raise Erreur("ce chemin passe par un lien : supprimez le fichier à son emplacement d'origine")
+        rel = c.rel_document(chemin, source)        # le nom vrai : Windows accepte aussi « AGENTS.md. » ou « agents.md »
         if any(p.startswith(".") for p in rel.split("/")):
             raise Introuvable(f"fichier introuvable : {rel}")
         if c.dans_dossier_de_taches(rel):
@@ -1173,7 +1168,7 @@ class Executions:
         def dossier(cible):
             return self.dossier / "cibles" / hashlib.sha1(cible.encode()).hexdigest()[:16]
         if dossier(ancienne).is_dir() and not dossier(nouvelle).exists():
-            dossier(ancienne).rename(dossier(nouvelle))
+            plateforme.renommer(dossier(ancienne), dossier(nouvelle))
         if ancienne in self._metas:
             self._metas[nouvelle] = {**self._metas.pop(ancienne), "cible": nouvelle}
             self._sauver(nouvelle)
@@ -1186,12 +1181,16 @@ class Executions:
             p.unlink()
             return
         if shutil.which("gio"):
-            r = subprocess.run(["gio", "trash", "--", str(p)], capture_output=True, timeout=30)
+            r = plateforme.run(["gio", "trash", "--", str(p)], capture_output=True, timeout=30)
             if r.returncode == 0:
                 return
         d = self.dossier / "corbeille"
         d.mkdir(exist_ok=True)
-        shutil.move(str(p), d / f"{datetime.now():%Y%m%d-%H%M%S%f}-{p.name}")     # deux homonymes ne s'écrasent pas
+        with self.verrou:       # deux homonymes ne s'écrasent pas : l'horloge de Windows avance par pas de 15 ms
+            quand = datetime.now()
+            while (cible := d / f"{quand:%Y%m%d-%H%M%S%f}-{p.name}").exists():
+                quand += timedelta(microseconds=1)
+            shutil.move(str(p), cible)
 
     # --- Ménage ----------------------------------------------------------
 

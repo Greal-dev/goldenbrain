@@ -12,13 +12,14 @@ from datetime import date
 from pathlib import Path
 
 from . import frontmatter as fmr
+from . import plateforme
 from .cerveau import Conflit, Confirmation, Erreur, Introuvable, sans_ligature
 
 
 def nom_de_dossier(nom: str) -> str:
     """« Été à Nantes » → « Ete-a-Nantes » : sans accent ni espace, casse conservée, admis par tout système."""
     t = unicodedata.normalize("NFKD", sans_ligature(nom or "")).encode("ascii", "ignore").decode()
-    return re.sub(r"-{2,}", "-", re.sub(r"[^A-Za-z0-9._]+", "-", t)).strip("-._")[:80].rstrip("-._")
+    return plateforme.nom_admis(re.sub(r"-{2,}", "-", re.sub(r"[^A-Za-z0-9._]+", "-", t)).strip("-._")[:80].rstrip("-._"))
 
 
 def _niveau(cer, rel: str) -> str:
@@ -114,7 +115,7 @@ def deplacer_note(cer, chemin: str, niveau: str, confirmer: bool = False) -> dic
         if cible.exists():
             raise Conflit(f"une note du même nom y existe déjà : {p.name}")
         cer.adopter(niveau)
-        os.rename(p, cible)
+        plateforme.renommer(p, cible)
         cer.invalider()
         nouveau = cer.rel(cible)
     return {"chemin": nouveau, "source": "cerveau", "dossier": niveau, "origine": origine,
@@ -131,7 +132,7 @@ def deplacer_document(cer, chemin: str, source: str, niveau: str | None, dossier
     if source == "poste":
         raise Erreur("un fichier cité du poste ne se déplace pas")
     p, racine = cer.fichier(chemin, source), cer._racine_de(source)
-    rel = os.path.relpath(p, racine)
+    rel = plateforme.relatif(p, racine)
     if (racine / chemin.lstrip("/")).is_symlink() or p.suffix == ".md" and source == "cerveau":
         raise Erreur("ce fichier ne se déplace pas comme un document")
     _confirmer(cer, rel, confirmer)
@@ -161,7 +162,7 @@ def deplacer_document(cer, chemin: str, source: str, niveau: str | None, dossier
         raise Conflit(f"un document du même nom y existe déjà : {p.name}")
     d.mkdir(parents=True, exist_ok=True)
     if vers == source:
-        os.rename(p, cible)
+        plateforme.renommer(p, cible)
     else:
         shutil.copyfile(p, cible)
         if p.read_bytes() != cible.read_bytes():

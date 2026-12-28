@@ -10,6 +10,7 @@ Orchestration multi-harnais sur un second cerveau : lancer et piloter des tâche
 - **Un cœur, deux façades.** La logique est dans `gb/` hors `api.py` et `cli.py`. Tout geste de l'interface existe en commande `gb`.
 - **Écriture chirurgicale.** Une écriture dans le cerveau ne touche que ce que le geste demande (`frontmatter.definir`, `ajouter_registre`, `remplacer_brief`).
 - **Tout chemin reçu passe par `Cerveau.resoudre`.**
+- **Linux, Windows, macOS.** Tout ce qui dépend du système passe par `gb/plateforme.py` : sous-processus (`run`, `lancer`, `arreter`), `relatif` et `normaliser` au lieu de `os.path`, `remplacer` et `renommer` au lieu de `os.replace`. Les identifiants s'écrivent avec « / ». Dans les tests, les commandes factices viennent de `tests/outils.py`, sans `bash` ni coreutils.
 - Les invariants sont dans `openspec/specs/`, chacun prouvé par un test de `tests/`. Méthode : OpenSpec (`openspec/changes/<change>/`), archivé et commité en fin de change.
 
 ## Carte
@@ -17,6 +18,7 @@ Orchestration multi-harnais sur un second cerveau : lancer et piloter des tâche
 | Fichier | Rôle |
 |---|---|
 | `gb/config.py` | configuration TOML, défauts (`DEFAUTS` = référence des clés), détection `gb init`, état JSON |
+| `gb/plateforme.py` | tout ce qui dépend du système (chemins, verrous, processus, ouverture, notification, service) |
 | `gb/frontmatter.py` | frontmatter et registre |
 | `gb/cerveau.py` | confinement, balayage, tâches, notes, documents, recherche |
 | `gb/rangement.py` | créer un projet, déplacer une note ou un document, faire suivre les liens |
@@ -68,6 +70,6 @@ Fermer : `gb appareil revoquer --tous`, puis `tailscale serve --https=443 off`, 
 - Copie servie : `~/.local/share/goldenbrain-zero` (worktree détaché, distinct de la copie de travail). Mettre à jour : `git -C ~/.local/share/goldenbrain-zero checkout --detach main` puis `gb redemarrer`.
 - **Ne jamais redémarrer le service par `systemctl restart` pendant qu'une exécution tourne** : elle serait coupée (faute commise le 22/12/2026 : trois exécutions perdues). `gb redemarrer` attend que plus rien ne tourne. Les fichiers de `gb/web/` sont lus à chaque requête : une évolution d'interface seule ne demande aucun redémarrage.
 - Une exécution coupée par un arrêt est relevée au démarrage suivant (`gb interrompues`, `gb reprendre <n>`).
-- Service : `systemd/goldenbrain-zero.service`, copié dans `~/.config/systemd/user/`.
+- Service : `systemd/goldenbrain-zero.service`, copié dans `~/.config/systemd/user/`. Windows : `installation/windows.ps1` ; macOS : `installation/macos.py`.
 - Commande : `~/.local/bin/gb` est un lien vers `bin/gb` de la copie servie.
 - Documents protégés par mot de passe : déchiffrés par `gb/dechiffrer.py` avec l'environnement `~/.local/share/dechiffrement/venv` (`python3 -m venv …` puis `pip install msoffcrypto-tool`).

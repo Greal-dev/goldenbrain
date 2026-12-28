@@ -13,7 +13,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import bureau
+from . import bureau, plateforme
 from .cerveau import Erreur
 
 # seuls transporteurs admis : l'adresse d'abonnement vient du téléphone, le poste ne doit pas appeler n'importe où
@@ -75,7 +75,7 @@ class Notifications(threading.Thread):
 
     def _openssl(self, *args, entree: bytes = b"") -> bytes:
         try:
-            r = subprocess.run(["openssl", *args], input=entree, capture_output=True, timeout=20)
+            r = plateforme.run(["openssl", *args], input=entree, capture_output=True, timeout=20)
         except (OSError, subprocess.TimeoutExpired):
             raise Erreur("la commande openssl est absente : notifications indisponibles")
         if r.returncode:
@@ -90,7 +90,7 @@ class Notifications(threading.Thread):
                 tmp.unlink(missing_ok=True)
                 with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
                     f.write(pem)
-                tmp.replace(self.fichier)
+                plateforme.remplacer(tmp, self.fichier)
         return self.fichier
 
     def cle(self) -> str:

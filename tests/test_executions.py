@@ -11,6 +11,7 @@ from gb import harnais
 from gb.cerveau import Erreur, Introuvable
 from gb.documents import Index
 from gb.routines import Ordonnanceur
+from outils import WINDOWS, copier, dire, programme
 
 GRENIER = "Maison/taches/grenier.md"
 
@@ -24,7 +25,7 @@ def evenements(app, cible, genre):
 
 
 def cerveau_fichiers(app):
-    return sorted(str(p.relative_to(app.cerveau.racine)) for p in app.cerveau.racine.rglob("*") if p.is_file())
+    return sorted(p.relative_to(app.cerveau.racine).as_posix() for p in app.cerveau.racine.rglob("*") if p.is_file())
 
 
 # --- Lancement, session, continuité -----------------------------------------
@@ -102,7 +103,7 @@ def test_choix_du_profil_par_defaut_et_ordre(app):
 
 
 def test_secret_lu_par_commande_jamais_ecrit(app):
-    app.cfg["execution"]["secret"] = ["printf", "valeur-de-{cle}"]
+    app.cfg["execution"]["secret"] = dire("valeur-de-{cle}")
     app.cfg["profils"]["b"]["secrets"] = {"CLE_API": "ma-cle"}
     argv, env = harnais.construire(app.cfg, "b", "Bonjour")
     assert env["CLE_API"] == "valeur-de-ma-cle" and "valeur-de-ma-cle" not in " ".join(argv)
@@ -110,7 +111,7 @@ def test_secret_lu_par_commande_jamais_ecrit(app):
     for f in (app.tmp / "etat").rglob("*"):
         if f.is_file():
             assert "valeur-de-ma-cle" not in f.read_text("utf-8", errors="replace")
-    app.cfg["execution"]["secret"] = ["false"]
+    app.cfg["execution"]["secret"] = programme("raise SystemExit(1)")
     with pytest.raises(Erreur):
         harnais.construire(app.cfg, "b", "Bonjour")
 
@@ -326,14 +327,14 @@ def test_index_des_documents_compte_et_sert_sans_relire_le_miroir(app):
 
 
 def test_index_par_commande_donne_le_lien_d_ouverture(app):
-    miroir_indexe(app, lister=["printf", "Maison/Documents/bail.pdf\\tID42\\nMaison/.cache/x.bin\\tID9\\n"])
+    miroir_indexe(app, lister=dire("Maison/Documents/bail.pdf\tID42\nMaison/.cache/x.bin\tID9\n"))
     assert app.cerveau.index.relever(0) == 1                         # dossier caché écarté
     d = app.cerveau.documents("Maison", "Documents")["documents"][0]
     assert d["url"] == "https://exemple.test/ouvrir?id=ID42" and d["source"] == "miroir:0"
 
 
 def test_ouvrir_un_document_jamais_un_executable(app):
-    app.cfg["cerveau"]["ouvrir"] = ["cp", "{chemin}", str(app.tmp / "ouvert")]
+    app.cfg["cerveau"]["ouvrir"] = copier(app.tmp / "ouvert")
     assert app.cerveau.ouvrir("Maison/comptes.csv") == {"ok": True}
     for _ in range(50):
         if (app.tmp / "ouvert").exists():
@@ -343,7 +344,7 @@ def test_ouvrir_un_document_jamais_un_executable(app):
     (app.cerveau.racine / "Maison/piege.desktop").write_text("[Desktop Entry]", "utf-8")
     (app.cerveau.racine / "Maison/outil").write_text("#!/bin/sh", "utf-8")
     (app.cerveau.racine / "Maison/outil").chmod(0o755)
-    for chemin in ("Maison/piege.desktop", "Maison/outil", "../secret"):
+    for chemin in ("Maison/piege.desktop", "../secret") + (() if WINDOWS else ("Maison/outil",)):   # droit absent de Windows
         with pytest.raises(Erreur):
             app.cerveau.ouvrir(chemin)
 
@@ -551,7 +552,7 @@ class FauxTelegram:
 def test_pont_telegram_relaie_et_ignore_les_inconnus(app):
     from gb.telegram import Pont
     faux = FauxTelegram()
-    app.cfg["execution"]["secret"] = ["printf", "%s", "{cle}"]
+    app.cfg["execution"]["secret"] = dire("{cle}")
     app.cfg["telegram"] = {"api": faux.url, "secret_jeton": "JETON-SECRET", "chats": [111]}
     pont = Pont(app)
     assert pont.configure()
@@ -590,7 +591,7 @@ MOTEUR = ("import sys, time; t = open(sys.argv[1]).read(); time.sleep(1.5 * (t =
 def pont(app):
     from gb.telegram import Pont
     faux = FauxTelegram()
-    app.cfg["execution"]["secret"] = ["printf", "%s", "{cle}"]
+    app.cfg["execution"]["secret"] = dire("{cle}")
     app.cfg["telegram"] = {"api": faux.url, "secret_jeton": "JETON-SECRET", "chats": [111],
                            "transcrire": [sys.executable, "-c", MOTEUR, "{fichier}"]}
     p = Pont(app)
@@ -706,7 +707,7 @@ def test_fichiers_du_subordonne_non_imputes_au_pilote(app):
     import time as temps
     ex = app.executions
     # le subordonné écrit pendant que le pilote tourne : aucune alerte, le tri revient au subordonné
-    app.cfg["harnais"]["lent"] = {"commande": ["bash", "-c", "sleep 1.2; echo fini"], "format": "texte",
+    app.cfg["harnais"]["lent"] = {"commande": dire("fini\n", 1.2), "format": "texte",
                                    "autonomie": []}
     app.cfg["profils"]["lent"] = {"harnais": "lent"}
     pilote = threading.Thread(target=lambda: ex.message("d:Maison", "Pilote", profil="lent", attendre=True))
@@ -807,8 +808,8 @@ def test_edition_d_un_fichier_texte_et_garde_des_donnees_protegees(app, serveur)
 
 
 def test_editeur_de_pdf(app):
-    app.cfg["cerveau"]["ouvrir"] = ["cp", "{chemin}", str(app.tmp / "ouvert")]
-    app.cfg["cerveau"]["editer_pdf"] = ["cp", "{chemin}", str(app.tmp / "edite")]
+    app.cfg["cerveau"]["ouvrir"] = copier(app.tmp / "ouvert")
+    app.cfg["cerveau"]["editer_pdf"] = copier(app.tmp / "edite")
     (app.cerveau.racine / "Maison/doc.pdf").write_bytes(b"%PDF-1.4")
     app.cerveau.ouvrir("Maison/doc.pdf", editeur=True)
     for _ in range(50):
@@ -833,7 +834,7 @@ def attendre_repos(app, cible, delai=10):
 def test_message_pendant_un_traitement_mis_en_file(app):
     ex = app.executions
     c = "t:" + GRENIER
-    app.cfg["harnais"]["lent"] = {"commande": ["bash", "-c", "sleep 0.8; echo \"reçu : $0\"", "{prompt}"],
+    app.cfg["harnais"]["lent"] = {"commande": dire("reçu : {prompt}\n", 0.8),
                                    "format": "texte", "autonomie": []}
     app.cfg["profils"]["lent"] = {"harnais": "lent"}
     ex.message("t:grenier", "/harnais lent")
@@ -857,7 +858,7 @@ def test_au_travail_sans_trou_entre_deux_messages(app, monkeypatch):
     """Un redémarrage glissé entre deux traitements enchaînés perdrait les messages en file."""
     ex, vus = app.executions, []
     c = "t:" + GRENIER
-    app.cfg["harnais"]["lent"] = {"commande": ["bash", "-c", "sleep 0.3; echo fini"], "format": "texte", "autonomie": []}
+    app.cfg["harnais"]["lent"] = {"commande": dire("fini\n", 0.3), "format": "texte", "autonomie": []}
     app.cfg["profils"]["lent"] = {"harnais": "lent"}
     enchainer = ex._enchainer
     monkeypatch.setattr(ex, "_enchainer", lambda cible, suite: (
@@ -873,7 +874,7 @@ def test_au_travail_sans_trou_entre_deux_messages(app, monkeypatch):
 def test_arret_annule_les_messages_en_attente(app):
     ex = app.executions
     c = "t:" + GRENIER
-    app.cfg["harnais"]["lent"] = {"commande": ["bash", "-c", "sleep 5; echo fini"], "format": "texte", "autonomie": []}
+    app.cfg["harnais"]["lent"] = {"commande": dire("fini\n", 5), "format": "texte", "autonomie": []}
     app.cfg["profils"]["lent"] = {"harnais": "lent"}
     ex.message("t:grenier", "/harnais lent")
     ex.message("t:grenier", "Premier")
@@ -988,7 +989,7 @@ def test_execution_coupee_par_un_arret_signalee_et_relancable(app):
     from gb.executions import Executions
     ex = app.executions
     c = "t:" + GRENIER
-    app.cfg["harnais"]["lent"] = {"commande": ["bash", "-c", "sleep 30"], "format": "texte", "autonomie": []}
+    app.cfg["harnais"]["lent"] = {"commande": dire("", 30), "format": "texte", "autonomie": []}
     app.cfg["profils"]["lent"] = {"harnais": "lent"}
     ex.relever_interruptions()                                      # ce test joue le rôle du service
     ex.message("t:grenier", "/harnais lent")
@@ -1065,7 +1066,7 @@ def test_un_agent_ne_supprime_pas_de_tache(app, monkeypatch, capsys):
     from gb import cli
     monkeypatch.setenv("GB_CIBLE", "t:" + GRENIER)
     cfg = app.tmp / "config.toml"
-    cfg.write_text(f'[cerveau]\nracine = "{app.cerveau.racine}"\n[serveur]\nport = 9\n', "utf-8")
+    cfg.write_text(f"[cerveau]\nracine = '{app.cerveau.racine}'\n[serveur]\nport = 9\n", "utf-8")
     monkeypatch.setenv("GB_CONFIG", str(cfg))
     assert cli.main(["supprimer", "grenier"]) == 1 and "réservée à l'utilisateur" in capsys.readouterr().err
     assert (app.cerveau.racine / GRENIER).exists()

@@ -8,6 +8,8 @@ import threading
 import tomllib
 from pathlib import Path
 
+from . import plateforme
+
 NOM = "goldenbrain-zero"
 
 DEFAUTS: dict = {
@@ -21,7 +23,7 @@ DEFAUTS: dict = {
         "index_minutes": 360,     # âge au-delà duquel l'index des documents est relevé de nouveau
         "dossier_documents": "Documents",   # où va un document en ligne déposé sur un projet
         "gabarit_projet": {},     # frontmatter de la fiche d'un projet neuf ; {date}, {nom}
-        "ouvrir": ["xdg-open", "{chemin}"],
+        "ouvrir": plateforme.commandes_du_poste()["ouvrir"],
         "editer_pdf": ["soffice", "--draw", "{chemin}"],
     },
     "taches": {
@@ -73,7 +75,7 @@ DEFAUTS: dict = {
         "simultanees": 3, "memoire_min_mo": 1500, "charge_max": 1.5, "attente_s": 5,         # un parent (niveau, tâche mère) pilote et délègue, il n'exécute pas
         "repos_minutes": 300,     # durée d'épuisement d'un profil si l'heure de reprise est inconnue
         "duree_max_minutes": 180,
-        "secret": ["secret-lire", "{cle}"],
+        "secret": plateforme.commandes_du_poste()["secret"],
     },
     # Pont Telegram : {secret_jeton = "<clé>", secret_chat = "<clé>" ou chats = [identifiants]}
     # Vocaux : transcrire = ["commande", "{fichier}"] (texte sur la sortie standard), transcrire_max_minutes = 30
@@ -132,7 +134,7 @@ class Etat:
 
     def lire(self) -> dict:
         try:
-            return json.loads(self.fichier.read_text("utf-8"))
+            return json.loads(plateforme.lire(self.fichier))
         except (OSError, ValueError):
             return {}
 
@@ -140,9 +142,7 @@ class Etat:
         with self._verrou:
             d = self.lire()
             fonction(d)
-            tmp = self.fichier.with_suffix(".tmp")
-            tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1), "utf-8")
-            tmp.replace(self.fichier)
+            plateforme.ecrire_atomique(self.fichier, json.dumps(d, ensure_ascii=False, indent=1))
             return d
 
 
@@ -173,7 +173,7 @@ def detecter(racine: Path) -> dict:
         nom = os.path.basename(dossier).lower()
         if nom in _NOMS_TACHES:
             noms[os.path.basename(dossier)] = noms.get(os.path.basename(dossier), 0) + 1
-            rel = os.path.relpath(dossier, racine)
+            rel = plateforme.relatif(dossier, racine)
             parent = os.path.dirname(rel)
             if parent.startswith("_"):
                 transverses.append(rel)

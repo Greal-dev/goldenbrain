@@ -1,4 +1,6 @@
 """Dossiers présents seulement en ligne : niveaux à part entière, créés au premier geste. Fichiers favoris."""
+from datetime import datetime
+
 import pytest
 
 from gb import cli, rangement
@@ -22,7 +24,7 @@ def en_ligne(app):
 
 
 def dossiers(app):
-    return {str(p.relative_to(app.cerveau.racine)) for p in app.cerveau.racine.rglob("*")}
+    return {p.relative_to(app.cerveau.racine).as_posix() for p in app.cerveau.racine.rglob("*")}
 
 
 def test_lire_un_dossier_en_ligne_ne_cree_rien(app, serveur, en_ligne):
@@ -110,7 +112,7 @@ def test_favori_refuse_tache_inconnu_et_hors_du_cerveau(app, en_ligne):
 
 def test_favoris_en_commande(app, monkeypatch, capsys):
     cfg = app.tmp / "config.toml"
-    cfg.write_text(f'[cerveau]\nracine = "{app.cerveau.racine}"\n[serveur]\nport = 9\n', "utf-8")
+    cfg.write_text(f"[cerveau]\nracine = '{app.cerveau.racine}'\n[serveur]\nport = 9\n", "utf-8")
     monkeypatch.setenv("GB_CONFIG", str(cfg))
     assert not cli.main(["favori", "Travail/note.md"]) and not cli.main(["favoris"])
     assert capsys.readouterr().out == "Favori : Travail/note.md\nTravail/note.md\n"
@@ -150,6 +152,18 @@ def test_supprimer_retire_les_deux_exemplaires(app, en_ligne, corbeille, source)
     assert corbeille() == ["plan.txt", "plan.txt"]
 
 
+def test_corbeille_garde_deux_homonymes_jetes_au_meme_instant(app, corbeille, monkeypatch):
+    class Horloge(datetime):
+        now = classmethod(lambda cls, tz=None: cls(2026, 12, 28, 12))
+    monkeypatch.setattr("gb.executions.datetime", Horloge)
+    for contenu in ("un", "deux"):
+        p = app.cerveau.racine / "Maison/plan.txt"
+        p.write_text(contenu, "utf-8")
+        app.executions._corbeille(p)
+    assert corbeille() == ["plan.txt", "plan.txt"]
+    assert {p.read_text("utf-8") for p in (app.tmp / "etat/corbeille").glob("*")} == {"un", "deux"}
+
+
 def test_suppression_refusee(app, en_ligne, corbeille):
     c = app.cerveau
     (c.racine / "Maison/AGENTS.md").write_text("x", "utf-8")
@@ -175,7 +189,7 @@ def test_montage_en_ligne_sans_corbeille_locale(app, en_ligne, corbeille, monkey
 
 def test_un_agent_ne_supprime_pas_de_fichier(app, monkeypatch, capsys, corbeille):
     cfg = app.tmp / "config.toml"
-    cfg.write_text(f'[cerveau]\nracine = "{app.cerveau.racine}"\n[serveur]\nport = 9\n', "utf-8")
+    cfg.write_text(f"[cerveau]\nracine = '{app.cerveau.racine}'\n[serveur]\nport = 9\n", "utf-8")
     monkeypatch.setenv("GB_CONFIG", str(cfg))
     monkeypatch.setenv("GB_CIBLE", "d:Travail")
     assert cli.main(["supprimer", "Travail/note.md"]) == 1 and (app.cerveau.racine / "Travail/note.md").exists()
@@ -195,6 +209,7 @@ def test_lien_liste_favori_et_ouvert_comme_un_document(app, serveur, monkeypatch
     f = appel(serveur, "GET", "favoris")[1]["fichiers"][0]
     assert (f["nom"], f["lien"], f["note"], f["absent"]) == ("suivi-des-loyers", doc["lien"], False, False)
     lances = []
+    app.cfg["cerveau"]["ouvrir"] = ["ouvre", "{chemin}"]
     monkeypatch.setattr("gb.cerveau.subprocess.Popen", lambda commande, **_: lances.append(commande[-1]))
     app.cerveau.ouvrir(r[1]["chemin"])
     assert lances == [doc["lien"]]                      # le navigateur reçoit l'adresse, pas le fichier
@@ -208,6 +223,7 @@ def test_lien_seulement_vers_un_site(app, monkeypatch):
     for adresse in ("", "exemple.fr", "file:///etc/passwd", "javascript:alert(1)", "https://", "https://a b", "https://a.fr\nURL=file:///x", "--help"):
         with pytest.raises(Erreur):
             app.cerveau.creer_lien("Maison", "Essai", adresse)
+    app.cfg["cerveau"]["ouvrir"] = ["ouvre", "{chemin}"]
     monkeypatch.setattr("gb.cerveau.subprocess.Popen", lambda *a, **k: pytest.fail("rien ne s'ouvre"))
     p = app.cerveau.racine / "Maison/piege.url"
     for contenu in ("[InternetShortcut]\nURL=file:///etc/passwd\n", "URL=https://sans-section.fr\n", ""):
