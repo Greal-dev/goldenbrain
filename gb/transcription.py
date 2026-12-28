@@ -9,6 +9,7 @@ import threading
 import time
 from pathlib import Path
 
+from . import plateforme
 from .cerveau import Erreur, Introuvable
 
 GARDE_S = 600           # le texte reste relisible : la réponse peut se perdre en route
@@ -21,7 +22,7 @@ def transcrire(cfg: dict, fichier: Path, journal) -> str:
         raise Erreur("aucun moteur de transcription n'est configuré.")
     minutes = cfg.get("transcrire_max_minutes", 30)
     try:
-        r = subprocess.run([os.path.expanduser(a).replace("{fichier}", str(fichier)) for a in commande],
+        r = plateforme.run([os.path.expanduser(a).replace("{fichier}", str(fichier)) for a in commande],
                            capture_output=True, text=True, timeout=minutes * 60)
     except subprocess.TimeoutExpired:
         raise Erreur(f"la transcription a dépassé {minutes} minutes.")

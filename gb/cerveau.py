@@ -16,7 +16,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from . import frontmatter as fmr
-from . import structure
+from . import plateforme, structure
 
 
 class Erreur(Exception):
@@ -49,7 +49,7 @@ def sans_ligature(texte: str) -> str:
 def slug(texte: str, longueur: int = 60) -> str:
     t = unicodedata.normalize("NFKD", sans_ligature(texte)).encode("ascii", "ignore").decode()
     t = re.sub(r"[^a-zA-Z0-9]+", "-", t).strip("-").lower()
-    return t[:longueur].strip("-") or "sans-titre"
+    return plateforme.nom_admis(t[:longueur].strip("-") or "sans-titre")
 
 
 def adresse_web(texte) -> str:
@@ -172,13 +172,16 @@ class Cerveau:
         racine = racine or self.racine
         if not isinstance(rel, str) or "\x00" in rel:
             raise Interdit("chemin invalide")
-        p = (racine / rel.lstrip("/")).resolve()
+        propre = plateforme.recu(rel)
+        if propre is None:
+            raise Interdit("chemin invalide")
+        p = (racine / propre.lstrip("/")).resolve()
         if p != racine and racine not in p.parents:
             raise Interdit(f"chemin hors du cerveau : {rel}")
         return p
 
     def rel(self, p: Path) -> str:
-        r = os.path.relpath(p, self.racine)
+        r = plateforme.relatif(p, self.racine)
         return "" if r == "." else r
 
     def _ignore(self, nom: str, rel: str) -> bool:
@@ -205,7 +208,7 @@ class Cerveau:
                 for e in entrees:
                     if not e.name.endswith(".md") or e.name.startswith(".") or not e.is_file():
                         continue
-                    ident = os.path.relpath(e.path, self.racine)
+                    ident = plateforme.relatif(e.path, self.racine)
                     st = e.stat()
                     cle = (st.st_mtime_ns, st.st_size)
                     cache = self._cache_taches.get(ident)
@@ -600,7 +603,7 @@ class Cerveau:
     def id_tache(self, ident: str) -> str:
         """Accepte un chemin relatif (avec ou sans .md) ou un nom de fichier unique."""
         taches = self.scanner()["taches"]
-        ident = (ident or "").strip().lstrip("/")
+        ident = plateforme.barres((ident or "").strip()).lstrip("/")
         for c in (ident, ident + ".md"):
             if c in taches:
                 return c
@@ -645,11 +648,19 @@ class Cerveau:
 
     # --- Écriture ------------------------------------------------------
 
-    def _ecrire(self, p: Path, texte: str):
+    def _ecrire(self, p: Path, texte: str) -> str:
+        """Rend le texte écrit : un fichier tout en CRLF le reste, quoi que la lecture en ait fait."""
+        try:
+            avant = p.read_bytes()
+        except OSError:
+            avant = b""
+        if b"\r\n" in avant and avant.count(b"\n") == avant.count(b"\r\n"):
+            texte = texte.replace("\r\n", "\n").replace("\n", "\r\n")
         with open(p, "w", encoding="utf-8", newline="") as f:
             f.write(texte)
         self._cache_taches.pop(self.rel(p), None)
         self.invalider()
+        return texte
 
     def _valider_champs(self, champs: dict) -> dict:
         from . import routines
@@ -853,7 +864,7 @@ class Cerveau:
                 raise Conflit(f"une tâche du même nom y existe déjà : {pris[0]}")
             d.mkdir(exist_ok=True)
             for x, p in vers.items():
-                os.rename(self.resoudre(x), p)
+                plateforme.renommer(self.resoudre(x), p)
                 self._cache_taches.pop(x, None)
             self.invalider()
             return {x: self.rel(p) for x, p in vers.items()}
@@ -1002,7 +1013,7 @@ class Cerveau:
         """Chemin relatif d'un document, tel que le classement des fichiers l'attend."""
         if source == "poste":
             return rel
-        return os.path.relpath(self.fichier(rel, source), self._racine_de(source))
+        return plateforme.relatif(self.fichier(rel, source), self._racine_de(source))
 
     def _racine_de(self, source: str) -> Path:
         """Liste fermée : une source inconnue n'est jamais prise pour le cerveau."""
@@ -1030,8 +1041,8 @@ class Cerveau:
                 raise Erreur("fichier trop volumineux pour être modifié dans l'application")
             if str(mtime) != actuel["mtime"]:
                 raise Conflit("le fichier a été modifié entre-temps ; rechargez avant d'enregistrer")
-            self._ecrire(p, texte)
-        return {"mtime": apercu.jeton(texte.encode("utf-8"))}
+            ecrit = self._ecrire(p, texte)
+        return {"mtime": apercu.jeton(ecrit.encode("utf-8"))}
 
     def ouvrir(self, rel: str, source: str = "cerveau", editeur: bool = False) -> dict:
         """Ouvre un document dans l'application par défaut du poste, ou dans son éditeur. Jamais un exécutable."""
@@ -1043,7 +1054,9 @@ class Cerveau:
 
     def executable(self, p: Path, droits: bool = True) -> bool:
         """`droits` : tenir compte du droit d'exécution (un miroir monté peut le donner à tout fichier)."""
-        return p.suffix.lower() in self.EXECUTABLES or (droits and os.access(p, os.X_OK))
+        if p.suffix.lower() in self.EXECUTABLES + plateforme.executables():
+            return True
+        return droits and not plateforme.WINDOWS and os.access(p, os.X_OK)      # Windows le dit de tout fichier
 
     def lancer_ouverture(self, p: Path, reglage: str = "ouvrir"):
         modele = self.cfg["cerveau"][reglage]
@@ -1054,8 +1067,11 @@ class Cerveau:
                 raise Erreur("ce lien ne contient pas d'adresse de site")
         commande = [a.replace("{chemin}", cible) for a in modele]
         try:
-            subprocess.Popen(commande, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                             stderr=subprocess.DEVNULL, start_new_session=True)
+            if not commande:
+                plateforme.ouvrir_associe(cible)
+                return
+            plateforme.lancer(commande, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL)
         except OSError as e:
             raise Erreur(f"ouverture impossible : {e}")
 
@@ -1087,10 +1103,10 @@ class Cerveau:
                     vus.add(c)
         if len(notes) < limite and shutil.which("rg"):
             try:
-                r = subprocess.run(["rg", "-l", "-i", "-F", "--max-count", "1", "-g", "*.md", "--", q, "."],
+                r = plateforme.run(["rg", "-l", "-i", "-F", "--max-count", "1", "-g", "*.md", "--", q, "."],
                                    cwd=self.racine, capture_output=True, text=True, timeout=5)
                 for c in r.stdout.splitlines():
-                    c = c.removeprefix("./")
+                    c = plateforme.barres(c).removeprefix("./")
                     if c not in vus and c not in scan["taches"] and not any(
                             self._ignore(part, "") for part in c.split("/")):
                         notes.append({"chemin": c, "titre": Path(c).stem})

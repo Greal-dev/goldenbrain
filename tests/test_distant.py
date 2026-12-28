@@ -5,18 +5,22 @@ import http.client
 import json
 import os
 import re
-import stat
+import shutil
 import socket
 import subprocess
+import sys
 import threading
 import time
 from datetime import date, timedelta
 
 import pytest
 
-from gb import api, distant, notifications, qr, transcription
+from gb import api, distant, notifications, plateforme, qr, transcription
 from gb.cerveau import Erreur
+from outils import GB, chez, prive, programme
 from test_executions import appel, miroir_indexe
+
+sans_openssl = pytest.mark.skipif(not plateforme.trouver("openssl"), reason="openssl absent : ni clé ni signature")
 
 NOM, COMPTE = "poste.exemple.ts.net", "moi@exemple.test"
 
@@ -35,7 +39,7 @@ def porte(app, monkeypatch):
     }.items():
         (perso / rel).write_text(contenu, "utf-8")
     (perso / "Projets/plans/lien").symlink_to(perso / "Projets/voisin")
-    monkeypatch.setenv("HOME", str(perso))
+    chez(monkeypatch, perso)
     t = app.cerveau.racine / "Maison/Jardin/taches/tailler.md"
     t.write_text(t.read_text("utf-8") + "\nVoir `~/Projets/plans`, ~/Seul/cite.pdf puis ~/absent/x.txt et ~/perso.txt.\n",
                  "utf-8")
@@ -130,7 +134,7 @@ def test_association_un_code_une_fois(app, porte, serveur):
         assert req(porte, "POST", "/api/association", {"code": rejoue, "nom": ""})[0] == 401
     # seule l'empreinte est gardée, dans un fichier que l'utilisateur seul lit
     f = app.appareils.fichier
-    assert jeton not in f.read_text("utf-8") and stat.S_IMODE(f.stat().st_mode) == 0o600
+    assert jeton not in f.read_text("utf-8") and prive(f)
     assert appel(serveur, "GET", "appareils")[1]["annonce"]["nom"] == "Mon mobile"
 
 
@@ -161,9 +165,9 @@ def test_revocation_coupe_le_flux_ouvert(app, porte, jeton):
     r = c.getresponse()
     assert r.status == 200 and r.readline().startswith(b": ouvert")
     env = {**os.environ, "GB_CONFIG": str(config_ecrite(app)), "GB_ETAT": str(app.executions.dossier),
-           "GB_URL": "http://127.0.0.1:9"}
-    s = subprocess.run([str(api.WEB.parent.parent / "bin/gb"), "appareil", "revoquer", "Mobile"],
-                       capture_output=True, text=True, env=env)
+           "GB_URL": "http://127.0.0.1:9", "GB_PYTHON": sys.executable}
+    s = subprocess.run([GB, "appareil", "revoquer", "Mobile"],
+                       capture_output=True, text=True, encoding="utf-8", env=env)
     assert s.returncode == 0, s.stderr
     debut = time.monotonic()
     app.executions.publier("t:Maison/taches/grenier.md", {"t": "texte", "texte": "confidentiel"})
@@ -175,7 +179,7 @@ def test_revocation_coupe_le_flux_ouvert(app, porte, jeton):
 
 def config_ecrite(app):
     f = app.tmp / "config.toml"
-    f.write_text(f'[cerveau]\nracine = "{app.cerveau.racine}"\n', "utf-8")
+    f.write_text(f"[cerveau]\nracine = '{app.cerveau.racine}'\n", "utf-8")
     return f
 
 
@@ -361,7 +365,7 @@ def test_depot_range_hors_du_cerveau_et_borne(app, porte, jeton):
 
 def test_dictee_relisible_dix_minutes_et_audio_efface(app, porte, jeton, monkeypatch):
     assert req(porte, "POST", "/api/dictee", brut=b"son", jeton=jeton)[0] == 400       # aucun moteur
-    app.dictees.cfg = {"transcrire": ["bash", "-c", 'printf "%s " "bonjour" "$(cat "$0")"', "{fichier}"]}
+    app.dictees.cfg = {"transcrire": programme("import sys; print('bonjour', open(sys.argv[1]).read())", "{fichier}")}
     ident = req(porte, "POST", "/api/dictee", brut=b"son", jeton=jeton)[1]["id"]
     fin = time.time() + 5
     while (d := req(porte, "GET", f"/api/dictee?id={ident}", jeton=jeton)[1])["etat"] == "en-cours" and time.time() < fin:
@@ -374,6 +378,7 @@ def test_dictee_relisible_dix_minutes_et_audio_efface(app, porte, jeton, monkeyp
     assert not list(app.executions.dossier.glob("dictee-*")) and not app.executions.actives()
 
 
+@sans_openssl
 def test_notification_vide_signee_et_transporteur_connu(app, porte, jeton, monkeypatch):
     for mauvais in ("http://fcm.googleapis.com/x", "https://127.0.0.1:8400/api/stop", "https://malveillant.test/x",
                     "https://fcm.googleapis.com.malveillant.test/x", "https://a@fcm.googleapis.com/x",
@@ -406,9 +411,9 @@ def test_notification_vide_signee_et_transporteur_connu(app, porte, jeton, monke
     entier = lambda b: (lambda x: b"\x02" + bytes([len(x)]) + x)((b"\0" if b.lstrip(b"\0")[0] > 127 else b"") + b.lstrip(b"\0"))
     der = entier(s[:32]) + entier(s[32:])
     (app.tmp / "sig").write_bytes(b"\x30" + bytes([len(der)]) + der)
-    v = subprocess.run(["openssl", "dgst", "-sha256", "-prverify", str(n.fichier), "-signature", str(app.tmp / "sig")],
+    v = subprocess.run([plateforme.trouver("openssl"), "dgst", "-sha256", "-prverify", str(n.fichier), "-signature", str(app.tmp / "sig")],
                        input=clair.encode(), capture_output=True)
-    assert v.returncode == 0 and stat.S_IMODE(n.fichier.stat().st_mode) == 0o600
+    assert v.returncode == 0 and prive(n.fichier)
     # révoquer efface l'abonnement
     app.appareils.revoquer("Mobile")
     assert n.prevenir() == 0
@@ -650,6 +655,7 @@ def test_fichier_par_blocs_et_plage(app, porte, jeton):
     assert code == 200 and len(d) == 60_000_000 and 0 < max(lus) <= 256 * 1024 and min(lus) > 0
 
 
+@pytest.mark.skipif(not shutil.which("pdftoppm"), reason="poppler absent")
 def test_page_de_pdf_bornee(app, tmp_path):
     """Une page démesurée ne coûte ni mémoire ni temps : son grand côté est borné."""
     from gb import apercu
@@ -689,6 +695,7 @@ def test_refus_n_effacent_pas_la_trace_d_une_association(app):
     assert "associé : Mobile" in lignes[0] and len(lignes) == distant.REFUS_MAX + 1
 
 
+@sans_openssl
 def test_abonnement_malforme_et_adresse_illisible(app, porte, jeton, monkeypatch):
     with pytest.raises(Erreur):
         notifications.valider({"endpoint": "https://fcm.googleapis.com/a b"})

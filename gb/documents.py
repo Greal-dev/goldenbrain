@@ -13,6 +13,8 @@ import threading
 import time
 from pathlib import Path
 
+from . import plateforme
+
 
 class Index:
     def __init__(self, miroirs: list[dict], dossier: Path, age_max_s: int = 1800):
@@ -27,7 +29,7 @@ class Index:
         self._en_cours = False
         for i in range(len(miroirs)):
             try:
-                d = json.loads(self._chemin(i).read_text("utf-8"))
+                d = json.loads(plateforme.lire(self._chemin(i)))
                 self._poser(i, d["dossiers"], d["quand"])
             except (OSError, ValueError, KeyError):
                 pass
@@ -97,7 +99,7 @@ class Index:
     def _enregistrer(self, i: int, dossiers: dict, quand: float):
         tmp = self._chemin(i).with_suffix(".tmp")
         tmp.write_text(json.dumps({"quand": quand, "dossiers": dossiers}, ensure_ascii=False), "utf-8")
-        tmp.replace(self._chemin(i))
+        plateforme.remplacer(tmp, self._chemin(i))
         self._poser(i, dossiers, quand)
 
     # --- Relevé ----------------------------------------------------------
@@ -108,13 +110,13 @@ class Index:
         dossiers: dict[str, list] = {}
 
         def ajouter(chemin: str, ident: str = ""):
-            chemin = chemin.strip("/")
+            chemin = plateforme.barres(chemin).strip("/")
             if not chemin or chemin.endswith(".md") or any(p.startswith(".") for p in chemin.split("/")):
                 return
             d, _, nom = chemin.rpartition("/")
             dossiers.setdefault(d, []).append([nom, ident])
         if miroir.get("lister"):
-            r = subprocess.run(miroir["lister"], capture_output=True, text=True, timeout=900)
+            r = plateforme.run(miroir["lister"], capture_output=True, text=True, timeout=900)
             if r.returncode != 0:
                 raise OSError(f"relevé du miroir en échec : {r.stderr.strip()[:200]}")
             for ligne in r.stdout.splitlines():
@@ -124,7 +126,7 @@ class Index:
             racine = miroir["racine"]
             for d, sous, fichiers in os.walk(racine):
                 sous[:] = [s for s in sous if not s.startswith(".")]
-                rel = os.path.relpath(d, racine)
+                rel = plateforme.relatif(d, racine)
                 for f in fichiers:
                     ajouter(f if rel == "." else f"{rel}/{f}")
         for liste in dossiers.values():

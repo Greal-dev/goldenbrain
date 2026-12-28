@@ -44,7 +44,7 @@ def app(tmp_path, monkeypatch):
     }.items():
         p = cerveau / rel
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(contenu, "utf-8")
+        p.write_text(contenu, "utf-8", newline="\n")
     monkeypatch.setenv("GB_ETAT", str(tmp_path / "etat"))
     cfg = copy.deepcopy(config.DEFAUTS)
     cfg["cerveau"].update(racine=str(cerveau), nom="Test")

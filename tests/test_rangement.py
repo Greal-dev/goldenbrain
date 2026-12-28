@@ -11,7 +11,7 @@ X = {"X-GB": "1"}
 
 
 def photo(racine):
-    return {str(p.relative_to(racine)): p.read_bytes() for p in racine.rglob("*") if p.is_file()}
+    return {p.relative_to(racine).as_posix(): p.read_bytes() for p in racine.rglob("*") if p.is_file()}
 
 
 # --- Projet ---------------------------------------------------------------------------

@@ -4,7 +4,8 @@ Elles ne doivent pas gêner : une seule à la fois par défaut, aucune tant que 
 plan, et un silence de `repos_minutes` après tout clic.
 
 Passe par `notify-send` (service de notification du bureau) : urgence critique, sans expiration. Le clic
-ramène la page déjà ouverte sur la tâche, ou l'ouvre dans le navigateur.
+ramène la page déjà ouverte sur la tâche, ou l'ouvre dans le navigateur. Windows et macOS ont leur propre
+notification, qui ne rend pas compte du clic : elle vaut pour vue dès qu'elle est affichée.
 """
 from __future__ import annotations
 
@@ -19,6 +20,8 @@ import threading
 import time
 from pathlib import Path
 from urllib.parse import quote
+
+from . import plateforme
 
 TITRE_PAGE = "GoldenBrain Zéro"         # fin du titre de la page (gb/web/app.js)
 REPOS_S = 1
@@ -74,7 +77,7 @@ class Bureau(threading.Thread):
 
     def _lire(self):
         try:
-            d = json.loads(self.fichier.read_text("utf-8"))
+            d = json.loads(plateforme.lire(self.fichier))
             self.connues, self.file = set(d["connues"]), list(d["file"])
             self.reprises = {k: int(v) for k, v in d["ouvertes"].items()}
             self.file = [i for i in self.reprises if i not in self.file] + self.file
@@ -87,7 +90,7 @@ class Bureau(threading.Thread):
         tmp.write_text(json.dumps({"connues": sorted(self.connues or ()), "file": self.file,
                                    "ouvertes": {**self.reprises, **self.ouvertes},
                                    "silence": self.silence}, ensure_ascii=False), "utf-8")
-        tmp.replace(self.fichier)
+        plateforme.remplacer(tmp, self.fichier)
 
     # --- Veille ------------------------------------------------------------------
 
@@ -130,8 +133,9 @@ class Bureau(threading.Thread):
                 self._ecrire()
 
     def run(self):
-        if not shutil.which("notify-send"):
-            self.app.executions.journal("notifications à l'écran indisponibles : notify-send est absent")
+        outil = plateforme.outil_de_notification()
+        if not shutil.which(outil):
+            self.app.executions.journal(f"notifications à l'écran indisponibles : {outil} est absent")
             return
         q = self.app.executions.abonner("*")
         while True:
@@ -160,7 +164,8 @@ class Bureau(threading.Thread):
 
     def devant(self) -> bool:
         """L'application est la fenêtre au premier plan."""
-        return TITRE_PAGE in self._xdotool("getactivewindow", "getwindowname")
+        return TITRE_PAGE in (plateforme.titre_au_premier_plan() if plateforme.WINDOWS else
+                              self._xdotool("getactivewindow", "getwindowname"))
 
     # --- Affichage ---------------------------------------------------------------
 
@@ -174,6 +179,8 @@ class Bureau(threading.Thread):
         return t["titre"], f"{html.escape(lieu)} · attend votre réponse{suite}" + (f"\n{html.escape(etat)}" if etat else "")
 
     def _montrer(self, ident: str, remplace: int):
+        if plateforme.WINDOWS or plateforme.MACOS:
+            return self._montrer_natif(ident)
         action, montree = "", False
         try:
             titre, corps = self.message(ident)
@@ -212,6 +219,23 @@ class Bureau(threading.Thread):
             self.ouvrir(ident)
         self.app.executions._diffuser("*", {"t": "bureau"})     # la suivante prend la place
 
+    def _montrer_natif(self, ident: str):
+        try:
+            titre, corps = self.message(ident)
+            montree = plateforme.notifier(titre, html.unescape(corps), self.adresse(ident))
+        except KeyError:                        # rangée ailleurs entre-temps : la veille la retrouvera
+            montree = True
+        with self.verrou:
+            self.ouvertes.pop(ident, None)
+            if montree:
+                self.silence = time.time() + 60 * self.app.cfg["bureau"]["repos_minutes"]
+            self._ecrire()
+        if not montree:                         # refusée par le système : insister lancerait un programme par minute
+            self.app.executions.journal("notification à l'écran refusée par le système")
+
+    def adresse(self, ident: str) -> str:
+        return f"http://127.0.0.1:{self.app.cfg['serveur']['port']}/#/" + (f"tache/{quote(ident)}" if ident else "")
+
     def ouvrir(self, ident: str):
         """Ramène la page déjà ouverte sur la tâche ; sinon ouvre le navigateur."""
         taches = self.app.cerveau.scanner()["taches"]
@@ -233,9 +257,8 @@ class Bureau(threading.Thread):
                 time.sleep(0.1)
                 if prevenus and ex._abonnes.get(cible):
                     return
-        adresse = f"http://127.0.0.1:{self.app.cfg['serveur']['port']}/#/" + (f"tache/{quote(ident)}" if ident else "")
         try:
-            subprocess.Popen(["xdg-open", adresse], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            subprocess.Popen(["xdg-open", self.adresse(ident)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                              stderr=subprocess.DEVNULL, start_new_session=True, env=environnement())
         except OSError as e:
             self.app.executions.journal(f"ouverture depuis une notification : {e}")

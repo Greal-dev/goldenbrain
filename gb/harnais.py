@@ -9,18 +9,20 @@ import json
 import os
 import re
 import shutil
-import signal
 import subprocess
+import tempfile
 import threading
 from datetime import datetime, timedelta
 
+from . import plateforme
 from .cerveau import Erreur
 
 # commande : argv du premier tour ; reprise : arguments ajoutés pour reprendre une session
-# (ou commande_reprise : argv complet) ; autonomie : arguments d'exécution sans demande de permission.
+# (ou commande_reprise : argv complet) ; autonomie : arguments d'exécution sans demande de permission ;
+# entree : arguments mis à la place du prompt quand il est donné sur l'entrée standard.
 INTEGRES: dict[str, dict] = {
     "claude": {
-        "libelle": "Claude Code", "format": "claude", "verifie": True, "commandes_init": True,
+        "libelle": "Claude Code", "format": "claude", "verifie": True, "commandes_init": True, "entree": [],
         "modeles": ["fable", "opus", "sonnet", "haiku"],
         "commande": ["claude", "-p", "{prompt}", "--output-format", "stream-json", "--verbose"],
         "autonomie": ["--permission-mode", "bypassPermissions"],
@@ -43,7 +45,7 @@ INTEGRES: dict[str, dict] = {
         "reprise": ["--conversation", "{session}"], "modele": ["--model", "{modele}"],
     },
     "codex": {
-        "libelle": "Codex", "format": "codex", "verifie": True, "slash": False,
+        "libelle": "Codex", "format": "codex", "verifie": True, "slash": False, "entree": ["-"],
         "commande": ["codex", "exec", "--json", "--skip-git-repo-check", "{prompt}"],
         "commande_reprise": ["codex", "exec", "resume", "--json", "--skip-git-repo-check",
                              "{session}", "{prompt}"],
@@ -184,7 +186,7 @@ def modeles(cfg: dict, ident: str) -> list[dict]:
         if cache and datetime.now() - cache[0] < timedelta(hours=6):
             return cache[1]
         try:
-            r = subprocess.run(d["liste_modeles"], capture_output=True, text=True, timeout=30,
+            r = plateforme.run(d["liste_modeles"], capture_output=True, text=True, timeout=30,
                                stdin=subprocess.DEVNULL)
             for ligne in r.stdout.splitlines():
                 ident_m, _, libelle = ligne.strip().partition("\t")
@@ -214,7 +216,7 @@ def commandes(cfg: dict, ident: str, dossier, cwd: str, age_max_h: int = 24) -> 
         return {"natif": True, "harnais": list(d.get("commandes", []))}
     cache = dossier / f"commandes-{nom}.json"
     try:
-        lu = json.loads(cache.read_text("utf-8"))
+        lu = json.loads(plateforme.lire(cache))
         if datetime.now() - datetime.fromisoformat(lu["quand"]) < timedelta(hours=age_max_h):
             return {"natif": True, "harnais": lu["commandes"]}
     except (OSError, ValueError, KeyError):
@@ -222,10 +224,10 @@ def commandes(cfg: dict, ident: str, dossier, cwd: str, age_max_h: int = 24) -> 
     noms: list[str] = []
     try:
         argv, env = construire(cfg, ident, ".")
-        proc = subprocess.Popen(argv, cwd=cwd, env={**os.environ, **env}, stdin=subprocess.DEVNULL,
-                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
-                                start_new_session=True)
-        garde = threading.Timer(40, lambda: proc.poll() is None and os.killpg(proc.pid, signal.SIGKILL))
+        proc = plateforme.lancer(argv, cwd=cwd, env={**os.environ, **env}, stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                                 encoding="utf-8", errors="replace")
+        garde = threading.Timer(40, lambda: proc.poll() is None and plateforme.arreter(proc, forcer=True))
         garde.daemon = True
         garde.start()
         try:
@@ -241,7 +243,7 @@ def commandes(cfg: dict, ident: str, dossier, cwd: str, age_max_h: int = 24) -> 
         finally:
             garde.cancel()
             if proc.poll() is None:
-                os.killpg(proc.pid, signal.SIGTERM)
+                plateforme.arreter(proc)
     except (OSError, Erreur):
         pass
     if noms:
@@ -290,13 +292,29 @@ def construire(cfg: dict, ident: str, prompt: str, session: str | None = None,
     for variable, cle in (p.get("secrets") or {}).items():
         commande = [a.replace("{cle}", cle) for a in cfg["execution"]["secret"]]
         try:
-            r = subprocess.run(commande, capture_output=True, text=True, timeout=30)
+            r = plateforme.run(commande, capture_output=True, text=True, timeout=30)
         except (OSError, subprocess.TimeoutExpired) as e:
             raise Erreur(f"secret « {cle} » illisible : {e}")
         if r.returncode != 0 or not r.stdout.strip():
             raise Erreur(f"secret « {cle} » introuvable")
         env[variable] = r.stdout.strip()
     return argv, env
+
+
+LIGNE_MAX_WINDOWS = 30_000      # CreateProcess refuse une ligne de commande de 32 767 caractères
+
+
+def par_entree(d: dict, argv: list[str]):
+    """(argv, entrée standard) : sous Windows, un message trop long pour la ligne de commande passe par l'entrée."""
+    if not plateforme.WINDOWS or len(subprocess.list2cmdline(argv)) <= LIGNE_MAX_WINDOWS:
+        return argv, None
+    if "entree" not in d:
+        raise Erreur(f"message trop long pour {d['libelle']} sous Windows : raccourcissez-le, ou changez de profil")
+    i = max(range(len(argv)), key=lambda n: len(argv[n]))
+    entree = tempfile.TemporaryFile()
+    entree.write(argv[i].encode("utf-8", "replace"))
+    entree.seek(0)
+    return argv[:i] + d["entree"] + argv[i + 1:], entree
 
 
 # --- Normalisation des sorties ----------------------------------------------

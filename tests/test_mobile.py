@@ -102,7 +102,7 @@ def test_service_worker_ne_touche_jamais_aux_donnees(tmp_path):
     banc.write_text(BANC, "utf-8")
     cas = ["/", "/app.css", "/core.js", "/api/etat", "/api/pages?chemin=a.pdf", "/inconnu"]
     r = subprocess.run(["node", str(banc), str(WEB / "sw.js"), json.dumps(cas)],
-                       capture_output=True, text=True, timeout=30)
+                       capture_output=True, text=True, encoding="utf-8", timeout=30)
     assert r.returncode == 0, r.stderr
     vu = json.loads(r.stdout)
     for reponses in (vu["reseau"], vu["coupe"]):
@@ -158,7 +158,7 @@ def test_aucune_evaluation_ni_ressource_exterieure():
 @pytest.mark.parametrize("nom", sorted(p.name for p in WEB.glob("*.js")))
 def test_syntaxe(nom):
     r = subprocess.run(["node", "--input-type=module", "--check"], input=(WEB / nom).read_text("utf-8"),
-                       capture_output=True, text=True, timeout=30)
+                       capture_output=True, text=True, encoding="utf-8", timeout=30)
     assert r.returncode == 0, r.stderr
 
 

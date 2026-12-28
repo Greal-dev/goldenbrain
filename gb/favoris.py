@@ -10,6 +10,7 @@ import threading
 from datetime import datetime
 from pathlib import Path
 
+from . import plateforme
 from .cerveau import Erreur, Introuvable, adresse_du_lien
 
 
@@ -20,14 +21,14 @@ class Favoris:
 
     def _lire(self) -> list[dict]:
         try:
-            return json.loads(self.fichier.read_text("utf-8"))
+            return json.loads(plateforme.lire(self.fichier))
         except FileNotFoundError:
             return []
 
     def _ecrire(self, liste: list[dict]):
         tmp = self.fichier.with_suffix(".tmp")
         tmp.write_text(json.dumps(liste, ensure_ascii=False, indent=1), "utf-8")
-        tmp.replace(self.fichier)
+        plateforme.remplacer(tmp, self.fichier)
 
     def _present(self, chemin: str, source: str) -> bool:
         """Un miroir répond par son index : l'interroger sur place coûterait une seconde par fichier."""

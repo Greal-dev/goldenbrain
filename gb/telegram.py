@@ -18,7 +18,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from . import transcription
+from . import plateforme, transcription
 from .cerveau import Erreur
 
 AIDE = ("Vous parlez à la direction de votre second cerveau.\n"
@@ -70,7 +70,7 @@ class Pont(threading.Thread):
 
     def _secret(self, cle: str) -> str:
         commande = [a.replace("{cle}", cle) for a in self.app.cfg["execution"]["secret"]]
-        r = subprocess.run(commande, capture_output=True, text=True, timeout=30)
+        r = plateforme.run(commande, capture_output=True, text=True, timeout=30)
         if r.returncode != 0 or not r.stdout.strip():
             raise Erreur(f"secret « {cle} » introuvable")
         return r.stdout.strip()
