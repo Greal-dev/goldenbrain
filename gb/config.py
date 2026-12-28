@@ -142,9 +142,7 @@ class Etat:
         with self._verrou:
             d = self.lire()
             fonction(d)
-            tmp = self.fichier.with_suffix(".tmp")
-            tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1), "utf-8")
-            plateforme.remplacer(tmp, self.fichier)
+            plateforme.ecrire_atomique(self.fichier, json.dumps(d, ensure_ascii=False, indent=1))
             return d
 
 

@@ -141,6 +141,32 @@ def test_fichier_ouvert_ailleurs_se_dit_clairement(app, serveur, monkeypatch):
     assert code == 409 and "autre programme" in r["erreur"]
 
 
+def test_etat_ecrit_par_plusieurs_a_la_fois(tmp_path):
+    """Un nom temporaire commun faisait échouer l'un des deux auteurs, service ou commande `gb`."""
+    f, echecs = tmp_path / "etat.json", []
+
+    def ecrire(n):
+        try:
+            for _ in range(60):
+                plateforme.ecrire_atomique(f, str(n) * 2000)
+        except OSError as e:
+            echecs.append(e)
+    fils = [threading.Thread(target=ecrire, args=(n,)) for n in range(4)]
+    for x in fils:
+        x.start()
+    for x in fils:
+        x.join(60)
+    assert not echecs and len(set(f.read_text("utf-8"))) == 1 and list(tmp_path.iterdir()) == [f]
+
+
+def test_clic_suivi_meme_si_l_etat_ne_s_enregistre_pas(app, monkeypatch):
+    def plein(*a):
+        raise OSError(28, "disque plein")
+    monkeypatch.setattr(plateforme, "ecrire_atomique", plein)
+    bureau.Bureau(app)._ecrire()
+    assert "disque plein" in (app.executions.dossier / "journal.log").read_text("utf-8")
+
+
 def test_verrou_entre_processus(tmp_path):
     """Dix écritures de chacun des quatre processus : aucune ne se perd."""
     f, compte = tmp_path / "verrou", tmp_path / "compte"

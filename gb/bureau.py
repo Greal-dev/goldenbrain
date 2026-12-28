@@ -86,11 +86,12 @@ class Bureau(threading.Thread):
             pass
 
     def _ecrire(self):
-        tmp = self.fichier.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"connues": sorted(self.connues or ()), "file": self.file,
-                                   "ouvertes": {**self.reprises, **self.ouvertes},
-                                   "silence": self.silence}, ensure_ascii=False), "utf-8")
-        plateforme.remplacer(tmp, self.fichier)
+        donnees = {"connues": sorted(self.connues or ()), "file": self.file,
+                   "ouvertes": {**self.reprises, **self.ouvertes}, "silence": self.silence}
+        try:
+            plateforme.ecrire_atomique(self.fichier, json.dumps(donnees, ensure_ascii=False))
+        except OSError as e:                    # disque plein : le clic de l'utilisateur doit aboutir quand même
+            self.app.executions.journal(f"notifications à l'écran : état non enregistré, {e}")
 
     # --- Veille ------------------------------------------------------------------
 

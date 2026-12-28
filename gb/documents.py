@@ -97,9 +97,7 @@ class Index:
             self._enregistrer(i, dossiers, self._quand[i])
 
     def _enregistrer(self, i: int, dossiers: dict, quand: float):
-        tmp = self._chemin(i).with_suffix(".tmp")
-        tmp.write_text(json.dumps({"quand": quand, "dossiers": dossiers}, ensure_ascii=False), "utf-8")
-        plateforme.remplacer(tmp, self._chemin(i))
+        plateforme.ecrire_atomique(self._chemin(i), json.dumps({"quand": quand, "dossiers": dossiers}, ensure_ascii=False))
         self._poser(i, dossiers, quand)
 
     # --- Relevé ----------------------------------------------------------

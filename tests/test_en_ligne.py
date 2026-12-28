@@ -1,4 +1,6 @@
 """Dossiers présents seulement en ligne : niveaux à part entière, créés au premier geste. Fichiers favoris."""
+from datetime import datetime
+
 import pytest
 
 from gb import cli, rangement
@@ -148,6 +150,18 @@ def test_supprimer_retire_les_deux_exemplaires(app, en_ligne, corbeille, source)
     app.executions.supprimer_fichier("Maison/plan.txt", source)
     assert not (app.cerveau.racine / "Maison/plan.txt").exists() and not (en_ligne / "Maison/plan.txt").exists()
     assert corbeille() == ["plan.txt", "plan.txt"]
+
+
+def test_corbeille_garde_deux_homonymes_jetes_au_meme_instant(app, corbeille, monkeypatch):
+    class Horloge(datetime):
+        now = classmethod(lambda cls, tz=None: cls(2026, 12, 28, 12))
+    monkeypatch.setattr("gb.executions.datetime", Horloge)
+    for contenu in ("un", "deux"):
+        p = app.cerveau.racine / "Maison/plan.txt"
+        p.write_text(contenu, "utf-8")
+        app.executions._corbeille(p)
+    assert corbeille() == ["plan.txt", "plan.txt"]
+    assert {p.read_text("utf-8") for p in (app.tmp / "etat/corbeille").glob("*")} == {"un", "deux"}
 
 
 def test_suppression_refusee(app, en_ligne, corbeille):

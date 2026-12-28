@@ -26,7 +26,12 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y poppler-utils ripgrep
       - if: runner.os == 'macOS'
         run: brew install poppler ripgrep
+        timeout-minutes: 10
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
       - if: runner.os == 'Windows'
         run: choco install poppler ripgrep -y --no-progress
       - run: python -m pip install pytest
-      - run: python -m pytest -q -rs
+      # Un test bloqué plus de deux minutes écrit où il en est, et l'étape s'arrête avant le job : le journal reste lisible.
+      - run: python -m pytest -v -rs -o faulthandler_timeout=120
+        timeout-minutes: 12

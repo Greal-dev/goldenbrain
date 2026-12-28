@@ -8,6 +8,7 @@ from __future__ import annotations
 import contextlib
 import os
 import re
+import secrets
 import shutil
 import signal
 import subprocess
@@ -88,6 +89,16 @@ def lire(p: Path) -> str:
 
 def remplacer(source: Path, cible: Path):
     _insister(lambda: os.replace(source, cible))
+
+
+def ecrire_atomique(cible: Path, texte: str):
+    """Le service et la commande `gb` écrivent les mêmes fichiers d'état : un nom temporaire commun ferait échouer l'un des deux."""
+    tmp = cible.with_name(f"{cible.stem}-{secrets.token_hex(6)}.tmp")
+    try:
+        tmp.write_text(texte, "utf-8")
+        remplacer(tmp, cible)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def renommer(source: Path, cible: Path):

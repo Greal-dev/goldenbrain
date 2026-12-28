@@ -102,9 +102,7 @@ class Executions:
 
     @staticmethod
     def _ecrire_json(fichier: Path, donnees):
-        tmp = fichier.with_suffix(".tmp")
-        tmp.write_text(json.dumps(donnees, ensure_ascii=False), "utf-8")
-        plateforme.remplacer(tmp, fichier)
+        plateforme.ecrire_atomique(fichier, json.dumps(donnees, ensure_ascii=False))
 
     def _noter_depart(self, cible: str, texte: str, origine: str):
         if not self._tient_le_journal:
@@ -167,10 +165,7 @@ class Executions:
     def _sauver(self, cible: str):
         with self.verrou:
             m = self.meta(cible)
-            f = self._dossier(cible) / "meta.json"
-            tmp = f.with_suffix(".tmp")
-            tmp.write_text(json.dumps(m, ensure_ascii=False), "utf-8")
-            plateforme.remplacer(tmp, f)
+            self._ecrire_json(self._dossier(cible) / "meta.json", m)
 
     def journal(self, message: str):
         f = self.dossier / "journal.log"
@@ -1191,7 +1186,11 @@ class Executions:
                 return
         d = self.dossier / "corbeille"
         d.mkdir(exist_ok=True)
-        shutil.move(str(p), d / f"{datetime.now():%Y%m%d-%H%M%S%f}-{p.name}")     # deux homonymes ne s'écrasent pas
+        with self.verrou:       # deux homonymes ne s'écrasent pas : l'horloge de Windows avance par pas de 15 ms
+            quand = datetime.now()
+            while (cible := d / f"{quand:%Y%m%d-%H%M%S%f}-{p.name}").exists():
+                quand += timedelta(microseconds=1)
+            shutil.move(str(p), cible)
 
     # --- Ménage ----------------------------------------------------------
 

@@ -166,6 +166,7 @@ def test_non_cliquee_revient_apres_un_redemarrage_sans_doublon(app, ecran, monke
     jusqua(lambda: b.ouverts and c.ouverts)
     lances = []
     monkeypatch.setattr(c, "_xdotool", lambda *a: "")
+    monkeypatch.setattr(bureau, "environnement", lambda: {})      # sans écran, il interrogerait systemd par ce même Popen
     monkeypatch.setattr(bureau.subprocess, "Popen", lambda cmd, **k: lances.append(cmd))
     bureau.Bureau.ouvrir(c, GRENIER)
     assert lances[0][0] == "xdg-open" and lances[0][1].endswith("/#/tache/" + nouveau)
@@ -202,6 +203,7 @@ def test_page_qui_ne_repond_pas_ouvre_le_navigateur(app, monkeypatch):
     b, lances = bureau.Bureau(app), []
     monkeypatch.setattr(bureau, "PAGE_S", 0.3)
     monkeypatch.setattr(b, "_xdotool", lambda *a: "77")
+    monkeypatch.setattr(bureau, "environnement", lambda: {})      # sans écran, il interrogerait systemd par ce même Popen
     monkeypatch.setattr(bureau.subprocess, "Popen", lambda cmd, **k: lances.append(cmd))
     app.executions.abonner("*").page = True
     b.ouvrir(GRENIER)

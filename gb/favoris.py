@@ -26,9 +26,7 @@ class Favoris:
             return []
 
     def _ecrire(self, liste: list[dict]):
-        tmp = self.fichier.with_suffix(".tmp")
-        tmp.write_text(json.dumps(liste, ensure_ascii=False, indent=1), "utf-8")
-        plateforme.remplacer(tmp, self.fichier)
+        plateforme.ecrire_atomique(self.fichier, json.dumps(liste, ensure_ascii=False, indent=1))
 
     def _present(self, chemin: str, source: str) -> bool:
         """Un miroir répond par son index : l'interroger sur place coûterait une seconde par fichier."""
