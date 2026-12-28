@@ -1,0 +1,47 @@
+{
+  "name": "goldenbrain-interface",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "verifier": "tsc -p .",
+    "construire": "tsc -p . && vite build"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-css": "^6.3.1",
+    "@codemirror/lang-html": "^6.4.12",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/lang-python": "^6.2.1",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "@dnd-kit/core": "^6.3.1",
+    "@fontsource-variable/figtree": "^6.0.0",
+    "@fontsource-variable/ibm-plex-sans": "^6.0.0",
+    "@fontsource/ibm-plex-mono": "^6.0.0",
+    "@lezer/highlight": "^1.2.5",
+    "@tanstack/react-virtual": "^3.15.4",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cmdk": "^1.1.1",
+    "lucide-react": "^1.96.0",
+    "radix-ui": "^1.9.1",
+    "react": "^19.3.1",
+    "react-arborist": "^5.3.1",
+    "react-dom": "^19.3.1",
+    "react-resizable-panels": "^4.28.1",
+    "tailwind-merge": "^3.7.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

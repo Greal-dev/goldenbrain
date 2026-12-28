@@ -42,6 +42,7 @@ The configuration is `~/.config/goldenbrain-zero/config.toml`; the reference for
 ## Security
 
 - Local, single-user tool: it listens on `127.0.0.1` and has no authentication. Do not expose it to a network.
+- Phone access is off by default. When enabled, it uses a second port, also on `127.0.0.1`, meant to be published on a private network (`tailscale serve`, never `funnel`). Every request there needs a paired, revocable device. A paired phone can write to agents, so it has the same power as your session.
 - Agents run with the rights of your session, often without asking for confirmation. They can read and change whatever your account can.
 - Report a vulnerability privately, through the repository's "Security" tab.
 
@@ -52,5 +53,7 @@ Read `AGENTS.md` first. The rules the application must keep are in `openspec/spe
 ```bash
 python3 -m pytest -q
 ```
+
+The new desktop interface lives in `interface/` (React, TypeScript, Vite). Its compiled files are committed in `gb/web/`, so Node (20 or later) is only needed to change it: `npm --prefix interface ci`, then `npm --prefix interface run construire`. Users pick one of three interfaces in the settings: the old one (default), Volets (list and sheet) or Atelier (dense, keyboard-driven, tabs and a filterable table).
 
 Apache License 2.0. See `LICENSE` and `NOTICE`.

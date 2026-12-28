@@ -361,3 +361,58 @@ def test_validation_verse_le_registre_a_l_historique_et_archive(app):
     r2 = c.modifier_tache("tailler", {"statut": "valide"})
     assert r2["archivee"]["archive"] is None and (c.racine / "Maison/Jardin/taches/tailler.md").exists()
     assert (c.racine / "Maison/Jardin/historique.md").read_text("utf-8").endswith("· Tailler la haie · Terminée et validée.\n")
+
+
+def test_corriger_un_passage_unique_sans_toucher_au_reste(app):
+    f = app.cerveau.racine / "Maison/taches/grenier.md"
+    avant = f.read_text("utf-8")
+    app.cerveau.corriger("grenier", "Trier les cartons.", "Trier les cartons par pièce.")
+    assert f.read_text("utf-8") == avant.replace("Trier les cartons.", "Trier les cartons par pièce.")
+    apres = f.read_text("utf-8")
+    for refuse in ("absent", "", "cartons comptés", "priorite: haute", "r"):      # registre, frontmatter, ambigu
+        with pytest.raises(Erreur):
+            app.cerveau.corriger("grenier", refuse, "x")
+    assert f.read_text("utf-8") == apres
+
+
+def test_etoile_posee_retiree_et_eteinte_avec_la_tache(app):
+    cer, ident = app.cerveau, "Maison/Jardin/taches/tailler.md"
+    fichier = cer.racine / ident
+    avant = fichier.read_text("utf-8")
+    liste = lambda: [t["id"] for t in app.importantes()["taches"]]
+    assert cer.modifier_tache(ident, {"importante": "oui"})["importante"] is True
+    assert liste() == [ident] and "importante: oui" in fichier.read_text("utf-8")
+    cer.modifier_tache(ident, {"importante": ""})
+    assert liste() == [] and fichier.read_text("utf-8") == avant
+    with pytest.raises(Erreur):
+        cer.modifier_tache(ident, {"importante": "peut-être"})
+
+    roles, statuts = app.cfg["taches"]["roles"], app.cfg["taches"]["statuts"]
+    statuts["annule"] = {"libelle": "Annulé", "groupe": "clos"}
+    statuts["valide"] = {"libelle": "Validé", "groupe": "clos"}
+    roles["valide"] = "valide"
+    cer.modifier_tache(ident, {"importante": "oui"})
+    cer.modifier_tache(ident, {"statut": roles["termine"]})
+    assert liste() == [ident]                      # terminée, pas encore validée
+    cer.modifier_tache(ident, {"statut": "annule"})
+    assert liste() == [] and "importante" not in fichier.read_text("utf-8")
+    with pytest.raises(Erreur):
+        cer.modifier_tache(ident, {"importante": "oui"})
+    cer.modifier_tache(ident, {"statut": roles["defaut"]})
+    assert liste() == []                           # rouverte : l'étoile ne revient pas seule
+    cer.modifier_tache(ident, {"importante": "oui"})
+    r = cer.modifier_tache(ident, {"statut": "valide"})
+    archive = r["archivee"]["archive"] or ident
+    assert liste() == [] and "importante" not in (cer.racine / archive).read_text("utf-8")
+
+
+def test_recents_sur_un_volume_choisi_et_compte_de_ce_qui_attend(app):
+    """La vue « Toutes les tâches » lit la liste entière ; la pastille compte sans la lire."""
+    for i in range(12):
+        app.cerveau.creer_tache("Maison", f"Tâche {i}")
+    assert len(app.recents(closes=True, limite=5)["taches"]) == 5
+    assert len(app.recents(closes=True, limite=5000)["taches"]) == len(app.cerveau.scanner()["taches"])
+    roles = app.cfg["taches"]["roles"]
+    avant = app.etat_general()["a_moi"]
+    app.cerveau.modifier_tache("Maison/taches/grenier.md", {"statut": roles["attente_utilisateur"]})
+    assert app.etat_general()["a_moi"] == avant + 1

@@ -8,7 +8,6 @@ Un vocal est transcrit par une commande externe configurée, puis traité comme 
 from __future__ import annotations
 
 import json
-import os
 import queue
 import subprocess
 import tempfile
@@ -19,6 +18,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from . import transcription
 from .cerveau import Erreur
 
 AIDE = ("Vous parlez à la direction de votre second cerveau.\n"
@@ -26,7 +26,7 @@ AIDE = ("Vous parlez à la direction de votre second cerveau.\n"
         "/niveau <chemin> — parler au responsable d'un niveau (/niveau . pour la direction générale)\n"
         "/tache <id> — parler à l'exécutant d'une tâche\n"
         "/ou — à qui je parle\n"
-        "/harnais, /model, /nouveau, /stop — comme dans l'application\n"
+        "/harnais, /model, /nouveau, /aparte, /rewind, /stop — comme dans l'application\n"
         "Tout autre message, écrit ou vocal, est transmis à l'interlocuteur courant.")
 
 TAILLE_MAX = 20 * 1024 * 1024      # au-delà, Telegram refuse le téléchargement à un bot
@@ -126,27 +126,12 @@ class Pont(threading.Thread):
         destination.write_bytes(contenu)
 
     def _transcrire(self, piece: dict) -> str:
-        commande = self.cfg.get("transcrire")
-        if not commande:
+        if not self.cfg.get("transcrire"):
             raise Erreur("aucun moteur de transcription n'est configuré.")
-        minutes = self.cfg.get("transcrire_max_minutes", 30)
         with tempfile.TemporaryDirectory(prefix="vocal-", dir=self.app.executions.dossier) as d:
             fichier = Path(d) / "audio"
             self._telecharger(piece, fichier)
-            try:
-                r = subprocess.run([os.path.expanduser(a).replace("{fichier}", str(fichier)) for a in commande],
-                                   capture_output=True, text=True, timeout=minutes * 60)
-            except subprocess.TimeoutExpired:
-                raise Erreur(f"la transcription a dépassé {minutes} minutes.")
-            except OSError:
-                raise Erreur("le moteur de transcription est introuvable sur le poste.")
-        if r.returncode:
-            detail = (r.stderr.strip().splitlines() or ["sans message"])[-1][:300]
-            self.app.executions.journal(f"telegram, transcription : code {r.returncode}, {detail}")
-            raise Erreur("le moteur de transcription a échoué (détail au journal).")
-        if not r.stdout.strip():
-            raise Erreur("aucune parole reconnue.")
-        return r.stdout.strip()
+            return transcription.transcrire(self.cfg, fichier, self.app.executions.journal)
 
     def _suivre_vocaux(self):
         while True:
@@ -282,12 +267,17 @@ class Pont(threading.Thread):
         return decalage
 
     def run(self):
-        try:
-            self.preparer()
-        except (Erreur, OSError, subprocess.SubprocessError) as e:
-            self.erreur = str(e)
+        # Au démarrage du poste, le réseau ou le coffre ne répond pas toujours : on réessaie, sans renoncer.
+        while not self.arret.is_set():
+            try:
+                self.preparer()
+                break
+            except (Erreur, OSError, subprocess.SubprocessError) as e:
+                self.erreur = str(e)
+                self.arret.wait(30)
+        else:
             return
-        decalage, self.actif = 0, True
+        decalage, self.actif, self.erreur = 0, True, ""
         while not self.arret.is_set():
             try:
                 decalage = self.tour(decalage)

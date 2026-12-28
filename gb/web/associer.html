@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#fbf8f1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#191713" media="(prefers-color-scheme: dark)">
+  <title>Associer ce téléphone · GoldenBrain</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="/icone-192.png">
+  <link rel="stylesheet" href="/associer.css">
+  <script type="module" src="/associer.js"></script>
+</head>
+<body>
+  <main>
+    <img src="/icone-192.png" alt="" width="64" height="64">
+    <h1>Associer ce téléphone</h1>
+    <p id="aide">Sur l’ordinateur, ouvrez Paramètres, Appareils, puis « Ajouter un téléphone ». Scannez le code affiché ou recopiez-le ici. Il sert une fois, pendant deux minutes.</p>
+    <form novalidate>
+      <label id="saisie-code"><span>Code affiché sur l’ordinateur</span>
+        <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="ABCDE-FGHJK"></label>
+      <p id="lu" hidden>Code lu. Il ne reste qu’à confirmer.</p>
+      <label><span>Nom de ce téléphone (facultatif)</span>
+        <input id="nom" autocomplete="off" maxlength="40" placeholder="Celui donné sur l’ordinateur"></label>
+      <p id="erreur" role="alert" hidden></p>
+      <button type="submit">Associer</button>
+    </form>
+  </main>
+  <noscript>L’association a besoin de JavaScript.</noscript>
+</body>
+</html>

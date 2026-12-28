@@ -1,0 +1,72 @@
+@import "tailwindcss";
+@import "./partage.css";
+@font-face { font-family: "Figtree"; font-weight: 300 900; font-display: block;
+  src: url("@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2") format("woff2-variations"); }
+@font-face { font-family: "Plex Sans"; font-weight: 100 700; font-display: block; src: url("@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2") format("woff2-variations"); }
+@font-face { font-family: "Plex Mono"; font-weight: 400; font-display: block; src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2") format("woff2"); }
+@custom-variant dark (&:where(.dark, .dark *));
+/* L'or ne sert qu'à une chose : ce qui attend l'utilisateur. Les actions sont en pétrole. */
+:root {
+  --fond: #ffffff; --fond-2: #f1f4f3; --fond-3: #e3e9e7; --encre: #17211f; --encre-2: #52605d; --encre-3: #687572;
+  --trait: #d9e0de; --action: #17524e; --action-encre: #ffffff; --action-doux: #dcebe8;
+  --or: #b87900; --or-doux: #fdefcb; --or-encre: #6b4600; --ok: #2f7a4f; --danger: #b3352b; --danger-doux: #fbe6e3;
+  --police: "Figtree", system-ui, sans-serif; --corps: 14px;
+  --mono: ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace;
+}
+.dark {
+  --fond: #17201f; --fond-2: #101716; --fond-3: #25312f; --encre: #e6eceb; --encre-2: #adbab7; --encre-3: #8a9895;
+  --trait: #2b3836; --action: #7cc7bd; --action-encre: #0c2421; --action-doux: #1f3f3b;
+  --or: #f0b63f; --or-doux: #3d3013; --or-encre: #f7d488; --ok: #7cc197; --danger: #f08a7f; --danger-doux: #3d1f1c;
+}
+@theme inline {
+  --font-sans: var(--police);
+  --color-fond: var(--fond); --color-fond-2: var(--fond-2); --color-fond-3: var(--fond-3);
+  --color-encre: var(--encre); --color-encre-2: var(--encre-2); --color-encre-3: var(--encre-3);
+  --color-trait: var(--trait); --color-action: var(--action); --color-action-encre: var(--action-encre); --color-action-doux: var(--action-doux);
+  --color-or: var(--or); --color-or-doux: var(--or-doux); --color-or-encre: var(--or-encre); --color-ok: var(--ok); --color-danger: var(--danger); --color-danger-doux: var(--danger-doux); --font-mono: var(--mono);
+}
+@layer base {
+  html, body, #racine { height: 100%; }
+  body { @apply bg-fond text-encre font-sans; font-size: var(--corps); line-height: 1.5; overflow: hidden; font-variant-numeric: tabular-nums; }
+  button { cursor: pointer; }
+  * { scrollbar-width: thin; scrollbar-color: var(--trait) transparent; }
+  :focus-visible { outline: 2px solid var(--action); outline-offset: 1px; }
+}
+@keyframes entree { from { opacity: 0; transform: scale(.98) } }
+[data-state=open].pop { animation: entree .12s ease-out; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+.cm-editor { height: 100%; background: transparent; }
+.prose .cm-content { max-width: 76ch; }
+.code .cm-scroller { font-family: var(--mono) !important; font-size: 12.5px; line-height: 1.55 !important; }
+.cm-activeLine { background: color-mix(in srgb, var(--fond-3) 55%, transparent) !important; }
+.cm-panels { background: var(--fond-2) !important; color: var(--encre) !important; border-color: var(--trait) !important; }
+.cm-editor.cm-focused { outline: none; }
+.cm-scroller { font-family: var(--font-sans) !important; line-height: 1.65 !important; font-size: 15px; }
+.cm-content { padding: 16px 20px !important; caret-color: var(--encre); }
+.cm-cursor { border-color: var(--encre) !important; }
+.cm-selectionBackground { background: var(--action-doux) !important; }
+[role=treeitem]:focus-visible { outline: 2px solid var(--action); outline-offset: -2px; border-radius: 6px; }
+
+/* Une ligne d'arbre se tronque au lieu d'élargir le volet. */
+[role=treeitem] { min-width: 0 !important; width: 100% !important; }
+
+:root { color-scheme: light; }
+.dark { color-scheme: dark; }
+
+/* ---------- Atelier : gris neutres, un seul bleu pour l'actif, pas resserré d'un cran partout ---------- */
+[data-coque=atelier] {
+  --spacing: .215rem; --corps: 13px; --police: "Plex Sans", system-ui, sans-serif; --mono: "Plex Mono", ui-monospace, monospace; --radius-lg: 4px; --radius-md: 3px; --radius-xl: 6px;
+  --fond: #ffffff; --fond-2: #f3f4f6; --fond-3: #e6e8ec; --encre: #1c1f24; --encre-2: #535a66; --encre-3: #6b7280; --trait: #d5d8de; --action: #1f5fbf; --action-encre: #fff; --action-doux: #dde8f8;
+  --or: #b36b00; --or-doux: #fbeccd; --or-encre: #6e4200; --ok: #287a45; --danger: #b52a2a; --danger-doux: #f9e2e2;
+}
+[data-coque=atelier].dark {
+  --fond: #1e2126; --fond-2: #191b20; --fond-3: #2b2f37; --encre: #dfe2e8; --encre-2: #a3aab6; --encre-3: #858d9a; --trait: #30343d; --action: #7fb0f5; --action-encre: #10203a; --action-doux: #26364f;
+  --or: #e3a540; --or-doux: #3d3018; --or-encre: #f0c77c; --ok: #79bd8c; --danger: #ee8a84; --danger-doux: #432424;
+}
+[data-coque=atelier] main h1 { font-size: 16px; line-height: 24px; }
+[data-coque=atelier] main h2 { font-size: 13.5px; }
+[data-coque=atelier] .md.long { font-size: 13.5px; line-height: 1.5; }
+[data-coque=atelier] .cm-scroller { font-size: 13px; }
+[data-coque=atelier] .toast { left: 56px; bottom: 32px; }
+[data-coque=atelier] .composer { border-radius: 4px; margin: 0 8px 8px; } [data-coque=atelier] .composer .btn.primary { border-radius: 3px; }
+

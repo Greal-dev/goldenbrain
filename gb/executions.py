@@ -18,21 +18,39 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import config, harnais
-from .cerveau import Cerveau, Conflit, Erreur, Introuvable
+from . import config, harnais, rangement
+from .cerveau import Cerveau, Confirmation, Conflit, Erreur, Interdit, Introuvable
+from .favoris import Favoris
 
 BIN = Path(__file__).resolve().parent.parent / "bin"
-VERSION_REGLES = 3      # à incrémenter quand le préambule change : il est alors renvoyé aux sessions en cours
+VERSION_REGLES = 6      # à incrémenter quand le préambule change : il est alors renvoyé aux sessions en cours
+
+
+def _court(texte: str) -> str:
+    ligne = " ".join(texte.split())
+    return ligne if len(ligne) <= 60 else ligne[:59] + "…"
 
 
 def _maintenant() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
 
+def _corbeille_en_ligne(p: Path) -> bool:
+    """Vrai sur un montage rclone : la corbeille du bureau y créerait un dossier caché, en ligne."""
+    try:
+        montages = [l.split(" ")[1:3] for l in Path("/proc/self/mounts").read_text("utf-8").splitlines()]
+    except OSError:
+        return False
+    lieux = [(m.replace("\\040", " "), genre) for m, genre in montages]
+    genre = max(((m, g) for m, g in lieux if p.is_relative_to(m)), key=lambda x: len(x[0]), default=("", ""))[1]
+    return genre == "fuse.rclone"
+
+
 class Executions:
     def __init__(self, cfg: dict, cerveau: Cerveau, etat: config.Etat, dossier: Path | None = None):
         self.cfg, self.cerveau, self.etat = cfg, cerveau, etat
         self.dossier = dossier or config.dossier_etat()
+        self.favoris = Favoris(self.dossier, cerveau)
         (self.dossier / "cibles").mkdir(parents=True, exist_ok=True)
         self.verrou = threading.RLock()
         self._actives: dict[str, dict] = {}
@@ -40,6 +58,7 @@ class Executions:
         self._metas: dict[str, dict] = {}
         self._passages: list[dict] = []     # exécutions récentes : {cible, debut, fin}
         self._file: dict[str, list[dict]] = {}     # messages reçus pendant une exécution, par cible
+        self._relais: set[str] = set()             # entre deux traitements enchaînés : toujours au travail
         self._attente: list[tuple] = []     # exécutions de fond retenues : (rang de priorité, heure, cible)
         for f in (self.dossier / "cibles").glob("*/meta.json"):
             try:
@@ -130,9 +149,9 @@ class Executions:
             return {"cible": "t:" + ident, "tache": ident, "niveau": niveau,
                     "cwd": self.cerveau.resoudre(niveau)}
         p = self.cerveau.resoudre(cible[2:])
-        if not p.is_dir():
-            raise Introuvable(f"niveau introuvable : {cible[2:]}")
         niveau = self.cerveau.rel(p)
+        if not p.is_dir() and not self.cerveau.dossier_en_ligne(niveau):
+            raise Introuvable(f"niveau introuvable : {cible[2:]}")
         return {"cible": "d:" + niveau, "tache": None, "niveau": niveau, "cwd": p}
 
     def _dossier(self, cible: str) -> Path:
@@ -213,10 +232,11 @@ class Executions:
                 "pilote": self.est_pilote(self.contexte(cible))}
 
     def est_active(self, cible: str) -> bool:
-        return cible in self._actives
+        return cible in self._relais or cible in self._actives
 
     def actives(self) -> list[str]:
-        return list(self._actives)
+        with self.verrou:
+            return [*self._actives, *(self._relais - self._actives.keys())]
 
     # --- Lancement -------------------------------------------------------
 
@@ -228,7 +248,11 @@ class Executions:
         texte = (texte or "").strip()
         if not texte:
             raise Erreur("message vide")
-        if texte.startswith("/"):
+        aparte = bool(self._APARTE.match(texte))
+        question = self._APARTE.sub("", texte).strip() if aparte else texte
+        if aparte and (not question or question.startswith("/")):
+            raise Erreur("écrivez la question après /aparte")
+        if texte.startswith("/") and not aparte:
             reponse = self._commande(ctx, texte, origine)
             if reponse is not None:
                 return reponse
@@ -240,6 +264,10 @@ class Executions:
                 raise Erreur(f"nom de modèle invalide : {modele}")
             self.meta(cible).setdefault("modeles", {})[choisi] = modele
         modele_choisi = self.meta(cible).get("modeles", {}).get(choisi) or ""
+        if aparte and not self._sait(choisi, "aparte"):
+            raise Erreur("ce harnais ne sait pas poser une question à part")
+        if not ctx["tache"]:
+            self.cerveau.adopter(ctx["niveau"])     # l'agent y travaille : le dossier doit exister
         with self.verrou:
             if cible in self._actives:
                 # un traitement est en cours : le message attend son tour, il partira à la fin
@@ -248,7 +276,7 @@ class Executions:
                 self._noter_depart(cible, texte, origine)
             else:
                 rang = 0
-                run = {"proc": None, "arret": False, "debut": time.time()}
+                run = {"proc": None, "arret": False, "debut": time.time(), "aparte": aparte}
                 self._actives[cible] = run
                 run["passage"] = {"cible": cible, "debut": run["debut"], "fin": None}
                 self._passages = [p for p in self._passages if (p["fin"] or run["debut"]) > run["debut"] - 86400]
@@ -264,7 +292,7 @@ class Executions:
             self.publier(cible, {"t": "utilisateur", "texte": texte, "profil": choisi,
                                  **({"modele": modele_choisi} if modele_choisi else {}),
                                  **({"origine": origine} if origine != "utilisateur" else {})})
-        fil = threading.Thread(target=self._executer, args=(ctx, texte, choisi, run, origine),
+        fil = threading.Thread(target=self._executer, args=(ctx, question, choisi, run, origine),
                                daemon=True, name=f"exec:{cible}")
         fil.start()
         self.signaler()
@@ -276,11 +304,47 @@ class Executions:
         {"nom": "harnais", "arguments": "<profil>", "description": "change de harnais pour cette conversation"},
         {"nom": "model", "arguments": "<modèle>", "description": "change de modèle (« defaut » pour revenir)"},
         {"nom": "nouveau", "arguments": "", "description": "repart d'une session neuve"},
+        {"nom": "aparte", "arguments": "<question>", "description": "question à part : elle n'alourdit pas la conversation"},
+        {"nom": "rewind", "arguments": "[n]", "description": "oublie les n derniers échanges (1 par défaut)"},
         {"nom": "stop", "arguments": "", "description": "arrête l'exécution en cours"},
         {"nom": "aide", "arguments": "", "description": "liste les commandes"},
     ]
     _ALIAS = {"profil": "harnais", "harness": "harnais", "modele": "model", "modèle": "model",
-              "clear": "nouveau", "new": "nouveau", "help": "aide"}
+              "clear": "nouveau", "new": "nouveau", "help": "aide",
+              "btw": "aparte", "aparté": "aparte", "retour": "rewind"}
+    _APARTE = re.compile(r"^/(?:aparte|aparté|btw)(?:\s+|$)", re.IGNORECASE)
+
+    def _sait(self, profil: str, geste: str) -> bool:
+        """Le harnais du profil sait-il faire ce geste de session (`aparte`, `retour`) ?"""
+        p = harnais._profils_config(self.cfg).get(profil) or {}
+        return bool(harnais.definition(p.get("harnais", profil), self.cfg).get(geste))
+
+    def _rembobiner(self, cible: str, profil: str, arg: str) -> str:
+        """Fait oublier à la session ses derniers échanges. Les fichiers modifiés depuis ne bougent pas."""
+        meta = self.meta(cible)
+        if self.est_active(cible):
+            return "Attendez la fin de l'exécution (ou /stop) avant de revenir en arrière."
+        if not self._sait(profil, "retour"):
+            return "Ce harnais ne sait pas revenir en arrière ; /nouveau repart de zéro."
+        if arg and not arg.isdigit():
+            return "Indiquez un nombre d'échanges : /rewind 2."
+        session = meta.get("sessions", {}).get(profil)
+        points = [p for p in meta.get("points", {}).get(profil, []) if p["session"] == session]
+        n = int(arg or 1)
+        if not points or not n:
+            return "Aucun échange à oublier dans cette session."
+        n = min(n, len(points))
+        vise = points[-n]
+        if vise["avant"]:
+            meta.setdefault("rembobine", {})[profil] = vise["avant"]
+            meta.setdefault("feuille", {})[profil] = vise["avant"]
+            meta.setdefault("contextes", {})[profil] = vise["contexte"]
+        else:                                   # retour avant le premier message : session neuve
+            meta["sessions"].pop(profil, None)
+            meta.get("contextes", {}).pop(profil, None)
+        meta.setdefault("points", {})[profil] = points[:-n]
+        oublies = " · ".join(f"« {p['texte']} »" for p in points[-n:])
+        return (f"Oublié par l'agent : {oublies}. Les fichiers modifiés depuis restent tels quels.")
 
     def profil_courant(self, cible: str) -> str | None:
         try:
@@ -311,6 +375,8 @@ class Executions:
         if nom == "aide":
             return dire("Commandes : " + " · ".join(f"/{c['nom']} {c['arguments']}".strip() for c in self.COMMANDES)
                         + ". Toute autre commande « / » est transmise au harnais.")
+        if nom == "rewind":
+            return dire(self._rembobiner(cible, harnais.choisir(self.cfg, self.etat.lire(), meta.get("profil")), arg))
         if nom == "nouveau":
             meta["sessions"] = {}
             meta["contextes"] = {}
@@ -353,24 +419,43 @@ class Executions:
     def en_attente(self, cible: str) -> int:
         return len(self._file.get(cible, ()))
 
+    def _liberer(self, cible: str):
+        """Fin d'un traitement, verrou tenu. Avec des messages en file, la cible reste au travail jusqu'à leur départ."""
+        self._actives.pop(cible, None)
+        if self._file.get(cible):
+            self._relais.add(cible)
+
     def _prendre_file(self, cible: str, arrete: bool) -> list[dict]:
         """Messages en attente à la fin d'une exécution. Un arrêt les annule : l'utilisateur reprend la main."""
         with self.verrou:
             messages = self._file.pop(cible, [])
         if arrete and messages:
-            self.publier(cible, {"t": "systeme", "texte": f"{len(messages)} message(s) en attente annulé(s) par l'arrêt."})
+            self.publier(cible, {"t": "systeme", "texte": "Un message en attente annulé par l'arrêt." if len(messages) == 1
+                                 else f"{len(messages)} messages en attente annulés par l'arrêt."})
             return []
         return messages
 
     def _enchainer(self, cible: str, messages: list[dict]):
         """Envoie d'un bloc les messages reçus pendant l'exécution qui vient de finir."""
-        if not messages:
-            return
         try:
-            self.message(cible, "\n\n".join(m["texte"] for m in messages), messages[-1]["profil"],
-                         origine=messages[-1]["origine"], _deja_publie=True)
+            if not messages:
+                return
+            # une question à part ne se mélange pas au fil : on envoie la première suite de même nature
+            aparte = bool(self._APARTE.match(messages[0]["texte"]))
+            n = next((i for i, m in enumerate(messages) if bool(self._APARTE.match(m["texte"])) != aparte),
+                     len(messages))
+            lot, reste = messages[:n], messages[n:]
+            textes = [self._APARTE.sub("", m["texte"]) for m in lot]
+            self.message(cible, ("/aparte " if aparte else "") + "\n\n".join(textes), lot[-1]["profil"],
+                         origine=lot[-1]["origine"], _deja_publie=True)
+            if reste:
+                with self.verrou:
+                    self._file[cible] = reste + self._file.get(cible, [])
         except Erreur as e:
             self.publier(cible, {"t": "erreur", "texte": f"Messages en attente non envoyés : {e}"})
+        finally:
+            with self.verrou:
+                self._relais.discard(cible)
 
     def stop(self, cible: str) -> dict:
         cible = self.contexte(cible)["cible"]
@@ -428,6 +513,7 @@ class Executions:
         infos = c.scanner()["niveaux"].get(niveau, {})
         ouvertes = [t for t in c.sous_taches(niveau) if t["groupe"] != "clos"]
         pilote = self.est_pilote(ctx)
+        capture = self.cfg["taches"].get("capture", "")
         lignes = [
             "Tu travailles dans un second cerveau (dossier de fichiers) piloté par GoldenBrain.",
             f"Racine du cerveau : {c.racine}",
@@ -448,9 +534,16 @@ class Executions:
             lignes.append("Tu es le responsable de ce niveau : l'utilisateur te parle directement.")
         if ouvertes:
             lignes.append(f"{len(ouvertes)} tâche(s) ouverte(s) aux niveaux inférieurs : `gb taches \"{niveau or '.'}\"`.")
+        if capture and niveau == capture:
+            lignes.append("Ce niveau est une salle d'attente : une tâche n'y reste que le temps de trouver son projet "
+                          "(`gb arbre`), puis `gb deplacer <id> <niveau>` l'y range"
+                          + (", ce que l'utilisateur ou la direction fera pour la tienne : propose-lui le projet."
+                             if ctx["tache"] else "."))
         if reprise:
             lignes.append("Reprise après changement de harnais : le travail précédent a pu être interrompu ; "
                           "vérifie l'état réel des fichiers avant de continuer.")
+        lignes.append("Fichier ou dossier cité à l'utilisateur : son chemin complet entre accents graves ; page web : son "
+                      "adresse entière. L'interface en fait des liens.")
         lignes.append(f"Commande de pilotage : `gb` (si elle est introuvable : {BIN / 'gb'}). `gb aide` la décrit.")
         if pilote:
             lignes += [
@@ -466,7 +559,11 @@ class Executions:
                 "travail court), puis tu suis son registre : `gb tache <id>`.",
                 "4. Avant de créer, vérifie qu'une tâche ouverte ne couvre pas déjà le besoin (`gb taches`, "
                 "`gb chercher`). Une question simple se traite par la discussion, sans tâche.",
-                "5. Tu rends compte à l'utilisateur : ce qui a été confié, à qui, ce qui est revenu, ce qui attend "
+                "5. Si une action dépasse ce que tu peux faire (écrire un fichier, envoyer, modifier, agir hors du "
+                "cerveau), ne dis pas que tu n'y as pas accès : crée la tâche qui la porte. Action claire et sans "
+                "risque : crée-la et lance-la sans demander. Action coûteuse, irréversible, ambiguë ou qui sort du "
+                "cerveau (envoi, suppression) : propose la tâche à l'utilisateur et attends son accord.",
+                "6. Tu rends compte à l'utilisateur : ce qui a été confié, à qui, ce qui est revenu, ce qui attend "
                 "sa décision."
                 + (f" Consigne ta décision : `gb registre \"<une ligne>\"` ; état : `gb statut "
                    f"{roles['attente_utilisateur']}` si tu attends sa réponse." if ctx["tache"] else ""),
@@ -496,8 +593,16 @@ class Executions:
                 f"{roles['attente_utilisateur']}`.",
                 "5. Si le travail se découpe, crée des sous-tâches (`gb creer <niveau> \"<titre>\" --parent "
                 f"{ctx['tache']}`) : tu deviens alors pilote de ces sous-tâches.",
+                *([f"6. « {capture} » est une salle d'attente. Un document ou une note que tu as traité en sort : rangé dans "
+                   "le dossier du projet s'il reste utile, sinon mis à la corbeille (`gio trash`)."] if capture else []),
                 "---",
             ]
+        if ctx["tache"] and c.scanner()["taches"][ctx["tache"]]["routine"]:
+            lignes.insert(-1, "Cette tâche est une routine : son texte sert de procédure à toutes ses occurrences. Une "
+                          "remarque de l'utilisateur sur la façon de faire s'y inscrit, même si tu es pilote et y compris "
+                          "dans « Fini quand » : `gb corriger " + ctx["tache"] + " \"<passage exact>\" "
+                          "\"<nouveau passage>\"`. Elle vaut dès la prochaine occurrence ; ne traite pas d'occurrence "
+                          "à cette occasion. Si la procédure est dans une skill, confie sa correction à une tâche.")
         return "\n".join(lignes) + "\n"
 
     def _executer(self, ctx: dict, texte: str, profil: str, run: dict, origine: str):
@@ -519,7 +624,7 @@ class Executions:
                 dernier_texte = dernier or dernier_texte
                 if run["arret"]:
                     break
-                if code != 0 and session and not dernier and not limite:
+                if code != 0 and session and not dernier and not limite and not run.get("aparte"):
                     # session périmée ou refusée : on repart sans elle, une fois
                     meta["sessions"].pop(profil, None)
                     self.publier(cible, {"t": "systeme", "texte": "Session précédente indisponible : "
@@ -566,7 +671,7 @@ class Executions:
                     pass
             meta["dernier"] = _maintenant()
             with self.verrou:
-                self._actives.pop(cible, None)
+                self._liberer(cible)
             self._sauver(cible)
             suite = self._prendre_file(cible, run["arret"])
             self._noter_fin(cible)
@@ -584,15 +689,21 @@ class Executions:
         # le contexte est renvoyé quand la session est neuve, ou quand le rôle ou les règles ont changé
         signature = f"{VERSION_REGLES}:{'pilote' if self.est_pilote(ctx) else 'executant'}"
         contextes = self.meta(cible).setdefault("contextes", {})
-        a_jour = bool(session) and contextes.get(profil) == signature
+        aparte = bool(run.get("aparte"))
+        contexte_avant = contextes.get(profil)
+        a_jour = bool(session) and contexte_avant == signature
         if texte.startswith("/"):
             prompt = texte
         else:
             prompt = texte if a_jour else self.preambule(ctx, reprise) + texte
-            contextes[profil] = signature
+            if not aparte:
+                contextes[profil] = signature
+        point = self.meta(cible).get("rembobine", {}).get(profil) if session else None
+        feuille_avant = self.meta(cible).get("feuille", {}).get(profil) if session else ""
+        feuille = ""
         argv, extra = harnais.construire(self.cfg, profil, prompt, session,
                                          self.meta(cible).get("modeles", {}).get(profil) or None,
-                                         pilote=self.est_pilote(ctx))
+                                         pilote=self.est_pilote(ctx), aparte=aparte, point=point)
         fmt = harnais.definition(harnais._profils_config(self.cfg)[profil].get("harnais", profil), self.cfg)["format"]
         norm = harnais.Normaliseur(fmt)
         proc = subprocess.Popen(argv, cwd=ctx["cwd"], env=self._env(ctx, profil, extra),
@@ -606,10 +717,13 @@ class Executions:
         meta = self.meta(cible)
 
         def traiter(evs):
-            nonlocal limite, jusqua, erreur
+            nonlocal limite, jusqua, erreur, feuille
             for ev in evs:
+                if ev["t"] == "point":
+                    feuille = ev["id"]
+                    continue
                 if ev["t"] == "session":
-                    if meta["sessions"].get(profil) != ev["id"]:
+                    if not aparte and meta["sessions"].get(profil) != ev["id"]:
                         meta["sessions"][profil] = ev["id"]
                         self._sauver(cible)
                     continue
@@ -639,6 +753,17 @@ class Executions:
             limite = True
         if code == 0 and erreur and not limite:
             code = 1
+        if feuille and not aparte:
+            if point:
+                meta.get("rembobine", {}).pop(profil, None)
+            points = meta.setdefault("points", {}).setdefault(profil, [])
+            if texte.startswith("/"):               # /compact et autres réécrivent la session
+                points.clear()
+            elif feuille_avant is not None:
+                points.append({"session": meta["sessions"].get(profil), "avant": feuille_avant,
+                               "contexte": contexte_avant, "texte": _court(texte)})
+                del points[:-30]
+            meta.setdefault("feuille", {})[profil] = feuille
         return code, limite, jusqua, norm.dernier_texte, erreur, meta["sessions"].get(profil)
 
     # --- Admission : la machine d'abord ---------------------------------------------
@@ -820,7 +945,7 @@ class Executions:
                     pass
                 self.meta(cible)["dernier"] = _maintenant()
                 with self.verrou:
-                    self._actives.pop(cible, None)
+                    self._liberer(cible)
                 self._sauver(cible)
                 suite = self._prendre_file(cible, run["arret"])
                 self.publier(cible, {"t": "fin", "code": code, "limite": False, "profil": "automatisation",
@@ -937,14 +1062,136 @@ class Executions:
         self.signaler()
         return {"ok": True}
 
+    def supprimer_tache(self, ident: str) -> dict:
+        """Met le fichier d'une tâche à la corbeille ; ce qu'elle a produit reste en place.
+
+        Rien n'est versé à l'historique : une tâche faite se valide, une tâche inutile se supprime.
+        """
+        c = self.cerveau
+        ident = c.id_tache(ident)
+        cible = "t:" + ident
+        with self.verrou:
+            if cible in self._actives:
+                raise Conflit("un agent travaille sur cette tâche : arrêtez-le d'abord")
+            t = c.scanner()["taches"][ident]
+            n = sum(1 for f in c.scanner()["taches"].values() if f["parent"] == ident and f["groupe"] != "clos")
+            if n:
+                raise Erreur(f"{n} sous-tâche{'s' if n > 1 else ''} encore ouverte{'s' if n > 1 else ''} : "
+                             "fermez-les ou supprimez-les d'abord")
+            self._corbeille(c.resoudre(ident))
+            c.oublier(ident)
+            if cible in self._metas and self.meta(cible)["fichiers"]:
+                self.meta(cible)["fichiers"] = []
+                self._sauver(cible)
+            if any(e["cible"] == cible for e in self.interrompues):
+                self.interrompues = [e for e in self.interrompues if e["cible"] != cible]
+                self._ecrire_json(self._fichier_interrompues, self.interrompues)
+        self.journal(f"tâche mise à la corbeille : {ident}")
+        self.signaler()
+        return {"ok": True, "titre": t["titre"], "niveau": t["niveau"]}
+
+    def deplacer_tache(self, ident: str, niveau: str) -> dict:
+        """Range une tâche dans un autre niveau : ses sous-tâches et leurs conversations la suivent."""
+        c = self.cerveau
+        ident = c.id_tache(ident)
+        with self.verrou:
+            taches = c.scanner()["taches"]
+            niveau_avant = taches[ident]["niveau"]
+            famille = [ident]
+            for x in famille:
+                famille += [i for i, t in taches.items() if t["parent"] == x and i not in famille]
+            if any("t:" + x in self._actives for x in famille):
+                raise Conflit("un agent travaille sur cette tâche ou l'une de ses sous-tâches : déplacez-la après")
+            deplacees = c.deplacer_tache(ident, niveau)
+            for ancien, nouveau in deplacees.items():
+                self._changer_cible("t:" + ancien, "t:" + nouveau)
+        liens = rangement.suivre_liens(c, deplacees)
+        self.journal(f"tâche déplacée : {ident} → {deplacees[ident]}")
+        self.signaler()
+        t = c.tache(deplacees[ident])
+        return {"id": t["id"], "titre": t["titre"], "niveau": t["niveau"], "nombre": len(deplacees),
+                "origine": niveau_avant, "liens": liens}
+
+    def deplacer_fichier(self, chemin: str, source: str = "cerveau", niveau: str | None = None,
+                         dossier: str | None = None, vers: str | None = None, confirmer: bool = False) -> dict:
+        """Range une note ou un document ailleurs."""
+        c = self.cerveau
+        if source == "cerveau" and chemin.endswith(".md"):
+            r = rangement.deplacer_note(c, chemin, niveau if dossier is None else dossier, confirmer)
+        else:
+            r = rangement.deplacer_document(c, chemin, source, niveau, dossier, vers, confirmer, self._corbeille)
+        self.favoris.suivre(chemin.strip("/"), source, r["source"], r["chemin"])
+        self.journal(f"fichier déplacé : {source} {chemin} → {r['source']} {r['chemin']}")
+        self.signaler()
+        return r
+
+    def supprimer_fichier(self, chemin: str, source: str = "cerveau", confirmer: bool = False) -> dict:
+        """Met une note ou un document à la corbeille, avec sa copie au même chemin de l'autre côté.
+
+        Le cerveau et sa racine en ligne sont tenus identiques : en laisser une la ferait revenir.
+        """
+        c = self.cerveau
+        if source == "poste":
+            raise Interdit("un fichier cité du poste ne se supprime pas d'ici")
+        c.fichier(chemin, source)
+        racine = c._racine_de(source)
+        rel = os.path.normpath(chemin.strip("/"))
+        lieu = racine
+        for partie in rel.split("/"):       # la cible d'un lien peut servir ailleurs
+            lieu = lieu / partie
+            if lieu.is_symlink():
+                raise Erreur("ce chemin passe par un lien : supprimez le fichier à son emplacement d'origine")
+        if any(p.startswith(".") for p in rel.split("/")):
+            raise Introuvable(f"fichier introuvable : {rel}")
+        if c.dans_dossier_de_taches(rel):
+            raise Erreur("une tâche se supprime depuis sa fiche")
+        nom = os.path.basename(rel)
+        if nom in c._fiches or nom == c.cfg["taches"]["historique"]:
+            raise Erreur(f"{nom} appartient à son dossier : il ne se supprime pas d'ici")
+        if c.classe(rel)["protege"] and not confirmer:
+            raise Confirmation("Fichier de données protégé : le supprimer peut casser ce qui le cite.")
+        with self.verrou:
+            self._corbeille(lieu)
+            for i, r in enumerate(c.miroirs):
+                d, _, _ = rel.rpartition("/")
+                if r != racine and any(x[0] == nom for x in c.index.fichiers(i, d)) and (r / rel).is_file():
+                    self._corbeille(r / rel)
+                c.index.retirer(i, rel)
+            if racine != c.racine and not rel.endswith(".md") and (c.racine / rel).is_file():
+                self._corbeille(c.racine / rel)
+            c.invalider()
+            for cible, meta in self._metas.items():       # il n'attend plus d'être trié
+                if any(f["chemin"] == rel for f in meta["fichiers"]):
+                    meta["fichiers"] = [f for f in meta["fichiers"] if f["chemin"] != rel]
+                    self._sauver(cible)
+        self.favoris.oublier(rel)
+        self.journal(f"fichier mis à la corbeille : {source} {rel}")
+        self.signaler()
+        return {"ok": True, "chemin": rel, "source": source, "dossier": os.path.dirname(rel)}
+
+    def _changer_cible(self, ancienne: str, nouvelle: str):
+        def dossier(cible):
+            return self.dossier / "cibles" / hashlib.sha1(cible.encode()).hexdigest()[:16]
+        if dossier(ancienne).is_dir() and not dossier(nouvelle).exists():
+            dossier(ancienne).rename(dossier(nouvelle))
+        if ancienne in self._metas:
+            self._metas[nouvelle] = {**self._metas.pop(ancienne), "cible": nouvelle}
+            self._sauver(nouvelle)
+        if any(e["cible"] == ancienne for e in self.interrompues):
+            self.interrompues = [{**e, "cible": nouvelle} if e["cible"] == ancienne else e for e in self.interrompues]
+            self._ecrire_json(self._fichier_interrompues, self.interrompues)
+
     def _corbeille(self, p: Path):
+        if _corbeille_en_ligne(p):      # le service en ligne garde lui-même ce qu'on y efface
+            p.unlink()
+            return
         if shutil.which("gio"):
             r = subprocess.run(["gio", "trash", "--", str(p)], capture_output=True, timeout=30)
             if r.returncode == 0:
                 return
         d = self.dossier / "corbeille"
         d.mkdir(exist_ok=True)
-        shutil.move(str(p), d / f"{datetime.now():%Y%m%d-%H%M%S}-{p.name}")
+        shutil.move(str(p), d / f"{datetime.now():%Y%m%d-%H%M%S%f}-{p.name}")     # deux homonymes ne s'écrasent pas
 
     # --- Ménage ----------------------------------------------------------
 

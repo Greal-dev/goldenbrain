@@ -33,9 +33,13 @@ for mot in prompt.split():
     if mot.startswith("MODIFIE:"):
         with open(mot[8:], "a") as f:
             f.write("ajout\n")
-dire({"type": "assistant", "message": {"content": [
+point = args[args.index("--resume-session-at") + 1] if "--resume-session-at" in args else ""
+if "--fork-session" in args:
+    sid = str(uuid.uuid4())
+dire({"type": "assistant", "uuid": "m-" + prompt.split()[-1], "message": {"content": [
     {"type": "tool_use", "name": "Bash", "input": {"command": "ls"}},
     {"type": "text", "text": f"Fait par {nom}. reprise={'oui' if session else 'non'} "
                              f"preambule={'oui' if 'second cerveau' in prompt else 'non'} "
-                             f"tache={os.environ.get('GB_TACHE', '')}"}]}})
+                             f"tache={os.environ.get('GB_TACHE', '')}"
+                             + (f" retour={point}" if point else "")}]}})
 dire({"type": "result", "is_error": False, "result": "ok", "session_id": sid})

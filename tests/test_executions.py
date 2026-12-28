@@ -247,10 +247,10 @@ def test_documents_du_miroir_un_dossier_a_la_fois(app):
     app.cerveau.index = Index([{"racine": str(miroir)}], app.tmp / "etat")
     racine = app.cerveau.documents("Maison")
     assert [d["nom"] for d in racine["documents"]] == ["comptes.csv"]          # les .md ne sont pas des documents
-    assert racine["dossiers"] == [{"nom": "Documents", "sous": "Documents"}]   # Jardin est un niveau : absent
+    assert racine["dossiers"] == [{"nom": "Documents", "sous": "Documents", "niveau": True}]   # Jardin est un niveau : absent
     sous = app.cerveau.documents("Maison", "Documents")
     assert [(d["nom"], d["source"]) for d in sous["documents"]] == [("bail.pdf", "miroir:0")]
-    assert sous["dossiers"] == [{"nom": "Photos", "sous": "Documents/Photos"}]
+    assert sous["dossiers"] == [{"nom": "Photos", "sous": "Documents/Photos", "niveau": True}]
     assert app.cerveau.fichier(sous["documents"][0]["chemin"], "miroir:0").read_text("utf-8") == "pdf"
     with pytest.raises(Erreur):
         app.cerveau.documents("Maison", "../../..")
@@ -319,8 +319,8 @@ def test_index_des_documents_compte_et_sert_sans_relire_le_miroir(app):
     app.cerveau.miroirs = [app.tmp / "miroir-debranche"]
     d = app.cerveau.documents("Maison", "Documents")
     assert [x["nom"] for x in d["documents"]] == ["bail.pdf"] and d["dossiers"] == [
-        {"nom": "Photos", "sous": "Documents/Photos"}]
-    assert app.cerveau.documents("Maison")["dossiers"] == [{"nom": "Documents", "sous": "Documents"}]
+        {"nom": "Photos", "sous": "Documents/Photos", "niveau": True}]
+    assert app.cerveau.documents("Maison")["dossiers"] == [{"nom": "Documents", "sous": "Documents", "niveau": True}]
     # l'index persiste d'un démarrage à l'autre
     assert Index([{"racine": str(miroir)}], app.tmp / "etat").fichiers(0, "Maison/Documents") == [["bail.pdf", ""]]
 
@@ -447,6 +447,11 @@ def test_pilote_arguments_restreints_et_alerte_s_il_ecrit(app):
     assert "--tout-permis" in harnais.construire(app.cfg, "a", "Bonjour")[0]
     claude = harnais.definition("claude", app.cfg)["pilote"]
     assert "bypassPermissions" not in claude and "Edit" in claude[claude.index("--disallowedTools"):]
+    # messagerie : lecture seule (INV pilote) : aucun outil d'envoi, de brouillon, d'étiquette ni de suppression
+    permis = claude[claude.index("--allowedTools"):claude.index("--disallowedTools")]
+    gmail = [a for a in permis if a.startswith("mcp__claude_ai_Gmail__")]
+    assert "mcp__claude_ai_Gmail__search_threads" in gmail and "mcp__claude_ai_Gmail__download_gmail_attachment" in gmail
+    assert not [a for a in gmail if any(m in a for m in ("send", "create", "reply", "forward", "delete", "trash", "label_", "mark_"))]
     # le harnais factice écrit quand même : l'écart est signalé dans le fil
     app.executions.message("d:Maison", "CREE:rapport.md", attendre=True)
     alertes = [e for e in evenements(app, "d:Maison", "systeme") if e.get("alerte")]
@@ -848,6 +853,23 @@ def test_message_pendant_un_traitement_mis_en_file(app):
     assert envoyes == [("Premier", False), ("Deuxième", True), ("Troisième", True)]
 
 
+def test_au_travail_sans_trou_entre_deux_messages(app, monkeypatch):
+    """Un redémarrage glissé entre deux traitements enchaînés perdrait les messages en file."""
+    ex, vus = app.executions, []
+    c = "t:" + GRENIER
+    app.cfg["harnais"]["lent"] = {"commande": ["bash", "-c", "sleep 0.3; echo fini"], "format": "texte", "autonomie": []}
+    app.cfg["profils"]["lent"] = {"harnais": "lent"}
+    enchainer = ex._enchainer
+    monkeypatch.setattr(ex, "_enchainer", lambda cible, suite: (
+        vus.append((len(suite), ex.est_active(cible), ex.actives())), enchainer(cible, suite)))
+    ex.message("t:grenier", "/harnais lent")
+    ex.message("t:grenier", "Premier")
+    ex.message("t:grenier", "Deuxième")
+    attendre_repos(app, c)
+    assert vus[0] == (1, True, [c])
+    assert ex.actives() == [] and not ex._relais
+
+
 def test_arret_annule_les_messages_en_attente(app):
     ex = app.executions
     c = "t:" + GRENIER
@@ -887,10 +909,12 @@ def test_execution_de_fond_retenue_quand_la_machine_sature(app, monkeypatch):
     # deux exécutions de fond : retenues ; la basse est partie la première, la haute passera devant
     fils = [threading.Thread(target=lambda c=c: ex.message(c, "Travaille", origine="agent", attendre=True))
             for c in ("t:grenier", "t:tailler")]
-    fils[0].start()
-    temps.sleep(0.2)
-    fils[1].start()
-    temps.sleep(0.4)
+    for f, ident in zip(fils, (GRENIER, "Maison/Jardin/taches/tailler.md")):
+        f.start()
+        limite = temps.monotonic() + 15         # l'annonce de la retenue, pas un délai fixe
+        while not any(e.get("attente_ressources") for e in evenements(app, "t:" + ident, "systeme")):
+            assert temps.monotonic() < limite
+            temps.sleep(0.02)
     assert ordre == ["taches/pilotage.md"] and ex.est_active("t:" + GRENIER)
     assert any(e.get("attente_ressources") for e in evenements(app, "t:" + GRENIER, "systeme"))
     sature["raison"] = None
@@ -941,10 +965,17 @@ def test_occurrence_en_sous_tache_datee(app):
     assert "exécutant" in "".join(textes(app, r["cible"])).lower() or textes(app, r["cible"])   # c'est la fille qui travaille
     assert textes(app, "t:" + t["id"]) == []                                     # la routine, elle, ne fait rien
     assert ex.est_pilote(ex.contexte("t:" + t["id"]))                             # elle pilote ses occurrences
+    # une remarque se donne à la routine : son agent, pilote, sait inscrire la correction dans sa propre fiche
+    assert "gb corriger " + t["id"] in ex.preambule(ex.contexte("t:" + t["id"]))
+    assert "gb corriger" not in ex.preambule(ex.contexte(r["cible"]))
+    assert app.tache(fille["id"])["mere"]["routine"] == "mensuel 10 08:00"        # lien de l'en-tête
+    cer.corriger(t["id"], "Rapprocher", "Rapprocher\n3. [ ] Relancer les impayés")
     # même période : pas de doublon ; période suivante : nouvelle sous-tâche
     assert ex.routine(t["id"], quand=datetime(2026, 12, 11, 8, 0), attendre=True)["mode"] == "sautee"
     r2 = ex.routine(t["id"], quand=datetime(2027, 1, 10, 8, 0), attendre=True)
-    assert cer.tache(r2["cible"][2:])["titre"] == "Compta Maison — 2027-01"
+    suivante = cer.tache(r2["cible"][2:])
+    assert suivante["titre"] == "Compta Maison — 2027-01"
+    assert [c["texte"] for c in suivante["deroule"]] == ["Lire les loyers", "Rapprocher", "Relancer les impayés"]
     # une routine quotidienne nomme ses occurrences par jour
     cer.modifier_tache(t["id"], {"routine": "quotidien 08:00"})
     r3 = ex.routine(t["id"], quand=datetime(2027, 1, 11, 8, 0), attendre=True)
@@ -1003,3 +1034,220 @@ def test_execution_coupee_par_un_arret_signalee_et_relancable(app):
     derniere = Executions(app.cfg, app.cerveau, app.etat)
     derniere.relever_interruptions()
     assert derniere.interrompues == []
+
+
+# --- Suppression d'une tâche, statuts synonymes ------------------------------------------
+
+def test_supprimer_une_tache_a_la_corbeille(app, serveur, monkeypatch):
+    monkeypatch.setattr("gb.executions.shutil.which", lambda nom: None)       # corbeille du dossier d'état
+    cer, ex = app.cerveau, app.executions
+    f = cer.racine / GRENIER
+    contenu, avant = f.read_text("utf-8"), sorted(str(p) for p in cer.racine.rglob("*"))
+    fille = cer.creer_tache("Maison", "Trier les livres", parent="grenier")
+    x = {"X-GB": "1"}
+    assert appel(serveur, "POST", "suppression", {"id": GRENIER})[0] == 403                 # sans l'en-tête
+    code, r = appel(serveur, "POST", "suppression", {"id": GRENIER}, x)
+    assert code == 400 and "sous-tâche encore ouverte" in r["erreur"] and f.exists()
+    assert appel(serveur, "POST", "suppression", {"id": fille["id"]}, x)[0] == 200
+    ex._actives["t:" + GRENIER] = {"proc": None}
+    assert appel(serveur, "POST", "suppression", {"id": GRENIER}, x)[0] == 409 and f.exists()     # un agent y travaille
+    ex._actives.clear()
+    assert appel(serveur, "POST", "suppression", {"id": GRENIER}, x)[1]["niveau"] == "Maison"
+    assert GRENIER not in cer.scanner()["taches"]
+    # seul son fichier est parti, récupérable ; l'historique n'est pas touché
+    assert sorted(str(p) for p in cer.racine.rglob("*")) == [p for p in avant if p != str(f)]
+    corbeille = list((ex.dossier / "corbeille").glob("*grenier.md"))
+    assert len(corbeille) == 1 and corbeille[0].read_text("utf-8") == contenu
+    assert appel(serveur, "POST", "suppression", {"id": "AGENTS.md"}, x)[0] == 404                # une tâche, rien d'autre
+
+
+def test_un_agent_ne_supprime_pas_de_tache(app, monkeypatch, capsys):
+    from gb import cli
+    monkeypatch.setenv("GB_CIBLE", "t:" + GRENIER)
+    cfg = app.tmp / "config.toml"
+    cfg.write_text(f'[cerveau]\nracine = "{app.cerveau.racine}"\n[serveur]\nport = 9\n', "utf-8")
+    monkeypatch.setenv("GB_CONFIG", str(cfg))
+    assert cli.main(["supprimer", "grenier"]) == 1 and "réservée à l'utilisateur" in capsys.readouterr().err
+    assert (app.cerveau.racine / GRENIER).exists()
+
+
+def test_statut_synonyme_traite_comme_le_role(app):
+    cer = app.cerveau
+    app.cfg["taches"]["statuts"]["terminee"] = {"libelle": "Terminé", "groupe": "clos"}
+    libelles = [s["libelle"] for s in app.etat_general()["statuts"]]
+    assert libelles == ["À faire", "En cours", "Attend ma réponse", "Terminé", "Validé", "Annulé"]
+    f = cer.racine / "Maison/Jardin/taches/tailler.md"
+    f.write_text("---\nstatut: terminee\n---\n\n# Tailler la haie\n\n## Fini quand\n\n- [ ] Haie taillée\n", "utf-8")
+    cer.invalider()
+    assert cer.tache("tailler")["statut"] == "fait"                     # donc à valider, comme les autres
+    assert "tailler" in str(app.aujourdhui()["a_valider"])
+    cer.modifier_tache("tailler", {"statut": "en-cours"})
+    with pytest.raises(Erreur):                                         # la garde vaut aussi pour le synonyme
+        cer.modifier_tache("tailler", {"statut": "terminee"})
+
+
+# --- Déplacer une tâche, niveau de capture ----------------------------------------------
+
+def test_deplacer_une_tache_avec_ses_sous_taches_et_sa_conversation(app, serveur):
+    cer, ex, x = app.cerveau, app.executions, {"X-GB": "1"}
+    fille = cer.creer_tache("Maison", "Trier les livres", parent="grenier")["id"]
+    contenus = {i: (cer.racine / i).read_text("utf-8") for i in (GRENIER, fille)}
+    avant = {str(p) for p in cer.racine.rglob("*") if p.is_file()}
+    ex.publier("t:" + GRENIER, {"t": "user", "texte": "bonjour"})
+    ex.meta("t:" + GRENIER)["sessions"]["p"] = "s1"
+    ex._sauver("t:" + GRENIER)
+    ex.interrompues = [{"cible": "t:" + GRENIER, "texte": "suite"}]
+    aller = {"id": GRENIER, "niveau": "Travail"}
+    assert appel(serveur, "POST", "deplacement", aller)[0] == 403                    # sans l'en-tête
+    ex._actives["t:" + fille] = {"proc": None}                                       # un agent travaille dessous
+    assert appel(serveur, "POST", "deplacement", aller, x)[0] == 409 and (cer.racine / GRENIER).exists()
+    ex._actives.clear()
+    assert appel(serveur, "POST", "deplacement", {**aller, "niveau": "../dehors"}, x)[0] in (400, 403, 404)
+    assert appel(serveur, "POST", "deplacement", {**aller, "niveau": "Maison"}, x)[0] == 400
+    code, r = appel(serveur, "POST", "deplacement", aller, x)
+    assert (code, r["niveau"], r["nombre"]) == (200, "Travail", 2)
+    # même contenu, à l'octet près, et rien d'autre n'a bougé
+    assert (cer.racine / r["id"]).read_text("utf-8") == contenus[GRENIER]
+    apres = {str(p) for p in cer.racine.rglob("*") if p.is_file()}
+    assert len(apres) == len(avant) and len(avant - apres) == 2
+    # la parenté, la conversation, la session et la reprise suivent
+    assert [f["titre"] for f in cer.tache(r["id"])["filles"]] == ["Trier les livres"]
+    assert [e["texte"] for e in ex.conversation("t:" + r["id"])["evenements"]] == ["bonjour"]
+    assert ex.meta("t:" + r["id"])["sessions"] == {"p": "s1"} and "t:" + GRENIER not in ex._metas
+    assert ex.interrompues[0]["cible"] == "t:" + r["id"]
+
+
+def test_deplacer_n_ecrase_jamais_une_tache_du_meme_nom(app):
+    cer = app.cerveau
+    d = cer.racine / "Travail/taches"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "grenier.md").write_text("---\nstatut: a-faire\n---\n# Autre\n", "utf-8")
+    with pytest.raises(Exception, match="même nom"):
+        app.executions.deplacer_tache(GRENIER, "Travail")
+    assert "# Autre" in (d / "grenier.md").read_text("utf-8") and (cer.racine / GRENIER).exists()
+
+
+def test_tache_sans_projet_va_au_niveau_de_capture_jamais_a_la_racine(app):
+    cer = app.cerveau
+    cer.cfg["taches"]["capture"] = "Inbox"
+    racine = list(cer.scanner()["niveaux"][""]["taches"])
+    d = cer.creer_tache("Inbox", "Choisie dans la liste")      # le dossier n'existe pas encore
+    assert d["niveau"] == "Inbox"
+    cer.deplacer_tache(d["id"], "Maison")
+    t = cer.creer_tache("", "Idée en vrac")
+    assert t["niveau"] == "Inbox" and cer.scanner()["niveaux"][""]["taches"] == racine
+    assert cer.creer_tache("Maison", "Peindre")["niveau"] == "Maison"
+    texte = app.executions.preambule(app.executions.contexte("t:" + t["id"]))
+    assert "gb deplacer" in texte and "salle d'attente" in texte
+    cer.deplacer_tache(t["id"], "Maison")
+    assert not cer.scanner()["niveaux"]["Inbox"]["taches"]
+
+
+def test_page_web_sert_ses_voisins_sans_ouvrir_le_reste(app, serveur):
+    racine = app.cerveau.racine
+    (racine / "Maison/Mes pages").mkdir()
+    (racine / "Maison/Mes pages/a b.html").write_text("<script>1</script>", "utf-8")
+    (racine / "Maison/style.css").write_text("p{}", "utf-8")
+
+    def lire(chemin):
+        try:
+            r = urllib.request.urlopen(f"http://{serveur}/api/page-web/{chemin}", timeout=10)
+            return r.status, r.headers["Content-Security-Policy"], r.headers["Content-Type"]
+        except urllib.error.HTTPError as e:
+            return e.code, None, None
+    page = "cerveau/Maison/Mes%20pages/a%20b.html"
+    assert lire("fixe/" + page)[:2] == (200, "sandbox")
+    code, politique, _ = lire("active/" + page)
+    assert code == 200 and politique.startswith("sandbox allow-scripts;") and "allow-same-origin" not in politique
+    assert "connect-src https: data: blob:" in politique
+    assert lire("fixe/cerveau/Maison/style.css")[2].startswith("text/css")
+    assert lire("fixe/cerveau/Travail/note.md")[0] == 403
+    assert lire("fixe/cerveau/Maison/comptes.csv")[0] == 403
+    assert lire("libre/" + page)[0] == 404
+    (app.tmp / "dehors.html").write_text("x", "utf-8")
+    assert lire("fixe/cerveau/..%2Fdehors.html")[0] in (400, 403, 404)
+
+
+def test_pont_telegram_reessaie_quand_le_secret_manque_au_demarrage(app, monkeypatch):
+    from gb import telegram
+
+    pont = telegram.Pont(app)
+    essais = []
+
+    def preparer():
+        essais.append(1)
+        if len(essais) == 1:
+            raise Erreur("secret introuvable")
+
+    monkeypatch.setattr(pont, "preparer", preparer)
+    monkeypatch.setattr(pont.arret, "wait", lambda delai: None)
+    monkeypatch.setattr(pont, "tour", lambda decalage, attente=50: pont.arret.set() or decalage)
+    pont.run()
+    assert len(essais) == 2 and pont.erreur == ""
+
+
+def test_aparte_et_rewind(app):
+    ex = app.executions
+    c = "t:" + GRENIER
+    app.cfg["harnais"]["faux"].update(aparte=["--fork-session"], retour=["--resume-session-at", "{point}"])
+    for mot in ("un", "deux", "trois"):
+        ex.message("t:grenier", mot, attendre=True)
+    session = ex.meta(c)["sessions"]["a"]
+    # question à part : la session et ses points de retour ne bougent pas
+    ex.message("t:grenier", "/aparte annexe", attendre=True)
+    assert "reprise=oui" in textes(app, c)[-1]
+    assert ex.meta(c)["sessions"]["a"] == session and len(ex.meta(c)["points"]["a"]) == 3
+    # deux échanges oubliés : le suivant reprend au message « un »
+    assert "« deux » · « trois »" in ex.message("t:grenier", "/rewind 2")["message"]
+    ex.message("t:grenier", "quatre", attendre=True)
+    assert "retour=m-un" in textes(app, c)[-1]
+    ex.message("t:grenier", "cinq", attendre=True)
+    assert "retour=" not in textes(app, c)[-1]
+    # retour avant le premier message : session neuve
+    ex.message("t:grenier", "/rewind 10")
+    assert "a" not in ex.meta(c)["sessions"]
+    assert "Aucun échange" in ex.message("t:grenier", "/rewind")["message"]
+
+
+def test_aparte_en_file_ne_se_melange_pas(app, monkeypatch):
+    ex = app.executions
+    envois = []
+    monkeypatch.setattr(ex, "message", lambda cible, texte, *a, **k: envois.append(texte))
+    lot = [{"texte": t, "profil": None, "origine": "utilisateur"} for t in ("/btw un", "/aparte deux", "trois")]
+    ex._enchainer("d:", lot)
+    assert envois == ["/aparte un\n\ndeux"] and [m["texte"] for m in ex._file["d:"]] == ["trois"]
+
+
+def test_document_protege(tmp_path, monkeypatch):
+    from gb import bureautique
+    from gb.cerveau import Erreur
+    doc = tmp_path / "secret.docx"
+    doc.write_bytes(bureautique.OLE + b"chiffre")
+    assert bureautique.est_protege(doc)
+    with pytest.raises(bureautique.Verrouille):
+        bureautique.lire(doc)
+    monkeypatch.setattr(bureautique, "dechiffrer", lambda chemin, mot: b"zip" if mot == "bon" else None)
+    monkeypatch.setattr(bureautique, "_extraire", lambda donnees, suffixe: [{"nom": "Document", "paragraphes": []}])
+    connus: list[str] = []
+    with pytest.raises(bureautique.Verrouille, match="refusé"):
+        bureautique.deverrouiller(doc, "faux", connus)
+    assert connus == []
+    assert bureautique.deverrouiller(doc, "bon", connus)["parties"][0]["nom"] == "Document"
+    # le mot de passe retenu en mémoire rouvre sans nouvelle saisie
+    assert connus == ["bon"] and bureautique.deverrouiller(doc, "", connus)["genre"] == "docx"
+    assert issubclass(bureautique.Verrouille, Erreur) and bureautique.Verrouille.code == 423
+
+
+def test_tache_reportee_sort_des_listes_jusqu_a_sa_date(app):
+    c = app.cerveau
+    ident = c.id_tache("grenier")
+    visibles = lambda: [t["id"] for t in app.recents()["taches"]]
+    c.modifier_tache(ident, {"statut": "retour-moi" if "retour-moi" in app.cfg["taches"]["statuts"]
+                             else app.cfg["taches"]["roles"]["attente_utilisateur"], "reporte": "2999-01-01"})
+    assert ident not in visibles() and ident not in [t["id"] for t in app.aujourdhui()["attente"]]
+    assert ident in [t["id"] for t in app.recents(closes=True)["taches"]]      # elle reste trouvable
+    c.modifier_tache(ident, {"reporte": "2000-01-01"})                        # date passée : elle revient
+    assert ident in visibles() and ident in [t["id"] for t in app.aujourdhui()["attente"]]
+    with pytest.raises(Erreur):
+        c.modifier_tache(ident, {"reporte": "demain"})
+
